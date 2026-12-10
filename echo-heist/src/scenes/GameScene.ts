@@ -12,6 +12,7 @@ import { DV, guardSight, isDoor, isOpenTile, isPlate, moveGear, parseLevel, simu
 import type { Dir, LevelDef, Move, ParsedLevel, Pos, SimState } from '../game/sim';
 import { afterWin, leaveJob, type JobRef } from '../game/flow';
 import { prequelOwnedCached } from '../game/prequelAccess';
+import { ON_F12 } from '../game/platform';
 import { SIDE_LEVELS } from '../game/sidelevels';
 import { FINALE_LEVELS, FINALE_MINIGAMES } from '../game/finale';
 import { sideJob, type Bounty } from '../game/jobs';
@@ -960,7 +961,7 @@ export default class GameScene extends Phaser.Scene {
     } else this.hudEchoes.setText('');
     this.fitHudRow();
     const fatal = this.isFatal();
-    this.undoBtn.setLabel(fatal ? 'WATCH VIDEO' : 'UNDO');
+    this.undoBtn.setLabel(fatal && !ON_F12 ? 'WATCH VIDEO' : 'UNDO');
     this.undoBtn.setEnabled(fatal ? !this.adBusy : this.live.length > 0 || this.echoes.length > 0);
     this.rewindBtn.setEnabled(def.maxEchoes > 0 && this.echoes.length < def.maxEchoes && this.live.length > 0 && !s.escaped);
     this.clearBtn.setEnabled(this.echoes.length > 0 || this.live.length > 0);
@@ -1544,7 +1545,7 @@ export default class GameScene extends Phaser.Scene {
     const hb = this.toolBtns.hint;
     if (hb) {
       const n = hintCountCached();
-      hb.setLabel(this.hint ? 'HINT SHOWN' : n > 0 ? `HINT · ${n}` : 'HINT');
+      hb.setLabel(this.hint ? 'HINT SHOWN' : n > 0 && !ON_F12 ? `HINT · ${n}` : 'HINT');
       hb.setEnabled(!this.hint && !this.state.escaped);
     }
     for (const k of ACTIVE_GEAR) {
@@ -1583,7 +1584,7 @@ export default class GameScene extends Phaser.Scene {
         cxm,
         y,
         n > 0
-          ? `Stuck? Unfold a note: ${this.lv.def.maxEchoes > 0 ? 'it shows where your first echo walks' : 'it shows the way through'}.\nYou have ${n} note${n === 1 ? '' : 's'}.`
+          ? `Stuck? Unfold a note: ${this.lv.def.maxEchoes > 0 ? 'it shows where your first echo walks' : 'it shows the way through'}.${ON_F12 ? '' : `\nYou have ${n} note${n === 1 ? '' : 's'}.`}`
           : `Out of notes. Watch a short video for one, or buy a pack of ${HINT_PACK} for ${HINT_PRICE} RUN Bits.`,
         16,
         COLORS.text,
@@ -1712,11 +1713,11 @@ export default class GameScene extends Phaser.Scene {
       }
       const keep = this.canKeepAsEcho();
       if (!s.live.alive) {
-        this.setMsg(keep ? 'Captured. REWIND to keep this run as an echo, or UNDO.' : 'Captured! WATCH a short VIDEO to take it back, or RESTART.', COLORS.dangerText);
+        this.setMsg(keep ? 'Captured. REWIND to keep this run as an echo, or UNDO.' : (ON_F12 ? 'Captured! UNDO to take it back, or RESTART.' : 'Captured! WATCH a short VIDEO to take it back, or RESTART.'), COLORS.dangerText);
       } else if (keep) {
         this.setMsg(`${s.caught.reason} This run is blown, but keep moving: lead them on a chase, then REWIND and it becomes your bait.`, COLORS.warnText);
       } else {
-        this.setMsg(`${s.caught.reason} ${this.lv.def.maxEchoes ? "The watch can't hold another echo." : 'No echoes on this job.'} WATCH a VIDEO to take it back, or RESTART.`, COLORS.dangerText);
+        this.setMsg(`${s.caught.reason} ${this.lv.def.maxEchoes ? "The watch can't hold another echo." : 'No echoes on this job.'} ${ON_F12 ? 'UNDO' : 'WATCH a VIDEO'} to take it back, or RESTART.`, COLORS.dangerText);
       }
     }
     if (quiet) return;
@@ -1785,9 +1786,9 @@ export default class GameScene extends Phaser.Scene {
     this.adBusy = true;
     this.render(false);
     this.setMsg('Loading a video…', COLORS.dim);
-    let earned = false;
-    let ready = false;
-    try {
+    let earned = ON_F12;
+    let ready = ON_F12;
+    if (!ON_F12) try {
       ready = await RundotGameAPI.ads.isRewardedAdReadyAsync();
       if (ready) earned = await RundotGameAPI.ads.showRewardedAdAsync({ adDisplayId: 'redo_life', adDisplayName: 'Redo last life' });
     } catch {

@@ -1,5 +1,6 @@
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { testerOn } from './tester';
+import { ON_F12 } from './platform';
 
 /**
  * "The Honest Man" prequel: job 1 is free; the rest unlock with a one-time RUN Bits purchase
@@ -18,7 +19,7 @@ function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 /** Last known ownership (instant). */
 export function prequelOwnedCached(): boolean {
-  return owned === true || testerOn();
+  return owned === true || testerOn() || ON_F12;
 }
 
 /** Load the cached flag at boot. */

@@ -1,6 +1,7 @@
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { addFreeHints, freeHints, takeFreeHint } from './economy';
 import { idemKey, withTimeout } from './sdk';
+import { ON_F12 } from './platform';
 
 /**
  * "A spare note": hints for story jobs.
@@ -26,16 +27,19 @@ async function boughtHints(): Promise<number> {
 
 /** Free + bought hints. */
 export async function hintCount(): Promise<number> {
+  if (ON_F12) return 1;
   return freeHints() + (await boughtHints());
 }
 
 /** Instant (possibly stale) count for UI that can't wait. */
 export function hintCountCached() {
+  if (ON_F12) return 1;
   return freeHints() + lastBought;
 }
 
 /** Spend one hint. False if there are none (or the server refused). */
 export async function useHint(): Promise<boolean> {
+  if (ON_F12) return true;
   if (takeFreeHint()) return true;
   if ((await boughtHints()) <= 0) return false;
   const ref = idemKey();

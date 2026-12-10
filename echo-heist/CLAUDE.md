@@ -62,3 +62,12 @@ Art & animation: painterly images live in `public/assets/` (tiles, props, act ar
 - The level timer starts on the first move and pauses during modals and ads.
 - Video redo: when a capture is fatal (`GameScene.isFatal()`), UNDO becomes WATCH VIDEO (`ads.showRewardedAdAsync`); on reward the last live moves are popped until not caught. Ads only work in the RUN phone app.
 - `npm run verify-levels` also checks that echo solutions are recordable in order (the UI can't walk into walls and a caught run stops).
+
+## F12 Games
+
+This game is also on F12 Games (https://games.f12crowd.com/games/echo-heist/), built with `npm run build:pwa`
+(the RUN SDK is swapped for `../f12-games/platform/run-shim.ts`).
+- Release to F12 with `npm run release -- --pwa`; a `rundot deploy` that Claude runs also updates F12 (hook). From a cloud session, pushing to `main` releases it (GitHub Actions).
+- After adding a new RundotGameAPI call, run `node ../f12-games/tools/check-sdk.mjs .` and fill any gap in the shim.
+- `src/game/platform.ts` → `ON_F12`: F12 has no store and no ads, so the prequel, hints, premium echo colors and the caught-redo are free there.
+- Listed as a kids' game; leaderboards are device-only.

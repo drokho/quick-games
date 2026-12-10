@@ -23,6 +23,7 @@ import { DISTRICTS, SIDE_JOBS } from '../game/jobs';
 import { districtOpen, fmtCash, foundersKnown, tipOffered } from '../game/hub';
 import { FENCE_BONUS, FENCE_MAX, fenceCollect, fenceHold, fenceState, fmtCountdown, msToNextDay } from '../game/daily';
 import { HINT_PACK, HINT_PRICE, buyHints, earnHintByAd, hintCount, hintCountCached } from '../game/hints';
+import { ON_F12 } from '../game/platform';
 import { PREMIUM_ECHO_ITEMS, buyPremium, ownsPremium, refreshPremium } from '../game/premium';
 import { bannerImage, closeModal, modalOpen, pager, restartOnResize, rowButton, toast, topBar } from '../game/hubui';
 import { runTour } from '../game/walkthrough';
@@ -132,7 +133,9 @@ export default class GusScene extends Phaser.Scene {
         },
         {
           title: 'Stuck on a story job?',
-          body: this.hintRows.length
+          body: ON_F12
+            ? 'Hints are spare notes: each draws the path for a story job. Here they are free: tap HINT in any story job.'
+            : this.hintRows.length
             ? "Hints are spare notes: each draws the path for a story job. Get one free for a short video, or buy a pack."
             : "Hints are spare notes: each draws the path for a story job. They're on the next page of this tab: one free per short video, or buy a pack.",
           target: () => this.hintRows,
@@ -200,7 +203,7 @@ export default class GusScene extends Phaser.Scene {
   // ---------------------------------------------------------------- tabs
   private gear(x: number, y: number, w: number, h: number) {
     type Item = { kind: 'gear'; i: number } | { kind: 'hints' } | { kind: 'ad' };
-    const items: Item[] = [...GEAR.map((_, i) => ({ kind: 'gear' as const, i })), { kind: 'hints' }, { kind: 'ad' }];
+    const items: Item[] = [...GEAR.map((_, i) => ({ kind: 'gear' as const, i })), ...(ON_F12 ? [] : [{ kind: 'hints' as const }, { kind: 'ad' as const }])];
     let hintLabel: Phaser.GameObjects.Text | null = null;
     this.list(items, x, y, w, h, (it, xx, yy, ww, hh) => {
       if (it.kind === 'gear') {

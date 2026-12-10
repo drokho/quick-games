@@ -1,5 +1,6 @@
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { idemKey, withTimeout } from './sdk';
+import { ON_F12 } from './platform';
 
 /**
  * Premium echo colors: one non-consumable shop item each (rundot/shop.config.json), entitlement id
@@ -25,7 +26,7 @@ function persist() {
 }
 
 export function ownsPremium(itemId: string) {
-  return owned.has(itemId);
+  return ON_F12 || owned.has(itemId);
 }
 
 /** Ask the server about every premium item (never downgrades a cached unlock). */

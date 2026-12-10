@@ -1,0 +1,18 @@
+{
+  "slug": "echo-heist",
+  "title": "Echo Heist",
+  "shortName": "Echo Heist",
+  "description": "A stealth puzzle where your past self is your partner: rewind time and team up with your own echo.",
+  "about": "Remy's mom is in jail for a theft she didn't commit, and an anonymous note says Dad's old pocket watch can help. Wind it back and your last run replays as a ghostly echo that can hold doors, distract guards and work one dial of a safe while you turn the other.\n\nSneak through the market, the docks, a manor and a bank vault. Every job is a turn-based puzzle: plan your echo's route, then slip past with it.",
+  "themeColor": "#7fe3ee",
+  "background": "#07080c",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 50
+}

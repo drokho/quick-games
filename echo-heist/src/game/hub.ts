@@ -8,6 +8,7 @@ import { DISTRICTS, RUTH_FEE, SIDE_JOBS, STORY_EVIDENCE, type SideJobMeta } from
 import { addEvidence, economy, hasEvidence, hasTip } from './economy';
 import { getProgress, hasSeen } from './save';
 import { prequelOwnedCached } from './prequelAccess';
+import { ON_F12 } from './platform';
 import { PREQUEL_UNLOCK_CHAPTER } from './story';
 
 export { DISTRICTS, RUTH_FEE };
@@ -117,7 +118,7 @@ export function prequelAnyStar() {
   return Object.keys(getProgress().stars).some((k) => k.startsWith('honest-') && cleared(k));
 }
 export function prequelVisible() {
-  return hasSeen(PREQUEL_UNLOCK_CHAPTER) || prequelAnyStar() || prequelOwnedCached();
+  return hasSeen(PREQUEL_UNLOCK_CHAPTER) || prequelAnyStar() || (prequelOwnedCached() && !ON_F12);
 }
 export function prequelIsNew() {
   return prequelVisible() && !hasSeen('ui:prequel-opened');

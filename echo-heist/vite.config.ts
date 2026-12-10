@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
 import { rundotGameLibrariesPlugin } from "@series-inc/rundot-game-sdk/vite";
+import { f12Pwa } from '../f12-games/platform/vite-plugin';
 
 // CDN assets in cdn/ folder are automatically served in dev mode
 
-export default defineConfig({
-  plugins: [rundotGameLibrariesPlugin()],
+// Default build: RUN (dist/). `--mode pwa`: the F12 Games web app (dist-pwa/), with the RUN SDK swapped for the F12 shim.
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'pwa' ? [f12Pwa()] : [rundotGameLibrariesPlugin()],
   base: "./",
   server: {
     allowedHosts: true,
@@ -29,4 +31,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
