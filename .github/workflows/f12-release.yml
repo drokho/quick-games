@@ -1,7 +1,7 @@
 # Releases games to F12 Games (games.f12crowd.com) when main changes.
 #
 # - A push to main releases every game folder (one with an f12.config.json) that the push changed.
-#   A change under f12-games/ (the shared shim and tools) releases every game.
+#   A change under f12-games/ (the shared shim and tools) or to this file releases every game.
 # - "Run workflow" on the Actions tab releases every game, or just the one you type in.
 # - The FTP login comes from the repository's Actions secrets (Settings > Secrets and variables >
 #   Actions): FTP_HOST, FTP_USER, FTP_PASS, FTP_ROOT, FTP_SECURE, FTP_PORT, FTP_TLS_NAME.
@@ -53,10 +53,10 @@ jobs:
             games="$all"
           else
             changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            if echo "$changed" | grep -q '^f12-games/'; then
+            if echo "$changed" | grep -qE '^(f12-games/|\.github/workflows/f12-release\.yml)'; then
               games="$all"
             else
-              games=$(for g in $all; do echo "$changed" | grep -q "^$g/" && echo "$g"; done)
+              games=$(for g in $all; do if echo "$changed" | grep -q "^$g/"; then echo "$g"; fi; done)
             fi
           fi
           games=$(echo $games)
