@@ -343,6 +343,22 @@ async function triggerHapticAsync(style: string): Promise<void> {
 
 // ---------------------------------------------------------------- system (screen, device, fullscreen)
 
+/** onSafeAreaChanged: called with fresh insets after the window resizes or rotates. */
+type SafeFn = (s: { top: number; right: number; bottom: number; left: number }) => void;
+const safeHooks = new Set<SafeFn>();
+window.addEventListener('resize', () => {
+  if (!safeHooks.size) return;
+  // after the cached insets are cleared (listener below), measure again next frame
+  requestAnimationFrame(() => {
+    const s = getSafeArea();
+    safeHooks.forEach((f) => f({ ...s }));
+  });
+});
+function onSafeAreaChanged(f: SafeFn) {
+  safeHooks.add(f);
+  return { unsubscribe: () => safeHooks.delete(f) };
+}
+
 /** The notch / home-indicator insets, measured from CSS env() with a hidden probe. */
 let safeArea: { top: number; right: number; bottom: number; left: number } | null = null;
 window.addEventListener('resize', () => (safeArea = null));
@@ -836,6 +852,7 @@ const api: Record<string, unknown> = {
     onSleep: on(hooks.sleep),
     onAwake: on(hooks.awake),
     onQuit: on(hooks.quit),
+    onSafeAreaChanged: onSafeAreaChanged,
   },
   analytics: { recordCustomEvent: async () => undefined, trackFunnelStep: async () => undefined },
   // deprecated on RUN (the SDK starts on import); here everything is ready at once
@@ -858,6 +875,12 @@ const api: Record<string, unknown> = {
   attribution: { getAttributionParams: async () => null },
   // nobody is the game's owner or editor here, so tester tools stay hidden
   app: { getMyRole: async () => 'none' },
+  // A web page can't schedule a phone notification for tomorrow, so reminders
+  // are accepted and quietly not sent (nothing was delivered on any channel).
+  notifications: {
+    submitMessageAsync: async () => ({ results: [] }),
+    cancelNotification: async () => undefined,
+  },
   log,
   error,
   logging: { logDebug: log, logError: error },

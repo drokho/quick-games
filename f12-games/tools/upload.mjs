@@ -2,7 +2,7 @@
 //
 //   node tools/upload.mjs <local folder> <remote folder under FTP_ROOT> [--exclude path/]... [--dry]
 //
-// Login comes from f12-games/.env.deploy, or FTP_* environment variables when that file is missing. A record of what was uploaded last
+// Login comes from f12-games/.env.deploy. A record of what was uploaded last
 // time is kept in .upload-cache/ so a release only sends the changed files.
 // Pages, service workers and game info go last, so phones never see a new
 // page before the files it needs are there. Files removed locally are deleted
@@ -19,21 +19,17 @@ const home = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function loadEnv() {
   const file = path.join(home, '.env.deploy');
-  // no .env.deploy (a cloud session): read the login from environment variables instead
-  if (!existsSync(file)) {
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('FTP_')));
-    for (const k of ['FTP_HOST', 'FTP_USER', 'FTP_PASS', 'FTP_ROOT']) {
-      if (!env[k]) throw new Error(`${k} is not set: add the FTP_* variables to the cloud environment, or copy .env.deploy.example to .env.deploy`);
-    }
-    return env;
-  }
   const env = {};
-  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
-    if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  // In a cloud session there is no .env.deploy: the login comes from environment variables (secrets) instead
+  for (const k of ['FTP_HOST', 'FTP_USER', 'FTP_PASS', 'FTP_ROOT', 'FTP_SECURE', 'FTP_PORT', 'FTP_TLS_NAME']) if (process.env[k]) env[k] = process.env[k];
+  if (existsSync(file)) {
+    for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
+      if (m && !(m[1] in env)) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    }
   }
   for (const k of ['FTP_HOST', 'FTP_USER', 'FTP_PASS', 'FTP_ROOT']) {
-    if (!env[k]) throw new Error(`${k} is empty in ${file}`);
+    if (!env[k]) throw new Error(`${k} is not set: fill it in ${file} or set it as an environment variable`);
   }
   return env;
 }
