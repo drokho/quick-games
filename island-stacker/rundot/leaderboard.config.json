@@ -1,0 +1,12 @@
+{
+  "requiresToken": false,
+  "scoreOrder": "highest",
+  "minScore": 1000,
+  "maxScore": 9999999,
+  "minDurationSec": 1,
+  "maxDurationSec": 7200,
+  "periods": {
+    "alltime": { "displayName": "All Time", "type": "alltime" },
+    "weekly": { "displayName": "This Week", "type": "weekly" }
+  }
+}

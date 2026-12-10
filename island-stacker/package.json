@@ -1,0 +1,22 @@
+{
+  "name": "island-stacker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:pwa": "vite build --mode pwa",
+    "dev:pwa": "vite --mode pwa",
+    "release": "node ../f12-games/tools/release.mjs"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "^5.48.0",
+    "cannon-es": "^0.20.0",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

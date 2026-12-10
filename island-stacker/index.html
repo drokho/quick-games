@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Island Stacker</title>
+<meta name="claude:search" content="A casual 3D stacking game on a tiny island with four levels. Pick pieces from a vending machine, drag them into place and let go to build a tower. On the Calm Sea the island floats, on Lava it balances on a pole over a fire pit, on the Moon it floats in low gravity and lost pieces drift off into space, and on Spikes it hangs from a rope over a spike pit where jelly versions of the pieces burst. Each level has its own set of pieces. Each level has a par height to reach, and rim fences stop pieces rolling off. Low-poly toy style, like a tower-stacking or balance game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="heat"></div>
+<div id="load">Building the island…</div>
+<div class="hud hidden" id="hud"><div class="h"><b id="hval">0.0</b><span class="u">m tall</span></div><div class="bar" id="bar"><i id="parfill"></i><b class="tick" id="ptick"></b></div><div class="m"><span id="lvn">Sea</span> · par <span id="parv">6.0</span> m · top <span id="exv">12</span> m · ★ <span id="stars">0</span>/3 · best <span id="best">0.0</span> m <span class="hide"><span id="cnt">0</span></span></div></div>
+<canvas class="map hidden" id="map" width="240" height="240" aria-hidden="true"></canvas>
+<div class="toast" id="toast">Par reached!</div>
+<div class="hint hidden" id="hint">Drag to aim · let go to drop</div>
+<button id="rot" class="hidden" aria-label="Rotate piece"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+<div id="vend" class="hidden"><div class="cols" id="cols"></div></div>
+<div class="panel hidden" id="start">
+  <h1>Island Stacker</h1>
+  <p>Drag to aim, let go to drop. Pass the yellow par ring to beat a level and unlock the next. Reach the lilac exceptional ring to get on the leaderboard.</p>
+  <button id="play">Play level 1</button>
+  <div class="grid" id="lvs"></div>
+  <button id="boardBtn" class="ghost">Leaderboard</button>
+</div>
+<div class="panel hidden" id="board" role="dialog" aria-labelledby="btitle">
+  <h2 id="btitle">Exceptional builders</h2>
+  <p class="sub" id="bmine"></p>
+  <ol class="blist" id="blist"></ol>
+  <button id="bclose">Close</button>
+</div>
+<button id="menuBtn" class="hidden" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+<button id="done" class="hidden">Finish level ✓</button>
+<div class="dock hidden" id="over">
+  <div class="res"><h2 id="otitle">Splash!</h2><div class="big"><span id="final">0.0</span> m</div></div>
+  <div class="sub" id="osub"></div>
+  <div class="acts"><button id="nextlv" class="hidden">Next level</button><button id="again">Try again</button><button id="levels" class="ghost">Levels</button><button id="boardBtn2" class="ghost">Leaderboard</button></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
