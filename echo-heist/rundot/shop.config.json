@@ -1,0 +1,108 @@
+{
+  "items": [
+    {
+      "itemId": "prequel_honest_man",
+      "name": "The Honest Man",
+      "description": "Play as Dad, eight years ago: the impossible vault job and the night he went out for milk. Unlocks jobs 2-7 of the prequel chapter.",
+      "category": "non_consumable",
+      "price": {
+        "type": "bucks",
+        "value": "100"
+      },
+      "entitlements": [
+        {
+          "entitlementId": "prequel_honest_man",
+          "quantity": 1,
+          "consumable": false
+        }
+      ],
+      "unique": true,
+      "active": true,
+      "regions": [],
+      "refundEligible": true,
+      "refundWindowHours": 24,
+      "tags": [
+        "chapter"
+      ],
+      "sortOrder": 1
+    },
+    {
+      "itemId": "hints_5",
+      "name": "Spare Notes (5)",
+      "description": "Five hints: each shows the first echo's path for a story job.",
+      "category": "consumable",
+      "price": {
+        "type": "bucks",
+        "value": "50"
+      },
+      "entitlements": [
+        {
+          "entitlementId": "hint",
+          "quantity": 5,
+          "consumable": true
+        }
+      ],
+      "unique": false,
+      "tags": [
+        "hint"
+      ],
+      "sortOrder": 2,
+      "regions": [],
+      "refundEligible": true,
+      "refundWindowHours": 24,
+      "active": true
+    },
+    {
+      "itemId": "echo_violet",
+      "name": "Violet Echo",
+      "description": "Your echoes glow violet. Looks only.",
+      "category": "non_consumable",
+      "price": {
+        "type": "bucks",
+        "value": "60"
+      },
+      "entitlements": [
+        {
+          "entitlementId": "echo_violet",
+          "quantity": 1,
+          "consumable": false
+        }
+      ],
+      "unique": true,
+      "tags": [
+        "cosmetic"
+      ],
+      "sortOrder": 3,
+      "regions": [],
+      "refundEligible": true,
+      "refundWindowHours": 24,
+      "active": true
+    },
+    {
+      "itemId": "echo_red",
+      "name": "Ember Echo",
+      "description": "Your echoes glow ember red. Looks only.",
+      "category": "non_consumable",
+      "price": {
+        "type": "bucks",
+        "value": "60"
+      },
+      "entitlements": [
+        {
+          "entitlementId": "echo_red",
+          "quantity": 1,
+          "consumable": false
+        }
+      ],
+      "unique": true,
+      "tags": [
+        "cosmetic"
+      ],
+      "sortOrder": 4,
+      "regions": [],
+      "refundEligible": true,
+      "refundWindowHours": 24,
+      "active": true
+    }
+  ]
+}

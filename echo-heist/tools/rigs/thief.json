@@ -1,0 +1,13 @@
+{"E":0.45,
+ "parts":{
+  "head":{"scale":[0.86,0.86],"piv":{"neck":[70,215]}},
+  "torso":{"piv":{"hip":[120,415],"neck":[150,58],"sh":[85,140]}},
+  "uarm":{"scale":[1.0,1.05],"piv":{"top":[60,40],"bot":[60,222]}},
+  "farm":{"piv":{"top":[45,32]}},
+  "thigh":{"scale":[1.0,1.22],"piv":{"top":[62,38],"bot":[68,255]}},
+  "shin":{"scale":[1.0,1.22],"piv":{"top":[56,12],"bot":[56,196]}},
+  "shoe":{"scale":[1.05,1.05],"piv":{"ank":[58,28]}}
+ },
+ "headOffset":[-7.5,70],
+ "style":{"hip":0.80,"lean":17,"leanAmp":1.5,"bob":7.5,"beta":0.62,"lift":0.22,"toe":-12,"armBase":-4,"armSwing":9,"elbow":26,"elbowSwing":6,"headTilt":0.55,"footX":-15}
+}
