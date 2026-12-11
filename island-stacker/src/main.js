@@ -418,7 +418,7 @@ const duck = new THREE.Group(), ball = new THREE.Group(), mallow = new THREE.Gro
   mallow.add(big(new THREE.CylinderGeometry(2.4, 2.4, 2, 28), M(0xfbf2e0), 0, 1.2, 0));
   mallow.add(big(new THREE.CylinderGeometry(2.45, 2.3, 1.4, 28), M(0xd08a3a), 0, -.4, 0));
   mallow.add(mk(new THREE.CylinderGeometry(2, 1.4, .3, 24), M(0x7a4018), 0, -1.2, 0));
-  mallow.position.set(-4.5, -1, -17); mallow.rotation.set(.15, 0, .55); groups.lava.add(mallow);
+  mallow.position.set(-12, -1, -16); mallow.rotation.set(.15, 0, .55); groups.lava.add(mallow);
   // a giant hot dog sizzling on the grate behind the island, grill marks and all
   {
     const hd = new THREE.Group(), sm = M(0xc8502a), mark = M(0x5a2010);
@@ -1024,14 +1024,14 @@ const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
 // ---------- par marker ----------
 // two big rings around the island: par beats the level (it sits halfway between the first and second stars), exceptional is
 // the top goal. Par only counts once you've touched a star this round (a new one or a faded one you already have)
-function makeRing(col) {
+function makeRing(col, side = 1) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, .04, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.75}));
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv), label = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
-  // the label sits on the right side of the ring, far enough in to stay on a phone screen
+  // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen
   label.scale.set(2.5, .5, 1); scene.add(ring, label);
   return {ring, label, cv, tex, set(y, text, fill, op = .75) {
-    ring.position.y = y; label.position.set(2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = op;
+    ring.position.y = y; label.position.set(side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = op;
     const x = cv.getContext('2d'); x.clearRect(0, 0, 320, 64); x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 312, 56, 28); x.fill();
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     // long labels shrink to fit the pill
@@ -1039,7 +1039,7 @@ function makeRing(col) {
     x.fillText(text, 160, 34); tex.needsUpdate = true;
   }};
 }
-const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff'), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
+const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff', -1), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
 let par = 5;
 // has a star been touched this round? Any star showing as got counts, new or a ghost you already own
 const hasStar = () => stars.some(s => s.got);
@@ -1853,6 +1853,60 @@ function drawMap(tilt, T) {
   mx.beginPath(); mx.arc(c + dx, c + dy, 6, 0, 7); mx.fill(); mx.stroke();
 }
 
+// ---------- goal framing ----------
+// the closest camera (distance along the usual view direction, and the height it looks at) that shows both rings with
+// their labels, all three stars, the island's top and the hovering piece inside the open part of the screen: below the
+// HUD and minimap, above the card tray and its round buttons. Cached until something it depends on changes
+const gCam = new THREE.PerspectiveCamera(45, 1, .1, 200), gV = new THREE.Vector3();
+// the ring labels scale up a little as the camera pulls back, so they stay readable on a zoomed-out level
+const labelK = d => Math.min(1.8, Math.max(1, d / 13));
+let goalKey = '', goalRes = null;
+function goalFrame(topY, camUp) {
+  const ch = canvas.clientHeight, cw = canvas.clientWidth;
+  if (!ch || !cw) return null;
+  const st = parseFloat(getComputedStyle($('map')).top) || 10;
+  // the open band: below the HUD and minimap, above the round buttons; only the island's own rim may dip lower, between
+  // the buttons, down to just above the hint line
+  const bandT = Math.max(140, st + 130), bandB = ch - 112, lowB = ch - 76, bandL = 8, bandR = cw - 8, btn = 96;
+  const key = [cw, ch, bandT, lvId, par, EX, Math.round(topY * 4), stars.map(s => s.x + ',' + s.y + ',' + s.z).join()].join();
+  if (key === goalKey) return goalRes;
+  goalKey = key;
+  // what has to show: the rings (front, back and sides), their labels, the stars, the hovering piece and the island's rim
+  const pts = [], rim = [];
+  for (const y of [par, EX]) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * 3.45, y, Math.sin(a) * 3.45]); }
+  for (const s of stars) for (const [dx, dy] of [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]]) pts.push([s.x + dx, s.y + dy, s.z]);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; rim.push([Math.cos(a) * 3.05, -.2, Math.sin(a) * 3.05]); }
+  pts.push([0, topY, 0]);
+  gCam.aspect = cw / ch; gCam.updateProjectionMatrix();
+  const tan = Math.tan(THREE.MathUtils.degToRad(22.5));
+  // for a distance, slide the view up or down until the points sit in the middle of the room they have; report whether
+  // they fit, and the slack: how far (in world units) the view could still slide with everything staying in view
+  const place = d => {
+    // the labels grow as the camera pulls back (see labelK), so where they reach depends on the distance
+    const k = labelK(d), lp = [];
+    for (const r of [parR, exR]) { const p = r.label.position, y = r.ring.position.y + .1 + .25 * k, w = 1.25 * k + .05, h = .25 * k + .05; for (const dx of [-w, w]) for (const dy of [-h, h]) lp.push([p.x + dx, y + dy, p.z]); }
+    const all = pts.concat(lp);
+    let look = (EX + topY) / 4, lo, hi, side;
+    for (let it = 0; it < 6; it++) {
+      gCam.position.set(d * .26, look + camUp * d / 12.5, d * .97); gCam.lookAt(0, look, 0); gCam.updateMatrixWorld();
+      // lo..hi: how far (px, down is +) everything could move and still fit
+      lo = -1e9; hi = 1e9; side = true;
+      const test = (x, y, z, low) => {
+        gV.set(x, y, z).project(gCam); const sx = (gV.x + 1) / 2 * cw, sy = (1 - gV.y) / 2 * ch;
+        lo = Math.max(lo, bandT - sy); hi = Math.min(hi, (low && sx > btn && sx < cw - btn ? lowB : bandB) - sy);
+        if (sx < bandL || sx > bandR) side = false;
+      };
+      for (const [x, y, z] of all) test(x, y, z, false);
+      for (const [x, y, z] of rim) test(x, y, z, true);
+      look += (lo + hi) / 2 * 2 * d * tan / ch;
+    }
+    return {look, slack:(hi - lo) / 2 * 2 * d * tan / ch, fit:lo <= hi && side};
+  };
+  let lo = 8, hi = 60;
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (place(m).fit) hi = m; else lo = m; }
+  return goalRes = {dist:hi, place};
+}
+
 // ---------- loop ----------
 function resize() {
   const vh = $('vend').classList.contains('hidden') ? 0 : $('vend').offsetHeight;
@@ -2239,7 +2293,7 @@ function frame() {
     // the tower has to stay above a ring for a few seconds; reaching one brings a hazard soon after, so every win survives one.
     // Par also needs a star touched this round: tall enough without one, it says so once and doesn't start holding
     const tallPar = !madePar && mode !== 'tower' && top >= par, inPar = tallPar && hasStar(), inEx = madePar && !madeEx && mode !== 'tower' && top >= EX;
-    if (tallPar && !inPar && !parWarned && !tipped) { parWarned = true; toast('Grab a star first! ★'); }
+    if (tallPar && !inPar && !parWarned && !tipped) { parWarned = true; say('Grab a star first! ★'); buzz(HapticFeedbackStyle.Light); }
     if (inPar && !parHold && !hz) hazT = Math.min(hazT, .4);
     if (inEx && !exHold && !hz) hazT = Math.min(hazT, .4);
     parHold = inPar && !tipped ? parHold + dt : 0;
@@ -2331,17 +2385,30 @@ function frame() {
 
   // camera rises with the stack, pulls back on tall, narrow screens, and shakes when something is lost
   const [lookMin, lookOff, camUp] = L.look;
+  // on a level or the Daily Island it also never frames tighter than the round's goals: both rings with their labels
+  // and all three stars stay in view between the HUD and the card tray, from the very start of the round
+  const goal = mode !== 'tower' && (state === 'aim' || state === 'fall') && stars.length ? goalFrame(top + 2.6, camUp) : null;
   const over = state === 'over';
   // frame the whole build: from the island's underside to just above the hovering piece, plus the island's width
   const tan = Math.tan(THREE.MathUtils.degToRad(22.5));
   const topY = top + 2.6, botY = L.bot;
   const fitH = (topY - botY) / 2 / tan * 1.4, fitW = 4.4 / (tan * camera.aspect);
-  const wantDist = Math.max(12.5, fitH, fitW) * (over ? 1.2 : 1);
-  camDistS += (wantDist - camDistS) * Math.min(1, dt * 1.5);
+  let wantDist = Math.max(12.5, fitH, fitW) * (over ? 1.2 : 1), want = Math.max(lookMin, (topY + botY) / 2 - .4);
+  if (goal) {
+    // pull back at least as far as the goals need, then keep the usual aim height unless that would push a goal out of the
+    // open band: clamping (rather than switching) keeps every change continuous, so the camera never jumps
+    wantDist = Math.max(wantDist, goal.dist);
+    const g = goal.place(wantDist), slack = Math.max(0, g.slack);
+    want = Math.min(g.look + slack, Math.max(g.look - slack, want));
+  }
+  // settle a little quicker in the first moments of a round, so the goals are framed by the time you start aiming
+  const quick = state !== 'menu' && t - roundT < 2.5 ? 1.8 : 1;
+  camDistS += (wantDist - camDistS) * Math.min(1, dt * 1.5 * quick);
   const dist = camDist = camDistS;
-  const want = Math.max(lookMin, (topY + botY) / 2 - .4);
-  lookY += ((over ? Math.min(want, (L.floor + 1) * .45) : want) - lookY) * Math.min(1, dt * (over ? 1.2 : 2));
-  camY += (lookY + camUp * dist / 12.5 - camY) * Math.min(1, dt * 2);
+  const lk = labelK(dist);
+  for (const r of [parR, exR]) { r.label.scale.set(2.5 * lk, .5 * lk, 1); r.label.position.y = r.ring.position.y + .1 + .25 * lk; }
+  lookY += ((over ? Math.min(want, (L.floor + 1) * .45) : want) - lookY) * Math.min(1, dt * (over ? 1.2 : 2) * quick);
+  camY += (lookY + camUp * dist / 12.5 - camY) * Math.min(1, dt * 2 * quick);
   shake = Math.max(0, shake - dt * 1.5);
   if (state === 'menu') {
     // home: slowly circle the island, looking a little below it so it sits in the top half of the screen
@@ -2366,7 +2433,15 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, get pp() { return pieces.filter(p => !p.dead && p.landed).map(p => [p.key, +p.b.position.x.toFixed(2), +p.b.position.z.toFixed(2), +p.b.aabb.upperBound.y.toFixed(2)]); }, get tl() { return wob.lean; }, get rings() { return {par, EX, hasStar:hasStar(), label:parR.label.userData.text, exLabel:exR.label.userData.text, parOp:parR.ring.material.opacity}; }, get starPos() { return stars.map(s => ({i:s.i, x:+s.x.toFixed(2), y:s.y, z:+s.z.toFixed(2), got:s.got, old:!!s.old})); }, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && goalRes.dist, camDist, lookY}; }, get proj() {
+  // screen boxes (CSS px) of both rings, their labels and the stars, for framing tests
+  const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(), P = (x, y, z) => { v.set(x, y, z).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+  const box = ps => { const xs = ps.map(q => q[0]), ys = ps.map(q => q[1]); return {l:Math.round(Math.min(...xs)), r:Math.round(Math.max(...xs)), t:Math.round(Math.min(...ys)), b:Math.round(Math.max(...ys))}; };
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const spr = s => { const c = s.position, w = s.scale.x / 2, h = s.scale.y / 2; return box([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => P(c.x + right.x * w * a + up.x * h * b, c.y + right.y * w * a + up.y * h * b, c.z + right.z * w * a + up.z * h * b))); };
+  const ring = rr => box([...Array(24)].map((_, i) => P(Math.cos(i / 24 * 6.283) * 3.4, rr.ring.position.y, Math.sin(i / 24 * 6.283) * 3.4)));
+  return {par:ring(parR), ex:ring(exR), parLabel:spr(parR.label), exLabel:spr(exR.label), stars:stars.map(s => box([P(s.x - .4, s.y + .4, s.z), P(s.x + .4, s.y - .4, s.z)])), island:box([...Array(24)].map((_, i) => P(Math.cos(i / 24 * 6.283) * 3, 0, Math.sin(i / 24 * 6.283) * 3))), vend:$('vend').getBoundingClientRect().top, W:innerWidth, H:innerHeight};
+}, api:RundotGameAPI, loadPacks, get pp() { return pieces.filter(p => !p.dead && p.landed).map(p => [p.key, +p.b.position.x.toFixed(2), +p.b.position.z.toFixed(2), +p.b.aabb.upperBound.y.toFixed(2)]); }, get tl() { return wob.lean; }, get rings() { return {par, EX, hasStar:hasStar(), label:parR.label.userData.text, exLabel:exR.label.userData.text, parOp:parR.ring.material.opacity}; }, get starPos() { return stars.map(s => ({i:s.i, x:+s.x.toFixed(2), y:s.y, z:+s.z.toFixed(2), got:s.got, old:!!s.old})); }, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
