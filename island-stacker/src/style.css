@@ -1,3 +1,7 @@
+/* Fredoka ships with the game (SIL Open Font License, public/fonts/OFL.txt), so the loading screen has it from the first frame */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:400;font-display:block;src:url('./fonts/fredoka-latin-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:600;font-display:block;src:url('./fonts/fredoka-latin-600-normal.woff2') format('woff2');}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:700;font-display:block;src:url('./fonts/fredoka-latin-700-normal.woff2') format('woff2');}
 /* VOICE: playful toy-box, one-thumb arcade, a little peril
    IDEA: one toy island dropped into six dangerous dioramas
    PICTURE: the live 3D island, cel-shaded with ink outlines; the UI is drawn with the same ink
