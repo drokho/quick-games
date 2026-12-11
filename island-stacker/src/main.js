@@ -755,7 +755,7 @@ function makeRing(col) {
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 160, 34); tex.needsUpdate = true;
   }};
 }
-const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff');
+const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff'), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
 let par = 5;
 // a ring only counts once the tower has stayed above it for HOLD seconds; while you're holding, its label counts down
 const HOLD = 3;
@@ -799,18 +799,35 @@ function genStars() {
 function placeStars() {
   for (const st of stars) { st.g.removeFromParent(); st.sh.removeFromParent(); }
   const had = ghostMask;
-  stars = (mode === 'tower' ? [] : genStars()).map(([x, y, z], i) => {
-    const old = had >> i & 1, g = new THREE.Group(), m = old ? new THREE.Mesh(starGeo, ghostMat) : ink(new THREE.Mesh(starGeo, starMat), .035), halo = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xffe080, transparent:true, opacity:.55, depthWrite:false}));
-    halo.scale.setScalar(1.6); if (old) halo.material.opacity = .15; g.add(halo, m); g.position.set(x, y, z);
-    const sh = new THREE.Mesh(starShadowGeo, starShadowMat); sh.scale.setScalar(1.3); sh.visible = false;
-    scene.add(g, sh);
-    return {g, m, sh, x, y, z, i, old, got:false, pop:0};
-  });
+  starK = 0;
+  stars = (mode === 'tower' ? [] : genStars()).map(([x, y, z], i) => makeStar(x, y, z, i, had >> i & 1));
   starCount = 0; runGot = 0; $('stars').textContent = '0';
   par = mode === 'tower' ? 999 : Math.round((stars[0].y + stars[1].y) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
   $('ptick').style.left = (par / EX * 100) + '%';
 }
+function makeStar(x, y, z, i, old) {
+  const g = new THREE.Group(), m = old ? new THREE.Mesh(starGeo, ghostMat) : ink(new THREE.Mesh(starGeo, starMat), .035), halo = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xffe080, transparent:true, opacity:.55, depthWrite:false}));
+  halo.scale.setScalar(1.6); if (old) halo.material.opacity = .15; g.add(halo, m); g.position.set(x, y, z);
+  const sh = new THREE.Mesh(starShadowGeo, starShadowMat); sh.scale.setScalar(1.3); sh.visible = false;
+  scene.add(g, sh);
+  return {g, m, sh, x, y, z, i, old, got:false, pop:0};
+}
+// Sky's the Limit: stars at 7, 14, 21 m... placed a little ahead of the tower; one you've taken this week stays gone
+function towerStarsTo(h) {
+  const ts = towerState();
+  while ((starK + 1) * TSTAR <= h) {
+    starK++; if (ts.stars.includes(starK)) continue;
+    const r = seeded(ts.week * 977 + starK), a = r() * Math.PI * 2, d = 1.7 + r() * .9;
+    stars.push(makeStar(Math.cos(a) * d, starK * TSTAR, Math.sin(a) * d, starK, 0));
+  }
+}
 function collect(st) {
+  if (mode === 'tower') {
+    // tower stars pay straight away, once a week each
+    st.got = true; const ts = towerState(); if (!ts.stars.includes(st.i)) ts.stars.push(st.i); save.bonus = (save.bonus || 0) + 1; persist();
+    for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
+    say(`★ +1 · the ${st.y} m star`); buzz(HapticFeedbackStyle.Success); track('tower_star', {height:st.y}); return;
+  }
   st.got = true; starCount++; $('stars').textContent = starCount;
   // held, not saved: it only counts once you bank the level, and it's lost if the tower falls first
   const sv = mode === 'level' ? lvSave(level) : {got:0}, fresh = !(sv.got >> st.i & 1);
@@ -855,6 +872,12 @@ let level = 1, EX = levelEx(1), roundT = 0, paused = false, lastRank = null;
 // ---------- play modes: the numbered levels, the Daily Island and Sky's the Limit ----------
 // mode 'level' plays level n; 'daily' is today's island (same for everyone, three tries); 'tower' has no rings, just build as high as you dare
 let mode = 'level', twist = null, seedN = 1, bankTop = 0, bankLbl = '';
+// banking is a checkpoint, not the end: the round keeps going and "I'm done" finishes it. If the tower falls after a bank,
+// you can pick up from the banked tower (snap) or finish with what you banked
+let banked = false, snap = null, paid = 0, roundFirst = false, roundSent = 0, roundMsgs = [], roundRec = {}, stars0 = 0;
+// Sky's the Limit: a save point ring every 10 m keeps your tower for next time, and a star every 7 m pays once a week
+const WP = 10, TSTAR = 7;
+let wpY = WP, wpHold = 0, starK = 0;
 const F12 = import.meta.env.MODE === 'pwa';
 // days come from the host's clock (RUN's is the server's), so changing the phone's date can't replay a day. Days and weeks are UTC, like the boards
 let timeOff = 0;
@@ -878,7 +901,7 @@ const towerWorld = w => WORLDS[(w % WORLDS.length + WORLDS.length) % WORLDS.leng
 const STREAK = [2, 2, 3, 3, 4, 4, 'gift'];
 const triesLeft = ds => TRIES + (ds.extra || 0) - ds.tries;
 const dailyState = () => { const d = dayNo(); if (!save.daily || save.daily.day !== d) save.daily = {day:d, tries:0, best:0, banked:false}; return save.daily; };
-const towerState = () => { const w = weekNo(), o = save.tower || {}; if (o.week !== w) save.tower = {week:w, wbest:0, best:o.best || 0}; return save.tower; };
+const towerState = () => { const w = weekNo(), o = save.tower || {}; if (o.week !== w) save.tower = {week:w, wbest:0, best:o.best || 0, snap:null, stars:[]}; if (!save.tower.stars) save.tower.stars = []; return save.tower; };
 // save lives in RUN appStorage (cloud-synced; browser localStorage is unavailable in the game frame)
 let save = {unlocked:1, lv:{}, ftue:0, own:[], spent:0, fresh:null, bonus:0, streak:{n:0, last:-1}, daily:null, tower:null}, saveReadOk = false, writeChain = Promise.resolve();
 const lvSave = n => save.lv[n] || (save.lv[n] = {best:0, stars:0, beat:0, got:0});
@@ -897,7 +920,9 @@ function mergeSave(d) {
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
   else if (d.daily && save.daily && d.daily.day === save.daily.day) { const a = save.daily, b = d.daily; a.tries = Math.max(a.tries, b.tries); a.best = Math.max(a.best, b.best); a.banked = a.banked || b.banked; a.extra = Math.max(a.extra || 0, b.extra || 0); a.ad = a.ad || b.ad; }
-  if (d.tower) { const a = save.tower || {week:-1, wbest:0, best:0}, b = d.tower; save.tower = {week:Math.max(a.week, b.week), wbest:a.week === b.week ? Math.max(a.wbest, b.wbest) : a.week > b.week ? a.wbest : b.wbest, best:Math.max(a.best || 0, b.best || 0)}; }
+  if (d.tower) { const a = save.tower || {week:-1, wbest:0, best:0}, b = d.tower; const nb = b.week > a.week ? b : a, same = a.week === b.week, sa = a.snap, sb = b.snap;
+    save.tower = {week:Math.max(a.week, b.week), wbest:same ? Math.max(a.wbest, b.wbest) : nb.wbest, best:Math.max(a.best || 0, b.best || 0),
+      snap:same ? ((sa && sb) ? (sb.h > sa.h ? sb : sa) : sa || sb || null) : nb.snap || null, stars:same ? [...new Set([...(a.stars || []), ...(b.stars || [])])] : nb.stars || []}; }
   for (const k in d.lv) {
     const a = lvSave(k), b = d.lv[k]; a.best = Math.max(a.best, b.best || 0); a.beat = Math.max(a.beat, b.beat || 0);
     // saves from before stars were tracked one by one only had a count
@@ -968,7 +993,7 @@ function renderMenu() {
   $('streak').setAttribute('aria-label', `Streak: ${done7} of 7 days, day 7 gives a free store piece`);
   const ton = save.unlocked >= TOWER_FROM, ts = towerState();
   $('towerBtn').disabled = !ton;
-  $('towerLbl').textContent = ton ? `This week: ${LEVELS[towerWorld(ts.week)].short}${ts.wbest ? ` · best ${(ts.wbest / 100).toFixed(1)} m` : ''}` : 'Bank level 6 to unlock';
+  $('towerLbl').textContent = ton ? `This week: ${LEVELS[towerWorld(ts.week)].short}${ts.snap ? ` · saved at ${ts.snap.h.toFixed(1)} m` : ts.wbest ? ` · best ${(ts.wbest / 100).toFixed(1)} m` : ''}` : 'Bank level 6 to unlock';
   const miss = missingLevel(), left = Array.from({length:save.unlocked - 1}, (_, i) => 3 - bits(lvSave(i + 1).got || 0)).reduce((a, b) => a + b, 0);
   $('findBtn').classList.toggle('hidden', !miss); $('findBtn').textContent = `Find ${left} missing star${left === 1 ? '' : 's'}`;
   $('lvs').innerHTML = Array.from({length:n}, (_, i) => {
@@ -1052,6 +1077,51 @@ function stick() {
   pending.length = 0;
 }
 function unglue(b) { glues = glues.filter(g => { if (g.bodyA === b || g.bodyB === b) { world.removeConstraint(g); return false; } return true; }); }
+// ---------- tower snapshots: what's standing, in the island's own frame, and which pieces are glued to what ----------
+const r3 = v => Math.round(v * 1000) / 1000;
+function takeSnap() {
+  const live = pieces.filter(p => !p.dead && !p.hazard && p.landed && p.b.world && !p.fall && p.drift === undefined);
+  const iq = new THREE.Quaternion(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w).invert(), ip = islandBody.position;
+  const idx = new Map(live.map((p, i) => [p.b, i])); idx.set(islandBody, -1);
+  const ps = live.map(p => {
+    const v = new THREE.Vector3(p.b.position.x - ip.x, p.b.position.y - ip.y, p.b.position.z - ip.z).applyQuaternion(iq);
+    const q = iq.clone().multiply(new THREE.Quaternion(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w)).normalize();
+    return {k:p.key, p:[r3(v.x), r3(v.y), r3(v.z)], q:[r3(q.x), r3(q.y), r3(q.z), r3(q.w)]};
+  });
+  const glue = glues.filter(g => idx.has(g.bodyA) && idx.has(g.bodyB)).map(g => [idx.get(g.bodyA), idx.get(g.bodyB)]);
+  return {pieces:ps, glue, h:Math.round(top * 100) / 100, got:runGot, cnt:starCount, maxTop:Math.round(maxTop * 100) / 100, madePar, madeEx, starsGot:stars.filter(s => s.got).map(s => s.i), world:lvId};
+}
+// rebuild a snapshot on a level island: same pieces, same places, same glue
+function restoreSnap(s) {
+  clearAll();
+  madePar = !!s.madePar; madeEx = !!s.madeEx; runGot = s.got || 0; starCount = s.cnt || 0; maxTop = s.maxTop || 0; $('stars').textContent = starCount;
+  $('bar').classList.toggle('made', madePar); $('bar').classList.toggle('ex', madeEx);
+  for (const st of stars) if ((s.starsGot || []).includes(st.i)) { st.got = true; st.g.visible = false; }
+  const ip = islandBody.position, made = [];
+  for (const r of s.pieces) {
+    if (!DEFS[r.k]) { made.push(null); continue; }
+    const p = makePiece(r.k); p.b.position.set(ip.x + r.p[0], ip.y + r.p[1], ip.z + r.p[2]); p.b.quaternion.set(...r.q);
+    p.g.position.copy(p.b.position); p.g.quaternion.set(...r.q); p.landed = true; p.hitT = -1;
+    world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p); made.push(p);
+  }
+  const bodyOf = i => i < 0 ? islandBody : made[i] && made[i].b;
+  for (const [a, b] of s.glue) {
+    const A = bodyOf(a), B = bodyOf(b); if (!A || !B) continue;
+    const key = Math.min(A.id, B.id) + ':' + Math.max(A.id, B.id); if (pairs.has(key)) continue; pairs.add(key);
+    const lc = new CANNON.LockConstraint(A, B, {maxForce:L.glue || 50000, collideConnected:false}); world.addConstraint(lc); glues.push(lc);
+    if (a >= 0) made[a].joints++; if (b >= 0) made[b].joints++;
+  }
+  if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 14); wpY = (Math.floor(s.h / WP) + 1) * WP; }
+  top = s.h;
+}
+// back to building after a restore: the playing screen, a fresh hover piece and the same cards
+function resumePlay() {
+  ['over', 'board', 'store', 'tpick'].forEach(id => $(id).classList.add('hidden'));
+  ['hud', 'hint', 'rot', 'vend', 'map', 'menuBtn'].forEach(id => $(id).classList.remove('hidden'));
+  if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
+  $('vend').classList.remove('busy'); $('hint').style.opacity = 1; bankLbl = ''; calmT = 0;
+  state = 'aim'; cur = null; choose(sel); updateHud(); resize();
+}
 function clearAll() {
   for (const g of glues) world.removeConstraint(g); glues = []; wx = wz = 0; pending = []; pairs.clear(); pieceOf.clear();
   $('map').className = 'map';
@@ -1060,7 +1130,7 @@ function clearAll() {
   for (const b of blobs) scene.remove(b.m); for (const s of splats) scene.remove(s);
   blobs = []; splats = [];
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
-  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; ringKey = ''; clearHazards(); tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
+  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; wpHold = 0; wpY = WP; ringKey = ''; clearHazards(); tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
   islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0); swing.x = swing.z = swing.vx = swing.vz = 0;
   if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
@@ -1088,23 +1158,34 @@ function startDaily() {
   say(`${TWISTS[twist].name}: ${TWISTS[twist].blurb}`);
 }
 // Sky's the Limit: this week's world, no rings and no stars. Build as high as you dare and bank it; the hazards grow as the tower does
-function startTower() {
-  const ts = towerState();
+function startTower(cont) {
+  const ts = towerState(), saved = ts.snap && ts.snap.pieces && ts.snap.pieces.length;
+  // a saved tower from this week: carry on building it, or clear it and start again
+  if (cont === undefined && saved) {
+    $('tsub').textContent = `You have a tower saved at ${ts.snap.h.toFixed(1)} m on this week's ${LEVELS[towerWorld(ts.week)].name}. Starting over clears it.`;
+    $('tcont').textContent = `Continue at ${ts.snap.h.toFixed(1)} m`;
+    $('tpick').classList.remove('hidden'); return;
+  }
+  $('tpick').classList.add('hidden');
+  if (cont === false && ts.snap) { ts.snap = null; persist(); track('tower_restart'); }
   mode = 'tower'; twist = null; seedN = 1; level = 7; EX = Math.max(8, Math.ceil(ts.best / 100) + 1); setLevel(towerWorld(ts.week)); ghostMask = 0;
   begin();
-  track('tower_start', {week:ts.week, world:lvId});
+  if (cont && saved) { restoreSnap(ts.snap); snap = ts.snap; banked = true; bankTop = ts.snap.h; resumePlay(); }
+  else towerStarsTo(14);
+  track('tower_start', {week:ts.week, world:lvId, continued:!!(cont && saved), height:cont && saved ? ts.snap.h : 0});
   $('lvn').textContent = `Sky's the Limit · ${L.short}`;
   $('m2x').textContent = `best this week ${(ts.wbest / 100).toFixed(1)} · ever ${(ts.best / 100).toFixed(1)} m`;
-  say('Build as high as you dare, then bank it!');
+  say(cont && saved ? `Back at ${ts.snap.h.toFixed(1)} m. Keep building!` : 'Hold a blue ring to save your tower. Stars every 7 m!');
 }
 // what every round shares: a clean island, fresh cards and the playing screen
 function begin() {
   $('social').classList.add('hidden'); clearAll(); roundT = t; lastRank = null; bankLbl = ''; sessRounds++;
+  banked = false; snap = null; paid = 0; roundFirst = false; roundSent = 0; roundMsgs = []; roundRec = {}; bankTop = 0; stars0 = starsToSpend();
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
   // something just bought from the store is waiting in the middle card
   if (save.fresh && SILLY[save.fresh]) { cols[1][0] = jellyNow() ? 'j' + save.fresh : save.fresh; save.fresh = null; persist(); }
-  ['start', 'over', 'board', 'done', 'store', 'home'].forEach(id => $(id).classList.add('hidden'));
+  ['start', 'over', 'board', 'done', 'finish', 'store', 'home', 'tpick'].forEach(id => $(id).classList.add('hidden'));
   ['hud', 'hint', 'rot', 'vend', 'map', 'menuBtn'].forEach(id => $(id).classList.remove('hidden'));
   $('hud').classList.toggle('tower', mode === 'tower');
   $('done').textContent = 'Bank it ✓';
@@ -1116,7 +1197,7 @@ function say(txt) { const tt = $('toast'); tt.textContent = txt; tt.classList.re
 // home: the next level's island turns slowly behind a quick how-to and the big Play button
 function menu() {
   state = 'menu'; mode = 'level'; twist = null; ghostMask = 0; setLevel(WORLDS[(save.unlocked - 1) % WORLDS.length]); level = seedN = save.unlocked; EX = levelEx(level); clearAll(); renderMenu();
-  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social', 'more'].forEach(id => $(id).classList.add('hidden'));
+  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social', 'more', 'finish', 'tpick'].forEach(id => $(id).classList.add('hidden'));
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('home').classList.remove('hidden'); resize();
 }
@@ -1125,29 +1206,92 @@ const showLevels = () => { renderMenu(); $('start').classList.remove('hidden'); 
 function gameOver(finished = false) {
   state = 'over'; ring.visible = line.visible = false;
   if (cur && !pieces.includes(cur)) { scene.remove(cur.g); cur = null; }
+  ['hint', 'rot', 'done', 'finish', 'menuBtn'].forEach(id => $(id).classList.add('hidden'));
+  $('vend').classList.add('busy');
+  // fell after a bank: the bank is safe, so offer to carry on from it
+  if (!finished && snap) { fell(); return; }
+  setDock(false);
   if (mode === 'daily') dailyOver(finished);
   else if (mode === 'tower') towerOver(finished);
   else levelOver(finished);
   // a lost round leaves in some silly way first; the results come up once it's gone
   if (!finished) setTimeout(() => { if (state === 'over') mapExit(); }, 500);
   setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2400);
-  ['hint', 'rot', 'done', 'menuBtn'].forEach(id => $(id).classList.add('hidden'));
-  $('vend').classList.add('busy');
+}
+// the results dock either ends the round, or (after a fall with a bank behind it) offers Continue / I'm done
+function setDock(fellMode) {
+  ['resume', 'finish2'].forEach(id => $(id).classList.toggle('hidden', !fellMode));
+  ['again', 'levels', 'storeBtn2', 'boardBtn2'].forEach(id => $(id).classList.toggle('hidden', fellMode));
+  if (fellMode) $('nextlv').classList.add('hidden');
+}
+function fell() {
+  track('fell_after_bank', {mode, level, height:snap.h});
+  setTimeout(() => { if (state === 'over') mapExit(); }, 500);
+  const h = snap.h.toFixed(1);
+  $('otitle').textContent = L.over; $('final').textContent = maxTop.toFixed(1);
+  $('osub').textContent = mode === 'tower' ? `Your tower is saved at ${h} m. Build on from there, or call it done.` : `Your bank at ${h} m is safe. Build on from there, or call it done.`;
+  $('resume').textContent = `Continue from ${h} m`;
+  setDock(true);
+  setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, 2400);
+}
+// everything a bank locks in: the level beaten and its stars, today's score and streak, or the tower's height on the boards.
+// Safe to call again: it only ever adds what's new
+function secure() {
+  const score = Math.round(bankTop * 100);
+  if (mode === 'level') {
+    const sv = lvSave(level); sv.beat = Math.max(sv.beat, madeEx ? 2 : 1); sv.got = (sv.got || 0) | runGot; sv.stars = bits(sv.got);
+    save.unlocked = Math.max(save.unlocked, level + 1); if (bankTop > sv.best) sv.best = Math.round(bankTop * 10) / 10;
+  } else if (mode === 'daily') {
+    const ds = dailyState();
+    if (!ds.banked) {
+      ds.banked = true; roundFirst = true;
+      const st = save.streak || {n:0, last:-1}, r = STREAK[st.n % 7]; save.streak = {n:st.n + 1, last:ds.day};
+      if (r === 'gift') {
+        const pool = SILLY_KEYS.filter(k => !(save.own || []).includes(k));
+        if (pool.length) { const k = pool[hashN(ds.day) % pool.length]; save.own = [...(save.own || []), k]; save.fresh = k; roundMsgs.push(`Day 7 gift: a free ${SILLY[k].name}!`); }
+        else { save.bonus = (save.bonus || 0) + 8; roundMsgs.push('Day 7 gift: ★ +8'); }
+      } else { save.bonus = (save.bonus || 0) + r; roundMsgs.push(`Streak day ${st.n % 7 + 1}: ★ +${r}`); }
+      ftue(4, 'daily_banked');
+    }
+    // the stars grabbed pay on the day's first banked round only, doubled over the purple ring
+    if (roundFirst) { const want = bits(runGot) * (madeEx ? 2 : 1); if (want > paid) { save.bonus = (save.bonus || 0) + want - paid; paid = want; } }
+    if (score > ds.best) { ds.best = score; roundRec.best = true; }
+    if (score > roundSent) { roundSent = score; queueBoard('daily', score); }
+  } else {
+    const ts = towerState();
+    if (score > ts.best) roundRec.ever = true; if (score > ts.wbest) roundRec.wk = true;
+    ts.wbest = Math.max(ts.wbest, score); ts.best = Math.max(ts.best, score);
+    if (score > roundSent) { roundSent = score; queueBoard('week', score); queueBoard('ever', score); }
+    $('m2x').textContent = `best this week ${(ts.wbest / 100).toFixed(1)} · ever ${(ts.best / 100).toFixed(1)} m`;
+  }
+  persist();
+}
+function bankNow() {
+  bankTop = Math.max(bankTop, top); banked = true; snap = takeSnap(); secure(); bankLbl = '';
+  track('bank', {mode, level, height:Math.round(bankTop * 10) / 10, stars:starCount});
+  buzz(HapticFeedbackStyle.Success);
+  say(mode === 'level' ? 'Banked! Go for ×2, or tap I\'m done' : `Banked ${bankTop.toFixed(1)} m! Keep climbing, or tap I'm done`);
+}
+// Sky's the Limit save point: held above a blue ring, the tower is kept for next time and the height is banked
+function saveWaypoint() {
+  const ts = towerState(), s = takeSnap(); ts.snap = s; snap = s; banked = true; bankTop = Math.max(bankTop, s.h); secure();
+  track('tower_savepoint', {height:wpY, pieces:s.pieces.length});
+  say(`Save point! Your tower is saved at ${wpY} m`); buzz(HapticFeedbackStyle.Success);
+  wpY += WP; wpHold = 0; bankLbl = '';
 }
 function levelOver(finished) {
   // nothing from this round counts until it's banked: a fall before that loses the level and the stars grabbed
   const sv = lvSave(level), n = pieces.filter(p => !p.dead).length, isBest = maxTop > sv.best + 1e-6, banked = finished && madePar;
-  const before = starsToSpend(), lostStars = bits(runGot);
-  if (banked) { sv.beat = Math.max(sv.beat, madeEx ? 2 : 1); sv.got = (sv.got || 0) | runGot; save.unlocked = Math.max(save.unlocked, level + 1); }
-  sv.stars = bits(sv.got || 0);
+  const lostStars = bits(runGot);
+  if (banked) secure();
   if (isBest) sv.best = Math.round(maxTop * 10) / 10;
   persist();
-  track('level_end', {level, world:lvId, result:banked ? 'banked' : 'lost', beaten:banked, reached_par:madePar, exceptional:banked && madeEx, height:Math.round(maxTop * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
+  track('level_end', {level, world:lvId, result:banked ? 'banked' : 'lost', beaten:banked, reached_par:madePar, exceptional:banked && madeEx, height:Math.round((banked ? bankTop : maxTop) * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
   if (banked && level === 1) { ftue(2, 'level1_beaten'); if (!save.asked) setTimeout(askSocial, 1600); }
   $('best').textContent = sv.best.toFixed(1);
-  $('otitle').textContent = banked ? (madeEx ? 'Exceptional!' : 'Banked!') : madePar ? 'Lost it all!' : L.over;
-  $('final').textContent = maxTop.toFixed(1);
-  const gain = starsToSpend() - before;
+  $('otitle').textContent = banked ? (madeEx ? 'Exceptional!' : 'Level done!') : madePar ? 'Lost it all!' : L.over;
+  $('final').textContent = (banked ? bankTop : maxTop).toFixed(1);
+  const gain = starsToSpend() - stars0;
   $('osub').textContent = banked
     ? (gain ? `★ +${gain}${madeEx ? ' (double stars!)' : ''}` : 'Level banked') + (madeEx ? ` · over the ${EX.toFixed(1)} m ring` : ` · hold the ${EX.toFixed(1)} m ring for double stars`) + ` · ★ ${starsToSpend()} to spend`
     : (madePar ? `It fell before you banked it${lostStars ? `, and took ★ ${lostStars} with it` : ''}` : `${(par - maxTop).toFixed(1)} m short of par`) + (isBest ? ' · new best!' : ` · best ${sv.best.toFixed(1)} m`);
@@ -1156,21 +1300,12 @@ function levelOver(finished) {
 }
 // Daily Island results. The first bank of the day pays the streak reward and the stars grabbed (double over the purple ring)
 function dailyOver(finished) {
-  const ds = dailyState(), banked = finished && madePar, score = Math.round(bankTop * 100), left = triesLeft(ds), msg = [];
+  const ds = dailyState(), banked = finished && madePar;
+  if (banked) secure();
+  const score = Math.round(bankTop * 100), left = triesLeft(ds), msg = banked ? [...roundMsgs] : [];
   if (banked) {
-    const first = !ds.banked, wasBest = score > ds.best; ds.best = Math.max(ds.best, score);
-    if (first) {
-      ds.banked = true;
-      const st = save.streak || {n:0, last:-1}, r = STREAK[st.n % 7]; save.streak = {n:st.n + 1, last:ds.day};
-      if (r === 'gift') {
-        const pool = SILLY_KEYS.filter(k => !(save.own || []).includes(k));
-        if (pool.length) { const k = pool[hashN(ds.day) % pool.length]; save.own = [...(save.own || []), k]; save.fresh = k; msg.push(`Day 7 gift: a free ${SILLY[k].name}!`); }
-        else { save.bonus = (save.bonus || 0) + 8; msg.push('Day 7 gift: ★ +8'); }
-      } else { save.bonus = (save.bonus || 0) + r; msg.push(`Streak day ${st.n % 7 + 1}: ★ +${r}`); }
-      const got = bits(runGot) * (madeEx ? 2 : 1); if (got) { save.bonus += got; msg.push(`stars grabbed ★ +${got}${madeEx ? ' (double!)' : ''}`); }
-    } else msg.push(wasBest ? 'A new best for today!' : `Best today ${(ds.best / 100).toFixed(2)} m`);
-    queueBoard('daily', score);
-    if (first) ftue(4, 'daily_banked');
+    if (paid) msg.push(`stars grabbed ★ +${paid}${madeEx ? ' (double!)' : ''}`);
+    if (!roundFirst) msg.push(roundRec.best ? 'A new best for today!' : `Best today ${(ds.best / 100).toFixed(2)} m`);
   } else msg.push(madePar ? 'It fell before you banked it' : `${(par - maxTop).toFixed(1)} m short of par`);
   msg.push(left > 0 ? `${left} ${left === 1 ? 'try' : 'tries'} left today` : 'Out of tries: new island tomorrow!');
   persist();
@@ -1182,18 +1317,18 @@ function dailyOver(finished) {
 }
 // Sky's the Limit results: the banked height goes on this week's board and the all-time one
 function towerOver(finished) {
-  const ts = towerState(), banked = finished, score = Math.round(bankTop * 100), msg = [];
-  if (banked) {
-    const wk = score > ts.wbest, ever = score > ts.best; ts.wbest = Math.max(ts.wbest, score); ts.best = Math.max(ts.best, score);
-    msg.push(ever ? 'Your tallest ever!' : wk ? 'Your best this week!' : `Best this week ${(ts.wbest / 100).toFixed(2)} m`);
-    queueBoard('week', score); queueBoard('ever', score);
+  const ts = towerState(), done = finished && bankTop > 0, score = Math.round(bankTop * 100), msg = [];
+  if (done) {
+    secure();
+    msg.push(roundRec.ever ? 'Your tallest ever!' : roundRec.wk ? 'Your best this week!' : `Best this week ${(ts.wbest / 100).toFixed(2)} m`);
+    if (ts.snap) msg.push(`tower saved at ${ts.snap.h.toFixed(1)} m`);
   } else msg.push(`It fell before you banked it · best this week ${(ts.wbest / 100).toFixed(2)} m`);
   persist();
-  track('tower_end', {week:ts.week, result:banked ? 'banked' : 'lost', height:banked ? score : Math.round(maxTop * 100), world:lvId, pieces:pieces.length, seconds:Math.round(t - roundT)});
-  $('otitle').textContent = banked ? 'Banked!' : 'It fell!';
-  $('final').textContent = (banked ? bankTop : maxTop).toFixed(2);
+  track('tower_end', {week:ts.week, result:done ? 'banked' : 'lost', height:done ? score : Math.round(maxTop * 100), world:lvId, pieces:pieces.length, seconds:Math.round(t - roundT)});
+  $('otitle').textContent = done ? 'Banked!' : 'It fell!';
+  $('final').textContent = (done ? bankTop : maxTop).toFixed(2);
   $('osub').textContent = msg.join(' · ');
-  $('nextlv').classList.add('hidden'); $('again').classList.remove('hidden', 'ghost'); $('again').textContent = 'Build again'; $('levels').textContent = 'Home';
+  $('nextlv').classList.add('hidden'); $('again').classList.remove('hidden', 'ghost'); $('again').textContent = ts.snap ? 'Keep building' : 'Build again'; $('levels').textContent = 'Home';
 }
 // ---------- leaderboards: today's Daily Island, and the tallest banked towers this week and ever ----------
 // scores are centimetres. RUN keeps daily and weekly boards itself; F12's shared board keeps one list per name, so each day and week gets its own name there
@@ -1307,7 +1442,19 @@ $('levels').addEventListener('click', () => { const m = mode; menu(); if (m === 
 $('levelsBtn').addEventListener('click', showLevels);
 $('lvBack').addEventListener('click', () => $('start').classList.add('hidden'));
 $('menuBtn').addEventListener('click', () => { if (state === 'aim' || state === 'fall') { track('round_quit', {mode, level, world:lvId, height:Math.round(maxTop * 10) / 10, reached_par:madePar, pieces:pieces.length, seconds:Math.round(t - roundT)}); menu(); } });
-$('done').addEventListener('click', () => { if (bankReady()) { bankTop = top; gameOver(true); } });
+$('done').addEventListener('click', () => { if (bankReady()) bankNow(); });
+$('finish').addEventListener('click', () => { if (!bankReady()) return; bankTop = Math.max(bankTop, top); track('finish', {mode, height:Math.round(bankTop * 10) / 10}); gameOver(true); });
+$('resume').addEventListener('click', () => { if (state !== 'over' || !snap) return; track('resume', {mode, height:snap.h}); restoreSnap(snap); resumePlay(); });
+$('finish2').addEventListener('click', () => {
+  if (state !== 'over' || !snap) return;
+  // finish with what was banked: the stars and rings as they were at the bank
+  runGot = snap.got || 0; starCount = snap.cnt || 0; madePar = !!snap.madePar || mode === 'tower'; madeEx = !!snap.madeEx; snap = null;
+  track('finish', {mode, height:Math.round(bankTop * 10) / 10, after_fall:true});
+  $('over').classList.add('hidden'); gameOver(true);
+});
+$('tcont').addEventListener('click', () => startTower(true));
+$('tnew').addEventListener('click', () => startTower(false));
+$('tback').addEventListener('click', () => $('tpick').classList.add('hidden'));
 $('dailyBtn').addEventListener('click', startDaily);
 $('towerBtn').addEventListener('click', () => { if (save.unlocked >= TOWER_FROM) startTower(); });
 $('btabs').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (b) showBoard(b.dataset.b); });
@@ -1327,6 +1474,18 @@ function shaky() {
   return '';
 }
 const bankReady = () => canBank() && calmT >= CALM;
+// Bank (a checkpoint) and I'm done (finish the round), side by side once you've banked; both wait for a steady tower
+function updateBankUi(why) {
+  const live = state === 'aim' || state === 'fall', can = canBank(), ok = can && calmT >= CALM, wait = `${why || 'Steady…'} ✋`;
+  let showBank = can && (!banked || (mode !== 'level' && top > bankTop + .5)); const showFin = live && banked;
+  if (!ok && showBank && showFin) showBank = false;
+  const bl = !ok ? wait : mode === 'level' ? 'Bank it ✓' : `Bank ${top.toFixed(1)} m ✓`, fl = !ok ? wait : "I'm done ✓";
+  const key = [showBank, showFin, bl, fl, ok].join('|'); if (key === bankLbl) return; bankLbl = key;
+  const d = $('done'), f = $('finish'), pair = showBank && showFin;
+  d.classList.toggle('hidden', !showBank); f.classList.toggle('hidden', !showFin);
+  d.textContent = bl; f.textContent = fl;
+  for (const b of [d, f]) { b.disabled = !ok; b.classList.toggle('wait', !ok); b.classList.toggle('pair', pair); }
+}
 $('findBtn').addEventListener('click', () => { const n = missingLevel(); if (n) start(n); });
 $('sclose').addEventListener('click', () => { $('store').classList.add('hidden'); renderMenu(); });
 $('shop').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) buy(b.dataset.k); });
@@ -1763,18 +1922,21 @@ function frame() {
     if (madePar && !madeEx && !exHold && top >= EX && !hz) hazT = Math.min(hazT, .4);
     parHold = !madePar && top >= par && !tipped ? parHold + dt : 0;
     exHold = !madeEx && top >= EX && !tipped ? exHold + dt : 0;
-    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); $('done').classList.remove('hidden'); }
+    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); }
     // holding the top ring banks a level straight away, stars and all, at double. On the Daily Island you can keep climbing for a better score
-    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); if (mode === 'level') gameOver(true); else toast('Double stars! Bank it, or keep climbing'); }
-    // in the scored modes the bank button shows the height you'd bank
-    if (mode === 'tower') $('done').classList.toggle('hidden', !canBank());
-    // greyed out with the reason while the tower is moving too much to bank
-    if (canBank()) {
-      const ok = calmT >= CALM, lbl = !ok ? `${why || 'Steady…'} ✋` : mode !== 'level' ? `Bank ${top.toFixed(1)} m ✓` : 'Bank it ✓';
-      if (lbl !== bankLbl) { bankLbl = lbl; $('done').textContent = lbl; $('done').disabled = !ok; $('done').classList.toggle('wait', !ok); }
+    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); if (mode === 'level') { bankTop = Math.max(bankTop, top); gameOver(true); } else toast('Double stars! Bank it, or keep climbing'); }
+    updateBankUi(why);
+    // Sky's the Limit: stars ahead of the tower, and the next save point ring to hold
+    if (mode === 'tower') {
+      towerStarsTo(maxTop + 14);
+      wpHold = top >= wpY && !why && !tipped ? wpHold + dt : 0;
+      if (wpHold >= HOLD) saveWaypoint();
+      const wc = wpHold > 0 ? Math.ceil((HOLD - wpHold) * 10) / 10 : 0;
+      wpR.set(wpY, wc ? `Hold it! ${wc.toFixed(1)}` : `Save point ${wpY} m`, wc ? '#ffffff' : '#8fd8ff');
     }
     drawRings();
   }
+  wpR.ring.visible = wpR.label.visible = mode === 'tower' && (state === 'aim' || state === 'fall');
 
   // anything that falls past the island is lost, and the first loss ends the round
   for (const p of pieces) {
@@ -1879,7 +2041,7 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {

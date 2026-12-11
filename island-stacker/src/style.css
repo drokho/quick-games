@@ -105,8 +105,8 @@ button.round{position:fixed;bottom:calc(var(--vend,0px) + 52px);width:56px;heigh
 button.round svg{width:26px;height:26px}
 #rot{right:calc(16px + var(--sr));width:62px;height:62px}
 #menuBtn{left:calc(16px + var(--sl))}
-#done{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--vend,0px) + 56px);margin:0;background:#2fbf6a;animation:rise .3s ease-out}
-#done:active{transform:translateX(-50%) translateY(3px)}
+#done,#finish{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--vend,0px) + 56px);margin:0;background:#2fbf6a;animation:rise .3s ease-out}
+#done:active,#finish:active{transform:translateX(-50%) translateY(3px)}
 #heat{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,var(--heat) 100%);opacity:0}
 
 /* the three piece cards */
@@ -186,3 +186,8 @@ button.mode:disabled{opacity:.6;box-shadow:none;transform:translateY(3px)}
 .hud:not(.tower) #m2x{display:none}
 #more button:disabled,.packs button:disabled{opacity:.45;cursor:default}
 #done.wait{background:#9aa3b5;opacity:.92;cursor:default}
+#finish{background:#3a8ad8}
+#done.pair{transform:translateX(calc(-100% - 5px))}#finish.pair{transform:translateX(5px)}
+#done.pair:active{transform:translateX(calc(-100% - 5px)) translateY(3px)}#finish.pair:active{transform:translateX(5px) translateY(3px)}
+#finish.wait{background:#9aa3b5;opacity:.92;cursor:default}
+#more,#tpick{z-index:6}
