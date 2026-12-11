@@ -959,6 +959,8 @@ function start(n = level) {
   $('vend').classList.remove('busy');
   $('hint').style.opacity = 1;
   resize(); state = 'aim'; choose(0); updateHud();
+  // the first time each world's hazard shows up, say what's coming
+  if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length) { const tt = $('toast'); tt.textContent = {wave:'Watch out: waves!', fireball:'Watch out: fireballs!', meteor:'Watch out: meteors!', wind:'Watch out: wind!', whale:'Watch out: a whale!'}[HZ[lvId]]; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
 }
 // home: the next level's island turns slowly behind a quick how-to and the big Play button
 function menu() {
@@ -1161,8 +1163,10 @@ try {
 // ---------- hazards: every world has its own, gentle on a first visit and stronger each time you come back ----------
 const HZ = {sea:'wave', lava:'fireball', moon:'meteor', spikes:'wind', sky:'wind', ice:'whale'};
 let hz = null, hazT = 7, hazN = 0, shots = [];
-const tier = () => Math.floor((level - 1) / WORLDS.length);
-const hzPow = () => 1 + .45 * tier() + .02 * (level - 1);
+// the first 12 levels are calm; from level 13 each world's hazard arrives, gentle at first, stronger every lap of the worlds
+const HZ_FROM = 13;
+const tier = () => Math.max(0, Math.floor((level - HZ_FROM) / WORLDS.length));
+const hzPow = () => .55 + .4 * tier() + .02 * Math.max(0, level - HZ_FROM);
 // whale fin for the ice floe
 const fin = mk(new THREE.ConeGeometry(.45, 1.1, 3), M(0x2a3a52)); fin.scale.z = .3; fin.visible = false; scene.add(fin);
 const hzBall = new THREE.SphereGeometry(1, 14, 10);
@@ -1207,7 +1211,7 @@ function startHazard() {
   } else if (kind === 'fireball') { const n = 1 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('fireball'); }, i * 350); }
   else if (kind === 'meteor') {
     if (tier() > 0 && hazN % 3 === 0) satellite();
-    else { const n = 2 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('meteor'); }, i * 260); }
+    else { const n = 1 + Math.min(4, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('meteor'); }, i * 260); }
   }
 }
 function stepShots(dt) {
@@ -1322,7 +1326,7 @@ function frame() {
   // tall towers catch the breeze: a gentle sway that grows with how much weight is up high (an empty island stays still)
   tx += T.sw * high * Math.sin(t * .9); tz += T.sw * high * Math.cos(t * .7 + 1);
   // hazards: every so often this world's hazard arrives. Tall towers catch more wind and waves; weight low down (K, above) resists
-  if ((state === 'aim' || state === 'fall') && !tipped && high > 0) {
+  if ((state === 'aim' || state === 'fall') && !tipped && high > 0 && level >= HZ_FROM) {
     hazT -= dt;
     if (hazT <= 0) { startHazard(); hazT = rnd(6, 9) / (1 + .2 * tier()); }
   }
@@ -1503,7 +1507,7 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {hazard() { startHazard(); }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {hazard() { startHazard(); }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 loadSave().finally(() => {
