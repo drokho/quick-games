@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Island Stacker</title>
-<meta name="claude:search" content="A casual 3D stacking game on a tiny island with four levels. Pick one of three pieces, drag them into place and let go to build a tower. On the Calm Sea the island floats, on Lava it balances on a pole over a fire pit, on the Moon it floats in low gravity and lost pieces drift off into space, and on Spikes it hangs from a rope over a spike pit where jelly versions of the pieces burst. Each level has its own set of pieces, and stars collected on any level buy ridiculous extra pieces in a Star Store, like a rubber duck, a cow, a grand piano or a golden toilet. Each level has a par height to reach. Tip the island too far and it falls off its pole, capsizes, snaps its rope or spins away into space. Low-poly toy style, like a tower-stacking or balance game.">
+<meta name="claude:search" content="A casual 3D stacking game on a tiny island, drawn in a cel-shaded cartoon style with ink outlines. Pick one of three pieces, drag to aim and let go to drop to build a tower past a par ring. Six island types cycle level by level: a floating sea island that capsizes and bobs, a lava pole it falls off, a low-gravity moon where lost pieces float away, a rope over a spike pit with jelly pieces, balloons over a sea of clouds that pop, and a slippery ice floe with weak cold glue. Lost levels leave in silly ways: flushed, yeeted, popped, thrown like a frisbee or shrunk. Stars buy ridiculous pieces like a rubber duck, a cow, a grand piano or a golden toilet in a Star Store. Home screen with a quick how-to.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 
@@ -12,21 +12,37 @@
 <body>
 <canvas id="c"></canvas>
 <div id="heat"></div>
-<div id="load">Building the island…</div>
-<div class="hud hidden" id="hud"><div class="h"><b id="hval">0.0</b><span class="u">m tall</span></div><div class="bar" id="bar"><i id="parfill"></i><b class="tick" id="ptick"></b></div><div class="m"><span id="lvn">Sea</span> · par <span id="parv">6.0</span> m · top <span id="exv">12</span> m · ★ <span id="stars">0</span>/3 · best <span id="best">0.0</span> m <span class="hide"><span id="cnt">0</span></span></div></div>
-<canvas class="map hidden" id="map" width="240" height="240" aria-hidden="true"></canvas>
-<div class="toast" id="toast">Par reached!</div>
-<div class="hint hidden" id="hint">Drag to aim · let go to drop</div>
-<button id="rot" class="hidden" aria-label="Rotate piece"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
-<div id="vend" class="hidden"><div class="cols" id="cols"></div></div>
-<div class="panel hidden" id="start">
-  <h1>Island Stacker</h1>
-  <p>Drag to aim, let go to drop. Pass the yellow par ring to beat a level and unlock the next. Reach the lilac exceptional ring to get on the leaderboard. Spend stars on ridiculous pieces in the Star Store.</p>
-  <button id="play">Play level 1</button>
+<div id="load"><div class="logo small"><span>Island</span><span>Stacker</span></div><p>Building the island…</p></div>
+
+<!-- home: the island turns slowly behind this -->
+<div class="screen hidden" id="home">
+  <h1 class="logo"><span>Island</span><span>Stacker</span></h1>
+  <div class="sheet">
+    <ol class="how">
+      <li><i>1</i><p><b>Pick a piece,</b> drag to aim, let go to drop.</p></li>
+      <li><i>2</i><p><b>Build past the yellow ring</b> to win. Lean too far and the island tips!</p></li>
+      <li><i>3</i><p><b>Grab stars</b> and spend them on ridiculous stuff.</p></li>
+    </ol>
+    <button id="play" class="big">Play</button>
+    <div class="row">
+      <button id="levelsBtn" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Levels</button>
+      <button id="storeBtn" class="sec gold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z"/></svg><span id="storeLbl">Store</span></button>
+      <button id="boardBtn" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3h3v3a5 5 0 0 1-5 5h-.3A4 4 0 0 1 13 16.6V19h3v2H8v-2h3v-2.4A4 4 0 0 1 9.3 14H9a5 5 0 0 1-5-5V6h3zm0 5H6v1a3 3 0 0 0 1 2.2zm10 0v3.2A3 3 0 0 0 18 9V8z"/></svg>Ranks</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel hidden" id="start" role="dialog" aria-labelledby="ltitle">
+  <h2 id="ltitle">Levels</h2>
   <div class="grid" id="lvs"></div>
   <button id="findBtn" class="hidden">Find missing stars</button>
-  <button id="storeBtn" class="store">★ Star Store</button>
-  <button id="boardBtn" class="ghost">Leaderboard</button>
+  <button id="lvBack" class="ghost">Back</button>
+</div>
+<div class="panel hidden" id="board" role="dialog" aria-labelledby="btitle">
+  <h2 id="btitle">Top builders</h2>
+  <p class="sub" id="bmine"></p>
+  <ol class="blist" id="blist"></ol>
+  <button id="bclose">Close</button>
 </div>
 <div class="panel hidden" id="store" role="dialog" aria-labelledby="stitle">
   <h2 id="stitle">Star Store</h2>
@@ -34,18 +50,19 @@
   <div class="shop" id="shop"></div>
   <button id="sclose">Close</button>
 </div>
-<div class="panel hidden" id="board" role="dialog" aria-labelledby="btitle">
-  <h2 id="btitle">Exceptional builders</h2>
-  <p class="sub" id="bmine"></p>
-  <ol class="blist" id="blist"></ol>
-  <button id="bclose">Close</button>
-</div>
-<button id="menuBtn" class="hidden" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+
+<div class="hud hidden" id="hud"><div class="h"><b id="hval">0.0</b><span class="u">m</span></div><div class="bar" id="bar"><i id="parfill"></i><b class="tick" id="ptick"></b></div><div class="m"><span id="lvn">Sea</span> · ★ <span id="stars">0</span>/3</div><div class="m2">par <span id="parv">6.0</span> · top <span id="exv">12</span> · best <span id="best">0.0</span> m<span class="hide"><span id="cnt">0</span></span></div></div>
+<canvas class="map hidden" id="map" width="240" height="240" aria-hidden="true"></canvas>
+<div class="toast" id="toast">Par reached!</div>
+<div class="hint hidden" id="hint">Drag to aim · let go to drop</div>
+<button id="rot" class="round hidden" aria-label="Rotate piece"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+<button id="menuBtn" class="round hidden" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></button>
 <button id="done" class="hidden">Finish level ✓</button>
+<div id="vend" class="hidden"><div class="cols" id="cols"></div></div>
 <div class="dock hidden" id="over">
   <div class="res"><h2 id="otitle">Splash!</h2><div class="big"><span id="final">0.0</span> m</div></div>
   <div class="sub" id="osub"></div>
-  <div class="acts"><button id="nextlv" class="hidden">Next level</button><button id="again">Try again</button><button id="levels" class="ghost">Levels</button><button id="storeBtn2" class="ghost">★ Store</button><button id="boardBtn2" class="ghost">Leaderboard</button></div>
+  <div class="acts"><button id="nextlv" class="hidden">Next level</button><button id="again">Try again</button><button id="levels" class="ghost">Levels</button><button id="storeBtn2" class="ghost">★ Store</button><button id="boardBtn2" class="ghost">Ranks</button></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>
