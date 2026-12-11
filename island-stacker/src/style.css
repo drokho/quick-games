@@ -49,6 +49,8 @@ button.sec.gold{background:var(--gold)}
 .panel .sub{font-size:15px;opacity:.8;margin:0 0 12px}
 .panel>button{width:100%;margin:8px 0 0}
 #store,#board{z-index:5}
+#social{z-index:6}
+#soBtns{display:grid;gap:8px;width:100%}#soBtns button{margin:0}
 #store{width:min(440px,calc(100% - 16px))}
 
 /* levels */

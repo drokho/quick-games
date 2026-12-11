@@ -917,7 +917,7 @@ function mergeSave(d) {
   if (!d || !d.lv) return;
   save.unlocked = Math.max(save.unlocked, d.unlocked || 1); save.ftue = Math.max(save.ftue || 0, d.ftue || 0);
   save.spent = Math.max(save.spent || 0, d.spent || 0); save.own = [...new Set([...(save.own || []), ...(d.own || [])])]; if (d.fresh && !save.fresh) save.fresh = d.fresh;
-  save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
+  save.asked = save.asked || d.asked; save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
   else if (d.daily && save.daily && d.daily.day === save.daily.day) { const a = save.daily, b = d.daily; a.tries = Math.max(a.tries, b.tries); a.best = Math.max(a.best, b.best); a.banked = a.banked || b.banked; }
@@ -1123,7 +1123,7 @@ function startTower() {
 }
 // what every round shares: a clean island, fresh cards and the playing screen
 function begin() {
-  clearAll(); roundT = t; lastRank = null; bankLbl = ''; sessRounds++;
+  $('social').classList.add('hidden'); clearAll(); roundT = t; lastRank = null; bankLbl = ''; sessRounds++;
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
   // something just bought from the store is waiting in the middle card
@@ -1140,7 +1140,7 @@ function say(txt) { const tt = $('toast'); tt.textContent = txt; tt.classList.re
 // home: the next level's island turns slowly behind a quick how-to and the big Play button
 function menu() {
   state = 'menu'; mode = 'level'; twist = null; ghostMask = 0; setLevel(WORLDS[(save.unlocked - 1) % WORLDS.length]); level = seedN = save.unlocked; EX = levelEx(level); clearAll(); renderMenu();
-  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start'].forEach(id => $(id).classList.add('hidden'));
+  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social'].forEach(id => $(id).classList.add('hidden'));
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('home').classList.remove('hidden'); resize();
 }
@@ -1167,7 +1167,7 @@ function levelOver(finished) {
   if (isBest) sv.best = Math.round(maxTop * 10) / 10;
   persist();
   track('level_end', {level, world:lvId, result:banked ? 'banked' : 'lost', beaten:banked, reached_par:madePar, exceptional:banked && madeEx, height:Math.round(maxTop * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
-  if (banked && level === 1) ftue(2, 'level1_beaten');
+  if (banked && level === 1) { ftue(2, 'level1_beaten'); if (!save.asked) setTimeout(askSocial, 1600); }
   $('best').textContent = sv.best.toFixed(1);
   $('otitle').textContent = banked ? (madeEx ? 'Exceptional!' : 'Banked!') : madePar ? 'Lost it all!' : L.over;
   $('final').textContent = maxTop.toFixed(1);
@@ -1400,6 +1400,29 @@ addEventListener('resize', resize);
 try { new ResizeObserver(() => resize()).observe($('vend')); } catch (e) {}
 const e3 = new CANNON.Vec3(), clock = new THREE.Clock();
 
+// ---------- like & comment: asked once, after the first island is beaten, using RUN's own Like prompt and Comments panel ----------
+// (on F12 both report unavailable, so the card never appears there)
+const pop = RundotGameAPI.popups;
+async function askSocial() {
+  let like = false, com = false;
+  try { [like, com] = await Promise.all([pop.canShowLikeDialog().then(r => !!r.available, () => false), pop.canShowCommentsPanel().then(r => !!r.available, () => false)]); } catch (e) {}
+  if (like) { try { if ((await pop.getLikeState()).isLiked) like = false; } catch (e) {} }
+  if ((!like && !com) || state !== 'over') return;
+  save.asked = true; persist();
+  $('likeBtn').classList.toggle('hidden', !like); $('commentBtn').classList.toggle('hidden', !com);
+  $('soBtns').style.gridTemplateColumns = like && com ? '' : '1fr';
+  $('social').classList.remove('hidden'); track('social_prompt', {like, comment:com});
+}
+const closeSocial = () => $('social').classList.add('hidden');
+$('likeBtn').addEventListener('click', async () => {
+  $('likeBtn').classList.add('hidden'); if ($('commentBtn').classList.contains('hidden')) closeSocial(); else $('soBtns').style.gridTemplateColumns = '1fr';
+  try { const r = await pop.showLikeDialog(); track('social_like', {shown:!!r.shown, liked:!!(r.shown && r.liked)}); } catch (e) {}
+});
+$('commentBtn').addEventListener('click', async () => {
+  closeSocial();
+  try { const r = await pop.showCommentsPanel(); track('social_comment', {shown:!!r.shown}); } catch (e) {}
+});
+$('soClose').addEventListener('click', () => { closeSocial(); track('social_dismiss'); });
 // ---------- sessions: when a visit starts, how long it lasts, and which screen the player was on when they left ----------
 // A visit ends whenever the page is hidden (app closed, switched away, tab hidden); coming back starts a new one
 let sessT = Date.now(), sessOpen = false, sessRounds = 0;
