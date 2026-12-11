@@ -1004,6 +1004,8 @@ function mergeSave(d) {
   if (!d || !d.lv) return;
   save.unlocked = Math.max(save.unlocked, d.unlocked || 1); save.ftue = Math.max(save.ftue || 0, d.ftue || 0);
   save.spent = Math.max(save.spent || 0, d.spent || 0); save.own = [...new Set([...(save.own || []), ...(d.own || [])])]; if (d.fresh && !save.fresh) save.fresh = d.fresh;
+  // the saved copy's daily deal wins for the same day, so every device agrees on it
+  if (d.deal && (!save.deal || d.deal.day >= save.deal.day)) save.deal = d.deal;
   save.asked = save.asked || d.asked; save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
@@ -1093,8 +1095,16 @@ function renderMenu() {
 
 // the first beaten level that still has a star to find
 function missingLevel() { for (let n = 1; n < save.unlocked; n++) if (bits(lvSave(n).got || 0) < 3) return n; return 0; }
-// one piece you don't own yet is half price each day
-const dealKey = () => { const left = SILLY_KEYS.filter(k => !(save.own || []).includes(k)); return left.length ? left[hashN(dayNo() * 13 + 5) % left.length] : null; };
+// one piece you don't own yet is half price each day. Today's pick is remembered, so buying it doesn't move the deal
+// to another piece: once it's bought there's no deal until tomorrow
+const dealKey = () => {
+  const own = save.own || [], d = dayNo();
+  if (!save.deal || save.deal.day !== d) {
+    const left = SILLY_KEYS.filter(k => !own.includes(k));
+    save.deal = {day:d, k:left.length ? left[hashN(d * 13 + 5) % left.length] : null}; persist();
+  }
+  return save.deal.k && !own.includes(save.deal.k) ? save.deal.k : null;
+};
 const costOf = k => k === dealKey() ? Math.ceil(SILLY[k].cost / 2) : SILLY[k].cost;
 function renderStore() {
   const have = starsToSpend(), own = save.own || [], deal = dealKey();
