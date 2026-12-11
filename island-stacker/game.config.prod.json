@@ -5,6 +5,22 @@
   "fullscreenEnabled": true,
   "maxDpr": 1.5,
   "orientation": "portrait",
-  "keywords": null,
+  "platformFit": "both",
+  "keywords": [
+    "stacking",
+    "physics",
+    "casual",
+    "tower",
+    "balance",
+    "one-thumb",
+    "cute",
+    "cartoon",
+    "tiny-worlds",
+    "daily-challenge",
+    "leaderboard",
+    "relaxing",
+    "funny",
+    "kids"
+  ],
   "kitId": null
 }
