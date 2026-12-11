@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Island Stacker</title>
-<meta name="claude:search" content="A casual 3D stacking game on a tiny island, drawn in a cel-shaded cartoon style with ink outlines. Pick one of three pieces, drag to aim and let go to drop to build a tower past a par ring. Six island types cycle level by level: a floating sea island that capsizes and bobs, a lava pole it falls off, a low-gravity moon where lost pieces float away, a rope over a spike pit with jelly pieces, balloons over a sea of clouds that pop, and a slippery ice floe with weak cold glue. Lost levels leave in silly ways: flushed, yeeted, popped, thrown like a frisbee or shrunk. Stars buy ridiculous pieces like a rubber duck, a cow, a grand piano or a golden toilet in a Star Store. Home screen with a quick how-to.">
+<title>Isle Be Stacking</title>
+<meta name="claude:search" content="Isle Be Stacking (formerly Island Stacker): a casual 3D stacking game on tiny island worlds, with a Daily Island, a forgiving streak, a tallest-tower mode called Sky's the Limit with weekly and all-time boards, drawn in a cel-shaded cartoon style with ink outlines and a tilt-shift miniature blur, each world beside one giant everyday object (rubber duck and beach ball, toasting marshmallow, cheese wedge, hedgehog, paper plane, a glass of lemonade with a striped straw). Pick one of three pieces, drag to aim and let go to drop to build a tower past a par ring. Six island types cycle level by level: a floating sea island that capsizes and bobs, a lava pole it falls off, a low-gravity moon where lost pieces float away, a rope over a giant hedgehog's quills with jelly pieces, balloons over a sea of clouds that pop, and an ice cube floating in lemonade with weak cold glue. Lost levels leave in silly ways: flushed, yeeted, popped, thrown like a frisbee or shrunk. Stars buy ridiculous pieces like a rubber duck, a cow, a grand piano or a golden toilet in a Star Store. Home screen with a quick how-to.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 
@@ -13,17 +13,21 @@
 <canvas id="c"></canvas>
 <div id="heat"></div>
 <div class="gust" id="gust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<div id="load"><div class="logo small"><span>Island</span><span>Stacker</span></div><p>Building the island…</p></div>
+<div id="load"><div class="logo small"><span>Isle Be</span><span>Stacking</span></div><p>Building a tiny world…</p></div>
 
 <!-- home: the island turns slowly behind this -->
 <div class="screen hidden" id="home">
-  <h1 class="logo"><span>Island</span><span>Stacker</span></h1>
+  <h1 class="logo"><span>Isle Be</span><span>Stacking</span></h1>
   <div class="sheet">
-    <ol class="how">
+    <ol class="how" id="how">
       <li><i>1</i><p><b>Pick a piece,</b> drag to aim, let go to drop.</p></li>
       <li><i>2</i><p><b>Build past the yellow ring</b> and hold it. Build wide!</p></li>
       <li><i>3</i><p><b>Bank stars</b> to spend in the <b>Store</b>, or risk it all for double at the purple ring!</p></li>
     </ol>
+    <div class="row two hidden" id="modes">
+      <button id="dailyBtn" class="mode"><b>Daily Island</b><small id="dailyLbl">3 tries</small><span class="streak" id="streak" role="img"></span></button>
+      <button id="towerBtn" class="mode"><b>Sky's the Limit</b><small id="towerLbl">Tallest tower</small></button>
+    </div>
     <button id="play" class="big">Play</button>
     <div class="row">
       <button id="levelsBtn" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Levels</button>
@@ -41,6 +45,7 @@
 </div>
 <div class="panel hidden" id="board" role="dialog" aria-labelledby="btitle">
   <h2 id="btitle">Top builders</h2>
+  <div class="tabs" id="btabs" role="group" aria-label="Which board"><button data-b="daily">Daily Island</button><button data-b="week">Tallest · week</button><button data-b="ever">Tallest · ever</button></div>
   <p class="sub" id="bmine"></p>
   <ol class="blist" id="blist"></ol>
   <button id="bclose">Close</button>
@@ -52,7 +57,7 @@
   <button id="sclose">Close</button>
 </div>
 
-<div class="hud hidden" id="hud"><div class="h"><b id="hval">0.0</b><span class="u">m</span></div><div class="bar" id="bar"><i id="parfill"></i><b class="tick" id="ptick"></b></div><div class="m"><span id="lvn">Sea</span> · ★ <span id="stars">0</span>/3</div><div class="m2">par <span id="parv">6.0</span> · top <span id="exv">12</span> · best <span id="best">0.0</span> m<span class="hide"><span id="cnt">0</span></span></div></div>
+<div class="hud hidden" id="hud"><div class="h"><b id="hval">0.0</b><span class="u">m</span></div><div class="bar" id="bar"><i id="parfill"></i><b class="tick" id="ptick"></b></div><div class="m"><span id="lvn">Sea</span><span class="sc"> · ★ <span id="stars">0</span>/3</span></div><div class="m2">par <span id="parv">6.0</span> · top <span id="exv">12</span> · best <span id="best">0.0</span> m<span class="hide"><span id="cnt">0</span></span></div><div class="m2" id="m2x"></div></div>
 <canvas class="map hidden" id="map" width="240" height="240" aria-hidden="true"></canvas>
 <div class="toast" id="toast">Par reached!</div>
 <div class="hint hidden" id="hint">Drag to aim · let go to drop</div>

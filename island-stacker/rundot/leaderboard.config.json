@@ -1,12 +1,34 @@
 {
   "requiresToken": false,
   "scoreOrder": "highest",
-  "minScore": 1000,
-  "maxScore": 9999999,
+  "minScore": 1,
+  "maxScore": 100000,
   "minDurationSec": 1,
   "maxDurationSec": 7200,
+  "modes": {
+    "daily": {
+      "displayName": "Daily Island"
+    },
+    "tower": {
+      "displayName": "Sky's the Limit"
+    }
+  },
   "periods": {
-    "alltime": { "displayName": "All Time", "type": "alltime" },
-    "weekly": { "displayName": "This Week", "type": "weekly" }
+    "alltime": {
+      "displayName": "All Time",
+      "type": "alltime"
+    },
+    "daily": {
+      "displayName": "Today",
+      "type": "daily"
+    },
+    "weekly": {
+      "displayName": "This Week",
+      "type": "weekly"
+    }
+  },
+  "antiCheat": {
+    "enableRateLimit": true,
+    "minTimeBetweenSubmissionsSec": 3
   }
 }

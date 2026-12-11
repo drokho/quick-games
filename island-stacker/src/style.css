@@ -155,3 +155,28 @@ button.card.sel{background:#ffe9b8;box-shadow:0 3px 0 var(--ink),inset 0 0 0 3px
 @keyframes wind{0%{transform:translateX(-110%);opacity:0}25%{opacity:.85}100%{transform:translateX(330%);opacity:0}}
 @keyframes windl{0%{transform:translateX(330%);opacity:0}25%{opacity:.85}100%{transform:translateX(-110%);opacity:0}}
 @media (prefers-reduced-motion:reduce){.gust{display:none}}
+/* home: Daily Island and Sky's the Limit, once level 3 is banked */
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 auto 10px}
+button.mode{margin:0;padding:6px 8px 8px;min-height:64px;border-radius:20px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
+button.mode b{font-size:17px}
+button.mode small{font-size:12.5px;font-weight:500;opacity:.78}
+#dailyBtn{background:#ffe9a8}
+#towerBtn{background:#d6ebff}
+button.mode:disabled{opacity:.6;box-shadow:none;transform:translateY(3px)}
+.streak{display:flex;gap:3px;margin-top:4px}
+.streak i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#fff;box-sizing:border-box}
+.streak i.on{background:var(--accent)}
+.streak i.gift{border-radius:3px;background:#c9a8ff}
+.streak i.gift.on{background:var(--accent)}
+/* leaderboard tabs */
+.tabs{display:flex;gap:6px;justify-content:center;margin:2px 0 6px;flex-wrap:wrap}
+.tabs button{margin:0;min-height:36px;padding:0 12px;font-size:14px;background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--gold)}
+/* the store's half-price piece of the day */
+.item{position:relative}
+.item.deal{background:#fff3c4}
+.item .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%) rotate(-3deg);background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:2px solid var(--ink);white-space:nowrap}
+.item button s{opacity:.6;font-weight:500}
+/* Sky's the Limit has no rings: its HUD line shows your best heights instead */
+.hud.tower .m2:not(#m2x),.hud.tower .tick,.hud.tower .sc{display:none}
+.hud:not(.tower) #m2x{display:none}
