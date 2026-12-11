@@ -7,7 +7,7 @@ Three.js + Vite + TypeScript, RUN SDK for saves. On F12 Games (kids); not yet re
 ## How it works
 
 - **src/levels.ts**: the boxes (Channel 1: Push, Boxing, This Way Up, Shoebox, Handle with Care,
-  Think Outside the Box, Do Not Open, The Idiot Box). Each is a `LevelDef`: name, icon, sky colours,
+  Think Outside the Box, Do Not Open, Jack-in-the-Box, The Idiot Box). Each is a `LevelDef`: name, icon, sky colours,
   Telly's intro line, three hints, win text, and `build(game)`, which makes the 3D box and returns
   input handlers (`onTap`, `onDrag`/`onDragEnd` for `dragParts`, `onHold` for `holdParts`,
   `onSwipe`, `onSpin`, `onTouch`, `update`). Call `game.win(worldPos)` once the box is open.

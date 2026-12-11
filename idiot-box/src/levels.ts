@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Game, LevelDef } from './types';
 import { makeBox, frontLabel, lidLabel, tape, part, shadows, easeInOut, easeOutBack, type BoxParts } from './box';
 import { mat, labelPlane, labelTexture } from './stage';
+import { note } from './audio';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => new THREE.Mesh(g, m);
@@ -339,6 +340,72 @@ export const LEVELS: LevelDef[] = [
     },
   },
   // ------------------------------------------------------------------ 8
+  {
+    id: 'jack', name: 'Jack-in-the-Box', icon: '🤡', sky: ['#3a1f5c', '#ffb86b'],
+    intro: "Ooh, a music box! At least, I think it is...",
+    hints: ["Not everything on a box is a lid.", "What's that handle on the side for?", "Grab the crank and wind it round and round."],
+    winText: "Pop goes the box!",
+    build(g) {
+      const b = makeBox({ w: 1.5, h: 1.5, d: 1.5, color: 0xff5d8f, lidColor: 0xffd23d, inside: 0x5a1a3a });
+      frontLabel(b, ['JACK'], { bg: '#ffffff', fg: '#7b3ff2', border: '#7b3ff2', h: b.h * 0.36, y: b.h * 0.6 });
+      // polka dots on the front
+      for (const [x, y] of [[-0.5, 0.2], [0.5, 0.25], [-0.45, 1.3], [0.48, 1.32]] as [number, number][]) {
+        const dot = mesh(new THREE.CircleGeometry(0.09, 20), mat(0x7de2ff)); dot.position.set(x, y, b.d / 2 + 0.005); b.group.add(dot);
+      }
+      const { root, spin } = stand(b);
+      // the crank on the right side: shaft, arm, handle
+      const crank = new THREE.Group();
+      const shaft = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 12), mat(0xc9c9d4)); shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.14;
+      const arm = mesh(new THREE.BoxGeometry(0.06, 0.42, 0.08), mat(0xc9c9d4)); arm.position.set(0.28, 0.18, 0);
+      const knob = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 14), mat(0xff3d3d)); knob.rotation.z = Math.PI / 2; knob.position.set(0.39, 0.36, 0);
+      const hit = hitbox('crank', 0.7, 0.9, 0.6); hit.position.set(0.28, 0.15, 0);
+      crank.add(shaft, arm, knob, hit); part(crank, 'crank');
+      crank.position.set(b.w / 2, b.h * 0.5, 0);
+      b.group.add(shadows(crank));
+      // Jack, hiding inside: a spring and a clown head
+      const jack = new THREE.Group();
+      for (let i = 0; i < 6; i++) { const r = mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 20), mat(0xc9c9d4)); r.rotation.x = Math.PI / 2; r.position.y = i * 0.12; jack.add(r); }
+      const head = mesh(new THREE.SphereGeometry(0.3, 24, 16), mat(0xfff0e0)); head.position.y = 0.9;
+      const nose = mesh(new THREE.SphereGeometry(0.07, 14, 10), mat(0xff3d3d)); nose.position.set(0, 0.88, 0.29);
+      const eyes = [-1, 1].map(s => { const e = mesh(new THREE.SphereGeometry(0.04, 10, 8), mat(0x241a3a)); e.position.set(s * 0.1, 0.98, 0.26); return e; });
+      const hat = mesh(new THREE.ConeGeometry(0.2, 0.4, 20), mat(0x7b3ff2)); hat.position.y = 1.33;
+      const pom = mesh(new THREE.SphereGeometry(0.07, 12, 10), mat(0xffd23d)); pom.position.y = 1.55;
+      const smile = mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 16, Math.PI), mat(0xff3d3d)); smile.rotation.z = Math.PI; smile.position.set(0, 0.78, 0.27);
+      jack.add(head, nose, ...eyes, hat, pom, smile);
+      jack.position.y = b.h * 0.2; jack.scale.setScalar(0.01); jack.visible = false;
+      b.group.add(shadows(jack));
+      g.stage.orbit.yaw = 0.5; // start a little to the right, so the crank shows
+      let wound = 0, notes = 0, done = false;
+      const TURNS = 12; // music notes before the pop
+      const lidLine = cycle(["It won't budge. Something's holding it shut.", "The lid's stuck. Hmm, what else is on this box?", "Nope. Maybe it needs some music first?"]);
+      const pop = () => {
+        done = true; g.sfx('pop'); g.say('POP!');
+        b.lidPivot.rotation.x = 0;
+        popLid(g, b, 0.45);
+        jack.visible = true;
+        g.tween(0.6, t => { jack.scale.setScalar(Math.max(0.01, easeOutBack(t))); jack.position.y = b.h * 0.2 + easeOutBack(t) * 0.95; },
+          () => g.tween(1.2, t => { jack.rotation.z = Math.sin(t * Math.PI * 6) * 0.25 * (1 - t); }, () => g.win(worldPos(b.group, V(0, b.h + 0.6, 0)))));
+      };
+      return {
+        root, spin, dragParts: ['crank'],
+        onTap(p) {
+          if (p === 'crank') { g.say("It's a crank. Cranks like to be turned."); return true; }
+          if (p === 'lid' || p === 'box') { g.nope(lidLine()); return true; }
+        },
+        onDrag(_p, dx, dy) {
+          if (done) return;
+          const d = Math.hypot(dx, dy);
+          wound += d;
+          crank.rotation.x -= d * 0.025;
+          b.lidPivot.rotation.x = -Math.min(0.06, notes * 0.006) * Math.abs(Math.sin(wound * 0.05)); // the lid starts to rattle
+          while (wound > (notes + 1) * 70 && notes < TURNS) { note(notes); notes++; }
+          if (notes >= TURNS) pop();
+        },
+        onDragEnd() { if (!done && notes > 0 && notes < TURNS) g.say(notes < 6 ? 'Keep winding!' : 'Almost... keep going!'); },
+      };
+    },
+  },
+  // ------------------------------------------------------------------ 9
   {
     id: 'idiotbox', name: 'The Idiot Box', icon: '📺', sky: ['#14102a', '#5a3a9a'],
     intro: "The final box. The legendary... Idiot Box.",

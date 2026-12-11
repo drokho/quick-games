@@ -41,3 +41,10 @@ export function sfx(k: Sfx) {
     case 'tv': tone(60, t, 0.5, 'sine', 0.2, 50); tone(2000, t, 0.4, 'sine', 0.04, 4000); break;
   }
 }
+
+/** One note of a rising music-box tune (Jack-in-the-Box crank). */
+export function note(i: number) {
+  if (!AC || AC.state !== 'running') return;
+  const scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+  tone(659 * Math.pow(2, scale[i % scale.length] / 12), AC.currentTime, 0.35, 'sine', 0.16);
+}
