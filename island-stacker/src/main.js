@@ -184,18 +184,6 @@ function stepBlobs(dt) {
 }
 
 // ---------- pieces ----------
-const FR = 2.75, FA = Math.PI / 4;
-// builds a curved fence along the island's rim: local +z points away from the island's centre
-function fenceMake(h, seg) {
-  return function (g, b) {
-    const n = 4;
-    for (let i = 0; i < n; i++) {
-      const th = -FA / 2 + FA * (i + .5) / n, x = FR * Math.sin(th), z = FR * Math.cos(th) - FR, len = 2 * FR * Math.sin(FA / n / 2) + .04;
-      b.addShape(new CANNON.Box(V(len / 2, h / 2, .08)), V(x, 0, z), new CANNON.Quaternion().setFromEuler(0, th, 0));
-      seg(g, x, z, th, len, h, i);
-    }
-  };
-}
 // each level has its own pieces; what matters most is how heavy they are and how tall
 const DEFS = {
   // ----- Calm Sea: beach things
@@ -260,11 +248,7 @@ const DEFS = {
     g.add(mk(new THREE.CylinderGeometry(.02, .02, .7, 5), M(0x6b4226), 0, .65, 0));
     g.add(mk(new THREE.BoxGeometry(.3, .18, .02), M(0xff6b4a), .15, .9, 0));
     b.addShape(new CANNON.Box(V(.55, .3, .55))); }},
-  fence: {set:'sea', name:'Fence', fence:true, mass:.6, w:1.1, bot:.25, make: fenceMake(.5, (g, x, z, th, len, h) => {
-    const white = M(0xfbf8ef);
-    for (const o of [-len / 4, len / 4]) { const m = mk(new THREE.BoxGeometry(.11, h + .1, .05), white, x + Math.cos(th) * o, .05, z - Math.sin(th) * o); m.rotation.y = th; g.add(m); }
-    for (const y of [-.1, .12]) { const m = mk(new THREE.BoxGeometry(len, .07, .04), white, x, y, z - .03); m.rotation.y = th; g.add(m); }
-  })},
+
 
   // ----- Lava Pit: heavy stone and iron
   basalt: {set:'lava', name:'Basalt', mass:1.3, w:2.4, bot:.4, make(g, b) {
@@ -315,10 +299,7 @@ const DEFS = {
     b.addShape(new CANNON.Cylinder(.35, .35, .08, 8), V(0, -.66, 0));
     b.addShape(new CANNON.Cylinder(.06, .06, 1.1, 6), V(0, -.15, 0));
     b.addShape(new CANNON.Cylinder(.35, .18, .25, 10), V(0, .52, 0)); }},
-  wall: {set:'lava', name:'Stone Wall', fence:true, mass:.75, w:1.1, bot:.25, make: fenceMake(.5, (g, x, z, th, len, h, i) => {
-    const m = mk(new THREE.BoxGeometry(len, h * (.9 + (i % 2) * .1), .16), M(0x4a3d3a), x, 0, z); m.rotation.y = th; g.add(m);
-    const seam = mk(new THREE.BoxGeometry(len * .98, .05, .17), M(0xff6a20, {emissive:0xff4a00, emissiveIntensity:1.2}), x, -h / 2 + .1, z); seam.rotation.y = th; g.add(seam);
-  })},
+
 
   // ----- Tiny Moon: space gear
   pod: {set:'moon', name:'Space Pod', mass:.9, w:2.4, bot:.45, make(g, b) {
@@ -369,15 +350,6 @@ const DEFS = {
     [[.2, -.3, .6], [-.2, -.1, -.6]].forEach(([x, y, r]) => { const m = mk(new THREE.SphereGeometry(.14, 8, 6), M(0x4fd27a), x, y, 0); m.scale.set(1.8, .4, 1); m.rotation.z = r; g.add(m); });
     b.addShape(new CANNON.Cylinder(.1, .1, 1.1, 8), V(0, -.2, 0));
     b.addShape(new CANNON.Sphere(.32), V(0, .55, 0)); }},
-  field: {set:'moon', name:'Force Field', fence:true, mass:.5, w:1.1, bot:.25, make: fenceMake(.5, (g, x, z, th, len, h, i) => {
-    const p = mk(new THREE.BoxGeometry(len, h * .8, .04), M(0x7ad7ff, {emissive:0x3ac8ff, emissiveIntensity:1, transparent:true, opacity:.5}), x, .02, z); p.rotation.y = th; p.castShadow = false; g.add(p);
-    const post = mk(new THREE.BoxGeometry(.08, h + .06, .1), M(0x8a8f9c), x - Math.cos(th) * len / 2, 0, z + Math.sin(th) * len / 2); post.rotation.y = th; g.add(post);
-  })},
-  // Spike Pit: the gum fence; the jelly copies of every other level's pieces are added below
-  gums: {set:'spikes', jelly:true, name:'Gum Fence', fence:true, color:0xff7ad9, mass:.6, w:1.1, bot:.22, make: fenceMake(.44, (g, x, z, th, len, h, i) => {
-    const base = mk(new THREE.BoxGeometry(len, .14, .18), JM(0xff7ad9), x, -h / 2 + .07, z); base.rotation.y = th; g.add(base);
-    const d = mk(new THREE.SphereGeometry(.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), JM([0xff4f7a, 0xffae2e, 0x4fd27a, 0x34c4ff][i % 4]), x, -h / 2 + .14, z); d.scale.y = 1.6; g.add(d);
-  })},
 };
 // Spike Pit pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
 [['crate', 0xff4f7a], ['hut', 0xffae2e], ['lighthouse', 0x8a6bff], ['barrel', 0x4fd27a], ['plank', 0xffae2e], ['palm', 0x4fd27a], ['castle', 0xff9f6b],
@@ -387,6 +359,8 @@ const DEFS = {
     make(g, b) { JELLY = c; try { base.make(g, b); } finally { JELLY = null; } }};
 });
 const KEYS = Object.keys(DEFS);
+// in space, a piece that has left the island floats: cancel gravity on it every physics step
+world.addEventListener('preStep', () => { for (const p of pieces) if (p.float && p.b.world) p.b.force.y -= p.b.mass * world.gravity.y; });
 const pick = () => { const ks = KEYS.filter(k => DEFS[k].set === lvId), sum = ks.reduce((s, k) => s + DEFS[k].w, 0); let r = Math.random() * sum; for (const k of ks) { r -= DEFS[k].w; if (r <= 0) return k; } return ks[0]; };
 const firstKey = () => L.first;
 
@@ -486,6 +460,8 @@ let aimX = 0, aimZ = 0, rotY = 0, drag = null, camDist = 12, glues = [], pending
 const pairs = new Set(), pieceOf = new Map();
 // joints are soft on purpose: a tall tower bends under its own weight, sags, and can swing pieces right off
 let tipT = 0, tipped = false;
+// once tipped, the island goes its own way: it rolls about tipAx, falls (tipV) and slides off its pole or rope (tipD)
+let tipAx = new CANNON.Vec3(1, 0, 0), tipW = 0, tipAng = 0, tipV = 0, tipD = new CANNON.Vec3(), islLanded = false;
 let top = 0, maxTop = 0, camY = 4, lookY = 1, camDistS = 14, madePar = false, madeEx = false;
 // ---------- levels and save ----------
 // level n uses world n-1 mod 4, and its rings sit a bit higher than the level before
@@ -521,7 +497,7 @@ function lbScore() {
 }
 const fmtScore = sc => `◆ ${Math.floor(sc / 1000)} · ${sc % 1000} m`;
 
-// little pictures of each piece for the vending machine
+// little pictures of each piece for the cards
 const thumbs = {};
 {
   const tr = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true}); tr.setSize(96, 96);
@@ -580,10 +556,9 @@ function makePiece(key) {
   });
   return p;
 }
+// the three pieces to choose from, as cards along the bottom
 function renderMachine() {
-  $('cols').innerHTML = cols.map((col, c) => `<div class="col${c === sel ? ' sel' : ''}">${
-    col.slice(1).reverse().map(k => `<div class="slot"><img src="${thumbs[k]}" alt="${DEFS[k].name}"></div>`).join('')
-  }<button class="slot" data-c="${c}" aria-label="Choose ${DEFS[col[0]].name}"><img src="${thumbs[col[0]]}" alt=""></button><span class="nm">${DEFS[col[0]].name}</span></div>`).join('');
+  $('cols').innerHTML = cols.map((col, c) => `<button class="card${c === sel ? ' sel' : ''}" data-c="${c}" aria-label="Choose ${DEFS[col[0]].name}" aria-pressed="${c === sel}"><img src="${thumbs[col[0]]}" alt=""><span>${DEFS[col[0]].name}</span></button>`).join('');
 }
 function choose(c) {
   if (state !== 'aim') return;
@@ -624,6 +599,8 @@ function clearAll() {
   blobs = []; splats = [];
   pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
+  islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0);
+  if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
   $('heat').style.opacity = 0;
 }
 function start(n = level) {
@@ -631,7 +608,7 @@ function start(n = level) {
   clearAll(); roundT = t; lastRank = null;
   track('level_start', {level:n, world:WORLDS[(n - 1) % 4]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
-  cols = [0, 1, 2].map(() => Array.from({length:4}, pick)); cols[0][0] = firstKey(); sel = 0;
+  cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
   ['start', 'over', 'board', 'done'].forEach(id => $(id).classList.add('hidden'));
   ['hud', 'hint', 'rot', 'vend', 'map', 'menuBtn'].forEach(id => $(id).classList.remove('hidden'));
   $('vend').classList.remove('busy');
@@ -701,7 +678,10 @@ function kill(p) {
     // no air, no floor: it just tumbles away into space
     const d = Math.hypot(x, z) || 1;
     for (let i = 0; i < 30; i++) emit(embers, x, y, z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(.8, 1.8));
-    p.b.type = CANNON.Body.KINEMATIC; p.b.velocity.set(x / d * 1.4, -.7, z / d * 1.4); p.b.angularVelocity.set(rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(-1.2, 1.2)); p.drift = 0;
+    // it keeps whatever speed it had, gets a nudge outward and floats off with nothing pulling it down
+    p.float = true; p.drift = 0; p.b.collisionFilterMask = 0; p.b.linearDamping = 0; p.b.angularDamping = 0;
+    p.b.velocity.set(p.b.velocity.x * .5 + x / d * 1.1, p.b.velocity.y * .3 + rnd(.1, .5), p.b.velocity.z * .5 + z / d * 1.1);
+    p.b.angularVelocity.set(rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(-1.2, 1.2));
   } else if (L.die === 'burn') {
     for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), sp = rnd(1, 4); emit(flames, x, L.floor + .3, z, Math.cos(a) * sp, rnd(3, 8), Math.sin(a) * sp, rnd(.6, 1.4)); }
     for (let i = 0; i < 40; i++) emit(embers, x, L.floor + .5, z, rnd(-2, 2), rnd(4, 10), rnd(-2, 2), rnd(2, 4));
@@ -745,7 +725,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Space') { e.preventDefault(); drop(); }
   else if (/^Digit[123]$/.test(e.code)) choose(+e.code.slice(5) - 1);
 });
-$('cols').addEventListener('click', e => { const b = e.target.closest('button.slot'); if (b) choose(+b.dataset.c); });
+$('cols').addEventListener('click', e => { const b = e.target.closest('button.card'); if (b) choose(+b.dataset.c); });
 $('lvs').addEventListener('click', e => { const b = e.target.closest('button.tile'); if (b && !b.disabled) start(+b.dataset.n); });
 $('play').addEventListener('click', () => start(save.unlocked));
 $('again').addEventListener('click', () => start(level));
@@ -807,6 +787,38 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); });
 } catch (e) {}
+// what a tipped island does: the sea capsizes it, lava and spikes drop it off its pole or rope, space flips it and spins it
+function stepTip(dt) {
+  const b = islandBody, topY = b.position.y - L.piv;
+  if (L.die === 'splash') {
+    // roll right over, then settle upside down a little lower in the water
+    tipW = tipAng < Math.PI * .97 ? Math.min(2.2, tipW + dt * 2.5) : Math.max(0, tipW - dt * 4);
+    b.velocity.set(0, topY > L.floor - .2 ? -.35 : 0, 0);
+  } else if (L.die === 'drift') {
+    // no air to stop it: it flips and keeps on spinning
+    tipW = Math.min(1.6, tipW + dt * 1.5);
+    b.velocity.set(tipD.x * .15, 0, tipD.z * .15);
+  } else if (!islLanded) {
+    // falls off the pole or rope: slides toward the low side as it drops, still rolling
+    tipW = Math.min(1.4, tipW + dt * 1.2); tipV -= 9.8 * dt;
+    b.velocity.set(tipD.x * 1.6, tipV, tipD.z * 1.6);
+    if (L.die === 'burst' && topY < SF + 2.7) {
+      // stuck fast on the spikes
+      islLanded = true; tipW = 0; b.velocity.set(0, 0, 0); shake = 1; buzz(HapticFeedbackStyle.Heavy);
+      for (let i = 0; i < 30; i++) emit(embers, b.position.x, SF + 1, b.position.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), rnd(.6, 1.4));
+    }
+    if (L.die === 'burn' && topY - 2.6 < L.floor) {
+      islLanded = true; shake = 1; buzz(HapticFeedbackStyle.Heavy);
+      for (let i = 0; i < 120; i++) { const a = rnd(0, 6.28), sp = rnd(1, 5); emit(flames, b.position.x, L.floor + .3, b.position.z, Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp, rnd(.6, 1.6)); }
+    }
+  } else if (L.die === 'burn') {
+    // sinks slowly into the lava, burning
+    tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor - 4 ? -.6 : 0, 0);
+    if (Math.random() < .6) emit(flames, b.position.x + rnd(-2, 2), L.floor + .2, b.position.z + rnd(-2, 2), 0, rnd(2, 4), 0, rnd(.5, 1.2));
+  }
+  tipAng += tipW * dt;
+  b.angularVelocity.set(tipAx.x * tipW, 0, tipAx.z * tipW);
+}
 function frame() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   if (paused) { requestAnimationFrame(frame); return; }
@@ -837,24 +849,30 @@ function frame() {
     if (tipT > 1.1) {
       tipped = true;
       for (const g of glues) world.removeConstraint(g); glues = [];
+      // roll about the axis it's leaning on; the low side is where it slides off to
+      tipAx.set(e3.x / (tilt || 1), 0, e3.z / (tilt || 1)); tipAng = tilt; tipW = Math.hypot(wx, wz); tipV = 0; islLanded = false;
+      tipD.set(-tipAx.z, 0, tipAx.x);
+      if (ropeOn) { islandBody.removeShape(ropeShape); ropeOn = false; islandBody.updateBoundingRadius(); }
       shake = Math.min(1, shake + .5);
       buzz(HapticFeedbackStyle.Warning);
     }
   }
-  const lim = tipped ? 1.15 : T.lim;
-  if (tipped && tilt > .01) { wx += e3.x / tilt * 2.5 * dt; wz += e3.z / tilt * 2.5 * dt; }
-  if (Math.abs(e3.x) > lim && Math.sign(wx) === Math.sign(e3.x)) wx = 0;
-  if (Math.abs(e3.z) > lim && Math.sign(wz) === Math.sign(e3.z)) wz = 0;
-  islandBody.angularVelocity.set(wx, 0, wz);
+  if (tipped) stepTip(dt);
+  else {
+    if (Math.abs(e3.x) > T.lim && Math.sign(wx) === Math.sign(e3.x)) wx = 0;
+    if (Math.abs(e3.z) > T.lim && Math.sign(wz) === Math.sign(e3.z)) wz = 0;
+    islandBody.angularVelocity.set(wx, 0, wz);
+  }
   if (state !== 'menu') $('heat').style.opacity = Math.min(.9, Math.max(0, (tilt - T.lim * .25) / (T.lim * .75)) * .6 + tipT * .35 * (1 + Math.sin(t * 18) * .3));
 
   world.step(1 / 60, dt, 4);
   stick();
+  island.position.set(islandBody.position.x, islandBody.position.y, islandBody.position.z);
   island.quaternion.set(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w);
   for (const p of pieces) {
     p.g.position.copy(p.b.position); p.g.quaternion.set(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w);
     if (p.def.jelly) { const s = Math.sin(t * 28) * p.jig * .2; p.g.scale.set(1 + s * .5, 1 - s, 1 + s * .5); p.jig *= Math.exp(-dt * 4); }
-    if (p.drift !== undefined) { p.drift += dt; p.g.scale.setScalar(Math.max(.01, 1 - p.drift / 3.5)); if (p.drift > 3.5 && p.b.world) { world.removeBody(p.b); p.g.visible = false; } }
+    if (p.drift !== undefined) { p.drift += dt; if (p.drift > 7) p.g.scale.setScalar(Math.max(.01, 1 - (p.drift - 7) / 3)); if (p.drift > 10 && p.b.world) { world.removeBody(p.b); p.g.visible = false; } }
     if (p.dead && p.b.world && p.b.position.y < L.floor - 3) { world.removeBody(p.b); p.g.visible = false; }
   }
 
@@ -869,21 +887,21 @@ function frame() {
   }
 
   // anything that falls past the island is lost, and the first loss ends the round
-  for (const p of pieces) if (!p.dead && p.b.position.y < L.deathY) { if (state === 'aim' || state === 'fall') gameOver(); kill(p); }
+  for (const p of pieces) {
+    if (p.dead || !p.landed) { if (!p.dead && p.b.position.y < L.deathY) { if (state === 'aim' || state === 'fall') gameOver(); kill(p); } continue; }
+    let off = p.b.position.y < L.deathY;
+    if (!off && lvId === 'moon') {
+      // in space, a piece that slips off the edge of the island is gone, not just one that falls far
+      const l = inv.vmult(p.b.position.vsub(islandBody.position)), h = l.y + L.piv;
+      off = (Math.hypot(l.x, l.z) > 3.2 && h < .15) || h < -1.2 || (tipped && l.length() > 3.8);
+    }
+    if (off) { if (state === 'aim' || state === 'fall') gameOver(); kill(p); }
+  }
 
   if (state === 'aim') {
-    const g = cur.g, d = Math.hypot(aimX, aimZ);
-    if (cur.def.fence && d > 1.2) {
-      // fences snap to the rim and turn to follow it; they hover just above whatever is there
-      const fx = aimX / d * FR, fz = aimZ / d * FR;
-      ray.set(new THREE.Vector3(fx, top + 6, fz), DOWN);
-      const under = ray.intersectObjects([island, ...pieces.filter(p => !p.dead).map(p => p.g)], true)[0];
-      g.position.set(fx, (under ? under.point.y : 0) + .7 + cur.def.bot + Math.sin(t * 2.2) * .04, fz);
-      g.rotation.y = Math.atan2(fx, fz);
-    } else {
-      g.position.set(aimX, top + .9 + cur.def.bot + Math.sin(t * 2.2) * .06, aimZ);
-      g.rotation.y += (rotY - g.rotation.y) * Math.min(1, dt * 12);
-    }
+    const g = cur.g;
+    g.position.set(aimX, top + .9 + cur.def.bot + Math.sin(t * 2.2) * .06, aimZ);
+    g.rotation.y += (rotY - g.rotation.y) * Math.min(1, dt * 12);
     ray.set(new THREE.Vector3(g.position.x, g.position.y - cur.def.bot - .01, g.position.z), DOWN);
     const hit = ray.intersectObjects([island, ...pieces.filter(p => !p.dead).map(p => p.g)], true)[0];
     ring.visible = line.visible = !!hit;
@@ -941,6 +959,8 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+// dev builds only: hooks for automated playtests
+if (import.meta.env.DEV) window.__ist = {start, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // open straight on gameplay at the furthest unlocked level; the menu is one tap away
 setLevel('sea'); resize();
 loadSave().finally(() => {

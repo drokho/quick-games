@@ -1,8 +1,8 @@
 /* VOICE: playful toy-box, one-thumb arcade, a little peril
    IDEA: one toy island dropped into four dangerous dioramas: sea, lava pit, moon, spike pit
-   PICTURE: the live 3D island itself, full screen above a vending machine of pieces
+   PICTURE: the live 3D island itself, full screen above three piece cards
    COLOUR and TYPE: each level owns its sky, cabinet and trim; cream cards, coral buttons; Fredoka
-   LAYOUT: scene on top, machine docked at bottom, height top-left, cards centred */
+   LAYOUT: scene on top, piece cards docked at bottom, height top-left, cards centred */
 :root{color-scheme:light;--ink:#0f3a4a;--accent:#ff6b4a;--cab1:#1d5f7a;--cab2:#123f52;--trim:#ffd95a;--col:#0c3446;--heat:#0a5a8a}
 html,body{-webkit-tap-highlight-color:transparent;margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 body{font:16px/1.4 'Fredoka',system-ui,sans-serif;color:var(--ink);background:linear-gradient(#5fb7ea,#a9dcf3 50%,#c4e7f3);transition:background .4s}
@@ -12,16 +12,12 @@ canvas{position:fixed;top:0;left:0;width:100%;height:calc(100% - var(--vend,0px)
 .hud b{font-size:52px;font-weight:700;line-height:1}
 .hud .u{font-size:20px;font-weight:600}
 .hud .m{font-size:15px;opacity:.95}
-#vend{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + var(--rundot-safe-area-bottom,env(safe-area-inset-bottom)));background:linear-gradient(var(--cab1),var(--cab2));border-top:3px solid var(--trim);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0b1a2a40}
+#vend{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + var(--rundot-safe-area-bottom,env(safe-area-inset-bottom)));background:#fffdf7;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0b1a2a33}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:420px;margin:0 auto}
-.col{background:var(--col);border-radius:14px;padding:6px;display:grid;gap:4px;box-shadow:inset 0 3px 8px #0006}
-.slot{height:30px;display:grid;place-items:center;border-radius:8px;background:#fffdf7}
-.slot img{height:28px;width:auto}
-button.slot{min-height:0;height:56px;margin:2px 0 0;padding:0;background:#fffdf7;width:100%}
-button.slot img{height:50px}
-.col.sel button.slot{box-shadow:0 0 0 3px var(--trim)}
-.nm{color:#fff;font-size:13px;font-weight:600;text-align:center;line-height:1.2}
-#vend.busy button.slot{pointer-events:none}
+button.card{min-height:0;margin:0;padding:6px 4px 7px;border-radius:16px;background:#fff;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:inset 0 0 0 2px #0f3a4a1f;font-size:13px;line-height:1.2}
+button.card img{height:54px;width:auto}
+button.card.sel{box-shadow:inset 0 0 0 3px var(--accent);background:#fff6ef}
+#vend.busy button.card{pointer-events:none;opacity:.7}
 .hint{position:fixed;left:0;right:0;bottom:calc(var(--vend,0px) + 18px);text-align:center;color:#fff;font-size:17px;font-weight:600;text-shadow:0 2px 8px #0b2a4a90;pointer-events:none;transition:opacity .4s}
 .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 28px));max-height:calc(100% - 28px);overflow:auto;background:#fffdf7;border-radius:24px;padding:24px 18px 18px;text-align:center;box-shadow:0 24px 60px #0b1a2a55}
 .panel h1,.panel h2{margin:0 0 6px;font-size:38px;line-height:1.05;font-weight:700}
