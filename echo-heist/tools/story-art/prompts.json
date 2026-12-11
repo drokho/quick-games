@@ -1,0 +1,597 @@
+[
+ {
+  "id": "prologue-1",
+  "prompt": "Flashback, eight years ago: a narrow apartment hallway at night lit by a warm ceiling lamp. A father in a navy wool coat kneels at the front door and hugs an 8-year-old boy in pajamas and a baby held in his arm, eyes closed, holding them tight as if memorizing them. Mother blurred in the background.",
+  "refs": [
+   "public/assets/art/story-door.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "prologue-2",
+  "prompt": "Close-up, flashback: a man's hand in a navy coat sleeve pressing a plain brass pocket watch (simple, no ornament) into the small open palm of an 8-year-old boy, in a dim apartment hallway with warm lamplight, a woman softly out of focus behind them.",
+  "refs": [
+   "public/assets/art/story-door.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "prologue-3",
+  "prompt": "Night in a bare, cramped attic storeroom above a laundromat (the same room as the reference room image: peeling plaster walls, sloped ceiling, one small window with city lights, a thin mattress on the wooden floor, cardboard boxes, a steel drum). Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans (the same boy as in the other reference image), sits on the mattress with his back against the wall, knees up, alone, looking at the window. A bare bulb, cold blue light from the window. Lonely, quiet.",
+  "refs": [
+   "public/assets/art/hideout.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "prologue-4",
+  "prompt": "A grey Sunday afternoon at a schoolyard chain-link fence. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) stands outside the fence; on the other side Theo, a skinny 9-year-old boy with short dark hair in a too-big jumper presses his fingers through the wire, looking up at him with a question. Seen from the side, both faces visible, melancholy.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-larkhill.jpg"
+  ]
+ },
+ {
+  "id": "prologue-6",
+  "prompt": "Moody still life: a small folded paper note lying on wet cobblestones in a dim covered market at night under a single hanging lamp, iron-and-glass roof above, shadowy empty aisle leading away into darkness. Mysterious.",
+  "refs": [
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "ch1-1",
+  "prompt": "A crowded covered market at night, warm hanging lamps. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) brushes past a man in a camel coat and slips a small coin pouch out of his left coat pocket, unnoticed, smooth and quick.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-camel.jpg"
+  ]
+ },
+ {
+  "id": "ch1-3",
+  "prompt": "Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) sits alone on a rooftop ledge at night above a rain-wet city, holding a plain brass pocket watch (simple, no ornament) in both hands, thumb and finger on the crown, winding it for the first time. A faint cyan glow seeps from the watch onto his face. Tense, quiet.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "ch1-4",
+  "prompt": "A narrow market alley at night. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) stands catching his breath while a translucent glowing cyan ghost-echo of himself, identical, sprints past him repeating his earlier run, motion trail fading behind it.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg"
+  ]
+ },
+ {
+  "id": "ch1-5",
+  "prompt": "Close-up still life: a plain brass pocket watch (simple, no ornament), closed, resting on top of a small folded paper note on a rough wooden crate, warm lamplight, a faint cyan glint on the brass, dark background.",
+  "refs": [
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "ch2-1",
+  "prompt": "Close-up on a wooden crate in a dim warehouse: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images)'s hands in black gloves open a canvas bank money bag. It is empty except for a single small paper bank deposit slip. Flashlight beam, disappointment.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "ch2-2",
+  "prompt": "Extreme close-up under a desk lamp: a magnifying glass held over a small pale bank deposit slip, magnifying a single looping ink signature stroke; the slip carries only faint printed boxes and lines, nothing readable. A gloved fingertip beside it. Scrutiny, suspicion.",
+  "refs": [
+   "public/assets/art/story-file.jpg"
+  ]
+ },
+ {
+  "id": "ch2-5",
+  "prompt": "Ines Okoro, a Black woman in her early fifties with short, dark, natural curly hair (NOT grey) and a grey cardigan, exactly the woman in the first reference image at her fruit stall by the covered market gate at dusk, leaning close across the crates of apples and oranges, speaking low and serious to Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images), her hand on his arm. Determined.",
+  "refs": [
+   "public/assets/art/story-ines.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "ch2-6",
+  "prompt": "Close-up still life: a small paper bank deposit slip (no legible writing) lying next to a worn small photograph of a smiling woman with shoulder-length plain brown hair (not red, not auburn), the same woman as the mother in the second reference image, on a wooden fruit crate, lamplight.",
+  "refs": [
+   "public/assets/art/story-ines.jpg",
+   "public/assets/art/story/prologue-p3.jpg"
+  ]
+ },
+ {
+  "id": "ch3-1",
+  "prompt": "Night docks in fog: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) crouches behind stacked wooden crates, watching an empty iron bollard under a sodium streetlamp, cranes looming in the mist. Patient stakeout.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-courier.jpg"
+  ]
+ },
+ {
+  "id": "ch3-3",
+  "prompt": "An empty wet brick alley at dawn, pale blue light. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) stands at the entrance, staring at a faint cyan shimmer hanging in the air ahead of him, fading like breath on glass. Eerie, quiet.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-courier.jpg"
+  ]
+ },
+ {
+  "id": "ch3-4",
+  "prompt": "Close-up at ground level: a pair of black sneakers on wet cobblestones, the left toe scuffed, and next to them a faint glowing cyan footprint of the same shoe. Moody dawn light.",
+  "refs": [
+   "public/assets/art/story-courier.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "ch4-1",
+  "prompt": "A cramped dockside shipping office at night, crates stacked behind. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) holds a small flashlight over a cluttered desk, reading a shipping manifest on a clipboard (no legible text).",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-clipping.jpg"
+  ]
+ },
+ {
+  "id": "ch4-3",
+  "prompt": "An old grainy black-and-white security-camera photograph filling the frame: inside a bank vault with a huge round vault door, two identical men in dark coats standing at the same moment. Grainy, blurry, film grain, yellowed paper edges. No text.",
+  "refs": [
+   "public/assets/art/story-clipping.jpg",
+   "public/assets/art/story-monitors.jpg"
+  ]
+ },
+ {
+  "id": "ch4-4",
+  "prompt": "Warm flashback memory: a little boy of about five hiding inside a father's open navy wool coat, giggling, peeking out; the coat's left pocket torn. The father laughing, his face partly out of frame. Soft golden light.",
+  "refs": [
+   "public/assets/art/story-door.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "ch4-5",
+  "prompt": "Flashback: an apartment front door at night half open, a man in a navy coat walking out into a dark stairwell, seen from behind; in the foreground an 8-year-old boy in pajamas watches from the hallway. Lonely, final.",
+  "refs": [
+   "public/assets/art/story-door.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "ch4-6",
+  "prompt": "Still life on an old desk under a brass lamp: a blank clipboard of papers covered only in faint grey ruled lines, and a yellowed curled scrap of old newsprint showing just a grainy photo of two dark figures, with a plain brass pocket watch (simple, no ornament) resting on top. The papers carry no printed words at all.",
+  "refs": [
+   "public/assets/art/story-clipping.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "ch5-1",
+  "prompt": "A dark wood-panelled study in a mansion at night, a green banker's lamp. Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) stands at a small square steel wall safe set into the wood panelling at chest height behind a swung-aside oil painting, its little door open, pressing a small brass key into a tin of soft wax, by flashlight.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-file.jpg"
+  ]
+ },
+ {
+  "id": "ch5-2",
+  "prompt": "Close-up: black-gloved hands lifting a thick manila folder out of an open wall safe in a dark wood-panelled study, green lamplight.",
+  "refs": [
+   "public/assets/art/story-file.jpg"
+  ]
+ },
+ {
+  "id": "ch5-4",
+  "prompt": "Flashback: in a marble bank lobby, Conrad Holden, a silver-haired bank director in his sixties, expensive dark suit, cold polished face smiles warmly but with cold eyes as he shakes hands with Dana, a woman in her thirties with shoulder-length brown hair, who looks hopeful and grateful, offering her a job. Subtle menace.",
+  "refs": [
+   "public/assets/art/story-camel.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "ch5-5",
+  "prompt": "Close-up: an open manila folder on a desk with a small shakily handwritten paper note tucked inside (illegible), and in the background a marble fireplace with papers burning. Dark, ominous.",
+  "refs": [
+   "public/assets/art/story-file.jpg"
+  ]
+ },
+ {
+  "id": "ch5-6",
+  "prompt": "Close-up still life: a small brass safe-deposit key lying beside its crisp impression pressed into a tin of soft wax, on a dark polished wood desk under a green banker's lamp.",
+  "refs": [
+   "public/assets/art/story-file.jpg"
+  ]
+ },
+ {
+  "id": "ch6-1",
+  "prompt": "The covered market at night after closing, shutters half down. Ines Okoro, a Black woman in her fifties with short greying hair and a cardigan (the same woman as in the reference image) sits on an upturned crate beside her stall, quiet, looking down; Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) sits on a crate opposite her.",
+  "refs": [
+   "public/assets/art/story-ines.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "ch6-2",
+  "prompt": "Flashback, eight years ago, morning: Ines Okoro, eight years younger: a Black woman in her forties with short, dark, natural curly hair and a cardigan, clearly the woman in the first reference image, on the steps of a small terraced house, opening her mailbox and finding a thick plain envelope stuffed with cash, hand on her mouth in shock.",
+  "refs": [
+   "public/assets/art/story-ines.jpg"
+  ]
+ },
+ {
+  "id": "ch6-3",
+  "prompt": "Under a market lamp, Ines Okoro, a Black woman in her fifties with short greying hair and a cardigan (the same woman as in the reference image) looks with a knowing gaze at a plain brass pocket watch (simple, no ornament) lying in the open palm of Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images). Close two-shot.",
+  "refs": [
+   "public/assets/art/story-ines.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "ch6-5",
+  "prompt": "Warm flashback: a kitchen table at night under a lamp, a father's large hand over a small boy's hand holding a pencil, teaching him to write on lined paper. Tender. Faces partly visible, the father is Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images).",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "ch7-1",
+  "prompt": "A steel night-deposit vault lit by a flashlight: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) studies an unfolded architectural floor plan of a grand banquet hall (lines only, no text) spread on a steel drawer.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-gala.jpg"
+  ]
+ },
+ {
+  "id": "ch7-2",
+  "prompt": "Inside a bank vault room: a wall of safe-deposit boxes, every box pulled out and stacked on rolling steel carts, one single box set apart on a table under a spotlight. Quiet, expectant.",
+  "refs": [
+   "public/assets/art/story-gala.jpg",
+   "public/assets/art/story-monitors.jpg"
+  ]
+ },
+ {
+  "id": "ch7-3",
+  "prompt": "A cluttered lawyer's office at night, files everywhere: Ruth Calder, a white woman lawyer in her late fifties, grey hair in a loose bun, reading glasses, dark blazer reads a stack of papers intently under a desk lamp, while Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) waits across the desk.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-records.jpg"
+  ]
+ },
+ {
+  "id": "ch7-4",
+  "prompt": "Dawn on a rooftop above the grey city: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) stands alone holding an unfolded small paper note, the wind tugging at his hoodie, looking out at the skyline. Uncertain.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg"
+  ]
+ },
+ {
+  "id": "ch7-5",
+  "prompt": "Exterior at night: the grand neoclassical stone facade of an old bank, its tall windows glowing gold, a red carpet and limousines arriving for a charity gala, rain-slick street. No signage text.",
+  "refs": [
+   "public/assets/art/story-gala.jpg"
+  ]
+ },
+ {
+  "id": "finale-intro-1",
+  "prompt": "A dim courthouse clerk's counter: Ruth Calder, a white woman lawyer in her late fifties, grey hair in a loose bun, reading glasses, dark blazer slides a thick bundle of legal papers across the counter, a rubber stamp beside it. Resolute.",
+  "refs": [
+   "public/assets/art/story-records.jpg"
+  ]
+ },
+ {
+  "id": "finale-intro-3",
+  "prompt": "A small hideout storeroom at night: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) kneels by a table laid with heist gear (rope, gloves, small tools, flashlight), holding a plain brass pocket watch (simple, no ornament), alone, no notes. Determined.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "finale-intro-4",
+  "prompt": "Still life: an open black duffel bag full of heist gear (coiled rope, crowbar, flashlight, gloves, lockpicks) on a concrete floor, with a plain brass pocket watch (simple, no ornament) resting on top. Dramatic lamplight.",
+  "refs": [
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "finale-coat-1",
+  "prompt": "A marble service stairwell under a grand bank: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) on the stairs with a heavy bag on his shoulder freezes as the door at the top opens, Conrad Holden, a silver-haired bank director in his sixties, expensive dark suit, cold polished face in a tuxedo standing in the light, staring straight down at him.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-camel.jpg"
+  ]
+ },
+ {
+  "id": "finale-coat-2",
+  "prompt": "A single continuous painting, head-and-shoulders close-up of Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) on a dim marble stairwell, mask pulled down, frozen with deja vu, eyes wide; a faint translucent cyan ghost of his own face overlapping slightly offset beside him, like a memory of last time. Dark stairwell background fills the whole frame.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg"
+  ]
+ },
+ {
+  "id": "finale-coat-4",
+  "prompt": "Medium close-up at a black-tie gala, blurred guests and camera flashes behind: Elliot, a man in his early forties with short brown hair greying at the temples and stubble, wearing a long camel overcoat (the same man as in the reference images), seen from behind, turns his head to look back over his right shoulder straight at the viewer; his face clearly visible, a sad warm look of recognition. Spilled champagne glasses glinting.",
+  "refs": [
+   "public/assets/art/story-camel.jpg",
+   "public/assets/art/story-kitchen.jpg"
+  ]
+ },
+ {
+  "id": "finale-coat-5",
+  "prompt": "Seen from behind: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) runs down a marble vault corridor with a bag over his shoulder toward an open steel gate and a lit room of safe-deposit boxes.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg",
+   "public/assets/art/story-gala.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-1",
+  "prompt": "Morning at the front door of a grand townhouse: Conrad Holden, a silver-haired bank director in his sixties, expensive dark suit, cold polished face, in shirtsleeves, being handcuffed by two police officers on his own front steps, neighbours watching.",
+  "refs": [
+   "public/assets/art/story-camel.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-2",
+  "prompt": "A wood-panelled courtroom: Ines Okoro, a Black woman in her fifties with short greying hair and a cardigan (the same woman as in the reference image) on the witness stand, speaking firmly; the gallery is packed with ordinary families, working people, watching.",
+  "refs": [
+   "public/assets/art/story-ines.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-3",
+  "prompt": "A grey overcast morning: the tall chain-link gate of a prison slides open and Dana, a woman in her thirties with shoulder-length brown hair, in plain clothes with a small bag, walks out into the empty parking lot, squinting at the sky.",
+  "refs": [
+   "public/assets/art/story-larkhill.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-5",
+  "prompt": "A wood-panelled courtroom: Elliot, a man in his early forties with short brown hair greying at the temples and stubble, wearing a long camel overcoat (the same man as in the reference images) stands before the judge's bench, hands open, telling the truth; behind him the gallery is packed with families.",
+  "refs": [
+   "public/assets/art/story-camel.jpg",
+   "public/assets/art/story-kitchen.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-2-1",
+  "prompt": "Two years later, a small warm apartment kitchen at dinner: four people around a real kitchen table: Remy, 18, without cap; Theo, 11; their mother Dana; and their father Elliot with greying hair. Laughter, plates, warm lamplight.",
+  "refs": [
+   "public/assets/art/story-kitchen.jpg",
+   "public/assets/art/story-larkhill.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-2-2",
+  "prompt": "Late at night in a small dark apartment, everyone asleep: Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images) (no cap, 18) sits alone at the kitchen table under one lamp with a pen and a small scrap of paper, thinking.",
+  "refs": [
+   "public/assets/art/story-kitchen.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-2-3",
+  "prompt": "Extreme close-up: a hand writing with a pen on a small scrap of paper in neat slanted strokes (illegible), a plain brass pocket watch (simple, no ornament) lying beside it, warm lamplight.",
+  "refs": [
+   "public/assets/art/story-kitchen.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "epilogue-2-5",
+  "prompt": "Close-up: two hands winding a plain brass pocket watch (simple, no ornament), a bloom of soft cyan light spilling from it into the dark room.",
+  "refs": [
+   "public/assets/art/story-watch.jpg",
+   "public/assets/art/story-kitchen.jpg"
+  ]
+ },
+ {
+  "id": "honest-intro-1",
+  "prompt": "Eight years ago, daytime: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images), in shirt and tie, sits at a cluttered insurance office desk, listening kindly to a worried couple across from him. Grey window light.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "honest-intro-3",
+  "prompt": "A rainy street: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images), in a navy coat, stands in front of a small house with boarded windows, a family's furniture piled on the wet lawn. Helpless.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "honest-intro-4",
+  "prompt": "Night, a dark kitchen: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) sits alone holding a plain brass pocket watch (simple, no ornament) open in his palm, studying it, lamplight on his face. Secretive.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "honest-intro-5",
+  "prompt": "Still life: a plain brass pocket watch (simple, no ornament) lying on a stack of insurance claim folders on a desk, under a lamp. Quiet, principled.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-records.jpg"
+  ]
+ },
+ {
+  "id": "honest-412-1",
+  "prompt": "Night: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) sits at a kitchen table under a hanging lamp, his coat over the chair, reading a thick file with a grim face.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-records.jpg"
+  ]
+ },
+ {
+  "id": "honest-412-3",
+  "prompt": "A massive round steel bank vault door, closed, in a dark marble vault antechamber, a thin line of light at its seam. Imposing.",
+  "refs": [
+   "public/assets/art/story-gala.jpg",
+   "public/assets/art/story-monitors.jpg"
+  ]
+ },
+ {
+  "id": "honest-bedtime-1",
+  "prompt": "Past midnight: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) comes in through the apartment front door, tired; down the hallway an 8-year-old boy in pajamas peeks from his bedroom door, wide awake.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg"
+  ]
+ },
+ {
+  "id": "honest-bedtime-3",
+  "prompt": "A child's bedroom at night: Dana, a woman in her thirties with shoulder-length brown hair leans in the doorway, arms folded, a tired fond look; Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) sits on the edge of the bed with a picture book, glancing back at her.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "honest-bedtime-4",
+  "prompt": "Close-up: an 8-year-old boy asleep in bed, his small hand holding a plain brass pocket watch (simple, no ornament) on the pillow, his father's hand resting on the quilt, nightstand lamp glow.",
+  "refs": [
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-watch.jpg"
+  ]
+ },
+ {
+  "id": "honest-bedtime-5",
+  "prompt": "Night exterior: the grand stone facade of an old bank, dark windows, across a wet empty street a lone man in a navy coat watches from the shadows.",
+  "refs": [
+   "public/assets/art/story-gala.jpg",
+   "public/assets/art/story-elliot.jpg"
+  ]
+ },
+ {
+  "id": "honest-two-men-1",
+  "prompt": "A bank guard station at night: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images), in a dark coat, walks quietly past a dozing security guard and a wall of glowing monitors.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-monitors.jpg"
+  ]
+ },
+ {
+  "id": "honest-two-men-3",
+  "prompt": "Inside a bank vault: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) and a translucent glowing cyan echo of himself stand side by side, glancing at each other with a faint smile.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-monitors.jpg"
+  ]
+ },
+ {
+  "id": "honest-end-1",
+  "prompt": "Night: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images) at an apartment window, curtain pulled aside, staring at blue police lights flashing at the end of the street below. Urgent.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "honest-end-3",
+  "prompt": "An apartment front door at night: Elliot, a kind-faced man in his mid-thirties with short brown hair and light stubble (the same man as in the reference images), in a navy coat, kisses Dana, a woman in her thirties with shoulder-length brown hair goodbye, her hand on his cheek, blue light flickering through the window.",
+  "refs": [
+   "public/assets/art/story-elliot.jpg",
+   "public/assets/art/story-bedtime.jpg",
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "honest-end-4",
+  "prompt": "An empty apartment hallway at night, the front door left ajar onto a dark stairwell, blue police light flickering on the walls. Absence.",
+  "refs": [
+   "public/assets/art/story-door.jpg"
+  ]
+ },
+ {
+  "id": "honest-end-5",
+  "prompt": "Present day, rainy city street at night: across the street in the shadows a man in a long camel overcoat stands watching over Remy, a lean 16-year-old boy in a black baseball cap, black hoodie, dark jeans and black sneakers, a dark gaiter mask around his neck (the same boy as in the reference images), who sits on a step under a streetlamp eating, unaware.",
+  "refs": [
+   "public/assets/art/story-camel.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "prologue-p3",
+  "prompt": "Inside a grand old marble bank hall with brass teller cages and tall windows. Dana, a tired, kind woman in her late thirties with shoulder-length brown hair, in a plain blouse, works behind a teller window counting bills. Across the hall, Conrad Holden, a silver-haired bank director in his sixties in an immaculate charcoal three-piece suit stands watching her with a warm, practiced smile, hands clasped. Calm, daytime, slightly uneasy.",
+  "refs": [
+   "public/assets/art/story/ch5-4.jpg",
+   "public/assets/art/story/prologue-1.jpg",
+   "public/assets/art/story-gala.jpg"
+  ]
+ },
+ {
+  "id": "prologue-p4",
+  "prompt": "The same grand marble bank hall. Two uniformed police officers lead Dana, a tired, kind woman in her late thirties with shoulder-length brown hair away from her teller window, her hands cuffed in front of her, her face stunned. Customers and staff stare. In the background, half in shadow, Conrad Holden, a silver-haired bank director in his sixties in an immaculate charcoal three-piece suit watches with a regretful expression.",
+  "refs": [
+   "public/assets/art/story/ch5-4.jpg",
+   "public/assets/art/story/prologue-1.jpg"
+  ]
+ },
+ {
+  "id": "prologue-p5",
+  "prompt": "A wood-panelled courtroom. Dana, a tired, kind woman in her late thirties with shoulder-length brown hair, in a grey cardigan, sits at the defense table with her head bowed. Beside her Ruth Calder (exactly the fair-skinned grey-haired lawyer from the first reference image), a woman lawyer in her sixties with grey hair pinned up in a bun, reading glasses and a dark blazer rests a hand on her arm. A judge's bench and a jury box blurred in the background. Somber, cold light. No seals or emblems on the walls.",
+  "refs": [
+   "public/assets/art/story/ch7-3.jpg",
+   "public/assets/art/story/prologue-1.jpg",
+   "public/assets/art/story/epilogue-2.jpg"
+  ]
+ },
+ {
+  "id": "prologue-p6",
+  "prompt": "Dusk outside a stone courthouse. the same boy as in the reference images: lean 16-year-old Remy in a black baseball cap, black hoodie, dark jeans, dark gaiter around his neck, sits alone on the courthouse steps, holding a plain brass pocket watch in both hands, staring at it. Streetlights coming on, wet pavement, lonely.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story-note.jpg"
+  ]
+ },
+ {
+  "id": "prologue-p7",
+  "prompt": "A cluttered small law office at night, stacks of case files, a desk lamp. Ruth Calder (exactly the fair-skinned grey-haired lawyer from the first reference image), a woman lawyer in her sixties with grey hair pinned up in a bun, reading glasses and a dark blazer leans across the desk, talking earnestly to the same boy as in the reference images: lean 16-year-old Remy in a black baseball cap, black hoodie, dark jeans, dark gaiter around his neck, who sits in the client chair listening, cap on. Warm lamp light, rain on the window.",
+  "refs": [
+   "public/assets/art/story/ch7-3.jpg",
+   "public/assets/art/title.jpg"
+  ]
+ },
+ {
+  "id": "ch2-4",
+  "prompt": "Seen through a half-open door from a dark bank corridor, a mop bucket in the foreground: inside a basement counting room at 2 a.m., a man in a dark expensive suit sits at a desk with stacks of banknotes under a green banker's lamp. He is seen from behind and in deep shadow, his head turned away, face completely hidden and unrecognizable; only his hands in the lamplight are clear. Secretive, tense.",
+  "refs": [
+   "public/assets/art/story-ines.jpg",
+   "public/assets/art/story/ch2-1.jpg"
+  ]
+ },
+ {
+  "id": "ch4-1b",
+  "prompt": "Night in a cramped harbor office. the same boy as in the reference images: lean 16-year-old Remy in a black baseball cap, black hoodie, dark jeans, dark gaiter around his neck stands at a cluttered desk under a single hanging bulb, holding a shipping document close to his face, frozen, eyes wide with dawning realization. Crates and a dark window behind him. Close, moody, tense.",
+  "refs": [
+   "public/assets/art/title.jpg",
+   "public/assets/art/story/ch4-1.jpg"
+  ]
+ }
+]

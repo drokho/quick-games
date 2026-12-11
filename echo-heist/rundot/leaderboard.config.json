@@ -1,0 +1,100 @@
+{
+  "requiresToken": false,
+  "scoreOrder": "lowest",
+  "minScore": 1,
+  "maxScore": 999999999,
+  "minDurationSec": 0,
+  "maxDurationSec": 604800,
+  "modes": {
+    "moves-15-961ba64f": {
+      "displayName": "Fewest moves (15 jobs)"
+    },
+    "time-market-1-ad933fc4": {
+      "displayName": "Fastest: Market Day"
+    },
+    "time-market-2-699eba96": {
+      "displayName": "Fastest: The Watchman"
+    },
+    "time-market-crowd-ceeebe90": {
+      "displayName": "Fastest: Crowded Aisle"
+    },
+    "time-market-3-0ab89aba": {
+      "displayName": "Fastest: The Strongbox"
+    },
+    "time-docks-1-8f33dfb3": {
+      "displayName": "Fastest: Bait"
+    },
+    "time-docks-light-e3fdc13e": {
+      "displayName": "Fastest: Doorstop"
+    },
+    "time-docks-crane-5b2fb355": {
+      "displayName": "Fastest: Crane Yard"
+    },
+    "time-docks-2-58d2c5ca": {
+      "displayName": "Fastest: Two Locks"
+    },
+    "time-manor-1-713bd762": {
+      "displayName": "Fastest: Lights Out"
+    },
+    "time-manor-ball-8f42756e": {
+      "displayName": "Fastest: The Ballroom"
+    },
+    "time-manor-study-5c7f0774": {
+      "displayName": "Fastest: Two Keys"
+    },
+    "time-manor-2-a7da3118": {
+      "displayName": "Fastest: Double Guard"
+    },
+    "time-vault-lobby-692ac9c8": {
+      "displayName": "Fastest: The Lobby"
+    },
+    "time-vault-tunnel-ab148bc3": {
+      "displayName": "Fastest: Twin Doors"
+    },
+    "time-vault-1-53555e18": {
+      "displayName": "Fastest: The Vault"
+    },
+    "daily": {
+      "displayName": "Daily Contract (fewest moves)"
+    },
+    "time-honest-claim-d5e0917a": {
+      "displayName": "Fastest: Claim #4471 (The Honest Man)"
+    },
+    "time-honest-deed-abcd8429": {
+      "displayName": "Fastest: The Deed (The Honest Man)"
+    },
+    "time-honest-casing-8cbeccb8": {
+      "displayName": "Fastest: Casing (The Honest Man)"
+    },
+    "time-honest-vault-1-0bd4d3e1": {
+      "displayName": "Fastest: The Impossible Job I (The Honest Man)"
+    },
+    "time-honest-vault-2-ffe3e4a8": {
+      "displayName": "Fastest: The Impossible Job II (The Honest Man)"
+    },
+    "time-honest-envelopes-23c87708": {
+      "displayName": "Fastest: Envelopes (The Honest Man)"
+    },
+    "time-honest-milk-c79b9ef2": {
+      "displayName": "Fastest: Milk (The Honest Man)"
+    }
+  },
+  "periods": {
+    "alltime": {
+      "displayName": "All Time",
+      "type": "alltime"
+    },
+    "daily": {
+      "displayName": "Daily",
+      "type": "daily"
+    }
+  },
+  "antiCheat": {
+    "enableRateLimit": true,
+    "minTimeBetweenSubmissionsSec": 1,
+    "enableZScoreDetection": false
+  },
+  "displaySettings": {
+    "maxEntriesPerPage": 50
+  }
+}

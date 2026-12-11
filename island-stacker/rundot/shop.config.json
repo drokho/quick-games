@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "itemId": "stars_10",
+      "name": "Pocket of Stars",
+      "description": "10 stars for the Star Store",
+      "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_099" },
+      "entitlements": [{ "entitlementId": "star_credit", "quantity": 10, "consumable": true }],
+      "active": true,
+      "sortOrder": 1
+    },
+    {
+      "itemId": "stars_35",
+      "name": "Bag of Stars",
+      "description": "35 stars for the Star Store",
+      "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_299" },
+      "entitlements": [{ "entitlementId": "star_credit", "quantity": 35, "consumable": true }],
+      "active": true,
+      "sortOrder": 2
+    },
+    {
+      "itemId": "stars_65",
+      "name": "Chest of Stars",
+      "description": "65 stars for the Star Store",
+      "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_499" },
+      "entitlements": [{ "entitlementId": "star_credit", "quantity": 65, "consumable": true }],
+      "active": true,
+      "sortOrder": 3
+    }
+  ],
+  "sales": [],
+  "collections": []
+}
