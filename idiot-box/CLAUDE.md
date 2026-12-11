@@ -2,7 +2,7 @@
 
 A 3D puzzle game for kids: every box opens with a trick, usually a pun on its label. Inspired by
 trick-question games; "idiot box" is slang for a TV, and the last box of the channel is one.
-Three.js + Vite + TypeScript, RUN SDK for saves. Not yet registered on RUN or set up for F12.
+Three.js + Vite + TypeScript, RUN SDK for saves. On F12 Games (kids); not yet registered on RUN.
 
 ## How it works
 
@@ -25,3 +25,10 @@ Three.js + Vite + TypeScript, RUN SDK for saves. Not yet registered on RUN or se
   browsers move the mouse slowly, so test swipes by dispatching pointer events in one burst.
 - Kids' platform rules apply (F12): no microphone or camera tricks; anything that needs phone
   tilt must also work by touch.
+
+## F12 Games
+
+On F12 Games (https://games.f12crowd.com/games/idiot-box/), built with `npm run build:pwa` (the RUN SDK
+is swapped for `../f12-games/platform/run-shim.ts`). Kids' game. Merging to `main` releases it
+(GitHub workflow); `npm run release -- --pwa` does it from a PC. After adding a RundotGameAPI call,
+run `node ../f12-games/tools/check-sdk.mjs .` and fill any gap in the shim.

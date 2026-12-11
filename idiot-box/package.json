@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:pwa": "tsc --noEmit && vite build --mode pwa",
+    "dev:pwa": "vite --mode pwa",
+    "release": "node ../f12-games/tools/release.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

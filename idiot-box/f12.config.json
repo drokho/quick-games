@@ -1,0 +1,19 @@
+{
+  "slug": "idiot-box",
+  "title": "Idiot Box",
+  "shortName": "Idiot Box",
+  "description": "Every box opens. Just never the way you think! A 3D puzzle game full of tricks and puns.",
+  "about": "Each box has a trick. The label says PUSH? Maybe pull. A box that says DO NOT OPEN? Maybe just leave it alone. Spin the boxes, walk around the table, and listen to Telly, your TV-head host, for hints.\n\nChannel 1 has eight boxes, ending with the legendary Idiot Box itself.",
+  "themeColor": "#ff5d8f",
+  "background": "#2a1f45",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 52,
+  "audience": "kids"
+}
