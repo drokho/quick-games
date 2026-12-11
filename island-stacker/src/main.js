@@ -358,10 +358,131 @@ const DEFS = {
   DEFS['j' + k] = {...base, set:'spikes', jelly:true, color:c, mass:+(base.mass * .8).toFixed(2), w:base.w * .75,
     make(g, b) { JELLY = c; try { base.make(g, b); } finally { JELLY = null; } }};
 });
+// ---------- the Star Store: ridiculous pieces, bought with stars, that turn up in every world ----------
+const Q = (x, y, z) => new CANNON.Quaternion().setFromEuler(x, y, z);
+function toiletMake(c, o = {}) {
+  return function (g, b) {
+    const w = M(c, o);
+    g.add(mk(new THREE.CylinderGeometry(.3, .22, .45, 16), w, 0, -.175, .05));
+    const seat = mk(new THREE.TorusGeometry(.25, .055, 8, 18).rotateX(Math.PI / 2), w, 0, .08, .05); g.add(seat);
+    g.add(mk(new THREE.BoxGeometry(.55, .5, .2), w, 0, .2, -.3));
+    g.add(mk(new THREE.BoxGeometry(.6, .06, .24), w, 0, .48, -.3));
+    g.add(mk(new THREE.BoxGeometry(.1, .04, .04), M(0xc0c4cc, {metalness:.7}), .2, .38, -.19));
+    b.addShape(new CANNON.Cylinder(.3, .3, .5, 10), V(0, -.15, .05));
+    b.addShape(new CANNON.Box(V(.28, .27, .12)), V(0, .22, -.3));
+  };
+}
+const SILLY = {
+  cone: {cost:2, name:'Traffic Cone', joke:'Marks the spot where it all fell over.', mass:.3, bot:.5, make(g, b) {
+    const o = M(0xff7a1f);
+    g.add(mk(new THREE.BoxGeometry(.8, .08, .8), o, 0, -.46, 0));
+    g.add(mk(new THREE.ConeGeometry(.3, .9, 16), o));
+    g.add(mk(new THREE.CylinderGeometry(.152, .192, .12, 16), M(0xffffff), 0, -.05, 0));
+    g.add(mk(new THREE.CylinderGeometry(.07, .108, .1, 16), M(0xffffff), 0, .2, 0));
+    b.addShape(new CANNON.Box(V(.4, .04, .4)), V(0, -.46, 0));
+    b.addShape(new CANNON.Cylinder(.02, .3, .9, 10)); }},
+  duck: {cost:3, name:'Rubber Duck', joke:'Squeaks under pressure.', mass:.5, bot:.37, make(g, b) {
+    const y = M(0xffd83a);
+    const body = mk(new THREE.SphereGeometry(.4, 14, 10), y, 0, -.05, 0); body.scale.set(1.2, .8, 1); g.add(body);
+    g.add(mk(new THREE.SphereGeometry(.24, 12, 10), y, .32, .38, 0));
+    g.add(mk(new THREE.BoxGeometry(.22, .08, .2), M(0xff8a1f), .56, .33, 0));
+    [-.1, .1].forEach(z => g.add(mk(new THREE.SphereGeometry(.04, 6, 5), M(0x1a1a1a), .5, .46, z)));
+    const tail = mk(new THREE.ConeGeometry(.12, .25, 8), y, -.5, .12, 0); tail.rotation.z = .9; g.add(tail);
+    b.addShape(new CANNON.Box(V(.46, .3, .38)), V(0, -.05, 0));
+    b.addShape(new CANNON.Sphere(.24), V(.32, .38, 0)); }},
+  gnome: {cost:3, name:'Garden Gnome', joke:'Guards your tower. Badly.', mass:.6, bot:.55, make(g, b) {
+    g.add(mk(new THREE.CylinderGeometry(.22, .3, .6, 12), M(0x2f6fd0), 0, -.25, 0));
+    g.add(mk(new THREE.SphereGeometry(.18, 12, 10), M(0xf2c29a), 0, .17, 0));
+    const beard = mk(new THREE.ConeGeometry(.2, .38, 12), M(0xffffff), 0, .0, .07); beard.rotation.x = Math.PI; g.add(beard);
+    g.add(mk(new THREE.SphereGeometry(.06, 8, 6), M(0xf08a7a), 0, .17, .18));
+    g.add(mk(new THREE.ConeGeometry(.22, .55, 12), M(0xe5333d), 0, .52, 0));
+    b.addShape(new CANNON.Cylinder(.22, .3, .6, 10), V(0, -.25, 0));
+    b.addShape(new CANNON.Cylinder(.06, .22, .75, 8), V(0, .4, 0)); }},
+  pizza: {cost:4, name:'Pizza Slice', joke:'Flat, cheesy, surprisingly good floor.', mass:.5, bot:.06, make(g, b) {
+    const sh = new THREE.Shape(); sh.moveTo(0, -1); sh.lineTo(.75, .8); sh.lineTo(-.75, .8); sh.lineTo(0, -1);
+    const geo = new THREE.ExtrudeGeometry(sh, {depth:.1, bevelEnabled:false}).rotateX(-Math.PI / 2).translate(0, -.05, 0);
+    g.add(mk(geo, M(0xffcf5a)));
+    g.add(mk(new THREE.BoxGeometry(1.62, .16, .22), M(0xd99a4a), 0, .02, -.85));
+    [[0, .3], [.28, -.35], [-.26, -.3], [.05, -.55]].forEach(([x, z]) => g.add(mk(new THREE.CylinderGeometry(.13, .13, .03, 14), M(0xd23a2a), x, .065, z)));
+    b.addShape(new CANNON.Box(V(.5, .06, .5)), V(0, 0, -.25));
+    b.addShape(new CANNON.Box(V(.18, .06, .3)), V(0, 0, .55));
+    b.addShape(new CANNON.Box(V(.81, .08, .11)), V(0, .02, -.85)); }},
+  banana: {cost:4, name:'Banana', joke:'Mostly a slipping hazard.', mass:.4, bot:.21, make(g, b) {
+    const yl = M(0xffe04a), R = 1.1;
+    for (let i = 0; i < 6; i++) {
+      const a = -.9 + (i + .5) * .3, r = .1 + Math.sin((i + .5) / 6 * Math.PI) * .07, x = Math.sin(a) * R, y = R * (1 - Math.cos(a)) - .05;
+      const m = mk(new THREE.CylinderGeometry(r, r, .36, 10), yl, x, y, 0); m.rotation.z = a - Math.PI / 2; g.add(m);
+      b.addShape(new CANNON.Box(V(.18, r, r)), V(x, y, 0), Q(0, 0, a));
+    }
+    [-1, 1].forEach(s => { const a = s * .9; g.add(mk(new THREE.SphereGeometry(.06, 6, 5), M(0x5c3a1e), Math.sin(a) * R, R * (1 - Math.cos(a)) - .05, 0)); }); }},
+  donut: {cost:5, name:'Giant Donut', joke:'Has a hole in its plan.', mass:.6, bot:.22, make(g, b) {
+    g.add(mk(new THREE.TorusGeometry(.5, .22, 10, 22).rotateX(Math.PI / 2), M(0xd99a4a)));
+    const fr = mk(new THREE.TorusGeometry(.5, .2, 10, 22).rotateX(Math.PI / 2), M(0xff8ac8), 0, .06, 0); fr.scale.y = .75; g.add(fr);
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28 + .2, rr = .5 + Math.sin(i * 7) * .14, s = mk(new THREE.BoxGeometry(.1, .03, .03), M([0xffffff, 0x4fd27a, 0x34c4ff, 0xffd83a][i % 4]), Math.cos(a) * rr, .21, Math.sin(a) * rr); s.rotation.y = i; g.add(s); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; b.addShape(new CANNON.Sphere(.22), V(Math.cos(a) * .5, 0, Math.sin(a) * .5)); } }},
+  disco: {cost:5, name:'Disco Ball', joke:'Rolls. Shines. Ruins towers.', mass:.7, bot:.45, make(g, b) {
+    g.add(mk(new THREE.IcosahedronGeometry(.45, 1), M(0xdfe4f0, {metalness:.95, roughness:.15, emissive:0x6a5aff, emissiveIntensity:.15})));
+    g.add(mk(new THREE.CylinderGeometry(.06, .06, .12, 8), M(0x8a8f9c, {metalness:.7}), 0, .5, 0));
+    b.addShape(new CANNON.Sphere(.45)); }},
+  toilet: {cost:6, name:'Toilet', joke:'Somebody had to.', mass:1.1, bot:.4, make:toiletMake(0xf8f8fb, {roughness:.3})},
+  cow: {cost:7, name:'Cow', joke:'Moo-ved here for the view.', mass:1.6, bot:.58, make(g, b) {
+    const w = M(0xf8f6f0), k = M(0x222222), legs = M(0xf8f6f0);
+    g.add(mk(new THREE.BoxGeometry(1.1, .55, .6), w, 0, .05, 0));
+    [[-.2, .15, .305, .3, .25], [.25, -.05, .305, .25, .2], [-.05, .1, -.305, .35, .22], [.3, .2, -.305, .2, .15]].forEach(([x, y, z, sw, sh]) => g.add(mk(new THREE.BoxGeometry(sw, sh, .02), k, x, y, z)));
+    g.add(mk(new THREE.BoxGeometry(.32, .34, .38), w, .68, .25, 0));
+    g.add(mk(new THREE.BoxGeometry(.1, .18, .3), M(0xf0a0b0), .87, .18, 0));
+    [-.12, .12].forEach(z => { const h = mk(new THREE.ConeGeometry(.04, .16, 6), M(0xe8dcc0), .66, .48, z); g.add(h); });
+    [[-.4, -.2], [-.4, .2], [.4, -.2], [.4, .2]].forEach(([x, z]) => g.add(mk(new THREE.CylinderGeometry(.07, .07, .36, 7), legs, x, -.4, z)));
+    const tail = mk(new THREE.CylinderGeometry(.025, .025, .4, 5), w, -.6, -.05, 0); tail.rotation.z = -.3; g.add(tail);
+    b.addShape(new CANNON.Box(V(.55, .275, .3)), V(0, .05, 0));
+    b.addShape(new CANNON.Box(V(.18, .17, .19)), V(.68, .25, 0));
+    b.addShape(new CANNON.Box(V(.47, .18, .27)), V(0, -.4, 0)); }},
+  couch: {cost:8, name:'Comfy Couch', joke:'Take a seat at the top.', mass:1.4, bot:.3, make(g, b) {
+    const c = M(0xc8503c), cu = M(0xe0705a);
+    g.add(mk(new THREE.BoxGeometry(1.6, .3, .7), c, 0, -.15, 0));
+    [-.38, .38].forEach(x => g.add(mk(new THREE.BoxGeometry(.74, .12, .6), cu, x, .06, .04)));
+    g.add(mk(new THREE.BoxGeometry(1.6, .55, .18), c, 0, .25, -.26));
+    [-.82, .82].forEach(x => g.add(mk(new THREE.BoxGeometry(.18, .45, .7), c, x, -.075, 0)));
+    b.addShape(new CANNON.Box(V(.8, .21, .35)), V(0, -.09, 0));
+    b.addShape(new CANNON.Box(V(.8, .275, .09)), V(0, .25, -.26));
+    [-.82, .82].forEach(x => b.addShape(new CANNON.Box(V(.09, .225, .35)), V(x, -.075, 0))); }},
+  snowman: {cost:8, name:'Snowman', joke:'Not built for Lava.', mass:.9, bot:.45, make(g, b) {
+    const s = M(0xffffff, {roughness:.6});
+    [[.42, -.03], [.3, .6], [.21, 1.02]].forEach(([r, y]) => { g.add(mk(new THREE.SphereGeometry(r, 14, 10), s, 0, y, 0)); b.addShape(new CANNON.Sphere(r), V(0, y, 0)); });
+    g.add(mk(new THREE.CylinderGeometry(.16, .16, .24, 12), M(0x1a1a1a), 0, 1.3, 0));
+    g.add(mk(new THREE.CylinderGeometry(.24, .24, .03, 12), M(0x1a1a1a), 0, 1.19, 0));
+    const nose = mk(new THREE.ConeGeometry(.045, .22, 8), M(0xff8a1f), 0, 1.0, .28); nose.rotation.x = Math.PI / 2; g.add(nose);
+    [-.07, .07].forEach(x => g.add(mk(new THREE.SphereGeometry(.03, 6, 5), M(0x1a1a1a), x, 1.08, .19))); }},
+  piano: {cost:10, name:'Grand Piano', joke:'Very heavy. Very fancy.', mass:3, bot:.55, make(g, b) {
+    const k = M(0x16161c, {roughness:.25, metalness:.2});
+    g.add(mk(new THREE.BoxGeometry(1.5, .4, 1), k, 0, .15, 0));
+    const lid = mk(new THREE.BoxGeometry(1.45, .03, .95), k, 0, .6, -.2); lid.rotation.x = -.5; g.add(lid);
+    g.add(mk(new THREE.BoxGeometry(1.3, .06, .24), M(0xffffff), 0, .25, .58));
+    for (let i = 0; i < 9; i++) g.add(mk(new THREE.BoxGeometry(.07, .04, .14), k, -.56 + i * .14, .29, .54));
+    [[-.6, .35], [.6, .35], [0, -.4]].forEach(([x, z]) => g.add(mk(new THREE.CylinderGeometry(.06, .05, .5, 7), k, x, -.3, z)));
+    b.addShape(new CANNON.Box(V(.75, .2, .5)), V(0, .15, 0));
+    b.addShape(new CANNON.Box(V(.7, .25, .45)), V(0, -.3, 0)); }},
+  goldloo: {cost:20, name:'Golden Toilet', joke:'The most ridiculous thing in the shop.', mass:1.4, bot:.4, make:toiletMake(0xffc83a, {metalness:.85, roughness:.25, emissive:0x6a4a00, emissiveIntensity:.25})},
+};
+const SILLY_KEYS = Object.keys(SILLY);
+for (const k of SILLY_KEYS) DEFS[k] = {...SILLY[k], set:'silly', w:1};
+// on Spikes they come as jelly, like everything else there
+[['cone', 0xff9f6b], ['duck', 0xffd83a], ['gnome', 0x34c4ff], ['pizza', 0xffae2e], ['banana', 0xffe04a], ['donut', 0xff7ad9], ['disco', 0xb98aff],
+ ['toilet', 0x8ad8ff], ['cow', 0xffffff], ['couch', 0xff4f7a], ['snowman', 0xd8f4ff], ['piano', 0x8a6bff], ['goldloo', 0xffc83a]].forEach(([k, c]) => {
+  const base = DEFS[k];
+  DEFS['j' + k] = {...base, set:'jsilly', jelly:true, color:c, mass:+(base.mass * .8).toFixed(2),
+    make(g, b) { JELLY = c; try { base.make(g, b); } finally { JELLY = null; } }};
+});
 const KEYS = Object.keys(DEFS);
 // in space, a piece that has left the island floats: cancel gravity on it every physics step
 world.addEventListener('preStep', () => { for (const p of pieces) if (p.float && p.b.world) p.b.force.y -= p.b.mass * world.gravity.y; });
-const pick = () => { const ks = KEYS.filter(k => DEFS[k].set === lvId), sum = ks.reduce((s, k) => s + DEFS[k].w, 0); let r = Math.random() * sum; for (const k of ks) { r -= DEFS[k].w; if (r <= 0) return k; } return ks[0]; };
+// a share of the cards are store pieces you own (more of them the more you own, up to about a third)
+const pick = () => {
+  const own = (save.own || []).filter(k => SILLY[k]);
+  if (own.length && Math.random() < Math.min(.35, .1 + .05 * own.length)) { const k = own[Math.floor(Math.random() * own.length)]; return lvId === 'spikes' ? 'j' + k : k; }
+  return pickLevel();
+};
+const pickLevel = () => { const ks = KEYS.filter(k => DEFS[k].set === lvId), sum = ks.reduce((s, k) => s + DEFS[k].w, 0); let r = Math.random() * sum; for (const k of ks) { r -= DEFS[k].w; if (r <= 0) return k; } return ks[0]; };
 const firstKey = () => L.first;
 
 // ---------- drop guide ----------
@@ -397,10 +518,12 @@ const starShape = new THREE.Shape();
 for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .17 : .4; i ? starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
 const starGeo = new THREE.ExtrudeGeometry(starShape, {depth:.12, bevelEnabled:true, bevelSize:.03, bevelThickness:.03, bevelSegments:1}); starGeo.center();
 const starMat = new THREE.MeshStandardMaterial({color:0xffd23a, emissive:0xffb000, emissiveIntensity:.7, roughness:.35, metalness:.3});
+// stars you already have on this level show as see-through ghosts, so the missing ones stand out
+const ghostMat = new THREE.MeshStandardMaterial({color:0xfff4c0, emissive:0xffe080, emissiveIntensity:.3, roughness:.5, transparent:true, opacity:.3, depthWrite:false});
 // each star casts a star-shaped shadow straight down onto whatever is under it, so you can see where to build
 const starShadowGeo = new THREE.ShapeGeometry(starShape).rotateX(-Math.PI / 2);
 const starShadowMat = new THREE.MeshBasicMaterial({color:0x1a1030, transparent:true, opacity:.42, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2});
-let stars = [], starCount = 0;
+let stars = [], starCount = 0, ghostMask = 0;
 // new spots every round: spread around the island, one low, one middling, one near par
 // each level's stars are fixed (seeded by the level number) and climb a little higher every level
 function seeded(n) {
@@ -418,12 +541,13 @@ function genStars() {
 }
 function placeStars() {
   for (const st of stars) scene.remove(st.g, st.sh);
-  stars = genStars().map(([x, y, z]) => {
-    const g = new THREE.Group(), m = new THREE.Mesh(starGeo, starMat), halo = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xffe080, transparent:true, opacity:.55, depthWrite:false}));
-    halo.scale.setScalar(1.6); g.add(halo, m); g.position.set(x, y, z);
+  const had = ghostMask;
+  stars = genStars().map(([x, y, z], i) => {
+    const old = had >> i & 1, g = new THREE.Group(), m = new THREE.Mesh(starGeo, old ? ghostMat : starMat), halo = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xffe080, transparent:true, opacity:.55, depthWrite:false}));
+    halo.scale.setScalar(1.6); if (old) halo.material.opacity = .15; g.add(halo, m); g.position.set(x, y, z);
     const sh = new THREE.Mesh(starShadowGeo, starShadowMat); sh.scale.setScalar(1.3); sh.visible = false;
     scene.add(g, sh);
-    return {g, m, sh, x, y, z, got:false, pop:0};
+    return {g, m, sh, x, y, z, i, old, got:false, pop:0};
   });
   starCount = 0; $('stars').textContent = '0';
   par = Math.round((stars[0].y + stars[1].y) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
@@ -431,8 +555,11 @@ function placeStars() {
 }
 function collect(st) {
   st.got = true; starCount++; $('stars').textContent = starCount;
+  // banked straight away, so a star counts even if the tower falls a moment later
+  const sv = lvSave(level), fresh = !(sv.got >> st.i & 1);
+  if (fresh) { sv.got |= 1 << st.i; sv.stars = bits(sv.got); persist(); }
   for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
-  const tt = $('toast'); tt.textContent = starCount === 3 ? 'All 3 stars!' : `Star ${starCount} of 3`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+  const tt = $('toast'); tt.textContent = fresh ? (bits(sv.got) === 3 ? 'All 3 stars!' : `New star! ★ ${starsToSpend()} to spend`) : `Star ${starCount} of 3`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
   buzz(HapticFeedbackStyle.Success);
 }
 function stepStars(dt) {
@@ -469,13 +596,23 @@ const WORLDS = ['sea', 'lava', 'moon', 'spikes'];
 const levelEx = n => Math.round((6 + .75 * (n - 1)) * 10) / 10;
 let level = 1, EX = levelEx(1), roundT = 0, paused = false, lastRank = null;
 // save lives in RUN appStorage (cloud-synced; browser localStorage is unavailable in the game frame)
-let save = {unlocked:1, lv:{}, lbSent:0, ftue:0}, saveReadOk = false, writeChain = Promise.resolve();
-const lvSave = n => save.lv[n] || (save.lv[n] = {best:0, stars:0, beat:0});
+let save = {unlocked:1, lv:{}, lbSent:0, ftue:0, own:[], spent:0, fresh:null}, saveReadOk = false, writeChain = Promise.resolve();
+const lvSave = n => save.lv[n] || (save.lv[n] = {best:0, stars:0, beat:0, got:0});
+// which of a level's three stars you have, as bits; stars are what the Star Store takes
+const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1);
+const starsEarned = () => Object.values(save.lv).reduce((s, l) => s + bits(l.got || 0), 0);
+const starsToSpend = () => Math.max(0, starsEarned() - (save.spent || 0));
 // keep the better of two saves, so a late cloud read never loses progress made this session
 function mergeSave(d) {
   if (!d || !d.lv) return;
   save.unlocked = Math.max(save.unlocked, d.unlocked || 1); save.lbSent = Math.max(save.lbSent || 0, d.lbSent || 0); save.ftue = Math.max(save.ftue || 0, d.ftue || 0);
-  for (const k in d.lv) { const a = lvSave(k), b = d.lv[k]; a.best = Math.max(a.best, b.best || 0); a.stars = Math.max(a.stars, b.stars || 0); a.beat = Math.max(a.beat, b.beat || 0); }
+  save.spent = Math.max(save.spent || 0, d.spent || 0); save.own = [...new Set([...(save.own || []), ...(d.own || [])])]; if (d.fresh && !save.fresh) save.fresh = d.fresh;
+  for (const k in d.lv) {
+    const a = lvSave(k), b = d.lv[k]; a.best = Math.max(a.best, b.best || 0); a.beat = Math.max(a.beat, b.beat || 0);
+    // saves from before stars were tracked one by one only had a count
+    a.got = (a.got || 0) | (b.got || 0) | (b.got === undefined ? (1 << (b.stars || 0)) - 1 : 0);
+    a.stars = bits(a.got);
+  }
 }
 async function loadSave() {
   try { const raw = await RundotGameAPI.appStorage.getItem('save'); if (raw) mergeSave(JSON.parse(raw)); saveReadOk = true; } catch (e) {}
@@ -536,6 +673,9 @@ function setLevel(id) {
 function renderMenu() {
   const n = Math.max(12, Math.ceil((save.unlocked + 3) / 4) * 4);
   $('play').textContent = `Play level ${save.unlocked}`;
+  $('storeBtn').textContent = `★ Star Store · ${starsToSpend()}`;
+  const miss = missingLevel(), left = Array.from({length:save.unlocked - 1}, (_, i) => 3 - bits(lvSave(i + 1).got || 0)).reduce((a, b) => a + b, 0);
+  $('findBtn').classList.toggle('hidden', !miss); $('findBtn').textContent = `Find ${left} missing star${left === 1 ? '' : 's'}`;
   $('lvs').innerHTML = Array.from({length:n}, (_, i) => {
     const k = i + 1, w = LEVELS[WORLDS[i % 4]], sv = save.lv[k] || {stars:0, beat:0}, locked = k > save.unlocked;
     return `<button class="tile${locked ? ' locked' : ''}" data-n="${k}" style="background:${w.swatch}" ${locked ? 'disabled aria-label="Level ' + k + ' locked"' : 'aria-label="Level ' + k + ', ' + w.short + '"'}>
@@ -543,6 +683,26 @@ function renderMenu() {
   }).join('');
 }
 
+// the first beaten level that still has a star to find
+function missingLevel() { for (let n = 1; n < save.unlocked; n++) if (bits(lvSave(n).got || 0) < 3) return n; return 0; }
+function renderStore() {
+  const have = starsToSpend(), own = save.own || [];
+  $('sbal').innerHTML = `You have <b>★ ${have}</b> to spend. Get more by collecting stars on any level.`;
+  $('shop').innerHTML = SILLY_KEYS.map(k => {
+    const it = SILLY[k], got = own.includes(k), can = have >= it.cost;
+    return `<div class="item${got ? ' own' : ''}"><img src="${thumbs[k]}" alt=""><b>${it.name}</b><small>${it.joke}</small>${got ? '<span class="owned">Unlocked ✓</span>' : `<button data-k="${k}" ${can ? '' : 'disabled'} aria-label="Unlock ${it.name} for ${it.cost} stars">★ ${it.cost}</button>`}</div>`;
+  }).join('');
+}
+function openStore() { renderStore(); $('store').classList.remove('hidden'); track('store_open', {stars:starsToSpend()}); }
+function buy(k) {
+  const it = SILLY[k];
+  if (!it || (save.own || []).includes(k) || starsToSpend() < it.cost) return;
+  save.own = [...(save.own || []), k]; save.spent = (save.spent || 0) + it.cost; save.fresh = k; persist();
+  track('store_unlock', {item:k, cost:it.cost});
+  buzz(HapticFeedbackStyle.Success);
+  renderStore(); renderMenu();
+  const tt = $('toast'); tt.textContent = `${it.name} unlocked!`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+}
 function makePiece(key) {
   const def = DEFS[key], g = new THREE.Group(), b = new CANNON.Body({mass:def.mass, linearDamping:.05, angularDamping:.15, material: def.jelly ? jellyMat : undefined});
   def.make(g, b);
@@ -604,20 +764,22 @@ function clearAll() {
   $('heat').style.opacity = 0;
 }
 function start(n = level) {
-  level = n; EX = levelEx(n); setLevel(WORLDS[(n - 1) % 4]);
+  level = n; EX = levelEx(n); setLevel(WORLDS[(n - 1) % 4]); ghostMask = lvSave(n).got || 0;
   clearAll(); roundT = t; lastRank = null;
   track('level_start', {level:n, world:WORLDS[(n - 1) % 4]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
   cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
-  ['start', 'over', 'board', 'done'].forEach(id => $(id).classList.add('hidden'));
+  // something just bought from the store is waiting in the middle card
+  if (save.fresh && SILLY[save.fresh]) { cols[1][0] = lvId === 'spikes' ? 'j' + save.fresh : save.fresh; save.fresh = null; persist(); }
+  ['start', 'over', 'board', 'done', 'store'].forEach(id => $(id).classList.add('hidden'));
   ['hud', 'hint', 'rot', 'vend', 'map', 'menuBtn'].forEach(id => $(id).classList.remove('hidden'));
   $('vend').classList.remove('busy');
   $('hint').style.opacity = 1;
   resize(); state = 'aim'; choose(0); updateHud();
 }
 function menu() {
-  state = 'menu'; clearAll(); renderMenu();
-  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board'].forEach(id => $(id).classList.add('hidden'));
+  state = 'menu'; ghostMask = 0; clearAll(); renderMenu();
+  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store'].forEach(id => $(id).classList.add('hidden'));
   $('start').classList.remove('hidden'); resize();
 }
 // the round ends when a piece is lost, or when the player banks a beaten level with Finish
@@ -625,7 +787,7 @@ function gameOver(finished = false) {
   state = 'over'; ring.visible = line.visible = false;
   if (cur && !pieces.includes(cur)) { scene.remove(cur.g); cur = null; }
   const sv = lvSave(level), n = pieces.filter(p => !p.dead).length, isBest = maxTop > sv.best + 1e-6;
-  sv.beat = Math.max(sv.beat, madeEx ? 2 : madePar ? 1 : 0); sv.stars = Math.max(sv.stars, starCount);
+  sv.beat = Math.max(sv.beat, madeEx ? 2 : madePar ? 1 : 0); sv.stars = bits(sv.got || 0);
   if (isBest) sv.best = Math.round(maxTop * 10) / 10;
   if (madePar) save.unlocked = Math.max(save.unlocked, level + 1);
   persist(); submitBoard();
@@ -634,7 +796,7 @@ function gameOver(finished = false) {
   $('best').textContent = sv.best.toFixed(1);
   $('otitle').textContent = madeEx ? 'Exceptional!' : madePar ? 'Level beaten!' : L.over;
   $('final').textContent = maxTop.toFixed(1);
-  $('osub').textContent = '★'.repeat(starCount) + '☆'.repeat(3 - starCount) + ' · ' + (madeEx ? `Over the ${EX.toFixed(1)} m exceptional ring` : madePar ? `Beat par · ${(EX - maxTop).toFixed(1)} m short of exceptional` : `${(par - maxTop).toFixed(1)} m short of par`) + (isBest ? ' · new best!' : ` · best ${sv.best.toFixed(1)} m`);
+  $('osub').textContent = '★'.repeat(starCount) + '☆'.repeat(3 - starCount) + ' · ' + (madeEx ? `Over the ${EX.toFixed(1)} m exceptional ring` : madePar ? `Beat par · ${(EX - maxTop).toFixed(1)} m short of exceptional` : `${(par - maxTop).toFixed(1)} m short of par`) + (isBest ? ' · new best!' : ` · best ${sv.best.toFixed(1)} m`) + ` · ★ ${starsToSpend()} to spend`;
   $('nextlv').classList.toggle('hidden', !madePar); $('nextlv').textContent = `Level ${level + 1}`;
   $('again').classList.toggle('ghost', madePar);
   setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2200);
@@ -734,6 +896,11 @@ $('levels').addEventListener('click', menu);
 $('menuBtn').addEventListener('click', () => { if (state === 'aim' || state === 'fall') menu(); });
 $('done').addEventListener('click', () => { if ((state === 'aim' || state === 'fall') && madePar) gameOver(true); });
 $('boardBtn').addEventListener('click', showBoard);
+$('storeBtn').addEventListener('click', openStore);
+$('storeBtn2').addEventListener('click', () => { menu(); openStore(); });
+$('findBtn').addEventListener('click', () => { const n = missingLevel(); if (n) start(n); });
+$('sclose').addEventListener('click', () => { $('store').classList.add('hidden'); renderMenu(); });
+$('shop').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) buy(b.dataset.k); });
 $('boardBtn2').addEventListener('click', showBoard);
 $('bclose').addEventListener('click', () => $('board').classList.add('hidden'));
 
@@ -960,7 +1127,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
-if (import.meta.env.DEV) window.__ist = {start, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // open straight on gameplay at the furthest unlocked level; the menu is one tap away
 setLevel('sea'); resize();
 loadSave().finally(() => {

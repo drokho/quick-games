@@ -3,11 +3,14 @@
   "title": "Island Stacker",
   "shortName": "Stacker",
   "description": "Stack a tower on a tiny island without tipping it over.",
-  "about": "Pick a piece from the vending machine, drag to aim and let go to drop. Everything sticks, but tall towers bend, and if the island leans too far for too long it tips over.\n\nPass the yellow par ring to beat a level. Reach the lilac exceptional ring to get on the leaderboard. The worlds cycle as you climb: sea, lava, moon and spikes.",
+  "about": "Pick a piece from the vending machine, drag to aim and let go to drop. Everything sticks, but tall towers bend, and if the island leans too far for too long it tips over.\n\nPass the yellow par ring to beat a level. Reach the lilac exceptional ring to get on the leaderboard. The worlds cycle as you climb: sea, lava, moon and spikes.\n\nCollect stars to spend in the Star Store on ridiculous pieces: a rubber duck, a cow, a grand piano, even a golden toilet. Stars you already have show faint on a replay, so you can see which ones are still out there.",
   "themeColor": "#1d5f7a",
   "background": "#5fb7ea",
   "orientation": "portrait",
-  "icons": { "192": "f12/icon-192.png", "512": "f12/icon-512.png" },
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
   "thumbnail": "public/thumbnail.jpg",
   "leaderboard": "shared"
 }

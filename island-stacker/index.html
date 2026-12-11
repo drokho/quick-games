@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Island Stacker</title>
-<meta name="claude:search" content="A casual 3D stacking game on a tiny island with four levels. Pick one of three pieces, drag them into place and let go to build a tower. On the Calm Sea the island floats, on Lava it balances on a pole over a fire pit, on the Moon it floats in low gravity and lost pieces drift off into space, and on Spikes it hangs from a rope over a spike pit where jelly versions of the pieces burst. Each level has its own set of pieces. Each level has a par height to reach. Tip the island too far and it falls off its pole, capsizes, snaps its rope or spins away into space. Low-poly toy style, like a tower-stacking or balance game.">
+<meta name="claude:search" content="A casual 3D stacking game on a tiny island with four levels. Pick one of three pieces, drag them into place and let go to build a tower. On the Calm Sea the island floats, on Lava it balances on a pole over a fire pit, on the Moon it floats in low gravity and lost pieces drift off into space, and on Spikes it hangs from a rope over a spike pit where jelly versions of the pieces burst. Each level has its own set of pieces, and stars collected on any level buy ridiculous extra pieces in a Star Store, like a rubber duck, a cow, a grand piano or a golden toilet. Each level has a par height to reach. Tip the island too far and it falls off its pole, capsizes, snaps its rope or spins away into space. Low-poly toy style, like a tower-stacking or balance game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 
@@ -21,10 +21,18 @@
 <div id="vend" class="hidden"><div class="cols" id="cols"></div></div>
 <div class="panel hidden" id="start">
   <h1>Island Stacker</h1>
-  <p>Drag to aim, let go to drop. Pass the yellow par ring to beat a level and unlock the next. Reach the lilac exceptional ring to get on the leaderboard.</p>
+  <p>Drag to aim, let go to drop. Pass the yellow par ring to beat a level and unlock the next. Reach the lilac exceptional ring to get on the leaderboard. Spend stars on ridiculous pieces in the Star Store.</p>
   <button id="play">Play level 1</button>
   <div class="grid" id="lvs"></div>
+  <button id="findBtn" class="hidden">Find missing stars</button>
+  <button id="storeBtn" class="store">★ Star Store</button>
   <button id="boardBtn" class="ghost">Leaderboard</button>
+</div>
+<div class="panel hidden" id="store" role="dialog" aria-labelledby="stitle">
+  <h2 id="stitle">Star Store</h2>
+  <p class="sub" id="sbal"></p>
+  <div class="shop" id="shop"></div>
+  <button id="sclose">Close</button>
 </div>
 <div class="panel hidden" id="board" role="dialog" aria-labelledby="btitle">
   <h2 id="btitle">Exceptional builders</h2>
@@ -37,7 +45,7 @@
 <div class="dock hidden" id="over">
   <div class="res"><h2 id="otitle">Splash!</h2><div class="big"><span id="final">0.0</span> m</div></div>
   <div class="sub" id="osub"></div>
-  <div class="acts"><button id="nextlv" class="hidden">Next level</button><button id="again">Try again</button><button id="levels" class="ghost">Levels</button><button id="boardBtn2" class="ghost">Leaderboard</button></div>
+  <div class="acts"><button id="nextlv" class="hidden">Next level</button><button id="again">Try again</button><button id="levels" class="ghost">Levels</button><button id="storeBtn2" class="ghost">★ Store</button><button id="boardBtn2" class="ghost">Leaderboard</button></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>
