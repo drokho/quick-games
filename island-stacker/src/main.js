@@ -3,10 +3,6 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
 window.__ok = true;
@@ -37,27 +33,6 @@ Object.assign(sun.shadow.camera, {left:-8, right:8, top:8, bottom:-8, near:1, fa
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const glow = new THREE.PointLight(0xff6a20, 0, 30, 1.2); scene.add(glow);
-// tilt-shift: a soft blur towards the top and bottom of the screen, like a photo of a model railway, so the world looks tiny.
-// Switched off for good if the device can't keep up
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {type:THREE.HalfFloatType, samples:4}));
-composer.addPass(new RenderPass(scene, camera));
-// a 9-tap blur along one direction; none inside the sharp band round r, growing to full strength towards the edges
-const TiltShader = {uniforms:{tDiffuse:{value:null}, d:{value:new THREE.Vector2()}, r:{value:.5}, band:{value:.16}},
-  vertexShader:'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader:`uniform sampler2D tDiffuse; uniform vec2 d; uniform float r, band; varying vec2 vUv;
-    void main() {
-      vec2 s = d * smoothstep(band, band + .32, abs(vUv.y - r));
-      vec4 c = texture2D(tDiffuse, vUv) * .1633;
-      c += (texture2D(tDiffuse, vUv - s) + texture2D(tDiffuse, vUv + s)) * .1531;
-      c += (texture2D(tDiffuse, vUv - 2. * s) + texture2D(tDiffuse, vUv + 2. * s)) * .12245;
-      c += (texture2D(tDiffuse, vUv - 3. * s) + texture2D(tDiffuse, vUv + 3. * s)) * .0918;
-      c += (texture2D(tDiffuse, vUv - 4. * s) + texture2D(tDiffuse, vUv + 4. * s)) * .051;
-      gl_FragColor = c;
-    }`};
-const tiltH = new ShaderPass(TiltShader), tiltV = new ShaderPass(TiltShader);
-composer.addPass(tiltH); composer.addPass(tiltV); composer.addPass(new OutputPass());
-let TILT = true, slowT = 0;
-const TILT_BLUR = 2.2;
 
 // while a jelly piece is being built, JELLY holds its tint and every material comes out as see-through jelly
 let JELLY = null;
@@ -1392,8 +1367,6 @@ function resize() {
   const vh = $('vend').classList.contains('hidden') ? 0 : $('vend').offsetHeight;
   document.documentElement.style.setProperty('--vend', vh + 'px');
   const w = innerWidth, h = innerHeight - vh; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
-  tiltH.uniforms.d.value.set(TILT_BLUR / w, 0); tiltV.uniforms.d.value.set(0, TILT_BLUR / h);
 }
 addEventListener('resize', resize);
 // the machine's height changes when the font and thumbnails load, so keep the layout in step with it
@@ -1805,13 +1778,7 @@ function frame() {
   sun.position.set(6, lookY + 13, 5); sun.target.position.set(0, lookY - 1, 0);
 
   if (state !== 'menu') drawMap(tilt, T);
-  if (TILT) {
-    // the sharp band sits on the tower: a little high on the home screen, where the island floats in the top half
-    const r = state === 'menu' ? .62 : .5; tiltH.uniforms.r.value = tiltV.uniforms.r.value = r;
-    composer.render(dt);
-    // slower than ~28 fps for 4 seconds of play: drop the blur
-    slowT = dt > .036 ? slowT + dt : Math.max(0, slowT - dt * .5); if (slowT > 4 && !import.meta.env.DEV) TILT = false;
-  } else renderer.render(scene, camera);
+  renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
