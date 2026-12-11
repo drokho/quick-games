@@ -8,7 +8,7 @@ Built with Vite, three.js, cannon-es and the RUN SDK.
 - Pick a piece from the machine, drag to aim, let go to drop. Pieces stick where they land, but tall towers bend and can break.
 - Each level has a yellow **par ring**, halfway between the heights of its first and second stars. Pass it to beat the level and unlock the next. Tap **Finish level** to bank it, or keep building.
 - The lilac **exceptional ring** is the top goal. Any exceptional level puts you on the leaderboard.
-- Worlds cycle by level: Sea, Lava, Moon, Spikes, then Sea again. Each level's stars and rings sit a little higher than the last.
+- Worlds cycle by level: Sea, BBQ, Moon, Hedgehog, Sky, Lemonade, then Sea again. Each level's stars and rings sit a little higher than the last.
 - Score on the board: exceptional levels × 1000 + total best height in metres (up to 999).
 
 ## Run it locally

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
 window.__ok = true;
@@ -83,6 +84,8 @@ const mk = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, ma
 const big = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; return OUTLINE ? ink(m, .09) : m; };
 const RB = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * .22);
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
+// a texture drawn on a canvas
+const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------- levels ----------
@@ -91,16 +94,16 @@ const LEVELS = {
     bg:'linear-gradient(#5fb7ea,#a9dcf3 50%,#c4e7f3)', fog:[0xc4e7f3, 24, 75], hemi:[0xe2f5ff, 0x6a8f5a, 1.3], sun:[0xfff1d6, 2.4], glow:[0, 0], ex:12,
     floor:-.6, deathY:-1.2, piv:-.6, bot:-1, tilt:{g:.3, k:6, d:2.5, lim:.3, a:.85}, look:[1, .8, 3.4], first:'crate', die:'splash', cloud:0xffffff,
     css:{cab1:'#1d5f7a', cab2:'#123f52', trim:'#ffd95a', col:'#0c3446', heat:'#0a5a8a'}},
-  lava: {name:'Lava Pit', short:'Lava', blurb:'Balanced on a pole over fire.', over:'Toasted!', swatch:'linear-gradient(#4a1530,#ff5a1f)',
-    bg:'linear-gradient(#1c0b24,#4a1530 38%,#a83a24 70%,#e0662c)', fog:[0xb5452a, 22, 70], hemi:[0xb08ac0, 0xff6a2a, 1.1], sun:[0xffc29a, 1.9], glow:[0xff6a20, 28], ex:10,
-    floor:-5.5, deathY:-4.9, piv:-2.6, bot:-2.9, tilt:{g:.45, k:5, d:1.1, lim:.5, a:.6}, look:[-.8, -.2, 4.6], first:'basalt', die:'burn', cloud:0x4a2c38,
-    css:{cab1:'#3b2230', cab2:'#21101a', trim:'#ff7a2e', col:'#1a0c14', heat:'#ff3a00'}},
+  lava: {name:'Backyard BBQ', short:'BBQ', blurb:'Balanced on a skewer over a hot grill.', over:'Toasted!', swatch:'linear-gradient(#6ec2f2,#6cc24a 60%,#e8542a)',
+    bg:'linear-gradient(#4fa8ec,#8fd0f6 45%,#cdeefa 75%,#e2f5fb)', fog:[0xd2eefa, 34, 120], hemi:[0xeaf6ff, 0x7aa860, 1.35], sun:[0xfff1d6, 2.4], glow:[0xff7a30, 12], ex:10,
+    floor:-5.5, deathY:-4.9, piv:-2.6, bot:-2.9, tilt:{g:.45, k:5, d:1.1, lim:.5, a:.6}, look:[-.8, -.2, 4.6], first:'coalbag', die:'burn', cloud:0xffffff,
+    css:{cab1:'#3f8a3a', cab2:'#2a6328', trim:'#ffc43a', col:'#173d1a', heat:'#ff5a1f'}},
   moon: {name:'Tiny Moon', short:'Moon', blurb:'Low gravity. Lose a piece to space.', over:'Lost in space!', swatch:'linear-gradient(#0b1030,#7a5cff)',
     bg:'radial-gradient(ellipse at 70% 15%,#2a2f6a,#0b1030 55%,#05060f)', fog:[0x0b1030, 34, 95], hemi:[0xc8d4ff, 0x30304a, 1.25], sun:[0xffffff, 2.7], glow:[0, 0], ex:10, grav:-3.6,
     floor:-4, deathY:-3.4, piv:-.6, bot:-2, tilt:{g:.35, k:5, d:1.1, lim:.42, a:.75}, look:[.6, .6, 3.6], first:'pod', die:'drift', cloud:0, isl:[0xb8bcc8, 0x8a8f9c, 0x5a5e6a],
     css:{cab1:'#1c2448', cab2:'#10152e', trim:'#7ad7ff', col:'#0a0e22', heat:'#7a5cff'}},
-  spikes: {name:'Spike Pit', short:'Spikes', blurb:'Hangs over a hedgehog. Jelly bursts on its quills.', over:'Splat!', swatch:'linear-gradient(#3b2a6b,#ff7ad9)',
-    bg:'linear-gradient(#141a3a,#3b2a6b 42%,#9a5fb8 78%,#e8a8cc)', fog:[0x9a6ab0, 20, 66], hemi:[0xd8c8ff, 0x403060, 1.4], sun:[0xf4e8ff, 2.1], glow:[0xff5ac8, 16], ex:8,
+  spikes: {name:"Hedgehog's Room", short:'Hedgehog', blurb:'Hangs over a sleeping hedgehog. Jelly bursts on its quills.', over:'Splat!', swatch:'linear-gradient(#3b2a6b,#ff7ad9)',
+    bg:'linear-gradient(#141a3a,#3b2a6b 42%,#9a5fb8 78%,#e8a8cc)', fog:[0x7a5a9e, 34, 110], hemi:[0xd8c8ff, 0x403060, 1.4], sun:[0xf4e8ff, 2.1], glow:[0xff5ac8, 16], ex:8,
     floor:-6.5, deathY:-4.8, piv:0, bot:-2.9, tilt:{g:.32, k:4.5, d:.8, lim:.5, a:1.6}, look:[-2.2, -1.4, 5.2], first:'jcrate', die:'burst', cloud:0x5a4a8a,
     css:{cab1:'#3a2a66', cab2:'#22183f', trim:'#ff7ad9', col:'#1a1233', heat:'#ff2a8a'}},
   sky: {name:'Balloon Sky', short:'Sky', blurb:'Held up by balloons, high above the clouds.', over:'Poof!', swatch:'linear-gradient(#7ec8ff,#ffd0b0)',
@@ -135,7 +138,7 @@ world.addContactMaterial(new CANNON.ContactMaterial(jellyMat, world.defaultMater
 world.addContactMaterial(new CANNON.ContactMaterial(jellyMat, jellyMat, {friction:1.2, restitution:.3}));
 
 // ---------- island ----------
-// the island tilts about a pivot: its waterline (sea), the tip of a pole (lava) or the rope knot on top (spikes)
+// the island tilts about a pivot: its waterline (sea), the tip of a skewer (BBQ) or the rope knot on top (hedgehog's room)
 const island = new THREE.Group(), islandIn = new THREE.Group(); island.add(islandIn); scene.add(island);
 const islMats = [M(0x6cc24a), M(0xf0d29a), M(0x6e5f52)];
 islandIn.add(mk(new THREE.CylinderGeometry(3, 3.05, .18, 28), islMats[0], 0, -.09, 0));
@@ -158,19 +161,76 @@ const groups = {sea:new THREE.Group(), lava:new THREE.Group(), moon:new THREE.Gr
 Object.values(groups).forEach(g => scene.add(g));
 const waveGeo = new THREE.PlaneGeometry(90, 90, 50, 50); waveGeo.rotateX(-Math.PI / 2);
 const wavePos = waveGeo.attributes.position, waveBase = Float32Array.from(wavePos.array);
-const seaMat = M(0x22a9bd, {roughness:.45}), lavaMat = M(0xff5a1f, {emissive:0xff3200, emissiveIntensity:1.1, roughness:.6});
+const seaMat = M(0x22a9bd, {roughness:.45});
 const waves = new THREE.Mesh(waveGeo, seaMat); waves.receiveShadow = true; scene.add(waves);
 // sea: a few rocks
 [[5.2,-1.5,.5],[-5.8,1,.7],[4,4.5,.35],[-3.5,-5,.45]].forEach(([x,z,s]) => { const r = mk(new THREE.DodecahedronGeometry(s), M(0x9a9184), x, -.55, z); r.rotation.set(x, z, 0); groups.sea.add(r); });
-// lava: a stone pole and basalt columns
-groups.lava.add(mk(new THREE.CylinderGeometry(.22, .6, 3.2, 8), M(0x3a2d2c), 0, -4.05, 0));
-groups.lava.add(mk(new THREE.SphereGeometry(.26, 10, 8), M(0x5a4a44), 0, -2.6, 0));
-[[8,-6,1,2.2],[-8.5,-2,.8,3],[-6,-9,.9,2.5],[9,-9,1.3,4.5],[-11,-7,1.1,3.8],[13,2,1.4,3],[-14,3,1.2,5]].forEach(([x,z,rr,h]) => groups.lava.add(mk(new THREE.CylinderGeometry(rr, rr * 1.15, h, 6), M(0x2b2122), x, -5.8 + h / 2, z)));
+// backyard BBQ: the island sits on a giant skewer stuck through the grate of a kettle grill, glowing coals below, a sunny lawn and a fence far beyond
+const GF = LEVELS.lava.floor, GR = 17;
+const bbqCoals = [];
+{
+  const steel = M(0xc8ccd4, {metalness:.6}), enamel = M(0x24262e);
+  // the skewer: a steel rod up through the grate with a chunk of pepper and onion threaded on low down
+  groups.lava.add(mk(new THREE.CylinderGeometry(.11, .11, 4.4, 10), steel, 0, -4.8, 0));
+  groups.lava.add(mk(new THREE.ConeGeometry(.11, .3, 10), steel, 0, -2.45, 0));
+  const pep = mk(RB(.62, .5, .62), M(0xe83a2a), 0, -4.55, 0); pep.rotation.y = .5; groups.lava.add(pep);
+  const oni = mk(RB(.58, .42, .58), M(0xf6e7c8), 0, -3.9, 0); oni.rotation.y = 1.2; groups.lava.add(oni);
+  groups.lava.add(mk(RB(.6, .16, .6), M(0x5fb83a), 0, -3.48, 0));
+  // the grate: steel bars across a ring (no ink on the thin bars, they read against the coals)
+  const bars = [];
+  for (let x = -GR + .6; x < GR; x += .9) { const l = 2 * Math.sqrt(GR * GR - x * x); bars.push(new THREE.CylinderGeometry(.09, .09, l, 6).rotateX(Math.PI / 2).translate(x, 0, 0)); }
+  [-.5, .5].forEach(f => bars.push(new THREE.CylinderGeometry(.08, .08, 2 * GR * Math.sqrt(1 - f * f), 6).rotateZ(Math.PI / 2).translate(0, -.1, GR * f)));
+  const grate = new THREE.Mesh(mergeGeometries(bars), steel); grate.position.y = GF - .1; grate.receiveShadow = true; groups.lava.add(grate);
+  groups.lava.add(big(new THREE.TorusGeometry(GR, .22, 8, 64).rotateX(Math.PI / 2), steel, 0, GF - .1, 0));
+  // the kettle: a black enamel bowl with a rolled rim, three legs down to the lawn
+  const bowl = big(new THREE.SphereGeometry(GR + .9, 48, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), enamel, 0, GF + .4, 0); bowl.material = enamel.clone(); bowl.material.side = THREE.DoubleSide; bowl.scale.y = .5; groups.lava.add(bowl);
+  groups.lava.add(big(new THREE.TorusGeometry(GR + .9, .45, 10, 72).rotateX(Math.PI / 2), enamel, 0, GF + .4, 0));
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + .3, l = big(new THREE.CylinderGeometry(.5, .5, 12, 10), steel, Math.cos(a) * 11, GF - 9, Math.sin(a) * 11); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); groups.lava.add(l); }
+  // coals: a heap of briquettes, some dark, some glowing, over an orange bed
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(GR - 1, 48).rotateX(-Math.PI / 2), M(0xc8401a, {emissive:0xb02a00, emissiveIntensity:.6})); bed.position.y = GF - 2.3; groups.lava.add(bed);
+  const bq = new THREE.SphereGeometry(.55, 10, 7); bq.scale(1, .62, .85);
+  const dark = [], hot = [];
+  for (let x = -GR; x < GR; x += 1.05) for (let z = -GR; z < GR; z += 1.05) { const d = Math.hypot(x, z); if (d < GR - 1.6) (Math.random() < .22 ? hot : dark).push([x + rnd(-.3, .3), GF - 2.05 + rnd(-.1, .15) + (d > GR - 4 ? -(d - GR + 4) * .35 : 0), z + rnd(-.3, .3)]); }
+  const m4 = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  [[dark, M(0x34302f)], [hot, M(0xff8a3a, {emissive:0xff4a10, emissiveIntensity:.85})]].forEach(([list, mat]) => {
+    const im = new THREE.InstancedMesh(bq, mat, list.length);
+    list.forEach(([x, y, z], i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rnd(-.3, .3), rnd(0, 6), rnd(-.3, .3))), one)));
+    groups.lava.add(im);
+  });
+  hot.forEach(c => bbqCoals.push(c));
+  // the lawn far below, a white picket fence round the yard, a big tree and some bushes
+  const lawn = new THREE.Mesh(new THREE.CircleGeometry(160, 48).rotateX(-Math.PI / 2), M(0x7cc85a)); lawn.position.y = GF - 14; lawn.receiveShadow = true; groups.lava.add(lawn);
+  const stripes = new THREE.Mesh(new THREE.RingGeometry(40, 160, 48, 1).rotateX(-Math.PI / 2), M(0x6cba4c)); stripes.position.y = GF - 13.95; groups.lava.add(stripes);
+  const ps = new THREE.Shape(); ps.moveTo(-.9, 0); ps.lineTo(.9, 0); ps.lineTo(.9, 9); ps.lineTo(0, 10.4); ps.lineTo(-.9, 9); ps.closePath();
+  const pg = new THREE.ExtrudeGeometry(ps, {depth:.4, bevelEnabled:false}).translate(0, -5.2, -.2), pin = pg.clone().scale(1.1, 1.03, 1.6);
+  const FD = 52, picks = [];
+  for (let side = 0; side < 4; side++) for (let u = -FD; u <= FD; u += 2.6) picks.push([side, u]);
+  const pw = new THREE.InstancedMesh(pg, M(0xfdfaf2), picks.length), pi = new THREE.InstancedMesh(pin, inkMat, picks.length);
+  picks.forEach(([side, u], i) => { const a = side * Math.PI / 2, x = Math.sin(a) * -FD + Math.cos(a) * u, z = Math.cos(a) * -FD - Math.sin(a) * u; m4.compose(new THREE.Vector3(x, GF - 14 + 5.2, z), q.setFromEuler(e.set(0, a, 0)), one); pw.setMatrixAt(i, m4); pi.setMatrixAt(i, m4); });
+  groups.lava.add(pi, pw);
+  for (let side = 0; side < 4; side++) [3, 7.4].forEach(h => { const r = big(new THREE.BoxGeometry(2 * FD + 2, .8, .4), M(0xece6d8), 0, GF - 14 + h, 0); const a = side * Math.PI / 2; r.position.x = Math.sin(a) * -(FD + .5); r.position.z = Math.cos(a) * -(FD + .5); r.rotation.y = a; groups.lava.add(r); });
+  const leaf = M(0x4fae3a), leaf2 = M(0x3f9a30), bark = M(0x8a5a32);
+  [[-20, -44, 1], [34, 20, .85], [-38, 26, .9]].forEach(([x, z, s]) => {
+    const tr = new THREE.Group(); tr.position.set(x, GF - 14, z); tr.scale.setScalar(s); groups.lava.add(tr);
+    tr.add(big(new THREE.CylinderGeometry(1.6, 2.4, 22, 12), bark, 0, 11, 0));
+    [[0, 26, 0, 9], [-6, 21, 2, 6.5], [6, 22, 1, 7], [2, 31, -1, 6]].forEach(([cx, cy, cz, r], i) => tr.add(big(new THREE.IcosahedronGeometry(r, 1), i % 2 ? leaf2 : leaf, cx, cy, cz)));
+  });
+  [[-6, -47, 4], [8, -46, 3.4], [16, -47, 4.4], [-30, -46, 3.6], [47, -10, 4], [-47, 4, 3.8], [12, 47, 4], [-16, 47, 3.4]].forEach(([x, z, r], i) => {
+    const bu = big(new THREE.IcosahedronGeometry(r, 1), i % 2 ? leaf : leaf2, x, GF - 14 + r * .5, z); bu.scale.y = .8; groups.lava.add(bu);
+    groups.lava.add(big(new THREE.IcosahedronGeometry(r * .7, 1), i % 2 ? leaf2 : leaf, x + r * .8, GF - 14 + r * .35, z + .5));
+  });
+  // a striped lawn chair and a red-and-white picnic blanket off to one side
+  const chair = new THREE.Group(); chair.position.set(22, GF - 14, -30); chair.rotation.y = -.7; groups.lava.add(chair);
+  const cs = M(0x3aa0e8), cw = M(0xffffff);
+  for (let i = 0; i < 5; i++) chair.add(big(new THREE.BoxGeometry(1.6, .4, 7), i % 2 ? cw : cs, -3.2 + i * 1.6, 4, 0));
+  for (let i = 0; i < 5; i++) { const bk = big(new THREE.BoxGeometry(1.6, 7, .4), i % 2 ? cw : cs, -3.2 + i * 1.6, 7.2, -3.8); bk.rotation.x = -.35; chair.add(bk); }
+  [[-4, 2, 3.4], [4, 2, 3.4], [-4, 2, -3.4], [4, 2, -3.4]].forEach(([x, y, z]) => chair.add(big(new THREE.CylinderGeometry(.25, .25, 4, 6), steel, x, y, z)));
+}
 // spikes: a rope up into the sky and a floor of steel spikes
 const SF = LEVELS.spikes.floor;
 // the rope hangs from high above; its bottom end follows the island as it swings. It's only a picture: pieces pass through it
 const rope = mk(new THREE.CylinderGeometry(.05, .05, 40, 6).translate(0, -20, 0), M(0xd9b98a), 0, 40, 0); groups.spikes.add(rope);
-const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0};
+const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0}, mobile = [];
 // the "pit" is a giant hedgehog's back: a low brown dome bristling with quills, its face peeking up at the far end
 const HOG = 16, HOGY = .35, HOGC = SF - HOG * HOGY, hogY = (x, z) => HOGC + HOGY * Math.sqrt(Math.max(0, HOG * HOG - x * x - z * z));
 const pitFloor = new THREE.Mesh(new THREE.SphereGeometry(HOG, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), M(0x6a4630)); pitFloor.scale.y = HOGY; pitFloor.position.y = HOGC; pitFloor.receiveShadow = true; groups.spikes.add(pitFloor);
@@ -196,6 +256,87 @@ const pitFloor = new THREE.Mesh(new THREE.SphereGeometry(HOG, 40, 20, 0, Math.PI
     const ear = big(new THREE.SphereGeometry(1.3, 16, 12), fur, sx * 3.9, 3.1, 1.2); ear.scale.set(1, 1, .45); head.add(ear);
     const cheek = mk(new THREE.SphereGeometry(.7, 12, 10), M(0xff9aa8), sx * 3.4, -1.2, 4.4); cheek.scale.set(1, .6, .4); head.add(cheek);
   });
+}
+// the hedgehog is a pet asleep on a rug in a kid's bedroom at night: wooden floor, starry wallpaper, a window onto the moon,
+// a bed, giant toy blocks, a glowing lamp and posters. The rope hangs from the ceiling like a mobile
+const RX = 42, RZ0 = -40, RZ1 = 44, RH = 46;
+const roomTex = (w, h, draw, rx = 1, ry = 1) => { const t = canvasTex(w, h, draw); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+{
+  const FY = HOGC, room = new THREE.Group(); groups.spikes.add(room);
+  const tm = (c, map, o) => { const m = M(c, o); m.map = map; return m; };
+  // floorboards
+  const planks = roomTex(128, 128, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = ['#b07a4a', '#a26e40', '#ba8452', '#a87446'][i]; g.fillRect(0, i * 32, w, 32); g.fillStyle = '#6a4228'; g.fillRect(0, i * 32, w, 2); g.fillRect(((i * 53) % 100) + 10, i * 32, 2, 32); } }, 8, 8);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX, RZ1 - RZ0).rotateX(-Math.PI / 2), tm(0xffffff, planks)); floor.position.set(0, FY - .02, (RZ0 + RZ1) / 2); floor.receiveShadow = true; room.add(floor);
+  // a round rag rug under the hedgehog
+  const rugT = canvasTex(256, 256, (g, w) => { const c = w / 2; ['#ff8ac8', '#ffd0e8', '#a98aff', '#ffd0e8', '#ff8ac8', '#7ad7ff', '#ffd0e8', '#ff8ac8'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(c, c, c - i * 16, 0, 7); g.fill(); }); });
+  const rug = big(new THREE.CylinderGeometry(22, 22, .3, 64), [M(0xff8ac8), tm(0xffffff, rugT), M(0xff8ac8)], 0, FY + .1, 0); room.add(rug);
+  // starry wallpaper with a skirting board
+  const paper = roomTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#7a5ab8'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a6ac8'; g.fillRect(0, 0, w / 2, h);
+    const star = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); };
+    star(32, 30, 11, '#ffe27a'); star(96, 94, 11, '#ffe27a'); star(96, 30, 5, '#ffd0e8'); star(32, 94, 5, '#ffd0e8');
+    g.fillStyle = '#ffd0e8'; g.beginPath(); g.arc(64, 62, 3, 0, 7); g.fill(); g.beginPath(); g.arc(0, 62, 3, 0, 7); g.fill();
+  }, 1, 1);
+  const wall = (len, x, z, ry) => {
+    const t = paper.clone(); t.needsUpdate = true; t.repeat.set(len / 9, RH / 9);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(len, RH), tm(0xffffff, t)); w.position.set(x, FY + RH / 2, z); w.rotation.y = ry; w.receiveShadow = true; room.add(w);
+    const sk = big(new THREE.BoxGeometry(len, 2.4, .6), M(0xfdf6ee), x, FY + 1.2, z); sk.rotation.y = ry; room.add(sk);
+  };
+  wall(2 * RX, 0, RZ0, 0); wall(2 * RX, 0, RZ1, Math.PI); wall(RZ1 - RZ0, -RX, (RZ0 + RZ1) / 2, Math.PI / 2); wall(RZ1 - RZ0, RX, (RZ0 + RZ1) / 2, -Math.PI / 2);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX, RZ1 - RZ0).rotateX(Math.PI / 2), M(0x6a4aa0)); ceil.position.set(0, FY + RH, (RZ0 + RZ1) / 2); room.add(ceil);
+  // the rope's hook in the ceiling, and a little mobile of stars and a moon round it
+  room.add(big(new THREE.CylinderGeometry(1.6, 2, .8, 16), M(0xfdf6ee), 0, FY + RH - .4, 0));
+  const mob = new THREE.Group(); mob.position.set(0, FY + RH - 5, 0); room.add(mob); mobile.push(mob);
+  mob.add(big(new THREE.CylinderGeometry(.12, .12, 14, 6).rotateZ(Math.PI / 2), M(0xd9b98a)));
+  [[-7, 0xffe27a], [7, 0xff8ac8]].forEach(([x, c], i) => {
+    mob.add(mk(new THREE.CylinderGeometry(.04, .04, 4, 4), M(0xd9b98a), x, -2, 0));
+    const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + Math.PI / 2, r = k % 2 ? .7 : 1.6; sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    mob.add(big(new THREE.ExtrudeGeometry(sh, {depth:.4, bevelEnabled:false}).translate(0, 0, -.2), M(c, {emissive:c, emissiveIntensity:.2}), x, -5, 0));
+  });
+  // a window onto the night: a deep blue sky, a big moon and stars, with a white frame, a sill and pink curtains
+  const night = canvasTex(256, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0e1236'); gr.addColorStop(.7, '#2a2a6a'); gr.addColorStop(1, '#5a3a8a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,240,${.4 + Math.random() * .6})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h * .85, Math.random() * 1.6 + .4, 0, 7); g.fill(); }
+    g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(178, 70, 34, 0, 7); g.fill(); g.fillStyle = '#e8dca8'; [[166, 62, 7], [190, 84, 5], [184, 56, 4]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+    g.fillStyle = '#1a1440'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, h - 26 - Math.sin(x * .05) * 10 - (x % 48 === 0 ? 14 : 0)); g.lineTo(w, h); g.fill();
+  });
+  const win = new THREE.Group(); win.position.set(-16, FY + 18, RZ0 + .3); room.add(win);
+  win.add(new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({map:night, fog:false})));
+  const wf = M(0xfdf6ee);
+  [[0, 10.4, 21.6, .8], [0, -10.4, 21.6, .8], [-10.4, 0, .8, 21.6], [10.4, 0, .8, 21.6], [0, 0, 20, .5], [0, 0, .5, 20]].forEach(([x, y, w, h]) => win.add(big(new THREE.BoxGeometry(w, h, .8), wf, x, y, .2)));
+  win.add(big(new THREE.BoxGeometry(25, 1, 3), wf, 0, -11.2, 1.2));
+  [-1, 1].forEach(sx => { const cu = big(new THREE.CylinderGeometry(2.2, 3.4, 26, 10, 1, true, 0, Math.PI), M(0xff8ac8, {side:THREE.DoubleSide}), sx * 13.6, 0, .9); cu.rotation.y = Math.PI / 2 + (sx > 0 ? Math.PI : 0); cu.scale.z = .5; win.add(cu); });
+  win.add(big(new THREE.CylinderGeometry(.4, .4, 32, 8).rotateZ(Math.PI / 2), M(0xd9b98a), 0, 13.6, 1.2));
+  // posters: a rocket and a rainbow
+  const poster = (x, y, w, h, draw, ry = 0, z = RZ0 + .3) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tm(0xffffff, canvasTex(128, Math.round(128 * h / w), draw))); p.position.set(x, y, z); p.rotation.y = ry; room.add(p); };
+  poster(8, FY + 22, 9, 12, (g, w, h) => { g.fillStyle = '#1e2a5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(4, 4, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
+    g.fillStyle = '#f4f4f8'; g.beginPath(); g.ellipse(64, 86, 16, 40, 0, 0, 7); g.fill(); g.fillStyle = '#e5533d'; g.beginPath(); g.moveTo(48, 70); g.lineTo(64, 40); g.lineTo(80, 70); g.fill();
+    g.beginPath(); g.moveTo(48, 110); g.lineTo(34, 130); g.lineTo(52, 124); g.fill(); g.beginPath(); g.moveTo(80, 110); g.lineTo(94, 130); g.lineTo(76, 124); g.fill();
+    g.fillStyle = '#7ad7ff'; g.beginPath(); g.arc(64, 84, 7, 0, 7); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(56, 126); g.lineTo(64, 156); g.lineTo(72, 126); g.fill(); });
+  poster(-34, FY + 20, 11, 8, (g, w, h) => { g.fillStyle = '#fff6e0'; g.fillRect(0, 0, w, h); ['#ff4f6a', '#ffae2e', '#ffd83a', '#4fd27a', '#4fb8ff', '#8a6bff'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.arc(64, 82, 52 - i * 7, Math.PI, 0); g.stroke(); });
+    g.fillStyle = '#fff'; [[22, 80], [106, 80]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 10, 0, 7); g.arc(x + 9, y - 4, 9, 0, 7); g.arc(x - 9, y - 2, 8, 0, 7); g.fill(); }); });
+  // giant wooden toy blocks with letters
+  const blockT = (ch, col) => canvasTex(64, 64, (g, w) => { g.fillStyle = col; g.fillRect(0, 0, w, w); g.fillStyle = '#fff'; g.fillRect(5, 5, w - 10, w - 10); g.fillStyle = col; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 32, 35); });
+  [['A', '#ff4f6a', -25, -25, 0, .4], ['B', '#4fb8ff', -19, -31, 0, -.2], ['C', '#4fd27a', -23, -28, 1, .9], ['D', '#ffae2e', 24, 18, 0, .3]].forEach(([ch, col, x, z, lv, ry]) => {
+    const bl = big(RB(6.5, 6.5, 6.5), tm(0xffffff, blockT(ch, col)), x, FY + 3.25 + lv * 6.5, z); bl.rotation.y = ry; room.add(bl);
+  });
+  // the bed along the right-hand wall: a wooden frame, a striped duvet and a pillow
+  const bed = new THREE.Group(); bed.position.set(RX - 13, FY, -12); room.add(bed);
+  bed.add(big(RB(24, 6, 46), M(0xc8925a), 0, 5, 0));
+  bed.add(big(RB(23, 4, 44), M(0xfdf6ee), 0, 9.5, 0));
+  const duvT = roomTex(64, 64, (g, w) => { g.fillStyle = '#4fb8ff'; g.fillRect(0, 0, w, w); g.fillStyle = '#7ad7ff'; g.fillRect(0, 0, w / 2, w); g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(48, 32, 6, 0, 7); g.fill(); }, 4, 1);
+  bed.add(big(RB(25, 2.4, 32), tm(0xffffff, duvT), 0, 12, 7));
+  bed.add(big(RB(16, 3.6, 8), M(0xffffff), 0, 13, -17));
+  bed.add(big(RB(26, 22, 2), M(0xc8925a), 0, 11, -23.5));
+  bed.add(big(RB(26, 13, 2), M(0xc8925a), 0, 6.5, 23.5));
+  // a bedside table with a glowing lamp
+  const lamp = new THREE.Group(); lamp.position.set(RX - 30, FY, -34); room.add(lamp);
+  lamp.add(big(RB(10, 10, 8), M(0xffffff), 0, 5, 0));
+  lamp.add(big(RB(.6, 2, .3), M(0xd9b98a), 0, 7.5, 4.1));
+  lamp.add(big(new THREE.CylinderGeometry(1.8, 2.4, 1.2, 16), M(0x8a6bff), 0, 10.6, 0));
+  lamp.add(big(new THREE.CylinderGeometry(.4, .4, 4, 8), M(0xfdf6ee), 0, 13, 0));
+  lamp.add(big(new THREE.CylinderGeometry(2.6, 4, 4.4, 20, 1, true), M(0xffe8a0, {emissive:0xffc860, emissiveIntensity:.9, side:THREE.DoubleSide}), 0, 16.4, 0));
+  const lampLight = new THREE.PointLight(0xffc880, 40, 40, 1.4); lampLight.position.set(0, 15, 0); lamp.add(lampLight);
 }
 // moon: a starfield, a ringed planet and a little blue world far away
 {
@@ -233,7 +374,6 @@ const cubes = [];
 [[7, -6, 2.6], [-8.5, -3, 2], [-5, -13, 3.4], [12, -12, 3.8], [-14, 2, 2.6], [14, 1, 2.1], [2, -18, 3]].forEach(([x, z, s], i) => {
   const c = big(RB(s, s, s), toon(0xeaf8ff, {transparent:true, opacity:.82}), x, LEVELS.ice.floor + s * .18, z); c.rotation.set(rnd(-.3, .3), x, rnd(-.3, .3)); c.userData.y = c.position.y; c.userData.p = i; groups.ice.add(c); cubes.push(c);
 });
-const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
 {
   const stripes = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff4a6a'; for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 16, 0); g.lineTo(i * 32 + 16 + 64, 64); g.lineTo(i * 32 + 64, 64); g.fill(); } });
   stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping; stripes.repeat.set(2, 14);
@@ -258,6 +398,7 @@ const snow = (() => { const n = 220, pos = new Float32Array(n * 3); for (let i =
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(g, new THREE.PointsMaterial({color:0xffffff, size:.32, map:bubbleTex, transparent:true, opacity:.85, depthWrite:false})); groups.ice.add(pts); return g; })();
 // one giant everyday thing per world, so the island reads as tiny
+const grillDog = [];
 const duck = new THREE.Group(), ball = new THREE.Group(), mallow = new THREE.Group(), cheese = new THREE.Group(), plane = new THREE.Group();
 {
   const yel = M(0xffd23a), org = M(0xff8a1f), blk = M(0x1a1018);
@@ -272,12 +413,19 @@ const duck = new THREE.Group(), ball = new THREE.Group(), mallow = new THREE.Gro
   [0xff4a4a, 0xffffff, 0x3a8aff, 0xffd23a, 0xffffff, 0x4ac46a].forEach((c, i) => { const w = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 16, i * Math.PI / 3, Math.PI / 3), M(c)); w.castShadow = true; ball.add(w); });
   const bi = new THREE.Mesh(new THREE.SphereGeometry(2.4 * 1.03, 24, 16), inkMat); ball.add(bi);
   ball.position.set(1.5, LEVELS.sea.floor + 1.4, -17); ball.rotation.x = .5; groups.sea.add(ball);
-  // lava: a marshmallow on a stick, toasting over the lava from somewhere above
+  // BBQ: a marshmallow on a stick, toasting over the grill from somewhere above
   const stick = big(new THREE.CylinderGeometry(.38, .45, 40, 10), M(0xb88a5a), 0, 20, 0); mallow.add(stick);
   mallow.add(big(new THREE.CylinderGeometry(2.4, 2.4, 2, 28), M(0xfbf2e0), 0, 1.2, 0));
   mallow.add(big(new THREE.CylinderGeometry(2.45, 2.3, 1.4, 28), M(0xd08a3a), 0, -.4, 0));
   mallow.add(mk(new THREE.CylinderGeometry(2, 1.4, .3, 24), M(0x7a4018), 0, -1.2, 0));
   mallow.position.set(-4.5, -1, -17); mallow.rotation.set(.15, 0, .55); groups.lava.add(mallow);
+  // a giant hot dog sizzling on the grate behind the island, grill marks and all
+  {
+    const hd = new THREE.Group(), sm = M(0xc8502a), mark = M(0x5a2010);
+    hd.add(big(new THREE.CapsuleGeometry(1.5, 13, 6, 20).rotateZ(Math.PI / 2), sm));
+    for (let i = 0; i < 6; i++) { const gm = new THREE.Mesh(new THREE.TorusGeometry(1.5, .22, 4, 20, Math.PI * .6), mark); gm.rotation.set(0, Math.PI / 2, Math.PI * .15); gm.position.x = -5 + i * 2; hd.add(gm); }
+    hd.position.set(-3, GF + 1.5, -13); hd.rotation.y = .12; groups.lava.add(hd); grillDog.push(hd);
+  }
   // moon: a floating wedge of cheese, holes and all
   const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(9, 0); sh.lineTo(0, 4.2); sh.closePath();
   const ch = big(new THREE.ExtrudeGeometry(sh, {depth:5, bevelEnabled:true, bevelSize:.25, bevelThickness:.25, bevelSegments:2}), M(0xffcf4a)); cheese.add(ch);
@@ -313,6 +461,27 @@ function fireSystem(n, size) {
   return {geo, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
 }
 const flames = fireSystem(320, 2.4), embers = fireSystem(160, .18);
+// smoke: soft grey puffs that drift up, grow and fade (drawn normally, not added as light)
+const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.6, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const smoke = (() => {
+  const n = 90, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({size:3.2, map:smokeTex, vertexColors:true, transparent:true, depthWrite:false}));
+  pts.frustumCulled = false; scene.add(pts);
+  return {geo, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
+})();
+function stepSmoke(dt) {
+  const pos = smoke.geo.attributes.position.array, col = smoke.geo.attributes.color.array;
+  smoke.parts.forEach((p, i) => {
+    if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * .3; }
+    const a = Math.max(0, p.life / p.max), f = Math.min(1, (1 - a) * 5) * a * .8;
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = .5 + a * .35; col[i * 4 + 3] = f;
+  });
+  smoke.geo.attributes.position.needsUpdate = smoke.geo.attributes.color.needsUpdate = true;
+}
 function emit(sys, x, y, z, vx, vy, vz, life) { const p = sys.parts.find(q => q.life <= 0); if (p) Object.assign(p, {x, y, z, vx, vy, vz, life, max:life}); }
 function stepFire(sys, dt) {
   const pos = sys.geo.attributes.position.array, col = sys.geo.attributes.color.array;
@@ -349,6 +518,8 @@ function stepBlobs(dt) {
 }
 
 // ---------- pieces ----------
+// rows of corn kernels, wrapped round the cob
+const cornTex = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#e0a818'; g.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 5 ? '#ffd23a' : '#ffe27a'; g.beginPath(); g.ellipse(x * 8 + 4 + (y % 2) * 2, y * 8 + 4, 3.2, 3.6, 0, 0, 7); g.fill(); } });
 // each level has its own pieces; what matters most is how heavy they are and how tall
 const DEFS = {
   // ----- Calm Sea: beach things
@@ -415,56 +586,74 @@ const DEFS = {
     b.addShape(new CANNON.Box(V(.55, .3, .55))); }},
 
 
-  // ----- Lava Pit: heavy stone and iron
-  basalt: {set:'lava', name:'Basalt', mass:1.3, w:2.4, bot:.4, make(g, b) {
-    g.add(mk(new THREE.CylinderGeometry(.5, .5, .8, 6), M(0x3a3030)));
-    g.add(mk(new THREE.CylinderGeometry(.47, .47, .03, 6), M(0xff6a20, {emissive:0xff4a00, emissiveIntensity:1}), 0, .4, 0));
-    b.addShape(new CANNON.Cylinder(.5, .5, .8, 6)); }},
-  anvil: {set:'lava', name:'Anvil', mass:2.4, w:1, bot:.3, make(g, b) {
-    const im = M(0x3c4048, {metalness:.6, roughness:.45});
-    g.add(mk(RB(.7, .2, .5), im, 0, -.2, 0));
-    g.add(mk(RB(.35, .2, .3), im, 0, 0, 0));
-    g.add(mk(RB(1, .25, .45), im, 0, .22, 0));
-    const h = new THREE.ConeGeometry(.12, .45, 8); h.rotateZ(-Math.PI / 2); const horn = mk(h, im, .72, .26, 0); g.add(horn); b.addShape(...cvx(horn));
-    b.addShape(new CANNON.Box(V(.35, .1, .25)), V(0, -.2, 0));
-    b.addShape(new CANNON.Box(V(.175, .1, .15)));
-    b.addShape(new CANNON.Box(V(.5, .125, .225)), V(0, .22, 0)); }},
-  lavarock: {set:'lava', name:'Lava Rock', mass:1.1, w:1.3, bot:.46, make(g, b) {
-    g.add(mk(new THREE.DodecahedronGeometry(.48), M(0x2b2224)));
-    const c = mk(new THREE.IcosahedronGeometry(.47), M(0xff5a1f, {emissive:0xff3a00, emissiveIntensity:1})); c.rotation.set(.5, .3, .2); g.add(c);
-    b.addShape(new CANNON.Sphere(.46)); }},
-  pillar: {set:'lava', name:'Obsidian Pillar', mass:1.6, w:1.1, bot:1, make(g, b) {
-    g.add(mk(new THREE.CylinderGeometry(.3, .34, 2, 6), M(0x1c1626, {roughness:.2, metalness:.3})));
-    g.add(mk(new THREE.CylinderGeometry(.28, .28, .04, 6), M(0xb06aff, {emissive:0x8a3aff, emissiveIntensity:.8}), 0, 1, 0));
-    b.addShape(new CANNON.Cylinder(.3, .34, 2, 6)); }},
-  cauldron: {set:'lava', name:'Cauldron', mass:1.2, w:1.2, bot:.45, make(g, b) {
-    const im = M(0x2a2a30, {metalness:.5, roughness:.5});
-    g.add(mk(new THREE.CylinderGeometry(.5, .38, .6, 14), im));
-    // the brew sits just above the rim, so its top never shares a height with the pot's lid
-    g.add(mk(new THREE.CylinderGeometry(.43, .43, .04, 14), M(0x6aff4a, {emissive:0x3aff20, emissiveIntensity:.9}), 0, .3, 0));
-    g.add(mk(new THREE.TorusGeometry(.47, .04, 6, 20).rotateX(Math.PI / 2), im, 0, .31, 0));
-    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; g.add(mk(new THREE.CylinderGeometry(.05, .04, .3, 5), im, Math.cos(a) * .26, -.3, Math.sin(a) * .26)); }
-    b.addShape(new CANNON.Cylinder(.5, .38, .6, 10));
-    b.addShape(new CANNON.Cylinder(.3, .3, .3, 6), V(0, -.3, 0)); }},
-  girder: {set:'lava', name:'Iron Girder', mass:1.4, w:1.2, bot:.15, make(g, b) {
-    const rm = M(0x8a3a2a, {metalness:.4, roughness:.6});
-    [-.12, .12].forEach(y => g.add(mk(RB(2.6, .06, .4), rm, 0, y, 0)));
-    g.add(mk(RB(2.6, .24, .06), rm));
-    b.addShape(new CANNON.Box(V(1.3, .15, .2))); }},
-  deadtree: {set:'lava', name:'Dead Tree', mass:.6, w:1.3, bot:.8, make(g, b) {
-    const bm = M(0x2a2020);
-    g.add(mk(new THREE.CylinderGeometry(.08, .16, 1.6, 6), bm));
-    [[.25, .3, -.7], [-.22, .5, .8], [.1, .7, .3]].forEach(([x, y, r]) => { const m = mk(new THREE.CylinderGeometry(.03, .06, .6, 5), bm, x, y, 0); m.rotation.z = r; g.add(m); b.addShape(...cvx(m)); });
-    b.addShape(new CANNON.Cylinder(.14, .14, 1.6, 8)); }},
-  brazier: {set:'lava', name:'Brazier', mass:.45, w:1.2, bot:.7, make(g, b) {
-    const im = M(0x5a4030, {metalness:.5, roughness:.5});
-    g.add(mk(new THREE.CylinderGeometry(.3, .35, .08, 8), im, 0, -.66, 0));
-    g.add(mk(new THREE.CylinderGeometry(.05, .05, 1.1, 6), im, 0, -.15, 0));
-    g.add(mk(new THREE.CylinderGeometry(.35, .18, .25, 10), im, 0, .52, 0));
-    const fl = mk(new THREE.ConeGeometry(.22, .45, 8), M(0xffb020, {emissive:0xff6a00, emissiveIntensity:1.4}), 0, .85, 0); g.add(fl); b.addShape(...cvx(fl));
-    b.addShape(new CANNON.Cylinder(.35, .35, .08, 8), V(0, -.66, 0));
-    b.addShape(new CANNON.Cylinder(.06, .06, 1.1, 6), V(0, -.15, 0));
-    b.addShape(new CANNON.Cylinder(.35, .18, .25, 10), V(0, .52, 0)); }},
+  // ----- Backyard BBQ: cookout things
+  coalbag: {set:'lava', name:'Charcoal Bag', mass:1.3, w:2.4, bot:.4, make(g, b) {
+    g.add(mk(RB(.95, .72, .7), M(0x3b3e46), 0, -.04, 0));
+    g.add(mk(RB(.97, .2, .72), M(0xe5533d), 0, -.02, 0));
+    g.add(mk(RB(.97, .1, .42), M(0x2c2e34), 0, .35, 0));
+    g.add(mk(RB(.46, .3, .02), M(0xfff4e2), 0, .02, .352));
+    const fl = mk(new THREE.ConeGeometry(.08, .2, 8), M(0xff8a1f, {emissive:0xff4a00, emissiveIntensity:.3}), 0, .05, .362); fl.scale.z = .2; g.add(fl);
+    [-.07, .07].forEach(x => { const d = mk(new THREE.SphereGeometry(.05, 8, 6), M(0x1a1a1e), x, -.07, .362); d.scale.z = .25; g.add(d); });
+    b.addShape(new CANNON.Box(V(.485, .36, .36)), V(0, -.04, 0));
+    b.addShape(new CANNON.Box(V(.485, .05, .21)), V(0, .35, 0)); }},
+  burger: {set:'lava', name:'Burger', mass:2.4, w:1, bot:.33, make(g, b) {
+    const bun = M(0xe8a85a);
+    g.add(mk(new THREE.CylinderGeometry(.5, .46, .16, 20), bun, 0, -.25, 0));
+    g.add(mk(new THREE.CylinderGeometry(.52, .52, .16, 20), M(0x6a3a22), 0, -.09, 0));
+    const ch = mk(RB(.74, .04, .74), M(0xffc83a), 0, .01, 0); ch.rotation.y = .5; g.add(ch);
+    g.add(mk(new THREE.CylinderGeometry(.53, .53, .05, 16), M(0x6ad04a), 0, .05, 0));
+    g.add(mk(new THREE.CylinderGeometry(.44, .44, .05, 16), M(0xe8402a), 0, .1, 0));
+    g.add(mk(new THREE.CylinderGeometry(.5, .5, .1, 20), bun, 0, .17, 0));
+    const dome = mk(new THREE.SphereGeometry(.5, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), bun, 0, .22, 0); dome.scale.y = .38; g.add(dome);
+    [[.15, .1], [-.2, .05], [.02, -.22], [-.05, .25], [.25, -.12], [-.22, -.18]].forEach(([x, z]) => { const sd = mk(new THREE.SphereGeometry(.035, 6, 4), M(0xfff6dc), x, .22 + .19 * Math.sqrt(Math.max(0, 1 - (x * x + z * z) / .25)), z); sd.scale.set(1, .5, 1.6); g.add(sd); });
+    b.addShape(new CANNON.Cylinder(.53, .5, .55, 12), V(0, -.055, 0));
+    b.addShape(...cvx(dome, new THREE.SphereGeometry(.5, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2))); }},
+  tomato: {set:'lava', name:'Tomato', mass:1.1, w:1.3, bot:.46, make(g, b) {
+    g.add(mk(new THREE.SphereGeometry(.46, 18, 14), M(0xe8402a)));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, lf = mk(RB(.24, .03, .08), M(0x4fae3a), Math.cos(a) * .1, .445, Math.sin(a) * .1); lf.rotation.set(0, -a, -.25); g.add(lf); }
+    g.add(mk(new THREE.CylinderGeometry(.03, .04, .1, 6), M(0x3f8a30), 0, .49, 0));
+    b.addShape(new CANNON.Sphere(.46)); b.addShape(new CANNON.Cylinder(.05, .2, .1, 8), V(0, .49, 0)); }},
+  ketchup: {set:'lava', name:'Ketchup', mass:1.6, w:1.1, bot:1, make(g, b) {
+    const red = M(0xe02a22);
+    g.add(mk(new THREE.CylinderGeometry(.32, .34, 1.5, 16), red, 0, -.25, 0));
+    g.add(mk(new THREE.CylinderGeometry(.33, .35, .5, 16), M(0xfff4e2), 0, -.3, 0));
+    g.add(mk(new THREE.CylinderGeometry(.11, .11, .03, 12).rotateX(Math.PI / 2), M(0x3fae4f), 0, -.3, .345));
+    g.add(mk(new THREE.CylinderGeometry(.2, .32, .2, 16), red, 0, .6, 0));
+    g.add(mk(new THREE.CylinderGeometry(.2, .2, .3, 14), M(0xfffaf0), 0, .85, 0));
+    b.addShape(new CANNON.Cylinder(.33, .35, 1.5, 10), V(0, -.25, 0));
+    b.addShape(new CANNON.Cylinder(.2, .32, .2, 10), V(0, .6, 0));
+    b.addShape(new CANNON.Cylinder(.2, .2, .3, 10), V(0, .85, 0)); }},
+  saucejar: {set:'lava', name:'BBQ Sauce', mass:1.2, w:1.2, bot:.45, make(g, b) {
+    g.add(mk(new THREE.CylinderGeometry(.42, .42, .72, 16), M(0x7a2a18), 0, -.09, 0));
+    g.add(mk(new THREE.CylinderGeometry(.428, .428, .34, 16), M(0xf6e2b0), 0, -.12, 0));
+    const fl = mk(new THREE.ConeGeometry(.09, .2, 8), M(0xff7a1f, {emissive:0xff4a00, emissiveIntensity:.3}), 0, -.12, .42); fl.scale.z = .3; g.add(fl);
+    g.add(mk(new THREE.CylinderGeometry(.44, .44, .16, 16), M(0xd8332a), 0, .35, 0));
+    b.addShape(new CANNON.Cylinder(.43, .43, .72, 12), V(0, -.09, 0));
+    b.addShape(new CANNON.Cylinder(.44, .44, .16, 12), V(0, .35, 0)); }},
+  kebab: {set:'lava', name:'Kebab', mass:1.4, w:1.2, bot:.18, make(g, b) {
+    g.add(mk(new THREE.CylinderGeometry(.035, .035, 2.6, 6).rotateZ(Math.PI / 2), M(0xc8ccd4, {metalness:.6})));
+    [0x8a4a2a, 0xe8402a, 0xf6e7c8, 0x5fb83a, 0x8a4a2a, 0xffc83a].forEach((c, i) => { const ck = mk(RB(.34, .36, .36), M(c), -.95 + i * .38, 0, 0); ck.rotation.x = (i % 2 ? .12 : -.12); g.add(ck); });
+    b.addShape(new CANNON.Box(V(1.13, .19, .19)));
+    b.addShape(new CANNON.Box(V(1.3, .035, .035))); }},
+  corn: {set:'lava', name:'Corn Cob', mass:.6, w:1.3, bot:.8, make(g, b) {
+    const cm = M(0xffffff); cm.map = cornTex;
+    g.add(mk(new THREE.CylinderGeometry(.16, .2, 1.1, 14), cm, 0, .1, 0));
+    const tip = mk(new THREE.SphereGeometry(.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffd23a), 0, .65, 0); g.add(tip);
+    g.add(mk(new THREE.CylinderGeometry(.12, .14, .35, 8), M(0x9ab84a), 0, -.625, 0));
+    [[0, .45], [2.1, .5], [4.2, .4]].forEach(([a, r]) => { const lf = mk(RB(.24, .8, .04), M(0x8ccf4a), 0, 0, 0); const h = new THREE.Group(); h.rotation.y = a; h.position.y = -.42; lf.position.set(0, .3, .2); lf.rotation.x = r; h.add(lf); g.add(h); b.addShape(...cvx(lf)); });
+    b.addShape(new CANNON.Cylinder(.16, .2, 1.1, 10), V(0, .1, 0));
+    b.addShape(...cvx(tip, new THREE.SphereGeometry(.16, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2)));
+    b.addShape(new CANNON.Cylinder(.12, .14, .35, 8), V(0, -.625, 0)); }},
+  hotdog: {set:'lava', name:'Hot Dog', mass:.45, w:1.2, bot:.23, make(g, b) {
+    const bun = M(0xe8a85a);
+    g.add(mk(RB(1.3, .26, .56), bun, 0, -.1, 0));
+    [-.21, .21].forEach(z => g.add(mk(RB(1.26, .24, .14), bun, 0, .06, z)));
+    const sg = mk(new THREE.CapsuleGeometry(.14, 1.24, 4, 10).rotateZ(Math.PI / 2), M(0xc0502a), 0, .1, 0); g.add(sg);
+    const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(-.6 + i * .1, .25, (i % 2 ? .07 : -.07)));
+    g.add(mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .025, 5), M(0xffd23a)));
+    b.addShape(new CANNON.Box(V(.65, .13, .28)), V(0, -.1, 0));
+    b.addShape(new CANNON.Box(V(.63, .12, .07)), V(0, .06, -.21)); b.addShape(new CANNON.Box(V(.63, .12, .07)), V(0, .06, .21));
+    b.addShape(...cvx(sg, new THREE.CapsuleGeometry(.14, 1.24, 2, 6).rotateZ(Math.PI / 2))); }},
 
 
   // ----- Tiny Moon: space gear
@@ -610,9 +799,9 @@ const DEFS = {
   snowpile: {set:'ice', name:'Snow Pile', mass:1, w:1.4, bot:.02, make(g, b) {
     [[0, .0, 0, .55], [.4, -.05, .1, .38], [-.35, -.05, -.1, .4]].forEach(([x, y, z, r]) => { const m = mk(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff), x, y, z); g.add(m); b.addShape(...cvx(m, new THREE.SphereGeometry(r, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2))); }); }},
 };
-// Spike Pit pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
+// hedgehog's room pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
 [['crate', 0xff4f7a], ['hut', 0xffae2e], ['lighthouse', 0x8a6bff], ['barrel', 0x4fd27a], ['plank', 0xffae2e], ['palm', 0x4fd27a], ['castle', 0xff9f6b],
- ['anvil', 0x34c4ff], ['penguin', 0x34c4ff], ['igloo', 0xd8f4ff], ['birdhouse', 0x4fd27a], ['basket', 0xffae2e], ['pillar', 0x8a6bff], ['girder', 0xff4f7a], ['rocket', 0xff4f7a], ['satellite', 0x34c4ff], ['crystal', 0xb98aff], ['pod', 0x4fd27a]].forEach(([k, c]) => {
+ ['burger', 0x34c4ff], ['penguin', 0x34c4ff], ['igloo', 0xd8f4ff], ['birdhouse', 0x4fd27a], ['basket', 0xffae2e], ['ketchup', 0x8a6bff], ['kebab', 0xff4f7a], ['rocket', 0xff4f7a], ['satellite', 0x34c4ff], ['crystal', 0xb98aff], ['pod', 0x4fd27a]].forEach(([k, c]) => {
   const base = DEFS[k];
   DEFS['j' + k] = {...base, set:'spikes', jelly:true, color:c, mass:+(base.mass * .8).toFixed(2), w:base.w * .75,
     make(g, b) { JELLY = c; try { base.make(g, b); } finally { JELLY = null; } }};
@@ -704,7 +893,7 @@ const SILLY = {
     b.addShape(new CANNON.Box(V(.8, .21, .35)), V(0, -.09, 0));
     b.addShape(new CANNON.Box(V(.8, .275, .09)), V(0, .25, -.26));
     [-.82, .82].forEach(x => b.addShape(new CANNON.Box(V(.09, .225, .35)), V(x, -.075, 0))); }},
-  snowman: {cost:8, name:'Snowman', joke:'Not built for Lava.', mass:.9, bot:.45, make(g, b) {
+  snowman: {cost:8, name:'Snowman', joke:'Not built for a barbecue.', mass:.9, bot:.45, make(g, b) {
     const s = M(0xffffff, {roughness:.6});
     [[.42, -.03], [.3, .6], [.21, 1.02]].forEach(([r, y]) => { g.add(mk(new THREE.SphereGeometry(r, 14, 10), s, 0, y, 0)); b.addShape(new CANNON.Sphere(r), V(0, y, 0)); });
     g.add(mk(new THREE.CylinderGeometry(.16, .16, .24, 12), M(0x1a1a1a), 0, 1.3, 0)); b.addShape(new CANNON.Cylinder(.16, .16, .24, 10), V(0, 1.3, 0)); b.addShape(new CANNON.Cylinder(.24, .24, .04, 12), V(0, 1.19, 0));
@@ -1026,8 +1215,8 @@ const TWISTS = {
 };
 const TW_KEYS = Object.keys(TWISTS);
 const hashN = n => { let a = Math.imul(n ^ 0x9e3779b9, 2654435761) >>> 0; a ^= a >>> 15; a = Math.imul(a, 2246822519) >>> 0; a ^= a >>> 13; return a >>> 0; };
-// the worlds with a hazard, and which one: fireballs out of the lava, meteors on the moon, a whale under the ice floe. The sea, Spike Pit and sky have none
-const HZ = {lava:'fireball', moon:'meteor', ice:'whale'};
+// the worlds with a hazard, and which one: sparks popping out of the BBQ coals, meteors on the moon, a whale under the ice floe. The sea, hedgehog's room and sky have none
+const HZ = {lava:'spark', moon:'meteor', ice:'whale'};
 const dailyWorld = d => WORLDS[hashN(d) % WORLDS.length];
 // a Stormy Day needs a hazard to make stormier, so a hazard-free world gets the next twist in the list instead
 const dailyTwist = d => { const i = hashN(d * 7 + 3) % TW_KEYS.length, k = TW_KEYS[i]; return k === 'stormy' && !HZ[dailyWorld(d)] ? TW_KEYS[(i + 1) % TW_KEYS.length] : k; };
@@ -1106,10 +1295,10 @@ function setLevel(id) {
   hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2];
   sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1];
   glow.color.setHex(L.glow[0] || 0); glow.position.set(0, L.floor + 1.4, 0);
-  cloudMat.color.setHex(L.cloud); clouds.forEach(c => c.visible = id !== 'moon' && id !== 'sky');
+  cloudMat.color.setHex(L.cloud); clouds.forEach(c => c.visible = id !== 'moon' && id !== 'sky' && id !== 'spikes');
   world.gravity.set(0, L.grav || -9.82, 0);
   (L.isl || [0x6cc24a, 0xf0d29a, 0x6e5f52]).forEach((c, i) => islMats[i].color.setHex(c)); craters.visible = id === 'moon';
-  waves.visible = id === 'sea' || id === 'lava'; waves.material = id === 'lava' ? lavaMat : seaMat; waves.position.y = L.floor;
+  waves.visible = id === 'sea'; waves.position.y = L.floor;
   balloons.visible = id === 'sky'; balloons.children.forEach(c => c.visible = true); foam.visible = id === 'sea' || id === 'ice'; foam.position.y = L.floor + .02;
   knot.visible = id === 'spikes';
   island.position.y = L.piv; islandIn.position.y = -L.piv;
@@ -1234,6 +1423,8 @@ function takeSnap() {
   const glue = glues.filter(g => idx.has(g.bodyA) && idx.has(g.bodyB)).map(g => [idx.get(g.bodyA), idx.get(g.bodyB)]);
   return {pieces:ps, glue, h:Math.round(top * 100) / 100, got:runGot, cnt:starCount, maxTop:Math.round(maxTop * 100) / 100, madePar, madeEx, starsGot:stars.filter(s => s.got).map(s => s.i), world:lvId};
 }
+// pieces that were renamed: a saved tower that still has the old name builds the piece that took its place
+const KEY_ALIAS = {basalt:'coalbag', anvil:'burger', lavarock:'tomato', pillar:'ketchup', cauldron:'saucejar', girder:'kebab', deadtree:'corn', brazier:'hotdog', janvil:'jburger', jpillar:'jketchup', jgirder:'jkebab'};
 // rebuild a snapshot on a level island: same pieces, same places, same glue
 function restoreSnap(s) {
   clearAll();
@@ -1242,8 +1433,9 @@ function restoreSnap(s) {
   for (const st of stars) if ((s.starsGot || []).includes(st.i)) { st.got = true; st.g.visible = false; }
   const ip = islandBody.position, made = [];
   for (const r of s.pieces) {
-    if (!DEFS[r.k]) { made.push(null); continue; }
-    const p = makePiece(r.k); p.b.position.set(ip.x + r.p[0], ip.y + r.p[1], ip.z + r.p[2]); p.b.quaternion.set(...r.q);
+    const k = DEFS[r.k] ? r.k : KEY_ALIAS[r.k];
+    if (!DEFS[k]) { made.push(null); continue; }
+    const p = makePiece(k); p.b.position.set(ip.x + r.p[0], ip.y + r.p[1], ip.z + r.p[2]); p.b.quaternion.set(...r.q);
     p.g.position.copy(p.b.position); p.g.quaternion.set(...r.q); p.landed = true; p.hitT = -1;
     world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p); made.push(p);
   }
@@ -1285,7 +1477,7 @@ function start(n = level) {
   track('level_start', {level:n, world:WORLDS[(n - 1) % WORLDS.length]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
   // the first time each world's hazard shows up, say what's coming
-  if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length && HZ[lvId]) say({fireball:'Watch out: fireballs!', meteor:'Watch out: meteors!', whale:'Watch out: a whale!'}[HZ[lvId]]);
+  if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length && HZ[lvId]) say({spark:'Watch out: sparks!', meteor:'Watch out: meteors!', whale:'Watch out: a whale!'}[HZ[lvId]]);
 }
 // today's island: the same world, twist and stars for everyone, three tries a day, scored on the height you bank
 function startDaily() {
@@ -1512,7 +1704,7 @@ async function showBoard(k = boardTab) {
   } catch (e) { if (boardTab === k) $('blist').innerHTML = '<li class="muted">The leaderboard isn\'t available right now.</li>'; }
 }
 
-// what happens to a piece that falls: it splashes, burns or bursts depending on the level
+// what happens to a piece that falls: it splashes, sizzles or bursts depending on the level
 function kill(p) {
   p.dead = true; unglue(p.b);
   const {x, y, z} = p.b.position;
@@ -1532,10 +1724,13 @@ function kill(p) {
     p.b.velocity.set(p.b.velocity.x * .5 + x / d * 1.1, p.b.velocity.y * .3 + rnd(.1, .5), p.b.velocity.z * .5 + z / d * 1.1);
     p.b.angularVelocity.set(rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(-1.2, 1.2));
   } else if (L.die === 'burn') {
-    for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), sp = rnd(1, 4); emit(flames, x, L.floor + .3, z, Math.cos(a) * sp, rnd(3, 8), Math.sin(a) * sp, rnd(.6, 1.4)); }
-    for (let i = 0; i < 40; i++) emit(embers, x, L.floor + .5, z, rnd(-2, 2), rnd(4, 10), rnd(-2, 2), rnd(2, 4));
-    p.g.traverse(o => { if (o.material && !o.userData.hull) { o.material = o.material.clone(); o.material.color.setHex(0x1a1414); o.material.emissive = new THREE.Color(0xff4000); o.material.emissiveIntensity = .5; } });
-    p.b.type = CANNON.Body.KINEMATIC; p.b.velocity.set(0, -.35, 0); p.b.angularVelocity.scale(.2, p.b.angularVelocity);
+    // lands on the hot grate with a sizzle: a burst of sparks, a puff of smoke, and it goes black and keeps smoking
+    for (let i = 0; i < 24; i++) { const a = rnd(0, 6.28), sp = rnd(1, 3); emit(flames, x, L.floor + .2, z, Math.cos(a) * sp, rnd(1, 3), Math.sin(a) * sp, rnd(.2, .5)); }
+    for (let i = 0; i < 40; i++) emit(embers, x, L.floor + .3, z, rnd(-2.5, 2.5), rnd(2, 6), rnd(-2.5, 2.5), rnd(.6, 1.5));
+    for (let i = 0; i < 6; i++) emit(smoke, x + rnd(-.5, .5), L.floor + .4, z + rnd(-.5, .5), rnd(-.4, .4), rnd(1, 2.2), rnd(-.4, .4), rnd(2.5, 4));
+    p.g.traverse(o => { if (o.material && !o.userData.hull) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(0x2a1a14), .75); o.material.emissive = new THREE.Color(0xff4000); o.material.emissiveIntensity = .15; } });
+    // it settles onto the bars (nothing lands on it after) and sizzles for a while
+    p.sizzle = 5; p.b.type = CANNON.Body.KINEMATIC; p.b.collisionResponse = false; p.b.velocity.set(0, -.6, 0); p.b.angularVelocity.scale(.2, p.b.angularVelocity);
   } else if (L.die === 'poof') {
     // nothing below but sky: it keeps falling, tumbling, until it's gone
     p.fall = true; p.b.collisionFilterMask = 0; p.b.linearDamping = .02;
@@ -1804,7 +1999,7 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
 } catch (e) {}
-// ---------- hazards: lava, moon and ice each have their own (HZ, above), gentle on a first visit and stronger each time you come back ----------
+// ---------- hazards: BBQ, moon and ice each have their own (HZ, above), gentle on a first visit and stronger each time you come back ----------
 let hz = null, hazT = 7, hazN = 0, shots = [];
 // the first 12 levels are calm; from level 13 each world's hazard arrives, gentle at first, stronger every lap of the worlds
 const HZ_FROM = 13;
@@ -1816,20 +2011,21 @@ const hzRate = () => mode === 'tower' ? 1 + .08 * maxTop : mode === 'daily' ? (t
 const hazOn = () => !!HZ[lvId] && (mode !== 'level' || level >= HZ_FROM);
 // whale fin for the ice floe
 const fin = mk(new THREE.ConeGeometry(.45, 1.1, 3), M(0x2a3a52)); fin.scale.z = .3; fin.visible = false; scene.add(fin);
-const hzBall = new THREE.SphereGeometry(1, 14, 10);
+const hzBall = new THREE.SphereGeometry(1, 14, 10), hzEmber = new THREE.IcosahedronGeometry(1.05, 0);
 function clearHazards() {
   for (const sh of shots) { if (sh.b.world) world.removeBody(sh.b); sh.g.removeFromParent(); }
   shots = []; hz = null; hazT = 7; hazN = 0; fin.visible = false;
 }
-// something flies at the tower: a fireball out of the lava, a meteor out of space, or a satellite drifting through
+// something flies at the tower: a spark popping out of the coals, a meteor out of space, or a satellite drifting through
 function launch(kind) {
   const pw = hzPow(), tx = rnd(-1, 1), tz = rnd(-1, 1), ty = rnd(1, Math.max(1.2, top + .3)), g = world.gravity.y;
   let start, T, r, mass, col;
-  if (kind === 'fireball') { const a = rnd(0, 6.28), d = rnd(6, 9); start = new CANNON.Vec3(Math.cos(a) * d, L.floor + .2, Math.sin(a) * d); T = 1.5; r = .24; mass = .45 * pw; col = 0xff7a1f; }
+  if (kind === 'spark') { const a = rnd(0, 6.28), d = rnd(6, 9); start = new CANNON.Vec3(Math.cos(a) * d, L.floor + .2, Math.sin(a) * d); T = 1.5; r = .24; mass = .45 * pw; col = 0xffb030; }
   else { const a = rnd(0, 6.28); start = new CANNON.Vec3(tx + Math.cos(a) * 12, ty + 9, tz + Math.sin(a) * 12); T = 1.1; r = .17; mass = .3 * pw; col = 0xfff0a0; }
   const b = new CANNON.Body({mass, linearDamping:0}); b.addShape(new CANNON.Sphere(r)); b.isHazard = true;
   b.position.copy(start); b.velocity.set((tx - start.x) / T, (ty - start.y) / T - .5 * g * T, (tz - start.z) / T);
-  const m = new THREE.Mesh(hzBall, M(col, {emissive:col, emissiveIntensity:.9})); m.scale.setScalar(r); scene.add(m);
+  // a spark is a glowing chunk of ember; a meteor a little ball of light
+  const m = new THREE.Mesh(kind === 'spark' ? hzEmber : hzBall, M(col, {emissive:kind === 'spark' ? 0xff6a00 : col, emissiveIntensity:kind === 'spark' ? 1.2 : .9})); m.scale.setScalar(r); scene.add(m);
   const sh = {kind, b, g:m, life:4, hit:false};
   b.addEventListener('collide', e => { if (!sh.hit && e.body !== islandBody) { sh.hit = true; buzz(HapticFeedbackStyle.Medium); for (let i = 0; i < 24; i++) emit(embers, b.position.x, b.position.y, b.position.z, rnd(-3, 3), rnd(-1, 3), rnd(-3, 3), rnd(.4, 1)); } });
   world.addBody(b); shots.push(sh);
@@ -1855,7 +2051,7 @@ function startHazard() {
   if (kind === 'whale') {
     if (tier() > 0 && hazN % 2 === 0) { penguin(); return; }
     hz = {kind, a, t:0, dur:2.6, str:.38 * pw, hit:false}; fin.visible = true;
-  } else if (kind === 'fireball') { const n = 1 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('fireball'); }, i * 350); }
+  } else if (kind === 'spark') { const n = 1 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') { launch('spark'); const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; for (let j = 0; j < 12; j++) emit(embers, c[0] * .5, GF, c[2] * .5, rnd(-2, 2), rnd(2, 6), rnd(-2, 2), rnd(.5, 1.2)); } }, i * 350); }
   else if (kind === 'meteor') {
     if (tier() > 0 && hazN % 3 === 0) satellite();
     else { const n = 1 + Math.min(4, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('meteor'); }, i * 260); }
@@ -1865,7 +2061,12 @@ function stepShots(dt) {
   shots = shots.filter(sh => {
     sh.life -= dt;
     sh.g.position.copy(sh.b.position); sh.g.quaternion.set(sh.b.quaternion.x, sh.b.quaternion.y, sh.b.quaternion.z, sh.b.quaternion.w);
-    if (sh.kind === 'fireball') { emit(flames, sh.b.position.x, sh.b.position.y, sh.b.position.z, rnd(-.3, .3), rnd(0, .6), rnd(-.3, .3), rnd(.25, .5)); }
+    if (sh.kind === 'spark') {
+      // a fizzing trail of tiny sparks and a small glow round the ember
+      for (let i = 0; i < 3; i++) emit(embers, sh.b.position.x, sh.b.position.y, sh.b.position.z, rnd(-1.2, 1.2), rnd(-.5, 1.2), rnd(-1.2, 1.2), rnd(.3, .7));
+      if (Math.random() < .5) emit(flames, sh.b.position.x, sh.b.position.y, sh.b.position.z, 0, 0, 0, rnd(.15, .3));
+      sh.g.rotation.set(t * 9, t * 5, t * 7);
+    }
     if (sh.kind === 'meteor') emit(embers, sh.b.position.x, sh.b.position.y, sh.b.position.z, 0, 0, 0, rnd(.4, .7));
     if (sh.life <= 0 || sh.b.position.y < L.floor - 2) { if (sh.b.world) world.removeBody(sh.b); sh.g.removeFromParent(); return false; }
     return true;
@@ -1896,7 +2097,7 @@ function mapExit() {
     buzz(HapticFeedbackStyle.Heavy);
   }, 760);
 }
-// what a tipped island does: the sea capsizes it, lava and spikes drop it off its pole or rope, space flips it and spins it
+// what a tipped island does: the sea capsizes it, the BBQ and the hedgehog's room drop it off its skewer or rope, space flips it and spins it
 function stepTip(dt) {
   const b = islandBody, topY = b.position.y - L.piv;
   if (L.die === 'splash') {
@@ -1937,9 +2138,10 @@ function stepTip(dt) {
       for (let i = 0; i < 120; i++) { const a = rnd(0, 6.28), sp = rnd(1, 5); emit(flames, b.position.x, L.floor + .3, b.position.z, Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp, rnd(.6, 1.6)); }
     }
   } else if (L.die === 'burn') {
-    // sinks slowly into the lava, burning
-    tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor - 4 ? -.6 : 0, 0);
-    if (Math.random() < .6) emit(flames, b.position.x + rnd(-2, 2), L.floor + .2, b.position.z + rnd(-2, 2), 0, rnd(2, 4), 0, rnd(.5, 1.2));
+    // settles on the grate and sizzles: flames lick up round it and smoke rolls off
+    tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor + 1.6 ? -.6 : 0, 0);
+    if (Math.random() < .5) emit(flames, b.position.x + rnd(-2.5, 2.5), L.floor + .1, b.position.z + rnd(-2.5, 2.5), 0, rnd(1, 2.5), 0, rnd(.4, .9));
+    if (Math.random() < .12) emit(smoke, b.position.x + rnd(-2.5, 2.5), L.floor + 1, b.position.z + rnd(-2.5, 2.5), rnd(-.3, .3), rnd(1.2, 2.2), rnd(-.3, .3), rnd(3, 5));
   }
   tipAng += tipW * dt;
   b.angularVelocity.set(tipAx.x * tipW, 0, tipAx.z * tipW);
@@ -1964,7 +2166,7 @@ function frame() {
     high += p.b.mass * hh;
   }
   const K = T.k * (1 + .7 * ground);
-  // hazards: on a world that has one (lava, moon, ice), every so often it arrives
+  // hazards: on a world that has one (BBQ, moon, ice), every so often it arrives
   if ((state === 'aim' || state === 'fall') && !tipped && high > 0 && hazOn()) {
     hazT -= dt;
     if (hazT <= 0) { startHazard(); hazT = rnd(6, 9) / hzRate(); }
@@ -1982,7 +2184,7 @@ function frame() {
     }
     if (hz.t >= hz.dur) { hz = null; fin.visible = false; }
   }
-  // Spike Pit hangs on a rope: knocked sideways, it swings back and forth like a pendulum and settles.
+  // the hedgehog's room hangs on a rope: knocked sideways, it swings back and forth like a pendulum and settles.
   // Each swing throws the tower the other way (weight up high lags behind), so tall towers get flung about
   if (lvId === 'spikes') {
     const ax = -9.8 / ROPE * swing.x - .45 * swing.vx, az = -9.8 / ROPE * swing.z - .45 * swing.vz;
@@ -2031,6 +2233,11 @@ function frame() {
     if (p.fall && p.b.world && p.b.position.y < -90) { world.removeBody(p.b); p.g.visible = false; }
     if (p.drift !== undefined) { p.drift += dt; if (p.drift > 7) p.g.scale.setScalar(Math.max(.01, 1 - (p.drift - 7) / 3)); if (p.drift > 10 && p.b.world) { world.removeBody(p.b); p.g.visible = false; } }
     if (p.dead && !p.fall && p.b.world && p.b.position.y < L.floor - 3) { world.removeBody(p.b); p.g.visible = false; }
+    if (p.sizzle > 0) {
+      p.sizzle -= dt;
+      if (p.b.position.y < L.floor + .25) { p.b.velocity.set(0, 0, 0); p.b.angularVelocity.set(0, 0, 0); }
+      if (Math.random() < dt * 6) emit(smoke, p.b.position.x + rnd(-.3, .3), L.floor + .5, p.b.position.z + rnd(-.3, .3), rnd(-.2, .2), rnd(1, 2), rnd(-.2, .2), rnd(2, 3.5));
+    }
   }
 
   // height of everything that has landed
@@ -2102,7 +2309,7 @@ function frame() {
 
   // scenery
   if (waves.visible) {
-    const [amp, spd] = lvId === 'lava' ? [.14, .6] : lvId === 'ice' ? [.04, .8] : [.07, 1.2];
+    const [amp, spd] = lvId === 'ice' ? [.04, .8] : [.07, 1.2];
     for (let i = 0; i < wavePos.count; i++) {
       const x = waveBase[i * 3], z = waveBase[i * 3 + 2];
       wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp;
@@ -2110,10 +2317,12 @@ function frame() {
     wavePos.needsUpdate = true; waveGeo.computeVertexNormals();
   }
   if (lvId === 'lava') {
-    for (let i = 0; i < 2; i++) { const a = rnd(0, 6.28), d = rnd(1.5, 11.5); emit(flames, Math.cos(a) * d, L.floor + .1, Math.sin(a) * d, 0, rnd(1, 3.2), 0, rnd(.5, 1.4)); }
-    if (Math.random() < .5) { const a = rnd(0, 6.28), d = rnd(0, 9); emit(embers, Math.cos(a) * d, L.floor + .2, Math.sin(a) * d, rnd(-.3, .3), rnd(1.2, 3), rnd(-.3, .3), rnd(3, 6)); }
+    // the coals breathe: little licks of flame and sparks through the grate, and now and then a wisp of smoke
+    if (Math.random() < .7) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(flames, c[0], GF - 1.6, c[2], 0, rnd(.8, 1.8), 0, rnd(.35, .8)); }
+    if (Math.random() < .25) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(embers, c[0], GF - 1.2, c[2], rnd(-.3, .3), rnd(1.2, 3), rnd(-.3, .3), rnd(2, 4)); }
+    if (Math.random() < .05) { const a = rnd(0, 6.28), d = rnd(4, 14); emit(smoke, Math.cos(a) * d, GF, Math.sin(a) * d, rnd(-.2, .4), rnd(1, 1.8), rnd(-.2, .2), rnd(4, 7)); }
   }
-  stepFire(flames, dt); stepFire(embers, dt); stepBlobs(dt); stepStars(dt); stepShots(dt);
+  stepFire(flames, dt); stepFire(embers, dt); stepSmoke(dt); stepBlobs(dt); stepStars(dt); stepShots(dt);
   glow.intensity = L.glow[1] ? L.glow[1] + Math.sin(t * 7) * 3 + rnd(0, 4) : 0;
   splats = splats.filter(s => { if (s.userData.ring === undefined) return true; s.userData.ring += dt; s.scale.setScalar(1 + s.userData.ring * 6); s.material.opacity = Math.max(0, 1 - s.userData.ring); if (s.userData.ring > 1) { scene.remove(s); return false; } return true; });
   for (const c of clouds) { c.position.x += dt * .4; if (c.position.x > 40) c.position.x = -40; }
@@ -2124,6 +2333,7 @@ function frame() {
   }
   if (lvId === 'sea') { duck.position.y = L.floor - .4 + Math.sin(t * 1.1) * .25; duck.rotation.z = Math.sin(t * .9) * .06; duck.rotation.y = -.9 + Math.sin(t * .2) * .25; ball.position.y = L.floor + 1.4 + Math.sin(t * 1.3 + 1) * .2; ball.rotation.y += dt * .25; }
   if (lvId === 'lava') { mallow.rotation.y = t * .25; mallow.position.y = -1 + Math.sin(t * .6) * .3; }
+  if (lvId === 'spikes') mobile.forEach(m => { m.rotation.y = t * .15; });
   if (lvId === 'moon') { cheese.rotation.y = -.6 + t * .08; cheese.rotation.x = .3 + Math.sin(t * .3) * .1; cheese.position.y = 3 + Math.sin(t * .5) * .6; }
   if (lvId === 'sky') {
     // the paper plane loops a wide lazy circle behind the island, banking into the turn
