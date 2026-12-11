@@ -876,6 +876,7 @@ const dailyWorld = d => WORLDS[hashN(d) % WORLDS.length], dailyTwist = d => TW_K
 const towerWorld = w => WORLDS[(w % WORLDS.length + WORLDS.length) % WORLDS.length];
 // the streak never resets: each day you bank the Daily Island moves you one step along a 7-day track, however long you were away
 const STREAK = [2, 2, 3, 3, 4, 4, 'gift'];
+const triesLeft = ds => TRIES + (ds.extra || 0) - ds.tries;
 const dailyState = () => { const d = dayNo(); if (!save.daily || save.daily.day !== d) save.daily = {day:d, tries:0, best:0, banked:false}; return save.daily; };
 const towerState = () => { const w = weekNo(), o = save.tower || {}; if (o.week !== w) save.tower = {week:w, wbest:0, best:o.best || 0}; return save.tower; };
 // save lives in RUN appStorage (cloud-synced; browser localStorage is unavailable in the game frame)
@@ -895,7 +896,7 @@ function mergeSave(d) {
   save.asked = save.asked || d.asked; save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
-  else if (d.daily && save.daily && d.daily.day === save.daily.day) { const a = save.daily, b = d.daily; a.tries = Math.max(a.tries, b.tries); a.best = Math.max(a.best, b.best); a.banked = a.banked || b.banked; }
+  else if (d.daily && save.daily && d.daily.day === save.daily.day) { const a = save.daily, b = d.daily; a.tries = Math.max(a.tries, b.tries); a.best = Math.max(a.best, b.best); a.banked = a.banked || b.banked; a.extra = Math.max(a.extra || 0, b.extra || 0); a.ad = a.ad || b.ad; }
   if (d.tower) { const a = save.tower || {week:-1, wbest:0, best:0}, b = d.tower; save.tower = {week:Math.max(a.week, b.week), wbest:a.week === b.week ? Math.max(a.wbest, b.wbest) : a.week > b.week ? a.wbest : b.wbest, best:Math.max(a.best || 0, b.best || 0)}; }
   for (const k in d.lv) {
     const a = lvSave(k), b = d.lv[k]; a.best = Math.max(a.best, b.best || 0); a.beat = Math.max(a.beat, b.beat || 0);
@@ -960,10 +961,9 @@ function renderMenu() {
   $('play').innerHTML = `Play<small>Level ${save.unlocked} · ${nw.name}</small>`;
   $('storeLbl').textContent = `Store ${starsToSpend()}`;
   // once level 3 is banked the how-to gives way to the Daily Island and Sky's the Limit
-  const open = save.unlocked >= DAILY_FROM, ds = dailyState(), tl = TRIES - ds.tries, st = (save.streak || {n:0}).n, done7 = st % 7 || (st && ds.banked ? 7 : 0);
+  const open = save.unlocked >= DAILY_FROM, ds = dailyState(), tl = triesLeft(ds), st = (save.streak || {n:0}).n, done7 = st % 7 || (st && ds.banked ? 7 : 0);
   $('how').classList.toggle('hidden', open); $('modes').classList.toggle('hidden', !open);
-  $('dailyLbl').textContent = tl > 0 ? `${TWISTS[dailyTwist(ds.day)].name} · ${tl} ${tl === 1 ? 'try' : 'tries'} left` : `Back tomorrow · best ${(ds.best / 100).toFixed(1)} m`;
-  $('dailyBtn').disabled = tl <= 0;
+  $('dailyLbl').textContent = tl > 0 ? `${TWISTS[dailyTwist(ds.day)].name} · ${tl} ${tl === 1 ? 'try' : 'tries'} left` : `Out of tries · best ${(ds.best / 100).toFixed(1)} m · more?`;
   $('streak').innerHTML = STREAK.map((r, i) => `<i class="${i < done7 ? 'on' : ''}${r === 'gift' ? ' gift' : ''}"></i>`).join('');
   $('streak').setAttribute('aria-label', `Streak: ${done7} of 7 days, day 7 gives a free store piece`);
   const ton = save.unlocked >= TOWER_FROM, ts = towerState();
@@ -986,6 +986,7 @@ const costOf = k => k === dealKey() ? Math.ceil(SILLY[k].cost / 2) : SILLY[k].co
 function renderStore() {
   const have = starsToSpend(), own = save.own || [], deal = dealKey();
   $('sbal').innerHTML = `You have <b>★ ${have}</b> to spend. Get more by banking stars on any level or the Daily Island. Levels banked over the purple ring pay double.`;
+  $('buyStars').classList.toggle('hidden', !CAN_BUY);
   $('shop').innerHTML = [...SILLY_KEYS].sort((a, b) => (b === deal) - (a === deal)).map(k => {
     const it = SILLY[k], got = own.includes(k), c = costOf(k), can = have >= c;
     return `<div class="item${got ? ' own' : ''}${k === deal ? ' deal' : ''}">${k === deal ? '<span class="tag">½ price today</span>' : ''}<img src="${thumbs[k]}" alt=""><b>${it.name}</b><small>${it.joke}</small>${got ? '<span class="owned">Unlocked ✓</span>' : `<button data-k="${k}" ${can ? '' : 'disabled'} aria-label="Unlock ${it.name} for ${c} stars">${k === deal ? `<s>${it.cost}</s> ` : ''}★ ${c}</button>`}</div>`;
@@ -1076,7 +1077,7 @@ function start(n = level) {
 }
 // today's island: the same world, twist and stars for everyone, three tries a day, scored on the height you bank
 function startDaily() {
-  const ds = dailyState(); if (ds.tries >= TRIES) { menu(); return; }
+  const ds = dailyState(); if (triesLeft(ds) <= 0) { openMore(); return; }
   ds.tries++; persist();
   mode = 'daily'; twist = dailyTwist(ds.day); seedN = 100000 + ds.day;
   level = 7; EX = levelEx(7); setLevel(dailyWorld(ds.day)); ghostMask = 0;
@@ -1115,7 +1116,7 @@ function say(txt) { const tt = $('toast'); tt.textContent = txt; tt.classList.re
 // home: the next level's island turns slowly behind a quick how-to and the big Play button
 function menu() {
   state = 'menu'; mode = 'level'; twist = null; ghostMask = 0; setLevel(WORLDS[(save.unlocked - 1) % WORLDS.length]); level = seedN = save.unlocked; EX = levelEx(level); clearAll(); renderMenu();
-  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social'].forEach(id => $(id).classList.add('hidden'));
+  ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social', 'more'].forEach(id => $(id).classList.add('hidden'));
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('home').classList.remove('hidden'); resize();
 }
@@ -1155,7 +1156,7 @@ function levelOver(finished) {
 }
 // Daily Island results. The first bank of the day pays the streak reward and the stars grabbed (double over the purple ring)
 function dailyOver(finished) {
-  const ds = dailyState(), banked = finished && madePar, score = Math.round(bankTop * 100), left = TRIES - ds.tries, msg = [];
+  const ds = dailyState(), banked = finished && madePar, score = Math.round(bankTop * 100), left = triesLeft(ds), msg = [];
   if (banked) {
     const first = !ds.banked, wasBest = score > ds.best; ds.best = Math.max(ds.best, score);
     if (first) {
@@ -1171,13 +1172,13 @@ function dailyOver(finished) {
     queueBoard('daily', score);
     if (first) ftue(4, 'daily_banked');
   } else msg.push(madePar ? 'It fell before you banked it' : `${(par - maxTop).toFixed(1)} m short of par`);
-  msg.push(left > 0 ? `${left} ${left === 1 ? 'try' : 'tries'} left today` : 'New island tomorrow!');
+  msg.push(left > 0 ? `${left} ${left === 1 ? 'try' : 'tries'} left today` : 'Out of tries: new island tomorrow!');
   persist();
   track('daily_end', {day:ds.day, try:ds.tries, result:banked ? 'banked' : 'lost', reached_par:madePar, height:banked ? score : Math.round(maxTop * 100), world:lvId, twist, streak:(save.streak || {n:0}).n, pieces:pieces.length, seconds:Math.round(t - roundT)});
   $('otitle').textContent = banked ? 'Banked!' : madePar ? 'Lost it all!' : L.over;
   $('final').textContent = (banked ? bankTop : maxTop).toFixed(2);
   $('osub').textContent = msg.join(' · ');
-  $('nextlv').classList.add('hidden'); $('again').classList.toggle('hidden', left <= 0); $('again').classList.remove('ghost'); $('again').textContent = 'Try again'; $('levels').textContent = 'Home';
+  $('nextlv').classList.add('hidden'); $('again').classList.remove('hidden', 'ghost'); $('again').textContent = left > 0 ? 'Try again' : 'More tries'; $('levels').textContent = 'Home';
 }
 // Sky's the Limit results: the banked height goes on this week's board and the all-time one
 function towerOver(finished) {
@@ -1373,6 +1374,46 @@ addEventListener('resize', resize);
 try { new ResizeObserver(() => resize()).observe($('vend')); } catch (e) {}
 const e3 = new CANNON.Vec3(), clock = new THREE.Clock();
 
+// ---------- more Daily Island tries (★1 each, or one a day for watching an ad) and a star pack for RUN bits ----------
+// RUN says where ads and purchases can run; on F12 and plain web both are off, so these controls stay hidden
+const capsOf = () => { try { return RundotGameAPI.system.getEnvironment().capabilities || {}; } catch (e) { return {}; } };
+const CAN_ADS = !!capsOf().ads, CAN_BUY = !!capsOf().purchases;
+const STAR_PACK = 10, PACK_BITS = 100;
+const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); };
+function renderMore() {
+  const ds = dailyState(), have = starsToSpend();
+  $('msub').textContent = `A new Daily Island arrives tomorrow. Or keep going today (you have ★ ${have}):`;
+  $('buyTry').disabled = have < 1;
+  $('adTry').classList.toggle('hidden', !CAN_ADS || !!ds.ad);
+  $('moreStars').classList.toggle('hidden', have >= 1 || !CAN_BUY);
+}
+function openMore() { renderMore(); $('more').classList.remove('hidden'); track('daily_more_open', {stars:starsToSpend(), ad_used:!!dailyState().ad}); }
+const closeMore = () => $('more').classList.add('hidden');
+function addTry(how) { const ds = dailyState(); ds.extra = (ds.extra || 0) + 1; if (how === 'ad') ds.ad = true; persist(); track('daily_extra_try', {how, day:ds.day, extra:ds.extra}); closeMore(); startDaily(); }
+$('buyTry').addEventListener('click', () => { if (starsToSpend() < 1) return; save.spent = (save.spent || 0) + 1; buzz(HapticFeedbackStyle.Success); addTry('star'); });
+let adBusy = false;
+$('adTry').addEventListener('click', async () => {
+  if (adBusy || dailyState().ad) return; adBusy = true;
+  try {
+    if (!(await RundotGameAPI.ads.isRewardedAdReadyAsync())) { toast('No ad ready right now. Try again in a moment'); return; }
+    const earned = await RundotGameAPI.ads.showRewardedAdAsync({adDisplayId:'daily_extra_try', adDisplayName:'Extra Daily Island try'});
+    track('daily_ad', {earned:!!earned});
+    if (earned) addTry('ad'); else toast('Watch the whole ad to earn the try');
+  } catch (e) { toast('No ad ready right now. Try again in a moment'); } finally { adBusy = false; }
+});
+$('moreStars').addEventListener('click', () => { closeMore(); openStore(); });
+$('moreClose').addEventListener('click', () => { closeMore(); renderMenu(); });
+let buying = false;
+$('buyStars').addEventListener('click', async () => {
+  if (buying || !CAN_BUY) return; buying = true; track('star_pack_tap', {stars:starsToSpend()});
+  try {
+    const r = await RundotGameAPI.iap.spendCurrency(`stars_${STAR_PACK}`, PACK_BITS, {screenName:'store', description:`${STAR_PACK} stars for Isle Be Stacking`});
+    if (r && r.success) {
+      save.bonus = (save.bonus || 0) + STAR_PACK; persist(); buzz(HapticFeedbackStyle.Success);
+      track('star_pack_bought', {stars:STAR_PACK, bits:PACK_BITS}); renderStore(); renderMenu(); toast(`★ ${STAR_PACK} added!`);
+    }
+  } catch (e) { toast("Couldn't complete the purchase"); } finally { buying = false; }
+});
 // ---------- like & comment: asked once, after the first island is beaten, using RUN's own Like prompt and Comments panel ----------
 // (on F12 both report unavailable, so the card never appears there)
 const pop = RundotGameAPI.popups;

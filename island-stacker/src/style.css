@@ -50,6 +50,8 @@ button.sec.gold{background:var(--gold)}
 .panel>button{width:100%;margin:8px 0 0}
 #store,#board{z-index:5}
 #social{z-index:6}
+#more{z-index:6}
+#buyStars{width:100%;margin:0 0 12px}
 #soBtns{display:grid;gap:8px;width:100%}#soBtns button{margin:0}
 #store{width:min(440px,calc(100% - 16px))}
 
@@ -182,3 +184,4 @@ button.mode:disabled{opacity:.6;box-shadow:none;transform:translateY(3px)}
 /* Sky's the Limit has no rings: its HUD line shows your best heights instead */
 .hud.tower .m2:not(#m2x),.hud.tower .tick,.hud.tower .sc{display:none}
 .hud:not(.tower) #m2x{display:none}
+#more button:disabled,#buyStars:disabled{opacity:.45;cursor:default}
