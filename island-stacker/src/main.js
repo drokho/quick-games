@@ -1081,9 +1081,17 @@ const pickLevel = () => { const set = mode === 'daily' && twist === 'jelly' ? 's
 const firstKey = () => mode === 'daily' && twist === 'jelly' && lvId !== 'spikes' ? 'jcrate' : L.first;
 
 // ---------- drop guide ----------
-const ring = new THREE.Mesh(new THREE.RingGeometry(.16, .26, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.85}));
-const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:.55}));
+// a white ring on the spot below the piece and a white line down to it, each with a dark ink edge so they read on white ice
+// and white pieces as well as on dark coals. The ring floats a hair above the surface and is pulled forward in depth so it
+// never flickers into it; the line is a thin tube (a GL line can't be wider than a pixel on most phones) inside a fatter ink
+// tube drawn inside out, so the ink shows round it from any angle
+const guideMat = (c, o, side = THREE.FrontSide) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, side, fog:false, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4});
+const ring = new THREE.Group(), ringInk = new THREE.Mesh(new THREE.RingGeometry(.1, .32, 28).rotateX(-Math.PI / 2), guideMat(INK, .9)), ringW = new THREE.Mesh(new THREE.RingGeometry(.15, .27, 28).rotateX(-Math.PI / 2), guideMat(0xffffff, .95));
+ringInk.renderOrder = 5; ringW.renderOrder = 6; ring.add(ringInk, ringW);
+const tube = r => new THREE.CylinderGeometry(r, r, 1, 8, 1, true).translate(0, .5, 0);
+const line = new THREE.Group(), lineInk = new THREE.Mesh(tube(.066), guideMat(INK, .9, THREE.BackSide)), lineW = new THREE.Mesh(tube(.027), guideMat(0xffffff, .95));
+lineInk.renderOrder = 5; lineW.renderOrder = 6; line.add(lineInk, lineW);
+for (const m of [ringInk, ringW, lineInk, lineW]) m.raycast = noRay;
 ring.visible = line.visible = false; scene.add(ring, line);
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), rayO = new THREE.Vector3(), rayList = [];
 // what a ray straight down at (x, z) could hit: the islands, and only the pieces whose box (plus a margin for parts drawn a
@@ -1099,12 +1107,14 @@ function rayDown(x, z, ok) {
 // the top goal. Par only counts once you've touched a star this round (a new one or a faded one you already have)
 function makeRing(col, side = 1) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, .04, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.75}));
+  // a fatter ink torus drawn inside out round the thin coloured one, so the ring shows on light skies too; it fades with it
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(3.4, .07, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:INK, side:THREE.BackSide, transparent:true, opacity:.75, fog:false})); ring.add(edge);
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv), label = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
   // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen
   label.scale.set(2.5, .5, 1); scene.add(ring, label);
   return {ring, label, cv, tex, set(y, text, fill, op = .75) {
-    ring.position.y = y; label.position.set(side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = op;
+    ring.position.y = y; label.position.set(side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = edge.material.opacity = op;
     const x = cv.getContext('2d'); x.clearRect(0, 0, 320, 64); x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 312, 56, 28); x.fill();
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     // long labels shrink to fit the pill
@@ -2633,9 +2643,8 @@ function frame() {
     ring.visible = line.visible = !!hit;
     if (hit) {
       ring.position.copy(hit.point).y += .02;
-      lineGeo.attributes.position.setXYZ(0, g.position.x, g.position.y - cur.def.bot, g.position.z);
-      lineGeo.attributes.position.setXYZ(1, hit.point.x, hit.point.y, hit.point.z);
-      lineGeo.attributes.position.needsUpdate = true;
+      // the ray goes straight down, so the line is a vertical tube from the landing spot up to the piece
+      line.position.copy(ring.position); line.scale.y = Math.max(.01, g.position.y - cur.def.bot - ring.position.y);
     }
   } else if (state === 'fall') {
     fallT += dt;
