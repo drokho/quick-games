@@ -657,9 +657,15 @@ function makeRing(col) {
 }
 const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff');
 let par = 5;
+// a ring only counts once the tower has stayed above it for HOLD seconds; while you're holding, its label counts down
+const HOLD = 3;
+let parHold = 0, exHold = 0, ringKey = '';
 function drawRings() {
-  parR.set(par, madePar ? 'Level beaten!' : `Par ${par.toFixed(1)} m`, madePar ? '#5ee08a' : '#ffd95a');
-  exR.set(EX, madeEx ? 'Exceptional!' : `Exceptional ${EX.toFixed(0)} m`, madeEx ? '#5ee08a' : '#d6b4ff');
+  const pc = !madePar && parHold > 0 ? Math.ceil((HOLD - parHold) * 10) / 10 : 0, ec = !madeEx && exHold > 0 ? Math.ceil((HOLD - exHold) * 10) / 10 : 0;
+  const key = [madePar, madeEx, pc, ec, par, EX].join();
+  if (key === ringKey) return; ringKey = key;
+  parR.set(par, madePar ? 'Level beaten!' : pc ? `Hold it! ${pc.toFixed(1)}` : `Par ${par.toFixed(1)} m`, madePar ? '#5ee08a' : pc ? '#ffffff' : '#ffd95a');
+  exR.set(EX, madeEx ? 'Exceptional!' : ec ? `Hold it! ${ec.toFixed(1)}` : `Exceptional ${EX.toFixed(0)} m`, madeEx ? '#5ee08a' : ec ? '#ffffff' : '#d6b4ff');
 }
 
 // ---------- stars ----------
@@ -910,7 +916,7 @@ function clearAll() {
   for (const b of blobs) scene.remove(b.m); for (const s of splats) scene.remove(s);
   blobs = []; splats = [];
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
-  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
+  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; ringKey = ''; gust = null; gustT = 5; tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
   islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0);
   if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
@@ -1118,8 +1124,18 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); });
 } catch (e) {}
+// ---------- gusts ----------
+// strength at level 1, how much more a tall tower catches (per unit of weight times height), and how long one lasts
+let GUST = 3.3, GUSTH = .5, GUSTD = 2.2;
+let gust = null, gustT = 5;
+// wind lines sweep across the screen the way the gust blows
+function whoosh(a) {
+  buzz(HapticFeedbackStyle.Light);
+  const w = $('gust'), dir = Math.cos(a) >= 0 ? 'r' : 'l';
+  w.className = 'gust'; void w.offsetWidth; w.className = 'gust go ' + dir;
+}
 // ---------- silly exits: when a level is lost, the map in the corner leaves in some silly way ----------
-const EXITS = {flush:'Flushed!', yeet:'Yeet!', pop:'Pop!', frisbee:'Frisbee!', shrink:'Boing!'};
+const EXITS = {flush:1, yeet:1, pop:1, frisbee:1, shrink:1};
 let lastExit = '';
 function mapExit() {
   const ks = Object.keys(EXITS).filter(k => k !== lastExit);
@@ -1127,7 +1143,6 @@ function mapExit() {
   if (import.meta.env.DEV && window.__forceExit) k = window.__forceExit;
   lastExit = k;
   const m = $('map'); m.className = 'map exit-' + k;
-  const tt = $('toast'); tt.textContent = EXITS[k]; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
   buzz(HapticFeedbackStyle.Medium); track('level_exit', {kind:k});
   if (k === 'pop') setTimeout(() => {
     // the map bursts into confetti where it was
@@ -1217,6 +1232,20 @@ function frame() {
   const K = T.k * (1 + .7 * ground);
   // tall towers catch the breeze: a gentle sway that grows with how much weight is up high (an empty island stays still)
   tx += T.sw * high * Math.sin(t * .9); tz += T.sw * high * Math.cos(t * .7 + 1);
+  // gusts: every few seconds something shoves the island. Tall towers catch more of it; weight low down (K, above) resists
+  if ((state === 'aim' || state === 'fall') && !tipped && high > 0) {
+    gustT -= dt;
+    if (gustT <= 0) {
+      gust = {a:rnd(0, 6.28), t:0, dur:GUSTD, str:GUST * (1 + .07 * (level - 1))};
+      gustT = rnd(4.5, 7) - Math.min(1.5, level * .08);
+      whoosh(gust.a);
+    }
+  }
+  if (gust) {
+    gust.t += dt; const f = Math.sin(Math.PI * Math.min(1, gust.t / gust.dur)) * gust.str * (1 + high * GUSTH);
+    tx += Math.sin(gust.a) * f; tz -= Math.cos(gust.a) * f;
+    if (gust.t > gust.dur) gust = null;
+  }
   wx += (tx * T.g - e3.x * K - wx * T.d) * dt; wz += (tz * T.g - e3.z * K - wz * T.d) * dt;
   const tilt = Math.hypot(e3.x, e3.z);
   // held at its limit for over a second, the island tips: everything comes unstuck and it keeps rolling over
@@ -1260,8 +1289,15 @@ function frame() {
   if (state === 'aim' || state === 'fall') {
     maxTop = Math.max(maxTop, top); updateHud();
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
-    if (!madePar && maxTop >= par) { madePar = true; drawRings(); $('bar').classList.add('made'); toast('Level beaten!'); $('done').classList.remove('hidden'); }
-    if (!madeEx && maxTop >= EX) { madeEx = true; drawRings(); $('bar').classList.add('ex'); toast('Exceptional!'); }
+    // the tower has to stay above a ring for a couple of seconds, gusts and all
+    // reaching a ring brings a gust soon after: every win has to survive one
+    if (!madePar && !parHold && top >= par && !gust) gustT = Math.min(gustT, .4);
+    if (madePar && !madeEx && !exHold && top >= EX && !gust) gustT = Math.min(gustT, .4);
+    parHold = !madePar && top >= par && !tipped ? parHold + dt : 0;
+    exHold = !madeEx && top >= EX && !tipped ? exHold + dt : 0;
+    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Level beaten!'); $('done').classList.remove('hidden'); }
+    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); toast('Exceptional!'); }
+    drawRings();
   }
 
   // anything that falls past the island is lost, and the first loss ends the round
@@ -1347,7 +1383,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
-if (import.meta.env.DEV) window.__ist = {start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {tune(a, b, c) { GUST = a; GUSTH = b; GUSTD = c; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // open straight on gameplay at the furthest unlocked level; the menu is one tap away
 setLevel('sea'); resize();
 loadSave().finally(() => {
