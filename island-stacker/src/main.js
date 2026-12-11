@@ -713,7 +713,6 @@ function collect(st) {
   buzz(HapticFeedbackStyle.Success);
 }
 function stepStars(dt) {
-  if (exitT !== -1) { for (const st of stars) st.sh.visible = false; return; }
   for (const st of stars) {
     if (!st.got) {
       ray.set(new THREE.Vector3(st.x, st.y - .2, st.z), DOWN);
@@ -905,11 +904,12 @@ function stick() {
 function unglue(b) { glues = glues.filter(g => { if (g.bodyA === b || g.bodyB === b) { world.removeConstraint(g); return false; } return true; }); }
 function clearAll() {
   for (const g of glues) world.removeConstraint(g); glues = []; wx = wz = 0; pending = []; pairs.clear(); pieceOf.clear();
-  endExit();
+  $('map').className = 'map';
   for (const p of pieces) { if (p.b.world) world.removeBody(p.b); p.g.removeFromParent(); }
   if (cur && !pieces.includes(cur)) scene.remove(cur.g);
   for (const b of blobs) scene.remove(b.m); for (const s of splats) scene.remove(s);
   blobs = []; splats = [];
+  parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
   pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
   islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0);
@@ -956,8 +956,8 @@ function gameOver(finished = false) {
   $('nextlv').classList.toggle('hidden', !madePar); $('nextlv').textContent = `Level ${level + 1}`;
   $('again').classList.toggle('ghost', madePar);
   // a lost level leaves in some silly way first; the results come up once it's gone
-  if (finished) setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, 600);
-  else { const r = ++overRun; setTimeout(() => { if (state === 'over' && r === overRun) startExit(); }, 1400); }
+  if (!finished) setTimeout(() => { if (state === 'over') mapExit(); }, 500);
+  setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2400);
   ['hint', 'rot', 'done', 'menuBtn'].forEach(id => $(id).classList.add('hidden'));
   $('vend').classList.add('busy');
 }
@@ -1118,66 +1118,29 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); });
 } catch (e) {}
-// ---------- silly exits: a lost level doesn't just stop, it leaves ----------
-// everything that makes up the level goes onto a stage, which then gets flushed, yeeted, popped, thrown or shrunk
-const stage = new THREE.Group(); scene.add(stage);
+// ---------- silly exits: when a level is lost, the map in the corner leaves in some silly way ----------
 const EXITS = {flush:'Flushed!', yeet:'Yeet!', pop:'Pop!', frisbee:'Frisbee!', shrink:'Boing!'};
-let exitT = -1, exitKind = '', overRun = 0, lastExit = '';
-const swirl = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.translate(128, 128); x.lineCap = 'round';
-  for (let k = 0; k < 3; k++) { x.beginPath(); for (let a = 0; a < 14; a += .1) { const r = a * 8.5, q = a + k * 2.09; x.lineTo(Math.cos(q) * r, Math.sin(q) * r); } x.strokeStyle = ['#ffffffcc', '#bfefffaa', '#7ad7ff88'][k]; x.lineWidth = 9; x.stroke(); }
-  const m = new THREE.Mesh(new THREE.CircleGeometry(6, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false}));
-  m.visible = false; scene.add(m); return m;
-})();
-function startExit() {
+let lastExit = '';
+function mapExit() {
   const ks = Object.keys(EXITS).filter(k => k !== lastExit);
-  exitKind = lastExit = ks[Math.floor(Math.random() * ks.length)]; exitT = 0;
-  if (import.meta.env.DEV && window.__forceExit) exitKind = lastExit = window.__forceExit;
-  stage.position.set(islandBody.position.x, islandBody.position.y - L.piv + .8, islandBody.position.z); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); stage.visible = true;
-  stage.attach(island);
-  for (const p of pieces) if (p.g.visible && p.g.parent === scene) stage.attach(p.g);
-  for (const st of stars) if (!st.got) { stage.attach(st.g); st.sh.visible = false; }
-  parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
-  if (exitKind === 'flush') { swirl.visible = true; swirl.position.set(stage.position.x, L.floor + .08, stage.position.z); swirl.material.opacity = 0; }
-  const tt = $('toast'); tt.textContent = EXITS[exitKind]; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
-  buzz(HapticFeedbackStyle.Medium); track('level_exit', {kind:exitKind});
-}
-function stepExit(dt) {
-  exitT += dt;
-  const e = exitT, S = stage;
-  if (exitKind === 'flush') {
-    // round and round and down the plughole
-    S.rotation.y += dt * (3 + e * 16); S.scale.setScalar(Math.max(.001, 1 - e / 1.5)); S.position.y -= dt * e * 4;
-    swirl.rotation.y -= dt * 6; swirl.material.opacity = Math.min(1, e * 2) * Math.max(0, (2 - e) / .5);
-  } else if (exitKind === 'yeet') {
-    // blasts off into the sky with a trail of smoke
-    S.position.y += dt * (1 + e * e * 30); S.rotation.z += dt * 2.5; S.rotation.x += dt * 1.2;
-    if (Math.random() < .7) spray(S.position.x + rnd(-1, 1), S.position.y - 2.5, S.position.z, puffMat, 2, 1.2, -99, true);
-  } else if (exitKind === 'pop') {
-    // puffs up like a balloon... and bursts into confetti
-    if (e < 1) { const s = 1 + e * .7 + Math.sin(e * 34) * .06 * e; S.scale.set(s, s * (1 + Math.sin(e * 22) * .05), s); }
-    else if (S.visible) {
-      S.visible = false; shake = 1; buzz(HapticFeedbackStyle.Heavy);
-      [0xff4f6a, 0xffc83a, 0x4fb8ff, 0x6ad46a, 0xb98aff].forEach(c => spray(S.position.x, S.position.y, S.position.z, M(c), 18, 9, L.floor, false));
+  let k = ks[Math.floor(Math.random() * ks.length)];
+  if (import.meta.env.DEV && window.__forceExit) k = window.__forceExit;
+  lastExit = k;
+  const m = $('map'); m.className = 'map exit-' + k;
+  const tt = $('toast'); tt.textContent = EXITS[k]; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+  buzz(HapticFeedbackStyle.Medium); track('level_exit', {kind:k});
+  if (k === 'pop') setTimeout(() => {
+    // the map bursts into confetti where it was
+    const r = m.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < 28; i++) {
+      const c = document.createElement('i'), a = Math.random() * 6.28, d = 60 + Math.random() * 110;
+      c.className = 'confetti'; c.style.left = cx + 'px'; c.style.top = cy + 'px';
+      c.style.background = ['#ff4f6a', '#ffc83a', '#4fb8ff', '#6ad46a', '#b98aff'][i % 5];
+      c.style.setProperty('--dx', Math.cos(a) * d + 'px'); c.style.setProperty('--dy', Math.sin(a) * d + 'px'); c.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+      document.body.appendChild(c); setTimeout(() => c.remove(), 1300);
     }
-  } else if (exitKind === 'frisbee') {
-    // flung away sideways, spinning
-    S.rotation.y += dt * 20; S.rotation.z = Math.min(.5, e * .8); S.position.x += dt * (e * 18); S.position.y += dt * (2 - e * 1.5); S.position.z -= dt * e * 10;
-  } else {
-    // squash, stretch... and gone with a boing
-    const s = e < .5 ? 1 : Math.max(.001, 1 - (e - .5) / .45);
-    S.scale.set(s * (1 + Math.sin(e * 18) * .25 * Math.max(0, 1 - e)), s * (1 - Math.sin(e * 18) * .3 * Math.max(0, 1 - e)), s * (1 + Math.sin(e * 18) * .25 * Math.max(0, 1 - e)));
-  }
-  if (e > 1.7) { S.visible = false; swirl.visible = false; exitT = -2; if (state === 'over') $('over').classList.remove('hidden'); }
-}
-// puts the level back together for the next round
-function endExit() {
-  overRun++;
-  if (island.parent !== scene) { scene.attach(island); island.scale.set(1, 1, 1); }
-  for (const c of [...stage.children]) c.removeFromParent();
-  stage.visible = true; swirl.visible = false; exitT = -1;
-  parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
+    buzz(HapticFeedbackStyle.Heavy);
+  }, 760);
 }
 // what a tipped island does: the sea capsizes it, lava and spikes drop it off its pole or rope, space flips it and spins it
 function stepTip(dt) {
@@ -1282,12 +1245,9 @@ function frame() {
 
   world.step(1 / 60, dt, 4);
   stick();
-  if (exitT < 0) {
-    island.position.set(islandBody.position.x, islandBody.position.y, islandBody.position.z);
-    island.quaternion.set(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w);
-  } else stepExit(dt);
+  island.position.set(islandBody.position.x, islandBody.position.y, islandBody.position.z);
+  island.quaternion.set(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w);
   for (const p of pieces) {
-    if (exitT >= 0) continue;
     p.g.position.copy(p.b.position); p.g.quaternion.set(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w);
     if (p.def.jelly) { const s = Math.sin(t * 28) * p.jig * .2; p.g.scale.set(1 + s * .5, 1 - s, 1 + s * .5); p.jig *= Math.exp(-dt * 4); }
     if (p.drift !== undefined) { p.drift += dt; if (p.drift > 7) p.g.scale.setScalar(Math.max(.01, 1 - (p.drift - 7) / 3)); if (p.drift > 10 && p.b.world) { world.removeBody(p.b); p.g.visible = false; } }

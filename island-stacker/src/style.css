@@ -128,3 +128,18 @@ button.card.sel{background:#ffe9b8;box-shadow:0 3px 0 var(--ink),inset 0 0 0 3px
 
 @media (prefers-reduced-motion:reduce){.logo{animation:none}.toast.show{animation-duration:2.4s}.dock,.sheet{animation:none}}
 @media (max-height:640px){.logo span{font-size:48px}.logo span:last-child{font-size:54px}.how p{font-size:14px}.how{gap:5px}}
+
+/* the map's silly exits when a level is lost */
+#map.exit-flush{animation:mflush 1.3s cubic-bezier(.5,0,.9,.4) forwards}
+@keyframes mflush{to{transform:rotate(1440deg) scale(0)}}
+#map.exit-yeet{animation:myeet 1.1s cubic-bezier(.6,-.4,.9,.5) forwards}
+@keyframes myeet{20%{transform:translateY(14px) scale(1.1,.85)}to{transform:translateY(-120vh) rotate(-540deg)}}
+#map.exit-pop{animation:mpop .8s ease-in forwards}
+@keyframes mpop{30%{transform:scale(1.25)}50%{transform:scale(1.15,1.35)}70%{transform:scale(1.5,1.3)}94%{transform:scale(1.8);opacity:1}to{transform:scale(2);opacity:0}}
+#map.exit-frisbee{animation:mfris 1.2s cubic-bezier(.4,0,.8,.6) forwards}
+@keyframes mfris{15%{transform:translateX(20px) rotate(90deg)}to{transform:translate(-130vw,40vh) rotate(-2000deg) scale(.7)}}
+#map.exit-shrink{animation:mboing 1.1s ease-in-out forwards}
+@keyframes mboing{20%{transform:scale(1.35,.6)}40%{transform:scale(.7,1.4)}55%{transform:scale(1.15,.85)}70%{transform:scale(.9,1.05)}to{transform:scale(0) rotate(30deg)}}
+.confetti{position:fixed;width:10px;height:14px;margin:-7px 0 0 -5px;border:2px solid var(--ink);border-radius:2px;pointer-events:none;z-index:6;animation:conf 1.2s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes conf{to{transform:translate(var(--dx),calc(var(--dy) + 120px)) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){#map[class*=exit-]{animation-duration:.01s}}
