@@ -30,8 +30,10 @@ export interface F12Config {
   rooms?: Record<string, { sticky?: string[] }>;
   /** Paths (prefixes, relative to the build) the service worker caches only once used */
   lazy?: string[];
-  /** Order on the portal; lower comes first */
+  /** No longer used to sort the portal (it lists newest first); kept so older configs still build */
   order?: number;
+  /** When the game first went on F12 Games (ISO date). Optional: the portal remembers new games itself */
+  added?: string;
   /** 'older' games are hidden on the portal until the older-games password is entered */
   audience?: 'kids' | 'older';
   /** 'shared': leaderboards live on the F12 server (nickname + score). Default: this device only */
@@ -174,6 +176,7 @@ export function f12Pwa(opts: F12PwaOptions = {}): Plugin {
         icon: 'f12-icons/icon-192.png',
         thumbnail: thumb,
         order: cfg.order ?? 100,
+        ...(cfg.added ? { added: cfg.added } : {}),
         audience: cfg.audience ?? 'kids',
         version,
         updated: new Date().toISOString(),

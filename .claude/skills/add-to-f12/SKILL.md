@@ -87,7 +87,8 @@ is missing.
     "thumbnail": "<path to the game's thumbnail, e.g. public/thumbnail.jpg>",
     "rooms": {},
     "lazy": [],
-    "order": 50
+    "order": 50,
+    "added": "<optional: when it first goes on F12, e.g. 2026-12-11; the portal lists newest first and dates new games itself otherwise>"
   }
   ```
   Add `"audience": "older"` for older-only games, `"leaderboard": "shared"` for a shared board.
