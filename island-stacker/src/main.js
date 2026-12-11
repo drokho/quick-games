@@ -865,6 +865,7 @@ function makePiece(key) {
   def.make(g, b);
   const p = {key, def, g, b, landed:false, joints:0, jig:0, hitT:null};
   b.addEventListener('collide', e => {
+    if (e.body.isHazard) return;
     p.landed = true;
     if (def.jelly) p.jig = Math.min(1, Math.max(p.jig, Math.abs(e.contact.getImpactVelocityAlongNormal()) / 4));
     // everything is sticky: whatever a piece first lands on, it locks to. Lean the island too far for too long and it tips over
@@ -916,7 +917,7 @@ function clearAll() {
   for (const b of blobs) scene.remove(b.m); for (const s of splats) scene.remove(s);
   blobs = []; splats = [];
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
-  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; ringKey = ''; gust = null; gustT = 5; tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
+  pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; ringKey = ''; clearHazards(); tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
   islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0);
   if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
@@ -1109,6 +1110,12 @@ function drawMap(tilt, T) {
   mx.beginPath(); mx.arc(c + dx, c + dy, 6, 0, 7); mx.fill(); mx.stroke();
 }
 
+// the travelling ridge of a wave hazard
+function swell(x, z) {
+  if (!hz || hz.kind !== 'wave') return 0;
+  const k = hz.t / hz.dur, d = x * Math.cos(hz.a) + z * Math.sin(hz.a) - (-14 + 28 * k), w = 2.4;
+  return .5 * Math.min(1.6, hz.str) * Math.exp(-d * d / (w * w));
+}
 // ---------- loop ----------
 function resize() {
   const vh = $('vend').classList.contains('hidden') ? 0 : $('vend').offsetHeight;
@@ -1124,10 +1131,70 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); });
 } catch (e) {}
-// ---------- gusts ----------
-// strength at level 1, how much more a tall tower catches (per unit of weight times height), and how long one lasts
-let GUST = 3.3, GUSTH = .5, GUSTD = 2.2;
-let gust = null, gustT = 5;
+// ---------- hazards: every world has its own, gentle on a first visit and stronger each time you come back ----------
+const HZ = {sea:'wave', lava:'fireball', moon:'meteor', spikes:'wind', sky:'wind', ice:'whale'};
+let hz = null, hazT = 7, hazN = 0, shots = [];
+const tier = () => Math.floor((level - 1) / WORLDS.length);
+const hzPow = () => 1 + .45 * tier() + .02 * (level - 1);
+// whale fin for the ice floe
+const fin = mk(new THREE.ConeGeometry(.45, 1.1, 3), M(0x2a3a52)); fin.scale.z = .3; fin.visible = false; scene.add(fin);
+const hzBall = new THREE.SphereGeometry(1, 14, 10);
+function clearHazards() {
+  for (const sh of shots) { if (sh.b.world) world.removeBody(sh.b); sh.g.removeFromParent(); }
+  shots = []; hz = null; hazT = 7; hazN = 0; fin.visible = false;
+}
+// something flies at the tower: a fireball out of the lava, a meteor out of space, or a satellite drifting through
+function launch(kind) {
+  const pw = hzPow(), tx = rnd(-1, 1), tz = rnd(-1, 1), ty = rnd(1, Math.max(1.2, top + .3)), g = world.gravity.y;
+  let start, T, r, mass, col;
+  if (kind === 'fireball') { const a = rnd(0, 6.28), d = rnd(6, 9); start = new CANNON.Vec3(Math.cos(a) * d, L.floor + .2, Math.sin(a) * d); T = 1.5; r = .24; mass = .45 * pw; col = 0xff7a1f; }
+  else { const a = rnd(0, 6.28); start = new CANNON.Vec3(tx + Math.cos(a) * 12, ty + 9, tz + Math.sin(a) * 12); T = 1.1; r = .17; mass = .3 * pw; col = 0xfff0a0; }
+  const b = new CANNON.Body({mass, linearDamping:0}); b.addShape(new CANNON.Sphere(r)); b.isHazard = true;
+  b.position.copy(start); b.velocity.set((tx - start.x) / T, (ty - start.y) / T - .5 * g * T, (tz - start.z) / T);
+  const m = new THREE.Mesh(hzBall, M(col, {emissive:col, emissiveIntensity:.9})); m.scale.setScalar(r); scene.add(m);
+  const sh = {kind, b, g:m, life:4, hit:false};
+  b.addEventListener('collide', e => { if (!sh.hit && e.body !== islandBody) { sh.hit = true; buzz(HapticFeedbackStyle.Medium); for (let i = 0; i < 24; i++) emit(embers, b.position.x, b.position.y, b.position.z, rnd(-3, 3), rnd(-1, 3), rnd(-3, 3), rnd(.4, 1)); } });
+  world.addBody(b); shots.push(sh);
+}
+function satellite() {
+  const pw = hzPow(), g = new THREE.Group(), b = new CANNON.Body({mass:1.4 * pw, linearDamping:0, angularDamping:.4});
+  DEFS.satellite.make(g, b); g.scale.setScalar(1); b.isHazard = true;
+  const side = Math.random() < .5 ? -1 : 1, y = rnd(1.2, Math.max(1.4, top - .2));
+  b.position.set(-side * 13, y, rnd(-.8, .8)); b.velocity.set(side * 1.5, 0, 0); b.angularVelocity.set(0, .4, .8);
+  scene.add(g); world.addBody(b); shots.push({kind:'satellite', b, g, life:18, float:true});
+}
+function penguin() {
+  // hops up out of the water onto the edge of the floe; it's not yours, so losing it doesn't end the round
+  const p = makePiece('penguin'), a = rnd(0, 6.28);
+  p.hazard = true; p.b.position.set(Math.cos(a) * 3.7, L.floor - .1, Math.sin(a) * 3.7); p.b.velocity.set(-Math.cos(a) * 1.1, 6, -Math.sin(a) * 1.1);
+  world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p);
+  spray(p.b.position.x, L.floor, p.b.position.z, M(0xffffff), 14, 3, L.floor - .1, true);
+}
+function startHazard() {
+  const kind = HZ[lvId], pw = hzPow(), a = rnd(0, 6.28); hazN++;
+  if (kind === 'wind') { hz = {kind, a, t:0, dur:2, str:1.1 * pw}; whoosh(a); }
+  else if (kind === 'wave') hz = {kind, a, t:0, dur:3.2, str:1 * pw};
+  else if (kind === 'whale') {
+    if (tier() > 0 && hazN % 2 === 0) { penguin(); return; }
+    hz = {kind, a, t:0, dur:2.6, str:.38 * pw, hit:false}; fin.visible = true;
+  } else if (kind === 'fireball') { const n = 1 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('fireball'); }, i * 350); }
+  else if (kind === 'meteor') {
+    if (tier() > 0 && hazN % 3 === 0) satellite();
+    else { const n = 2 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('meteor'); }, i * 260); }
+  }
+}
+function stepShots(dt) {
+  shots = shots.filter(sh => {
+    sh.life -= dt;
+    sh.g.position.copy(sh.b.position); sh.g.quaternion.set(sh.b.quaternion.x, sh.b.quaternion.y, sh.b.quaternion.z, sh.b.quaternion.w);
+    if (sh.kind === 'fireball') { emit(flames, sh.b.position.x, sh.b.position.y, sh.b.position.z, rnd(-.3, .3), rnd(0, .6), rnd(-.3, .3), rnd(.25, .5)); }
+    if (sh.kind === 'meteor') emit(embers, sh.b.position.x, sh.b.position.y, sh.b.position.z, 0, 0, 0, rnd(.4, .7));
+    if (sh.life <= 0 || sh.b.position.y < L.floor - 2) { if (sh.b.world) world.removeBody(sh.b); sh.g.removeFromParent(); return false; }
+    return true;
+  });
+}
+// a satellite floats: no gravity on it
+world.addEventListener('preStep', () => { for (const sh of shots) if (sh.float && sh.b.world) sh.b.force.y -= sh.b.mass * world.gravity.y; });
 // wind lines sweep across the screen the way the gust blows
 function whoosh(a) {
   buzz(HapticFeedbackStyle.Light);
@@ -1232,19 +1299,25 @@ function frame() {
   const K = T.k * (1 + .7 * ground);
   // tall towers catch the breeze: a gentle sway that grows with how much weight is up high (an empty island stays still)
   tx += T.sw * high * Math.sin(t * .9); tz += T.sw * high * Math.cos(t * .7 + 1);
-  // gusts: every few seconds something shoves the island. Tall towers catch more of it; weight low down (K, above) resists
+  // hazards: every so often this world's hazard arrives. Tall towers catch more wind and waves; weight low down (K, above) resists
   if ((state === 'aim' || state === 'fall') && !tipped && high > 0) {
-    gustT -= dt;
-    if (gustT <= 0) {
-      gust = {a:rnd(0, 6.28), t:0, dur:GUSTD, str:GUST * (1 + .07 * (level - 1))};
-      gustT = rnd(4.5, 7) - Math.min(1.5, level * .08);
-      whoosh(gust.a);
-    }
+    hazT -= dt;
+    if (hazT <= 0) { startHazard(); hazT = rnd(6, 9) / (1 + .2 * tier()); }
   }
-  if (gust) {
-    gust.t += dt; const f = Math.sin(Math.PI * Math.min(1, gust.t / gust.dur)) * gust.str * (1 + high * GUSTH);
-    tx += Math.sin(gust.a) * f; tz -= Math.cos(gust.a) * f;
-    if (gust.t > gust.dur) gust = null;
+  if (hz) {
+    hz.t += dt; const k = Math.min(1, hz.t / hz.dur), dx = Math.cos(hz.a), dz = Math.sin(hz.a);
+    if (hz.kind === 'wind') { const f = Math.sin(Math.PI * k) * hz.str * (1 + high * .3); tx += dz * f; tz -= dx * f; }
+    if (hz.kind === 'wave') { const f = Math.sin(Math.PI * 2 * k) * hz.str * (1 + high * .12); tx += dz * f; tz -= dx * f; }
+    if (hz.kind === 'whale') {
+      // a fin heads for the floe... then a thump from underneath
+      const r = 15 - 11.4 * Math.min(1, k / .7);
+      fin.position.set(-dx * r, L.floor + .25 + Math.sin(t * 6) * .04, -dz * r); fin.rotation.y = Math.atan2(dx, dz); fin.visible = k < .7;
+      if (k >= .7 && !hz.hit) {
+        hz.hit = true; wx += dz * hz.str; wz -= dx * hz.str; shake = Math.min(1, shake + .5); buzz(HapticFeedbackStyle.Heavy);
+        spray(-dx * 3.3, L.floor, -dz * 3.3, M(0xffffff), 30, 5, L.floor - .1, true);
+      }
+    }
+    if (hz.t >= hz.dur) { hz = null; fin.visible = false; }
   }
   wx += (tx * T.g - e3.x * K - wx * T.d) * dt; wz += (tz * T.g - e3.z * K - wz * T.d) * dt;
   const tilt = Math.hypot(e3.x, e3.z);
@@ -1289,10 +1362,9 @@ function frame() {
   if (state === 'aim' || state === 'fall') {
     maxTop = Math.max(maxTop, top); updateHud();
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
-    // the tower has to stay above a ring for a couple of seconds, gusts and all
-    // reaching a ring brings a gust soon after: every win has to survive one
-    if (!madePar && !parHold && top >= par && !gust) gustT = Math.min(gustT, .4);
-    if (madePar && !madeEx && !exHold && top >= EX && !gust) gustT = Math.min(gustT, .4);
+    // the tower has to stay above a ring for a few seconds; reaching one brings a hazard soon after, so every win survives one
+    if (!madePar && !parHold && top >= par && !hz) hazT = Math.min(hazT, .4);
+    if (madePar && !madeEx && !exHold && top >= EX && !hz) hazT = Math.min(hazT, .4);
     parHold = !madePar && top >= par && !tipped ? parHold + dt : 0;
     exHold = !madeEx && top >= EX && !tipped ? exHold + dt : 0;
     if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Level beaten!'); $('done').classList.remove('hidden'); }
@@ -1302,14 +1374,14 @@ function frame() {
 
   // anything that falls past the island is lost, and the first loss ends the round
   for (const p of pieces) {
-    if (p.dead || !p.landed) { if (!p.dead && p.b.position.y < L.deathY) { if (state === 'aim' || state === 'fall') gameOver(); kill(p); } continue; }
+    if (p.dead || !p.landed) { if (!p.dead && p.b.position.y < L.deathY) { if (!p.hazard && (state === 'aim' || state === 'fall')) gameOver(); kill(p); } continue; }
     let off = p.b.position.y < L.deathY;
     if (!off && lvId === 'moon') {
       // in space, a piece that slips off the edge of the island is gone, not just one that falls far
       const l = inv.vmult(p.b.position.vsub(islandBody.position)), h = l.y + L.piv;
       off = (Math.hypot(l.x, l.z) > 3.2 && h < .15) || h < -1.2 || (tipped && l.length() > 3.8);
     }
-    if (off) { if (state === 'aim' || state === 'fall') gameOver(); kill(p); }
+    if (off) { if (!p.hazard && (state === 'aim' || state === 'fall')) gameOver(); kill(p); }
   }
 
   if (state === 'aim') {
@@ -1338,7 +1410,7 @@ function frame() {
     const [amp, spd] = lvId === 'lava' ? [.14, .6] : lvId === 'ice' ? [.04, .8] : [.07, 1.2];
     for (let i = 0; i < wavePos.count; i++) {
       const x = waveBase[i * 3], z = waveBase[i * 3 + 2];
-      wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp;
+      wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp + swell(x, z);
     }
     wavePos.needsUpdate = true; waveGeo.computeVertexNormals();
   }
@@ -1346,7 +1418,7 @@ function frame() {
     for (let i = 0; i < 2; i++) { const a = rnd(0, 6.28), d = rnd(1.5, 11.5); emit(flames, Math.cos(a) * d, L.floor + .1, Math.sin(a) * d, 0, rnd(1, 3.2), 0, rnd(.5, 1.4)); }
     if (Math.random() < .5) { const a = rnd(0, 6.28), d = rnd(0, 9); emit(embers, Math.cos(a) * d, L.floor + .2, Math.sin(a) * d, rnd(-.3, .3), rnd(1.2, 3), rnd(-.3, .3), rnd(3, 6)); }
   }
-  stepFire(flames, dt); stepFire(embers, dt); stepBlobs(dt); stepStars(dt);
+  stepFire(flames, dt); stepFire(embers, dt); stepBlobs(dt); stepStars(dt); stepShots(dt);
   glow.intensity = L.glow[1] ? L.glow[1] + Math.sin(t * 7) * 3 + rnd(0, 4) : 0;
   splats = splats.filter(s => { if (s.userData.ring === undefined) return true; s.userData.ring += dt; s.scale.setScalar(1 + s.userData.ring * 6); s.material.opacity = Math.max(0, 1 - s.userData.ring); if (s.userData.ring > 1) { scene.remove(s); return false; } return true; });
   for (const c of clouds) { c.position.x += dt * .4; if (c.position.x > 40) c.position.x = -40; }
@@ -1383,8 +1455,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
-if (import.meta.env.DEV) window.__ist = {tune(a, b, c) { GUST = a; GUSTH = b; GUSTD = c; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
-// open straight on gameplay at the furthest unlocked level; the menu is one tap away
+if (import.meta.env.DEV) window.__ist = {hazard() { startHazard(); }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+// boot to the home screen
 setLevel('sea'); resize();
 loadSave().finally(() => {
   step(2, 'load_finished', 'boot', 0);
