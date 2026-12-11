@@ -986,7 +986,7 @@ const costOf = k => k === dealKey() ? Math.ceil(SILLY[k].cost / 2) : SILLY[k].co
 function renderStore() {
   const have = starsToSpend(), own = save.own || [], deal = dealKey();
   $('sbal').innerHTML = `You have <b>★ ${have}</b> to spend. Get more by banking stars on any level or the Daily Island. Levels banked over the purple ring pay double.`;
-  $('buyStars').classList.toggle('hidden', !CAN_BUY);
+  renderPacks();
   $('shop').innerHTML = [...SILLY_KEYS].sort((a, b) => (b === deal) - (a === deal)).map(k => {
     const it = SILLY[k], got = own.includes(k), c = costOf(k), can = have >= c;
     return `<div class="item${got ? ' own' : ''}${k === deal ? ' deal' : ''}">${k === deal ? '<span class="tag">½ price today</span>' : ''}<img src="${thumbs[k]}" alt=""><b>${it.name}</b><small>${it.joke}</small>${got ? '<span class="owned">Unlocked ✓</span>' : `<button data-k="${k}" ${can ? '' : 'disabled'} aria-label="Unlock ${it.name} for ${c} stars">${k === deal ? `<s>${it.cost}</s> ` : ''}★ ${c}</button>`}</div>`;
@@ -1389,7 +1389,6 @@ const e3 = new CANNON.Vec3(), clock = new THREE.Clock();
 // RUN says where ads and purchases can run; on F12 and plain web both are off, so these controls stay hidden
 const capsOf = () => { try { return RundotGameAPI.system.getEnvironment().capabilities || {}; } catch (e) { return {}; } };
 const CAN_ADS = !!capsOf().ads, CAN_BUY = !!capsOf().purchases;
-const STAR_PACK = 10, PACK_BITS = 100;
 const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); };
 function renderMore() {
   const ds = dailyState(), have = starsToSpend();
@@ -1414,16 +1413,46 @@ $('adTry').addEventListener('click', async () => {
 });
 $('moreStars').addEventListener('click', () => { closeMore(); openStore(); });
 $('moreClose').addEventListener('click', () => { closeMore(); renderMenu(); });
-let buying = false;
-$('buyStars').addEventListener('click', async () => {
-  if (buying || !CAN_BUY) return; buying = true; track('star_pack_tap', {stars:starsToSpend()});
+// star packs for real money, from RUN's shop (rundot/shop.config.json). A paid pack lands as "star_credit" on the
+// player's RUN account; the game turns it into stars when the purchase completes, and again at start-up and on
+// resume, so a purchase that finished while the game was closed is never lost
+let packs = [], buying = false;
+const payKeys = {};
+async function loadPacks() {
+  if (!CAN_BUY) return;
+  try { packs = ((await RundotGameAPI.shop.getCatalog()).items || []).filter(it => it.directPurchase && (it.entitlements || []).some(e => e.entitlementId === 'star_credit')).sort((a, b) => a.sortOrder - b.sortOrder); } catch (e) { packs = []; }
+  renderPacks();
+}
+function renderPacks() {
+  const el = $('packs'); el.classList.toggle('hidden', !packs.length);
+  el.innerHTML = packs.map(it => { const n = it.entitlements.find(e => e.entitlementId === 'star_credit').quantity, d = it.directPurchase, pr = d.displayPrice || (d.nominalUsd != null ? '$' + d.nominalUsd.toFixed(2) : '');
+    return `<button data-pack="${it.itemId}" ${buying ? 'disabled' : ''} aria-label="Buy ${n} stars for ${pr}">★ ${n}<small>${pr}</small></button>`; }).join('');
+}
+async function claimStars() {
   try {
-    const r = await RundotGameAPI.iap.spendCurrency(`stars_${STAR_PACK}`, PACK_BITS, {screenName:'store', description:`${STAR_PACK} stars for Isle Be Stacking`});
-    if (r && r.success) {
-      save.bonus = (save.bonus || 0) + STAR_PACK; persist(); buzz(HapticFeedbackStyle.Success);
-      track('star_pack_bought', {stars:STAR_PACK, bits:PACK_BITS}); renderStore(); renderMenu(); toast(`★ ${STAR_PACK} added!`);
-    }
-  } catch (e) { toast("Couldn't complete the purchase"); } finally { buying = false; }
+    const q = await RundotGameAPI.entitlements.getQuantity('star_credit'); if (!(q > 0)) return 0;
+    await RundotGameAPI.entitlements.consumeEntitlement('star_credit', q, () => { save.bonus = (save.bonus || 0) + q; persist(); }, 'Added to the Star Store');
+    track('stars_claimed', {stars:q}); buzz(HapticFeedbackStyle.Success);
+    if (!$('store').classList.contains('hidden')) renderStore(); renderMenu(); toast(`★ ${q} added!`);
+    return q;
+  } catch (e) { return 0; }
+}
+$('packs').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-pack]'); if (!b || buying) return;
+  const id = b.dataset.pack; buying = true; renderPacks(); track('star_pack_tap', {item:id, stars:starsToSpend()});
+  // one key per intended purchase, kept for retries until it definitely succeeded or definitely didn't charge
+  const key = payKeys[id] = payKeys[id] || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+  try {
+    const r = await RundotGameAPI.shop.purchase(id, key);
+    if (r && r.success) { delete payKeys[id]; track('star_pack_bought', {item:id}); await claimStars(); }
+    else delete payKeys[id];
+  } catch (err) {
+    const code = err && (err.code || err.message);
+    if (code === 'USER_CANCELLED' || code === 'direct-purchase-unavailable') delete payKeys[id];
+    else toast('Your purchase is still being confirmed. Your stars will appear soon');
+    track('star_pack_error', {item:id, code:String(code).slice(0, 60)});
+    setTimeout(() => claimStars(), 5000);
+  } finally { buying = false; renderPacks(); }
 });
 // ---------- like & comment: asked once, after the first island is beaten, using RUN's own Like prompt and Comments panel ----------
 // (on F12 both report unavailable, so the card never appears there)
@@ -1473,7 +1502,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 addEventListener('pagehide', () => sessionEnd('pagehide'));
 try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
-  RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
+  RundotGameAPI.lifecycles.onResume(() => { paused = false; claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
 } catch (e) {}
 // ---------- hazards: every world has its own, gentle on a first visit and stronger each time you come back ----------
 const HZ = {sea:'wave', lava:'fireball', moon:'meteor', spikes:'wind', sky:'wind', ice:'whale'};
@@ -1850,11 +1879,11 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
-  step(2, 'load_finished', 'boot', 0); sessionStart('open');
+  step(2, 'load_finished', 'boot', 0); sessionStart('open'); loadPacks(); claimStars();
   $('load').classList.add('hidden');
   menu();
   requestAnimationFrame(frame);
