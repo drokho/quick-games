@@ -958,9 +958,23 @@ try {
 function stepTip(dt) {
   const b = islandBody, topY = b.position.y - L.piv;
   if (L.die === 'splash') {
-    // roll right over, then settle upside down a little lower in the water
-    tipW = tipAng < Math.PI * .97 ? Math.min(2.2, tipW + dt * 2.5) : Math.max(0, tipW - dt * 4);
-    b.velocity.set(0, topY > L.floor - .2 ? -.35 : 0, 0);
+    // roll right over with a big splash, then float upside down, bobbing and rocking on the waves
+    if (!islLanded && tipAng >= Math.PI * .95) {
+      islLanded = true; tipV -= 1.6; shake = Math.min(1, shake + .5); buzz(HapticFeedbackStyle.Heavy);
+      spray(b.position.x, L.floor, b.position.z, M(0xffffff, {roughness:.3}), 60, 6, L.floor - .1, true);
+    }
+    if (!islLanded) tipW = Math.min(2.2, tipW + dt * 2.5);
+    // a spring toward a bobbing waterline: it plunges, pops back up and keeps riding the swell
+    const rest = L.piv - .55 + Math.sin(t * 1.6) * .14 + Math.sin(t * 2.7 + 1) * .05;
+    tipV += ((rest - b.position.y) * 7 - tipV * 1.1) * dt;
+    const drift = islLanded ? .12 : 0;
+    b.velocity.set(tipD.x * drift, tipV, tipD.z * drift);
+    if (islLanded) {
+      // rocking: a slow see-saw about the axis it rolled on, and a smaller one across it
+      const r1 = Math.cos(t * 1.3) * .32, r2 = Math.sin(t * 1.05 + .7) * .22;
+      b.angularVelocity.set(tipAx.x * r1 - tipAx.z * r2, 0, tipAx.z * r1 + tipAx.x * r2);
+      return;
+    }
   } else if (L.die === 'drift') {
     // no air to stop it: it flips and keeps on spinning
     tipW = Math.min(1.6, tipW + dt * 1.5);
