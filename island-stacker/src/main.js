@@ -13,7 +13,7 @@ window.__ok = true;
 // every SDK call can reject; a haptic is never worth crashing over
 const buzz = style => { try { RundotGameAPI.triggerHapticAsync(style).catch(() => {}); } catch (e) {} };
 // analytics: fire and forget, never allowed to throw into the game
-const track = (name, params) => { try { RundotGameAPI.analytics.recordCustomEvent(name, params).catch(() => {}); } catch (e) {} };
+const track = (name, params) => { if (import.meta.env.DEV) (window.__ev = window.__ev || []).push([name, params]); try { RundotGameAPI.analytics.recordCustomEvent(name, params).catch(() => {}); } catch (e) {} };
 const step = (n, name, funnel, order) => { try { RundotGameAPI.analytics.trackFunnelStep(n, name, funnel, order).catch(() => {}); } catch (e) {} };
 // boot triad: load_started → load_finished → first_tap
 step(1, 'load_started', 'boot', 0);
@@ -917,7 +917,7 @@ function mergeSave(d) {
   if (!d || !d.lv) return;
   save.unlocked = Math.max(save.unlocked, d.unlocked || 1); save.ftue = Math.max(save.ftue || 0, d.ftue || 0);
   save.spent = Math.max(save.spent || 0, d.spent || 0); save.own = [...new Set([...(save.own || []), ...(d.own || [])])]; if (d.fresh && !save.fresh) save.fresh = d.fresh;
-  save.bonus = Math.max(save.bonus || 0, d.bonus || 0);
+  save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
   else if (d.daily && save.daily && d.daily.day === save.daily.day) { const a = save.daily, b = d.daily; a.tries = Math.max(a.tries, b.tries); a.best = Math.max(a.best, b.best); a.banked = a.banked || b.banked; }
@@ -1123,7 +1123,7 @@ function startTower() {
 }
 // what every round shares: a clean island, fresh cards and the playing screen
 function begin() {
-  clearAll(); roundT = t; lastRank = null; bankLbl = '';
+  clearAll(); roundT = t; lastRank = null; bankLbl = ''; sessRounds++;
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
   // something just bought from the store is waiting in the middle card
@@ -1198,7 +1198,7 @@ function dailyOver(finished) {
   } else msg.push(madePar ? 'It fell before you banked it' : `${(par - maxTop).toFixed(1)} m short of par`);
   msg.push(left > 0 ? `${left} ${left === 1 ? 'try' : 'tries'} left today` : 'New island tomorrow!');
   persist();
-  track('daily_end', {day:ds.day, try:ds.tries, result:banked ? 'banked' : 'lost', height:score, world:lvId, twist});
+  track('daily_end', {day:ds.day, try:ds.tries, result:banked ? 'banked' : 'lost', reached_par:madePar, height:banked ? score : Math.round(maxTop * 100), world:lvId, twist, streak:(save.streak || {n:0}).n, pieces:pieces.length, seconds:Math.round(t - roundT)});
   $('otitle').textContent = banked ? 'Banked!' : madePar ? 'Lost it all!' : L.over;
   $('final').textContent = (banked ? bankTop : maxTop).toFixed(2);
   $('osub').textContent = msg.join(' · ');
@@ -1213,7 +1213,7 @@ function towerOver(finished) {
     queueBoard('week', score); queueBoard('ever', score);
   } else msg.push(`It fell before you banked it · best this week ${(ts.wbest / 100).toFixed(2)} m`);
   persist();
-  track('tower_end', {week:ts.week, result:banked ? 'banked' : 'lost', height:score, world:lvId});
+  track('tower_end', {week:ts.week, result:banked ? 'banked' : 'lost', height:banked ? score : Math.round(maxTop * 100), world:lvId, pieces:pieces.length, seconds:Math.round(t - roundT)});
   $('otitle').textContent = banked ? 'Banked!' : 'It fell!';
   $('final').textContent = (banked ? bankTop : maxTop).toFixed(2);
   $('osub').textContent = msg.join(' · ');
@@ -1243,6 +1243,7 @@ function pumpBoard() {
 }
 let boardTab = 'daily';
 async function showBoard(k = boardTab) {
+  if ($('board').classList.contains('hidden')) track('board_open', {tab:k, screen:screenName()});
   boardTab = k; $('board').classList.remove('hidden');
   document.querySelectorAll('#btabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === k));
   const mine = k === 'daily' ? (dailyState().best || 0) : k === 'week' ? (towerState().wbest || 0) : (towerState().best || 0);
@@ -1329,7 +1330,7 @@ $('nextlv').addEventListener('click', () => start(level + 1));
 $('levels').addEventListener('click', () => { const m = mode; menu(); if (m === 'level') showLevels(); });
 $('levelsBtn').addEventListener('click', showLevels);
 $('lvBack').addEventListener('click', () => $('start').classList.add('hidden'));
-$('menuBtn').addEventListener('click', () => { if (state === 'aim' || state === 'fall') menu(); });
+$('menuBtn').addEventListener('click', () => { if (state === 'aim' || state === 'fall') { track('round_quit', {mode, level, world:lvId, height:Math.round(maxTop * 10) / 10, reached_par:madePar, pieces:pieces.length, seconds:Math.round(t - roundT)}); menu(); } });
 $('done').addEventListener('click', () => { if (canBank()) { bankTop = top; gameOver(true); } });
 $('dailyBtn').addEventListener('click', startDaily);
 $('towerBtn').addEventListener('click', () => { if (save.unlocked >= TOWER_FROM) startTower(); });
@@ -1399,6 +1400,29 @@ addEventListener('resize', resize);
 try { new ResizeObserver(() => resize()).observe($('vend')); } catch (e) {}
 const e3 = new CANNON.Vec3(), clock = new THREE.Clock();
 
+// ---------- sessions: when a visit starts, how long it lasts, and which screen the player was on when they left ----------
+// A visit ends whenever the page is hidden (app closed, switched away, tab hidden); coming back starts a new one
+let sessT = Date.now(), sessOpen = false, sessRounds = 0;
+function screenName() {
+  const open = ['store', 'board', 'start'].find(id => !$(id).classList.contains('hidden'));
+  if (open) return {store:'store', board:'leaderboard', start:'level_select'}[open];
+  if (state === 'menu') return 'main_menu';
+  if (state === 'over') return 'game_over_' + mode;
+  return 'gameplay_' + mode;
+}
+function sessionStart(trigger) {
+  if (sessOpen) return; sessOpen = true; sessT = Date.now(); sessRounds = 0;
+  const day = dayNo(), away = save.seen ? day - save.seen : -1;
+  track('session_start', {trigger, days_away:away, unlocked:save.unlocked, streak:(save.streak || {n:0}).n, daily_tries:dailyState().tries});
+  if (save.seen !== day) { save.seen = day; persist(); }
+}
+function sessionEnd(trigger) {
+  if (!sessOpen) return; sessOpen = false;
+  const playing = state === 'aim' || state === 'fall';
+  track('session_end', {screen:screenName(), trigger, duration_seconds:Math.round((Date.now() - sessT) / 1000), rounds:sessRounds, mode, level, world:lvId, mid_round:playing, height:playing ? Math.round(maxTop * 10) / 10 : 0, unlocked:save.unlocked});
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? sessionEnd('hidden') : sessionStart('return'));
+addEventListener('pagehide', () => sessionEnd('pagehide'));
 try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
@@ -1780,7 +1804,7 @@ if (import.meta.env.DEV) window.__ist = {cover(dx = 0, dz = 0) { [parR, exR].for
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
-  step(2, 'load_finished', 'boot', 0);
+  step(2, 'load_finished', 'boot', 0); sessionStart('open');
   $('load').classList.add('hidden');
   menu();
   requestAnimationFrame(frame);
