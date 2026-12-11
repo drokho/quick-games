@@ -430,7 +430,9 @@ const DEFS = {
   cauldron: {set:'lava', name:'Cauldron', mass:1.2, w:1.2, bot:.45, make(g, b) {
     const im = M(0x2a2a30, {metalness:.5, roughness:.5});
     g.add(mk(new THREE.CylinderGeometry(.5, .38, .6, 14), im));
-    g.add(mk(new THREE.CylinderGeometry(.45, .45, .02, 14), M(0x6aff4a, {emissive:0x3aff20, emissiveIntensity:.9}), 0, .29, 0));
+    // the brew sits just above the rim, so its top never shares a height with the pot's lid
+    g.add(mk(new THREE.CylinderGeometry(.43, .43, .04, 14), M(0x6aff4a, {emissive:0x3aff20, emissiveIntensity:.9}), 0, .3, 0));
+    g.add(mk(new THREE.TorusGeometry(.47, .04, 6, 20).rotateX(Math.PI / 2), im, 0, .31, 0));
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; g.add(mk(new THREE.CylinderGeometry(.05, .04, .3, 5), im, Math.cos(a) * .26, -.3, Math.sin(a) * .26)); }
     b.addShape(new CANNON.Cylinder(.5, .38, .6, 10));
     b.addShape(new CANNON.Cylinder(.3, .3, .3, 6), V(0, -.3, 0)); }},
@@ -1455,7 +1457,9 @@ function kill(p) {
   if (L.die === 'burst') {
     const mat = p.g.children[0].material;
     spray(x, SF + 1, z, mat, 50, 6, SF + .9, false);
-    const s = new THREE.Mesh(new THREE.CircleGeometry(rnd(.9, 1.3), 20).rotateX(-Math.PI / 2), mat); s.position.set(x, SF + .95, z); scene.add(s); splats.push(s);
+    // puddles are see-through and never write depth, so where two overlap their colours mix instead of flickering through each other
+    const pm = mat.clone(); pm.transparent = true; pm.opacity = .62; pm.depthWrite = false; pm.polygonOffset = true; pm.polygonOffsetFactor = pm.polygonOffsetUnits = -2;
+    const s = new THREE.Mesh(new THREE.CircleGeometry(rnd(.9, 1.3), 24).rotateX(-Math.PI / 2), pm); s.position.set(x, SF + .95 + splats.length * .004, z); s.renderOrder = 2; scene.add(s); splats.push(s);
     world.removeBody(p.b); p.g.visible = false;
   } else if (L.die === 'drift') {
     // no air, no floor: it just tumbles away into space
