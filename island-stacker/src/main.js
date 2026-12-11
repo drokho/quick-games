@@ -178,8 +178,7 @@ const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI
   const earth = new THREE.Mesh(new THREE.SphereGeometry(2.4, 20, 14), toon(0x3a8ae0, {fog:false, emissive:0x10306a, emissiveIntensity:.5}));
   earth.position.set(30, 22, -58); groups.moon.add(earth);
 }
-// sky: a sea of fat clouds below, and balloons tied to the island's rim (they tilt with it). They float out past the edge,
-// round the back and sides, so they never sit in the tower or between it and the camera
+// sky: a sea of fat clouds below, and balloons tied round the island's rim, floating straight up (they tilt with it)
 const puffMat = M(0xffffff), puffPink = M(0xffe8f0);
 {
   const r = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
@@ -189,12 +188,12 @@ const puffMat = M(0xffffff), puffPink = M(0xffe8f0);
   }
 }
 const balloons = new THREE.Group(); islandIn.add(balloons);
-[[0xff4f6a, 2.9], [0xffc83a, 3.75], [0x4fb8ff, 4.6], [0x6ad46a, 5.45], [0xb98aff, 6.3]].forEach(([c, a], i) => {
-  const h = 3.6 + (i % 2) * .8, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7, bm = mk(new THREE.SphereGeometry(.62, 18, 14), M(c), x, h, z); bm.scale.y = 1.18; bm.castShadow = false; balloons.add(bm);
+[0xff4f6a, 0xffc83a, 0x4fb8ff, 0x6ad46a, 0xb98aff, 0xff9a3a].forEach((c, i) => {
+  const a = 1.31 + Math.PI / 6 + i * Math.PI / 3, h = 3.5 + (i % 2) * .7 + (i % 3) * .2, x = Math.cos(a) * 2.95, z = Math.sin(a) * 2.95, bm = mk(new THREE.SphereGeometry(.62, 18, 14), M(c), x, h, z); bm.scale.y = 1.18; bm.castShadow = false; balloons.add(bm);
   const knotB = mk(new THREE.ConeGeometry(.1, .16, 8), M(c), x, h - .78, z); balloons.add(knotB);
-  const sx = Math.cos(a) * 2.95, sz = Math.sin(a) * 2.95, len = Math.hypot(x - sx, h - .85, z - sz);
-  const str = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, len, 4), new THREE.MeshBasicMaterial({color:0x5a5a6a}));
-  str.position.set((x + sx) / 2, (h - .85) / 2, (z + sz) / 2); str.lookAt(x, h - .85, z); str.rotateX(Math.PI / 2); balloons.add(str);
+  // each string runs straight up from the rim
+  const str = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, h - .85, 4), new THREE.MeshBasicMaterial({color:0x5a5a6a}));
+  str.position.set(x, (h - .85) / 2, z); balloons.add(str);
 });
 // ice: icebergs and a snowy distance
 [[7, -6, 1.8, 2.4], [-8.5, -3, 1.3, 1.8], [-5, -12, 2.6, 3.4], [11, -12, 3, 4.2], [-14, 2, 2, 2.6], [14, 1, 1.4, 1.6]].forEach(([x, z, r, h]) => {
@@ -1037,9 +1036,8 @@ function kill(p) {
     p.g.traverse(o => { if (o.material && !o.userData.hull) { o.material = o.material.clone(); o.material.color.setHex(0x1a1414); o.material.emissive = new THREE.Color(0xff4000); o.material.emissiveIntensity = .5; } });
     p.b.type = CANNON.Body.KINEMATIC; p.b.velocity.set(0, -.35, 0); p.b.angularVelocity.scale(.2, p.b.angularVelocity);
   } else if (L.die === 'poof') {
-    // drops into the clouds with a puff
-    spray(x, L.floor + .3, z, puffMat, 30, 3, L.floor - .6, true);
-    p.b.type = CANNON.Body.KINEMATIC; p.b.velocity.set(0, -1.5, 0); p.b.angularVelocity.scale(.3, p.b.angularVelocity);
+    // nothing below but sky: it keeps falling, tumbling, until it's gone
+    p.fall = true; p.b.collisionFilterMask = 0; p.b.linearDamping = .02;
   } else {
     spray(x, L.floor, z, M(0xffffff, {roughness:.3}), 26, 4, L.floor - .1, true);
     const r = new THREE.Mesh(new THREE.RingGeometry(.3, .45, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true}));
@@ -1280,17 +1278,12 @@ function stepTip(dt) {
       islLanded = true; tipW = 0; b.velocity.set(0, 0, 0); shake = 1; buzz(HapticFeedbackStyle.Heavy);
       for (let i = 0; i < 30; i++) emit(embers, b.position.x, SF + 1, b.position.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), rnd(.6, 1.4));
     }
-    if (L.die === 'poof' && topY - 2.6 < L.floor) {
-      islLanded = true; shake = 1; buzz(HapticFeedbackStyle.Heavy);
-      spray(b.position.x, L.floor + .5, b.position.z, puffMat, 70, 5, L.floor - 1, true);
-    }
+    // balloon sky: nothing to land on, it drops through the clouds and out of sight
+    if (L.die === 'poof') { tipV = Math.max(tipV, -22); if (topY < -90) { tipV = 0; tipW = 0; b.velocity.set(0, 0, 0); } }
     if (L.die === 'burn' && topY - 2.6 < L.floor) {
       islLanded = true; shake = 1; buzz(HapticFeedbackStyle.Heavy);
       for (let i = 0; i < 120; i++) { const a = rnd(0, 6.28), sp = rnd(1, 5); emit(flames, b.position.x, L.floor + .3, b.position.z, Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp, rnd(.6, 1.6)); }
     }
-  } else if (L.die === 'poof') {
-    // sinks out of sight into the clouds
-    tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor - 6 ? -1.2 : 0, 0);
   } else if (L.die === 'burn') {
     // sinks slowly into the lava, burning
     tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor - 4 ? -.6 : 0, 0);
@@ -1390,8 +1383,9 @@ function frame() {
   for (const p of pieces) {
     p.g.position.copy(p.b.position); p.g.quaternion.set(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w);
     if (p.def.jelly) { const s = Math.sin(t * 28) * p.jig * .2; p.g.scale.set(1 + s * .5, 1 - s, 1 + s * .5); p.jig *= Math.exp(-dt * 4); }
+    if (p.fall && p.b.world && p.b.position.y < -90) { world.removeBody(p.b); p.g.visible = false; }
     if (p.drift !== undefined) { p.drift += dt; if (p.drift > 7) p.g.scale.setScalar(Math.max(.01, 1 - (p.drift - 7) / 3)); if (p.drift > 10 && p.b.world) { world.removeBody(p.b); p.g.visible = false; } }
-    if (p.dead && p.b.world && p.b.position.y < L.floor - 3) { world.removeBody(p.b); p.g.visible = false; }
+    if (p.dead && !p.fall && p.b.world && p.b.position.y < L.floor - 3) { world.removeBody(p.b); p.g.visible = false; }
   }
 
   // height of everything that has landed
