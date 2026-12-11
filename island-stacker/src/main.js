@@ -143,7 +143,6 @@ const craters = new THREE.Group(); islandIn.add(craters);
 const knot = mk(new THREE.CylinderGeometry(.26, .34, .14, 12), M(0x8a8f9c, {metalness:.6, roughness:.4}), 0, .07, 0); islandIn.add(knot);
 const islandBody = new CANNON.Body({type: CANNON.Body.KINEMATIC});
 islandBody.addShape(new CANNON.Cylinder(3, 3, 1, 24), V(0, -.5, 0));
-const ropeShape = new CANNON.Cylinder(.1, .1, 8, 8); let ropeOn = false;
 world.addBody(islandBody);
 let wx = 0, wz = 0;
 
@@ -162,7 +161,7 @@ groups.lava.add(mk(new THREE.SphereGeometry(.26, 10, 8), M(0x5a4a44), 0, -2.6, 0
 [[8,-6,1,2.2],[-8.5,-2,.8,3],[-6,-9,.9,2.5],[9,-9,1.3,4.5],[-11,-7,1.1,3.8],[13,2,1.4,3],[-14,3,1.2,5]].forEach(([x,z,rr,h]) => groups.lava.add(mk(new THREE.CylinderGeometry(rr, rr * 1.15, h, 6), M(0x2b2122), x, -5.8 + h / 2, z)));
 // spikes: a rope up into the sky and a floor of steel spikes
 const SF = LEVELS.spikes.floor;
-// the rope hangs from high above; its bottom end follows the island as it swings
+// the rope hangs from high above; its bottom end follows the island as it swings. It's only a picture: pieces pass through it
 const rope = mk(new THREE.CylinderGeometry(.05, .05, 40, 6).translate(0, -20, 0), M(0xd9b98a), 0, 40, 0); groups.spikes.add(rope);
 const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0};
 // the "pit" is a giant hedgehog's back: a low brown dome bristling with quills, its face peeking up at the far end
@@ -1076,8 +1075,6 @@ function setLevel(id) {
   knot.visible = id === 'spikes';
   island.position.y = L.piv; islandIn.position.y = -L.piv;
   islandBody.position.set(0, L.piv, 0); islandBody.shapeOffsets[0].set(0, -.5 - L.piv, 0);
-  if (id === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; }
-  if (id !== 'spikes' && ropeOn) { islandBody.removeShape(ropeShape); ropeOn = false; }
   islandBody.updateBoundingRadius(); islandBody.aabbNeedsUpdate = true;
 }
 function renderMenu() {
@@ -1240,7 +1237,6 @@ function clearAll() {
   pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; wpHold = 0; wpY = WP; ringKey = ''; clearHazards(); tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
   islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0); swing.x = swing.z = swing.vx = swing.vz = 0;
-  if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
   $('heat').style.opacity = 0;
 }
 function start(n = level) {
@@ -1983,7 +1979,6 @@ function frame() {
       // roll about the axis it's leaning on; the low side is where it slides off to
       tipAx.set(e3.x / (tilt || 1), 0, e3.z / (tilt || 1)); tipAng = tilt; tipW = Math.hypot(wx, wz); tipV = 0; islLanded = false;
       tipD.set(-tipAx.z, 0, tipAx.x);
-      if (ropeOn) { islandBody.removeShape(ropeShape); ropeOn = false; islandBody.updateBoundingRadius(); }
       if (lvId === 'sky') balloons.children.forEach((c, i) => { if (c.geometry.type !== 'SphereGeometry') { c.visible = false; return; } const w = c.getWorldPosition(new THREE.Vector3()); setTimeout(() => { if (!c.visible) return; c.visible = false; spray(w.x, w.y, w.z, c.material, 14, 4, -99, true); buzz(HapticFeedbackStyle.Light); }, i * 90); });
       shake = Math.min(1, shake + .5);
       buzz(HapticFeedbackStyle.Warning);
