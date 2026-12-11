@@ -116,7 +116,11 @@ let L = LEVELS.sea, lvId = 'sea';
 
 // ---------- world ----------
 const world = new CANNON.World({gravity: V(0, -9.82, 0)});
-world.solver.iterations = 15;
+world.solver.iterations = 22;
+// how calm the island is: a multiplier on what pushes it, on the spring that rights it, and on how fast its wobble dies out
+const CALM_PUSH = .7, CALM_K = 1.3, CALM_D = 1.5;
+// glue joints are stiffer than cannon's default (1e7, 4), so stacks bend less
+const stiffen = lc => { for (const e of lc.equations) e.setSpookParams(4e7, 3, 1 / 60); return lc; };
 world.defaultContactMaterial.friction = 1.1;
 world.defaultContactMaterial.restitution = .02;
 const jellyMat = new CANNON.Material('jelly');
@@ -892,13 +896,17 @@ function makeStar(x, y, z, i, old) {
   scene.add(g, sh);
   return {g, m, sh, x, y, z, i, old, got:false, pop:0};
 }
-// Sky's the Limit: stars at 7, 14, 21 cm... placed a little ahead of the tower; one you've taken this week stays gone
+// Sky's the Limit: a row of three stars every 3 cm from 1.5 cm, each row turned a half-step from the last so they zigzag up;
+// one you've taken this week stays gone
 function towerStarsTo(h) {
-  const ts = towerState();
-  while ((starK + 1) * TSTAR <= h) {
-    starK++; if (ts.stars.includes(starK)) continue;
-    const r = seeded(ts.week * 977 + starK), a = r() * Math.PI * 2, d = 1.7 + r() * .9;
-    stars.push(makeStar(Math.cos(a) * d, starK * TSTAR, Math.sin(a) * d, starK, 0));
+  const ts = towerState(), base = ts.week * 1.3;
+  while (TSTAR0 + starK * TROW <= h) {
+    const row = starK++, y = TSTAR0 + row * TROW, a0 = base + (row % 2) * Math.PI / 3;
+    for (let j = 0; j < 3; j++) {
+      const id = 1000 + row * 3 + j; if (ts.stars.includes(id)) continue;
+      const a = a0 + j * Math.PI * 2 / 3;
+      stars.push(makeStar(Math.cos(a) * 1.6, y, Math.sin(a) * 1.6, id, 0));
+    }
   }
 }
 function collect(st) {
@@ -939,7 +947,7 @@ function stepStars(dt) {
 let state = 'menu', pieces = [], cur = null, t = 0, fallT = 0, calm = 0, lock = 0;
 let aimX = 0, aimZ = 0, rotY = 0, drag = null, camDist = 12, glues = [], pending = [], sel = 0, cols = [];
 const pairs = new Set(), pieceOf = new Map();
-// joints are soft on purpose: a tall tower bends under its own weight, sags, and can swing pieces right off
+// joints give a little: a tall tower still bends under its own weight and can sway, but less than it used to
 let tipT = 0, tipped = false;
 // once tipped, the island goes its own way: it rolls about tipAx, falls (tipV) and slides off its pole or rope (tipD)
 let tipAx = new CANNON.Vec3(1, 0, 0), tipW = 0, tipAng = 0, tipV = 0, tipD = new CANNON.Vec3(), islLanded = false;
@@ -955,8 +963,8 @@ let mode = 'level', twist = null, seedN = 1, bankTop = 0, bankLbl = '';
 // banking is a checkpoint, not the end: the round keeps going and "I'm done" finishes it. If the tower falls after a bank,
 // you can pick up from the banked tower (snap) or finish with what you banked
 let banked = false, snap = null, paid = 0, roundFirst = false, roundSent = 0, roundMsgs = [], roundRec = {}, stars0 = 0;
-// Sky's the Limit: a save point ring every 10 cm keeps your tower for next time, and a star every 7 cm pays once a week
-const WP = 10, TSTAR = 7;
+// Sky's the Limit: a save point ring every 3 cm keeps your tower for next time, and three stars every 3 cm pay once a week
+const WP = 3, TROW = 3, TSTAR0 = 1.5;
 let wpY = WP, wpHold = 0, starK = 0;
 const F12 = import.meta.env.MODE === 'pwa';
 // days come from the host's clock (RUN's is the server's), so changing the phone's date can't replay a day. Days and weeks are UTC, like the boards
@@ -1151,7 +1159,7 @@ function stick() {
     const key = Math.min(p.b.id, o.id) + ':' + Math.max(p.b.id, o.id);
     if (pairs.has(key)) continue;
     pairs.add(key);
-    const op = pieceOf.get(o), lc = new CANNON.LockConstraint(p.b, o, {maxForce:L.glue || 50000, collideConnected:false});
+    const op = pieceOf.get(o), lc = stiffen(new CANNON.LockConstraint(p.b, o, {maxForce:L.glue || 50000, collideConnected:false}));
     world.addConstraint(lc); glues.push(lc); p.joints++; if (op) op.joints++;
   }
   pending.length = 0;
@@ -1188,10 +1196,10 @@ function restoreSnap(s) {
   for (const [a, b] of s.glue) {
     const A = bodyOf(a), B = bodyOf(b); if (!A || !B) continue;
     const key = Math.min(A.id, B.id) + ':' + Math.max(A.id, B.id); if (pairs.has(key)) continue; pairs.add(key);
-    const lc = new CANNON.LockConstraint(A, B, {maxForce:L.glue || 50000, collideConnected:false}); world.addConstraint(lc); glues.push(lc);
+    const lc = stiffen(new CANNON.LockConstraint(A, B, {maxForce:L.glue || 50000, collideConnected:false})); world.addConstraint(lc); glues.push(lc);
     if (a >= 0) made[a].joints++; if (b >= 0) made[b].joints++;
   }
-  if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 14); wpY = (Math.floor(s.h / WP) + 1) * WP; }
+  if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 6); wpY = (Math.floor(s.h / WP) + 1) * WP; }
   top = s.h;
 }
 // back to building after a restore: the playing screen, a fresh hover piece and the same cards
@@ -1251,11 +1259,11 @@ function startTower(cont) {
   mode = 'tower'; twist = null; seedN = 1; level = 7; EX = Math.max(8, Math.ceil(ts.best / 100) + 1); setLevel(towerWorld(ts.week)); ghostMask = 0;
   begin();
   if (cont && saved) { restoreSnap(ts.snap); snap = ts.snap; banked = true; bankTop = ts.snap.h; resumePlay(); }
-  else towerStarsTo(14);
+  else towerStarsTo(6);
   track('tower_start', {week:ts.week, world:lvId, continued:!!(cont && saved), height:cont && saved ? ts.snap.h : 0});
   $('lvn').textContent = `Sky's the Limit · ${L.short}`;
   $('m2x').textContent = `best this week ${(ts.wbest / 100).toFixed(1)} · ever ${(ts.best / 100).toFixed(1)} cm`;
-  say(cont && saved ? `Back at ${ts.snap.h.toFixed(1)} cm. Keep building!` : 'Hold a blue ring to save your tower. Stars every 7 cm!');
+  say(cont && saved ? `Back at ${ts.snap.h.toFixed(1)} cm. Keep building!` : 'Hold a blue ring to save your tower. Stars every 3 cm!');
 }
 // what every round shares: a clean island, fresh cards and the playing screen
 function begin() {
@@ -1600,7 +1608,7 @@ function drawMap(tilt, T) {
     if (st.got) continue;
     const x = c + st.x * MS, y = c + st.z * MS;
     mx.font = '700 17px Fredoka, system-ui, sans-serif'; mx.lineWidth = 3; mx.strokeStyle = '#0f3a4a'; mx.strokeText('★', x, y); mx.fillStyle = '#ffd23a'; mx.fillText('★', x, y);
-    mx.font = '700 9px Fredoka, system-ui, sans-serif'; mx.lineWidth = 2.5; const lb = st.y.toFixed(0) + 'cm'; mx.strokeText(lb, x, y + 11); mx.fillStyle = '#fff'; mx.fillText(lb, x, y + 11);
+    mx.font = '700 9px Fredoka, system-ui, sans-serif'; mx.lineWidth = 2.5; const lb = (st.y % 1 ? st.y.toFixed(1) : st.y.toFixed(0)) + 'cm'; if (mode !== 'tower' || st.i % 3 === 0) { mx.strokeText(lb, x, y + 11); mx.fillStyle = '#fff'; mx.fillText(lb, x, y + 11); }
   }
   // lean: the dot slides toward the side that's going down
   const n = islandBody.quaternion.vmult(UP), k = 40 / Math.sin(T.lim), dx = Math.max(-50, Math.min(50, n.x * k)), dy = Math.max(-50, Math.min(50, n.z * k));
@@ -1944,7 +1952,8 @@ function frame() {
     if (tipped) { swing.x += swing.vx * dt; swing.z += swing.vz * dt; }
     else { tx -= az * high * .16; tz += ax * high * .16; }
   }
-  wx += (tx * T.g - e3.x * K - wx * T.d) * dt; wz += (tz * T.g - e3.z * K - wz * T.d) * dt;
+  // tuned calmer: pushes lean it less, the spring pulls back harder and the wobble dies out sooner
+  wx += (tx * T.g * CALM_PUSH - e3.x * K * CALM_K - wx * T.d * CALM_D) * dt; wz += (tz * T.g * CALM_PUSH - e3.z * K * CALM_K - wz * T.d * CALM_D) * dt;
   const tilt = Math.hypot(e3.x, e3.z);
   // held at its limit for over a second, the island tips: everything comes unstuck and it keeps rolling over
   if (!tipped && (state === 'aim' || state === 'fall')) {
@@ -2010,7 +2019,7 @@ function frame() {
     updateBankUi(why);
     // Sky's the Limit: stars ahead of the tower, and the next save point ring to hold
     if (mode === 'tower') {
-      towerStarsTo(maxTop + 14);
+      towerStarsTo(maxTop + 6);
       wpHold = top >= wpY && !why && !tipped ? wpHold + dt : 0;
       if (wpHold >= HOLD) saveWaypoint();
       const wc = wpHold > 0 ? Math.ceil((HOLD - wpHold) * 10) / 10 : 0;
