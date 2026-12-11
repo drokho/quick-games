@@ -1,0 +1,22 @@
+{
+  "name": "idiot-box",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Idiot Box: a 3D puzzle game where every box opens with a trick",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@series-inc/rundot-game-sdk": "^5.48.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}

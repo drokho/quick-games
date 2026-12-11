@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Idiot Box</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" hidden>
+      <button class="chip" id="menuBtn" aria-label="Back to the channel list">☰</button>
+      <div class="level-title"><span id="lvNum">Box 1</span><b id="lvName">Push</b></div>
+      <button class="chip hint" id="hintBtn" aria-label="Get a hint">💡 <span id="hintLeft">3</span></button>
+    </div>
+
+    <div id="host" hidden>
+      <div class="telly" aria-hidden="true"><div class="screen"><span class="eye"></span><span class="eye"></span><span class="mouth"></span></div></div>
+      <div class="bubble"><b>Telly</b><p id="hostText"></p></div>
+    </div>
+
+    <div id="hold" hidden><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="track" /><circle cx="22" cy="22" r="18" class="fill" id="holdFill" /></svg></div>
+
+    <div class="overlay" id="menu">
+      <div class="card">
+        <h1 class="logo">IDIOT<span>BOX</span></h1>
+        <p class="tag">Every box opens. Just never the way you think.</p>
+        <h2>Channel 1</h2>
+        <div class="grid" id="grid"></div>
+        <p class="stars-total" id="starsTotal"></p>
+      </div>
+    </div>
+
+    <div class="overlay" id="win" hidden>
+      <div class="card win">
+        <div class="big" id="winEmoji">📦</div>
+        <h2 id="winTitle">Opened!</h2>
+        <p id="winText"></p>
+        <div class="stars" id="winStars"></div>
+        <button class="big-btn" id="nextBtn">Next box</button>
+        <button class="small-btn" id="toMenuBtn">Channel list</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="remote" hidden>
+      <div class="remote">
+        <div class="ir"></div>
+        <button class="power" id="powerBtn" aria-label="Power">⏻</button>
+        <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+        <button class="small-btn" id="remoteClose">Put it down</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
