@@ -102,10 +102,10 @@ const LEVELS = {
     bg:'radial-gradient(ellipse at 70% 15%,#2a2f6a,#0b1030 55%,#05060f)', fog:[0x0b1030, 34, 95], hemi:[0xc8d4ff, 0x30304a, 1.25], sun:[0xffffff, 2.7], glow:[0, 0], ex:10, grav:-3.6,
     floor:-4, deathY:-3.4, piv:-.6, bot:-2, tilt:{g:.35, k:5, d:1.1, lim:.42, a:.75}, look:[.6, .6, 3.6], first:'pod', die:'drift', cloud:0, isl:[0xb8bcc8, 0x8a8f9c, 0x5a5e6a],
     css:{cab1:'#1c2448', cab2:'#10152e', trim:'#7ad7ff', col:'#0a0e22', heat:'#7a5cff'}},
-  spikes: {name:"Hedgehog's Room", short:'Hedgehog', blurb:'Hangs over a sleeping hedgehog. Jelly bursts on its quills.', over:'Splat!', swatch:'linear-gradient(#3b2a6b,#ff7ad9)',
-    bg:'linear-gradient(#141a3a,#3b2a6b 42%,#9a5fb8 78%,#e8a8cc)', fog:[0x7a5a9e, 34, 110], hemi:[0xd8c8ff, 0x403060, 1.4], sun:[0xf4e8ff, 2.1], glow:[0xff5ac8, 16], ex:8,
-    floor:-6.5, deathY:-4.8, piv:0, bot:-2.9, tilt:{g:.32, k:4.5, d:.8, lim:.5, a:1.6}, look:[-2.2, -1.4, 5.2], first:'jcrate', die:'burst', cloud:0x5a4a8a,
-    css:{cab1:'#3a2a66', cab2:'#22183f', trim:'#ff7ad9', col:'#1a1233', heat:'#ff2a8a'}},
+  spikes: {name:'Cactus', short:'Cactus', blurb:'Hangs in the sun over a giant cactus. Jelly bursts on its needles.', over:'Splat!', swatch:'linear-gradient(#7cc8f6,#5cbf5a 60%,#e07a4a)',
+    bg:'linear-gradient(#5fb4ee,#a8dcf8 45%,#fff1d8 80%)', fog:[0xfdf0d6, 50, 150], hemi:[0xfffaf0, 0xc8a070, 1.45], sun:[0xfff2d0, 2.5], glow:[0, 0], ex:8,
+    floor:-6.5, deathY:-4.8, piv:0, bot:-2.9, tilt:{g:.32, k:4.5, d:.8, lim:.5, a:1.6}, look:[-2.2, -1.4, 5.2], first:'jcrate', die:'burst', cloud:0xffffff,
+    css:{cab1:'#3f8f4a', cab2:'#2b6a36', trim:'#ff8ab8', col:'#163d20', heat:'#ff4a7a'}},
   sky: {name:'Balloon Sky', short:'Sky', blurb:'Held up by balloons, high above the clouds.', over:'Poof!', swatch:'linear-gradient(#7ec8ff,#ffd0b0)',
     bg:'linear-gradient(#5aaef0,#9fd4fb 40%,#ffe3c8 85%)', fog:[0xffe6d0, 26, 80], hemi:[0xf4fbff, 0xffc8a8, 1.35], sun:[0xfff4e0, 2.3], glow:[0, 0], ex:10,
     floor:-7, deathY:-4.6, piv:0, bot:-2.9, tilt:{g:.34, k:4.8, d:.9, lim:.46, a:1.2}, look:[-1.8, -1.2, 4.8], first:'basket', die:'poof', cloud:0xffffff,
@@ -138,7 +138,7 @@ world.addContactMaterial(new CANNON.ContactMaterial(jellyMat, world.defaultMater
 world.addContactMaterial(new CANNON.ContactMaterial(jellyMat, jellyMat, {friction:1.2, restitution:.3}));
 
 // ---------- island ----------
-// the island tilts about a pivot: its waterline (sea), the tip of a skewer (BBQ) or the rope knot on top (hedgehog's room)
+// the island tilts about a pivot: its waterline (sea), the tip of a skewer (BBQ) or the cord knot on top (cactus windowsill)
 const island = new THREE.Group(), islandIn = new THREE.Group(); island.add(islandIn); scene.add(island);
 const islMats = [M(0x6cc24a), M(0xf0d29a), M(0x6e5f52)];
 islandIn.add(mk(new THREE.CylinderGeometry(3, 3.05, .18, 28), islMats[0], 0, -.09, 0));
@@ -226,118 +226,173 @@ const bbqCoals = [];
   for (let i = 0; i < 5; i++) { const bk = big(new THREE.BoxGeometry(1.6, 7, .4), i % 2 ? cw : cs, -3.2 + i * 1.6, 7.2, -3.8); bk.rotation.x = -.35; chair.add(bk); }
   [[-4, 2, 3.4], [4, 2, 3.4], [-4, 2, -3.4], [4, 2, -3.4]].forEach(([x, y, z]) => chair.add(big(new THREE.CylinderGeometry(.25, .25, 4, 6), steel, x, y, z)));
 }
-// spikes: a rope up into the sky and a floor of steel spikes
+// spikes (the cactus windowsill): the island hangs from a macramé plant hanger over a giant potted barrel cactus
 const SF = LEVELS.spikes.floor;
-// the rope hangs from high above; its bottom end follows the island as it swings. It's only a picture: pieces pass through it
-const rope = mk(new THREE.CylinderGeometry(.05, .05, 40, 6).translate(0, -20, 0), M(0xd9b98a), 0, 40, 0); groups.spikes.add(rope);
-const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0}, mobile = [];
-// the "pit" is a giant hedgehog's back: a low brown dome bristling with quills, its face peeking up at the far end
-const HOG = 16, HOGY = .35, HOGC = SF - HOG * HOGY, hogY = (x, z) => HOGC + HOGY * Math.sqrt(Math.max(0, HOG * HOG - x * x - z * z));
-const pitFloor = new THREE.Mesh(new THREE.SphereGeometry(HOG, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), M(0x6a4630)); pitFloor.scale.y = HOGY; pitFloor.position.y = HOGC; pitFloor.receiveShadow = true; groups.spikes.add(pitFloor);
+// the cord hangs from a hook high above; its bottom end follows the island as it swings. It's only a picture: pieces pass through it
+const rope = mk(new THREE.CylinderGeometry(.06, .06, 40, 6).translate(0, -20, 0), M(0xf3e6c8), 0, 40, 0); groups.spikes.add(rope);
 {
-  const pts = []; for (let x = -14.5; x <= 14.5; x += .72) for (let z = -14.5; z <= 14.5; z += .72) if (Math.hypot(x, z) < 14.6) pts.push([x + rnd(-.2, .2), z + rnd(-.2, .2), rnd(.9, 1.4)]);
-  // open-ended: a quill's base is buried in the skin and a tip's sits inside its quill, so neither needs a cap
-  const quill = new THREE.ConeGeometry(.2, 1, 6, 1, true).translate(0, .5, 0), tipG = new THREE.ConeGeometry(.07, .24, 6, 1, true).translate(0, .88, 0);
-  const spikeMesh = new THREE.InstancedMesh(quill, M(0x4a2e1e), pts.length), tipMesh = new THREE.InstancedMesh(tipG, M(0xd8c0a0), pts.length);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), sc = new THREE.Vector3();
-  pts.forEach(([x, z, h], i) => {
-    // quills stand out of the skin and lie back a little, away from the face
-    n.set(x * HOGY / HOG, 1, z * HOGY / HOG + .35).normalize(); q.setFromUnitVectors(up, n);
-    m4.compose(new THREE.Vector3(x, hogY(x, z) - .1, z), q, sc.set(1, h, 1)); spikeMesh.setMatrixAt(i, m4); tipMesh.setMatrixAt(i, m4);
-  });
-  spikeMesh.receiveShadow = true; groups.spikes.add(spikeMesh, tipMesh);
-  const head = new THREE.Group(); head.position.set(-6, SF + 4.5, -21); head.rotation.set(-.15, .3, 0); groups.spikes.add(head);
-  const fur = M(0xc98a52), dark = M(0x1a1018);
-  const skull = big(new THREE.SphereGeometry(5.2, 28, 20), fur); skull.scale.set(1.25, .9, 1); head.add(skull);
-  const snout = big(new THREE.ConeGeometry(2.6, 6.4, 24).rotateX(Math.PI / 2), fur, 0, -.6, 6.6); snout.scale.y = .75; head.add(snout);
-  head.add(big(new THREE.SphereGeometry(.95, 18, 14), dark, 0, -.6, 9.8));
-  [-1, 1].forEach(sx => {
-    const eye = big(new THREE.SphereGeometry(.85, 18, 14), dark, sx * 2.3, 1.1, 4.1); head.add(eye);
-    head.add(mk(new THREE.SphereGeometry(.26, 10, 8), M(0xffffff, {emissive:0xffffff, emissiveIntensity:.6}), sx * 2.3 + .25, 1.45, 4.85));
-    const ear = big(new THREE.SphereGeometry(1.3, 16, 12), fur, sx * 3.9, 3.1, 1.2); ear.scale.set(1, 1, .45); head.add(ear);
-    const cheek = mk(new THREE.SphereGeometry(.7, 12, 10), M(0xff9aa8), sx * 3.4, -1.2, 4.4); cheek.scale.set(1, .6, .4); head.add(cheek);
-  });
+  // macramé knots and a wooden bead tied along the cord (children of the cord, so they swing with it)
+  const cordM = M(0xf3e6c8), beadM = M(0xc8925a);
+  [-28.6, -29.2].forEach(y => { const k = mk(new THREE.SphereGeometry(.2, 10, 6), cordM, 0, y, 0); k.scale.y = .8; rope.add(k); });
+  rope.add(mk(new THREE.TorusGeometry(.26, .14, 6, 12).rotateX(Math.PI / 2), beadM, 0, -29.9, 0));
+  [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2, t = mk(new THREE.CylinderGeometry(.035, .035, 1.3, 4), cordM, Math.cos(a) * .18, -28, Math.sin(a) * .18); t.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); rope.add(t); });
 }
-// the hedgehog is a pet asleep on a rug in a kid's bedroom at night: wooden floor, starry wallpaper, a window onto the moon,
-// a bed, giant toy blocks, a glowing lamp and posters. The rope hangs from the ceiling like a mobile
-const RX = 42, RZ0 = -40, RZ1 = 44, RH = 46;
+const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0};
+// the "pit" is the top of a giant barrel cactus: a ribbed green dome bristling with pale needles, in a terracotta pot on a sunny windowsill
+const CR = 13, CYS = .6, CC = SF - CR * CYS, NRIB = 22;
+// a point on the ribbed dome: polar angle th from the top, azimuth ph; the ribs bulge out between shallow grooves
+const ribK = (ph, th) => 1 - .07 * Math.sin(th) * Math.pow(1 - (.5 + .5 * Math.cos(NRIB * ph)), 1.4);
+const cactusPt = (ph, th, out = new THREE.Vector3()) => { const k = ribK(ph, th) * CR; return out.set(Math.sin(th) * Math.cos(ph) * k, CC + Math.cos(th) * k * CYS, Math.sin(th) * Math.sin(ph) * k); };
+const pitFloor = (() => {
+  const g = new THREE.SphereGeometry(1, 110, 22, 0, Math.PI * 2, 0, Math.PI * .62), pa = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const th = Math.acos(Math.max(-1, Math.min(1, v.y))), ph = Math.atan2(v.z, v.x); cactusPt(ph, th, v); pa.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals();
+  const m = big(g, M(0x4fae4a)); m.receiveShadow = true; groups.spikes.add(m); return m;
+})();
+{
+  // areoles (little white woolly tufts) along every rib, each sprouting a star of pale needles
+  const areoles = [], ph0 = Math.PI / NRIB * 0;
+  for (let i = 0; i < NRIB; i++) for (let th = .07; th < Math.PI * .5; th += .085) {
+    // near the top the ribs crowd together: there, only every other rib (and the very crown, only every fourth) carries needles
+    if (th < .25 && i % 2) continue; if (th < .12 && i % 4) continue;
+    areoles.push([i * 2 * Math.PI / NRIB + ph0 + (i % 2 ? .0 : 0), th + (i % 2 ? .04 : 0)]);
+  }
+  // each needle is a pale shaft with an orange tip, painted in vertex colours so all of them are one instanced draw
+  const tint = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const NPER = 5, needle = mergeGeometries([tint(new THREE.ConeGeometry(.075, 1, 3, 1, true).translate(0, .5, 0), 0xfff3c4), tint(new THREE.ConeGeometry(.032, .24, 3, 1, true).translate(0, .89, 0), 0xe8923a)]);
+  const needleM = M(0xffffff); needleM.vertexColors = true; const spikeMesh = new THREE.InstancedMesh(needle, needleM, areoles.length * NPER);
+  const fluff = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.22, 0), M(0xffffff), areoles.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), sc = new THREE.Vector3(), d = new THREE.Vector3();
+  let k = 0;
+  areoles.forEach(([ph, th], j) => {
+    cactusPt(ph, th, p); cactusPt(ph + .01, th, a).sub(p); cactusPt(ph, th + .01, b).sub(p); n.crossVectors(a, b).normalize(); if (n.y < 0 && th < 1) n.negate();
+    if (n.dot(p.clone().setY(p.y - CC)) < 0) n.negate();
+    const t1 = b.clone().normalize(), t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
+    m4.compose(p, q.identity(), sc.set(1, .7, 1)); fluff.setMatrixAt(j, m4);
+    for (let s = 0; s < NPER; s++) {
+      // one straight out, the rest fanned round it
+      if (s === 0) d.copy(n); else { const aa = s * Math.PI * 2 / (NPER - 1) + j; d.copy(n).multiplyScalar(.75).addScaledVector(t1, Math.cos(aa) * .7).addScaledVector(t2, Math.sin(aa) * .7).normalize(); }
+      q.setFromUnitVectors(up, d); const h = s === 0 ? rnd(1.15, 1.4) : rnd(.7, 1);
+      m4.compose(p, q, sc.set(1, h, 1)); spikeMesh.setMatrixAt(k, m4); k++;
+    }
+  });
+  spikeMesh.receiveShadow = true; groups.spikes.add(spikeMesh, fluff);
+  // a ring of pink flowers round the crown, out beyond the island
+  const petal = M(0xff7ab8), petal2 = M(0xffb3d6), mid = M(0xffd23a);
+  for (let i = 0; i < 7; i++) {
+    const ph = i * Math.PI * 2 / 7 + .3, th = .6 + (i % 2) * .06, f = new THREE.Group(); cactusPt(ph, th, f.position); f.position.y += .3;
+    const nn = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th) / CYS, Math.sin(th) * Math.sin(ph)).normalize(); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nn); groups.spikes.add(f);
+    const s = .62 + (i % 3) * .1; f.scale.setScalar(s);
+    for (let j = 0; j < 7; j++) { const aa = j / 7 * Math.PI * 2, pe = mk(new THREE.SphereGeometry(.55, 7, 5), j % 2 ? petal : petal2, Math.cos(aa) * .7, .45, Math.sin(aa) * .7); pe.scale.set(1.5, .45, .8); pe.rotation.set(0, -aa, .45); f.add(pe); }
+    f.add(mk(new THREE.CylinderGeometry(.3, .45, .7, 10), petal, 0, .2, 0));
+    f.add(mk(new THREE.SphereGeometry(.38, 10, 8), mid, 0, .65, 0));
+  }
+}
+// the windowsill: a deep white-painted ledge in a sunny bay, with a big window onto a garden, curtains, and other giant pot plants
+const SILL = CC - 7, BX = 36, BZ0 = -36, BZ1 = 22, BH = 78;
 const roomTex = (w, h, draw, rx = 1, ry = 1) => { const t = canvasTex(w, h, draw); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
 {
-  const FY = HOGC, room = new THREE.Group(); groups.spikes.add(room);
+  const room = new THREE.Group(); groups.spikes.add(room);
   const tm = (c, map, o) => { const m = M(c, o); m.map = map; return m; };
-  // floorboards
-  const planks = roomTex(128, 128, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = ['#b07a4a', '#a26e40', '#ba8452', '#a87446'][i]; g.fillRect(0, i * 32, w, 32); g.fillStyle = '#6a4228'; g.fillRect(0, i * 32, w, 2); g.fillRect(((i * 53) % 100) + 10, i * 32, 2, 32); } }, 8, 8);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX, RZ1 - RZ0).rotateX(-Math.PI / 2), tm(0xffffff, planks)); floor.position.set(0, FY - .02, (RZ0 + RZ1) / 2); floor.receiveShadow = true; room.add(floor);
-  // a round rag rug under the hedgehog
-  const rugT = canvasTex(256, 256, (g, w) => { const c = w / 2; ['#ff8ac8', '#ffd0e8', '#a98aff', '#ffd0e8', '#ff8ac8', '#7ad7ff', '#ffd0e8', '#ff8ac8'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(c, c, c - i * 16, 0, 7); g.fill(); }); });
-  const rug = big(new THREE.CylinderGeometry(22, 22, .3, 64), [M(0xff8ac8), tm(0xffffff, rugT), M(0xff8ac8)], 0, FY + .1, 0); room.add(rug);
-  // starry wallpaper with a skirting board
-  const paper = roomTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#7a5ab8'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a6ac8'; g.fillRect(0, 0, w / 2, h);
-    const star = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); };
-    star(32, 30, 11, '#ffe27a'); star(96, 94, 11, '#ffe27a'); star(96, 30, 5, '#ffd0e8'); star(32, 94, 5, '#ffd0e8');
-    g.fillStyle = '#ffd0e8'; g.beginPath(); g.arc(64, 62, 3, 0, 7); g.fill(); g.beginPath(); g.arc(0, 62, 3, 0, 7); g.fill();
-  }, 1, 1);
-  const wall = (len, x, z, ry) => {
-    const t = paper.clone(); t.needsUpdate = true; t.repeat.set(len / 9, RH / 9);
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(len, RH), tm(0xffffff, t)); w.position.set(x, FY + RH / 2, z); w.rotation.y = ry; w.receiveShadow = true; room.add(w);
-    const sk = big(new THREE.BoxGeometry(len, 2.4, .6), M(0xfdf6ee), x, FY + 1.2, z); sk.rotation.y = ry; room.add(sk);
-  };
-  wall(2 * RX, 0, RZ0, 0); wall(2 * RX, 0, RZ1, Math.PI); wall(RZ1 - RZ0, -RX, (RZ0 + RZ1) / 2, Math.PI / 2); wall(RZ1 - RZ0, RX, (RZ0 + RZ1) / 2, -Math.PI / 2);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX, RZ1 - RZ0).rotateX(Math.PI / 2), M(0x6a4aa0)); ceil.position.set(0, FY + RH, (RZ0 + RZ1) / 2); room.add(ceil);
-  // the rope's hook in the ceiling, and a little mobile of stars and a moon round it
-  room.add(big(new THREE.CylinderGeometry(1.6, 2, .8, 16), M(0xfdf6ee), 0, FY + RH - .4, 0));
-  const mob = new THREE.Group(); mob.position.set(0, FY + RH - 5, 0); room.add(mob); mobile.push(mob);
-  mob.add(big(new THREE.CylinderGeometry(.12, .12, 14, 6).rotateZ(Math.PI / 2), M(0xd9b98a)));
-  [[-7, 0xffe27a], [7, 0xff8ac8]].forEach(([x, c], i) => {
-    mob.add(mk(new THREE.CylinderGeometry(.04, .04, 4, 4), M(0xd9b98a), x, -2, 0));
-    const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + Math.PI / 2, r = k % 2 ? .7 : 1.6; sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-    mob.add(big(new THREE.ExtrudeGeometry(sh, {depth:.4, bevelEnabled:false}).translate(0, 0, -.2), M(c, {emissive:c, emissiveIntensity:.2}), x, -5, 0));
+  const white = M(0xfdfaf2), wallC = 0xfff1d8;
+  // the terracotta pot, with a rolled rim, a painted band, and a dark soil top round the cactus
+  const PT = CC + 3.8, PH = PT - SILL;
+  const potM = M(0xd96f45), rimM = M(0xe8875a), band = M(0xfff1d8);
+  room.add(big(new THREE.CylinderGeometry(CR + 1.2, CR - 1.4, PH, 40), potM, 0, SILL + PH / 2, 0));
+  room.add(big(new THREE.CylinderGeometry(CR + 2.2, CR + 1.9, 3.4, 40), rimM, 0, PT - 1.2, 0));
+  room.add(new THREE.Mesh(new THREE.CircleGeometry(CR + 2.2, 40).rotateX(-Math.PI / 2).translate(0, PT + .45, 0), M(0x6a4630)));
+  // white polka dots painted round the pot
+  for (let r = 0; r < 1; r++) for (let i = 0; i < 18; i++) {
+    const a = (i + r * .5) / 18 * Math.PI * 2, y = SILL + PH * .42, rr = CR - 1.4 + 2.6 * (y - SILL) / PH + .05;
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.95, 16), band); dot.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); dot.lookAt(dot.position.x * 2, y + 1.2 * 0, dot.position.z * 2); room.add(dot);
+  }
+  // the sill: a thick painted board across the bay, with the wall of the bay rising either side and behind
+  room.add(big(RB(2 * BX + 4, 3, BZ1 - BZ0 + 2), white, 0, SILL - 1.5, (BZ0 + BZ1) / 2 + 1));
+  const paper = roomTex(64, 64, (g, w, h) => { g.fillStyle = '#fff1d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffe2b8'; g.fillRect(0, 0, w / 2, h); }, 1, 1);
+  const paperM = tm(0xffffff, paper), wall = (w, h, x, y, z, ry) => { const pg = new THREE.PlaneGeometry(w, h), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 8); const m = new THREE.Mesh(pg, paperM); m.position.set(x, y, z); m.rotation.y = ry; room.add(m); };
+  // the room behind: the bay's side walls run on to a back wall with a child's drawing on it, above a wooden floor far below the sill
+  const BK = 60, FL = SILL - 34, ZH = (BZ0 + BK) / 2;
+  wall(BK - BZ0, BH + 34, -BX, (FL + SILL + BH) / 2, ZH, Math.PI / 2); wall(BK - BZ0, BH + 34, BX, (FL + SILL + BH) / 2, ZH, -Math.PI / 2);
+  wall(2 * BX, BH + 34, 0, (FL + SILL + BH) / 2, BK, Math.PI);
+  wall(2 * BX, SILL - 3 - FL, 0, (SILL - 3 + FL) / 2, BZ1 + 2.1, 0);
+  room.add(new THREE.Mesh(new THREE.PlaneGeometry(2 * BX, BK - BZ1).rotateX(-Math.PI / 2).translate(0, FL, (BK + BZ1) / 2), M(0xc8925a)));
+  const draw = canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(100, 22, 13, 0, 7); g.fill();
+    g.strokeStyle = '#ffd23a'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(100 + Math.cos(a) * 17, 22 + Math.sin(a) * 17); g.lineTo(100 + Math.cos(a) * 24, 22 + Math.sin(a) * 24); g.stroke(); }
+    g.fillStyle = '#4fae4a'; g.beginPath(); g.ellipse(46, 58, 18, 22, 0, 0, 7); g.fill(); g.fillRect(28, 52, 8, 16); g.fillStyle = '#d96f45'; g.fillRect(26, 74, 40, 18);
+    g.fillStyle = '#ff7ab8'; g.beginPath(); g.arc(46, 36, 6, 0, 7); g.fill(); g.fillStyle = '#1b2440'; g.fillRect(39, 54, 3, 4); g.fillRect(50, 54, 3, 4); });
+  const pic = new THREE.Group(); pic.position.set(-8, SILL + 22, BK - .2); pic.rotation.y = Math.PI; room.add(pic);
+  pic.add(big(new THREE.BoxGeometry(18, 14, .8), M(0xff8ab8)));
+  const pp = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 11.5), tm(0xffffff, draw)); pp.position.z = .45; pic.add(pp);
+  // the window wall: a big window from the sill up, framed in white with a cross of glazing bars
+  const WW = 2 * BX - 6, WB = SILL + 2, WT = SILL + 62, WCY = (WB + WT) / 2, WH = WT - WB;
+  const garden = canvasTex(512, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h * .7); gr.addColorStop(0, '#4fb4f4'); gr.addColorStop(1, '#bfe8ff'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,250,215,.55)'; g.beginPath(); g.arc(400, 92, 56, 0, 7); g.fill(); g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(400, 92, 36, 0, 7); g.fill();
+    const cloud = (x, y, s) => { g.fillStyle = '#ffffff'; [[0, 0, 22], [24, -10, 26], [50, 0, 20], [22, 8, 20]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }); };
+    cloud(60, 90, 1.2); cloud(230, 60, .9); cloud(300, 170, .7); cloud(40, 210, .6);
+    // far hills, then houses with bright roofs, round trees, a fence and the lawn
+    g.fillStyle = '#9ad98a'; g.beginPath(); g.moveTo(0, 330); for (let x = 0; x <= w; x += 8) g.lineTo(x, 300 - Math.sin(x * .012) * 22 - Math.sin(x * .03) * 8); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    const house = (x, y, ww, hh, wallc, roof) => { g.fillStyle = wallc; g.fillRect(x, y - hh, ww, hh); g.fillStyle = roof; g.beginPath(); g.moveTo(x - 8, y - hh); g.lineTo(x + ww / 2, y - hh - ww * .55); g.lineTo(x + ww + 8, y - hh); g.fill();
+      g.fillStyle = '#7ad7ff'; g.fillRect(x + ww * .18, y - hh * .72, ww * .22, hh * .26); g.fillRect(x + ww * .6, y - hh * .72, ww * .22, hh * .26); g.fillStyle = '#8a5a3a'; g.fillRect(x + ww * .42, y - hh * .4, ww * .16, hh * .4); };
+    house(30, 368, 74, 54, '#fff6e0', '#e5533d'); house(150, 360, 64, 62, '#ffd9a0', '#4f7ad8'); house(330, 372, 80, 50, '#ffe3f0', '#e5533d'); house(440, 362, 60, 60, '#d8f0ff', '#ffae2e');
+    const tree = (x, y, r) => { g.fillStyle = '#8a5a3a'; g.fillRect(x - 4, y - r, 8, r + 4); g.fillStyle = '#3f9a4a'; g.beginPath(); g.arc(x, y - r * 1.4, r, 0, 7); g.fill(); g.fillStyle = '#5cbf5a'; g.beginPath(); g.arc(x - r * .3, y - r * 1.6, r * .55, 0, 7); g.fill(); };
+    tree(125, 380, 22); tree(272, 384, 30); tree(420, 386, 18); tree(500, 384, 24);
+    g.fillStyle = '#6cc24a'; g.fillRect(0, 384, w, h); g.fillStyle = '#7fd35a'; for (let i = 0; i < 6; i++) g.fillRect(0, 400 + i * 20, w, 8);
+    g.fillStyle = '#ffffff'; for (let x = 4; x < w; x += 22) { g.fillRect(x, 392, 12, 36); g.beginPath(); g.moveTo(x, 392); g.lineTo(x + 6, 384); g.lineTo(x + 12, 392); g.fill(); } g.fillRect(0, 402, w, 5); g.fillRect(0, 418, w, 5);
+    [[60, 470, '#ff5a7a'], [150, 455, '#ffd23a'], [260, 480, '#ffffff'], [370, 462, '#ff8ad8'], [470, 476, '#ffd23a']].forEach(([x, y, c]) => { g.fillStyle = c; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 7, y + Math.sin(k * 1.26) * 7, 6, 0, 7); g.fill(); } g.fillStyle = '#ffae2e'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
   });
-  // a window onto the night: a deep blue sky, a big moon and stars, with a white frame, a sill and pink curtains
-  const night = canvasTex(256, 256, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0e1236'); gr.addColorStop(.7, '#2a2a6a'); gr.addColorStop(1, '#5a3a8a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,240,${.4 + Math.random() * .6})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h * .85, Math.random() * 1.6 + .4, 0, 7); g.fill(); }
-    g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(178, 70, 34, 0, 7); g.fill(); g.fillStyle = '#e8dca8'; [[166, 62, 7], [190, 84, 5], [184, 56, 4]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
-    g.fillStyle = '#1a1440'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, h - 26 - Math.sin(x * .05) * 10 - (x % 48 === 0 ? 14 : 0)); g.lineTo(w, h); g.fill();
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({map:garden, fog:false})); pane.position.set(0, WCY, BZ0 - .5); room.add(pane);
+  [[0, WT + 1, WW + 4, 2], [0, WB - .2, WW + 4, 1.4], [-WW / 2 - 1, WCY, 2, WH + 2], [WW / 2 + 1, WCY, 2, WH + 2], [0, WCY + 6, WW, 1.1], [0, WCY, 1.1, WH]].forEach(([x, y, w, h]) => room.add(big(new THREE.BoxGeometry(w, h, 1.6), white, x, y, BZ0 + .2)));
+  // wall above the window
+  wall(2 * BX, BH - (WT + 2 - SILL), 0, (WT + 2 + SILL + BH) / 2, BZ0 - .1, 0);
+  // curtains: soft yellow drapes with white dots, tied back either side, on a wooden pole
+  const dots = roomTex(64, 64, (g, w) => { g.fillStyle = '#ffd86a'; g.fillRect(0, 0, w, w); g.fillStyle = '#fff6d0'; [[16, 16], [48, 48]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }); }, 3, 6);
+  [-1, 1].forEach(sx => {
+    const cu = big(new THREE.CylinderGeometry(3.2, 5.4, WH + 4, 14, 1, true, 0, Math.PI), tm(0xffffff, dots, {side:THREE.DoubleSide}), sx * (WW / 2 - 1.5), WCY - 1, BZ0 + 4);
+    cu.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2; cu.scale.z = .55; room.add(cu);
+    room.add(big(new THREE.TorusGeometry(2.6, .45, 6, 16).rotateX(Math.PI / 2), M(0xff7ab8), sx * (WW / 2 - 1.5), WCY - 10, BZ0 + 4));
   });
-  const win = new THREE.Group(); win.position.set(-16, FY + 18, RZ0 + .3); room.add(win);
-  win.add(new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({map:night, fog:false})));
-  const wf = M(0xfdf6ee);
-  [[0, 10.4, 21.6, .8], [0, -10.4, 21.6, .8], [-10.4, 0, .8, 21.6], [10.4, 0, .8, 21.6], [0, 0, 20, .5], [0, 0, .5, 20]].forEach(([x, y, w, h]) => win.add(big(new THREE.BoxGeometry(w, h, .8), wf, x, y, .2)));
-  win.add(big(new THREE.BoxGeometry(25, 1, 3), wf, 0, -11.2, 1.2));
-  [-1, 1].forEach(sx => { const cu = big(new THREE.CylinderGeometry(2.2, 3.4, 26, 10, 1, true, 0, Math.PI), M(0xff8ac8, {side:THREE.DoubleSide}), sx * 13.6, 0, .9); cu.rotation.y = Math.PI / 2 + (sx > 0 ? Math.PI : 0); cu.scale.z = .5; win.add(cu); });
-  win.add(big(new THREE.CylinderGeometry(.4, .4, 32, 8).rotateZ(Math.PI / 2), M(0xd9b98a), 0, 13.6, 1.2));
-  // posters: a rocket and a rainbow
-  const poster = (x, y, w, h, draw, ry = 0, z = RZ0 + .3) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tm(0xffffff, canvasTex(128, Math.round(128 * h / w), draw))); p.position.set(x, y, z); p.rotation.y = ry; room.add(p); };
-  poster(8, FY + 22, 9, 12, (g, w, h) => { g.fillStyle = '#1e2a5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(4, 4, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
-    g.fillStyle = '#f4f4f8'; g.beginPath(); g.ellipse(64, 86, 16, 40, 0, 0, 7); g.fill(); g.fillStyle = '#e5533d'; g.beginPath(); g.moveTo(48, 70); g.lineTo(64, 40); g.lineTo(80, 70); g.fill();
-    g.beginPath(); g.moveTo(48, 110); g.lineTo(34, 130); g.lineTo(52, 124); g.fill(); g.beginPath(); g.moveTo(80, 110); g.lineTo(94, 130); g.lineTo(76, 124); g.fill();
-    g.fillStyle = '#7ad7ff'; g.beginPath(); g.arc(64, 84, 7, 0, 7); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(56, 126); g.lineTo(64, 156); g.lineTo(72, 126); g.fill(); });
-  poster(-34, FY + 20, 11, 8, (g, w, h) => { g.fillStyle = '#fff6e0'; g.fillRect(0, 0, w, h); ['#ff4f6a', '#ffae2e', '#ffd83a', '#4fd27a', '#4fb8ff', '#8a6bff'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); g.arc(64, 82, 52 - i * 7, Math.PI, 0); g.stroke(); });
-    g.fillStyle = '#fff'; [[22, 80], [106, 80]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 10, 0, 7); g.arc(x + 9, y - 4, 9, 0, 7); g.arc(x - 9, y - 2, 8, 0, 7); g.fill(); }); });
-  // giant wooden toy blocks with letters
-  const blockT = (ch, col) => canvasTex(64, 64, (g, w) => { g.fillStyle = col; g.fillRect(0, 0, w, w); g.fillStyle = '#fff'; g.fillRect(5, 5, w - 10, w - 10); g.fillStyle = col; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 32, 35); });
-  [['A', '#ff4f6a', -25, -25, 0, .4], ['B', '#4fb8ff', -19, -31, 0, -.2], ['C', '#4fd27a', -23, -28, 1, .9], ['D', '#ffae2e', 24, 18, 0, .3]].forEach(([ch, col, x, z, lv, ry]) => {
-    const bl = big(RB(6.5, 6.5, 6.5), tm(0xffffff, blockT(ch, col)), x, FY + 3.25 + lv * 6.5, z); bl.rotation.y = ry; room.add(bl);
+  room.add(big(new THREE.CylinderGeometry(.6, .6, WW + 10, 8).rotateZ(Math.PI / 2), M(0xc8925a), 0, WT + 4, BZ0 + 4));
+  // the hanger's hook up under the top of the bay
+  room.add(big(new THREE.CylinderGeometry(1.4, 1.8, .8, 16), white, 0, 40.4, 0));
+  room.add(big(new THREE.TorusGeometry(1.1, .3, 8, 20), M(0xc8925a), 0, 39.2, 0));
+  room.add(new THREE.Mesh(new THREE.PlaneGeometry(2 * BX, BZ1 - BZ0).rotateX(Math.PI / 2), M(wallC)).translateY(40.8).translateZ((BZ0 + BZ1) / 2));
+  // an aloe in a blue pot, back left
+  const potA = new THREE.Group(); potA.position.set(-19, SILL, -22); room.add(potA);
+  potA.add(big(new THREE.CylinderGeometry(6.2, 4.6, 10, 24), M(0x5aa8e0), 0, 5, 0));
+  potA.add(big(new THREE.CylinderGeometry(6.8, 6.8, 1.8, 24), M(0x7ac0f0), 0, 9.8, 0));
+  potA.add(new THREE.Mesh(new THREE.CircleGeometry(6.3, 24).rotateX(-Math.PI / 2).translate(0, 10.75, 0), M(0x6a4630)));
+  const aloeM = M(0x7cc38a), leaf = new THREE.ConeGeometry(1.3, 1, 6).translate(0, .5, 0);
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, tilt = i < 3 ? .12 + i * .08 : .35 + (i % 4) * .12, len = 15 - (i % 4) * 1.6 - (i < 3 ? 0 : 1), l = big(leaf.clone(), aloeM, Math.cos(a) * .8, 10.5, Math.sin(a) * .8);
+    l.scale.set(1, len, .45); l.rotation.set(0, -a, 0); l.rotateZ(-tilt); potA.add(l);
+  }
+  // a fat round echeveria rosette in a yellow pot, back right
+  const potE = new THREE.Group(); potE.position.set(21, SILL, -16); room.add(potE);
+  potE.add(big(new THREE.CylinderGeometry(6.8, 5.8, 7, 24), M(0xffd23a), 0, 3.5, 0));
+  potE.add(big(new THREE.CylinderGeometry(7.2, 7.2, 1.4, 24), M(0xffe27a), 0, 7.2, 0));
+  const ech = M(0x9ad0c0), echTip = M(0xff9ab8), pad = new THREE.SphereGeometry(1, 10, 6);
+  [[8, 5.2, .25, 2.6], [7, 3.6, .75, 2.2], [6, 2, 1.25, 1.8], [4, .7, 1.6, 1.4]].forEach(([n, r, up, s], ring) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i + ring * .5) / n * Math.PI * 2, lf = big(pad.clone(), ech, Math.cos(a) * r, 8.4 + ring * 1.3, Math.sin(a) * r);
+      lf.scale.set(s * 1.25, s * .55, s * .9); lf.rotation.set(0, -a, up); potE.add(lf);
+      potE.add(mk(new THREE.ConeGeometry(.35 * s, .9 * s, 6).rotateZ(-Math.PI / 2), echTip, Math.cos(a) * (r + s * 1.2), 8.6 + ring * 1.3 + up * s * .5, Math.sin(a) * (r + s * 1.2)));
+    }
   });
-  // the bed along the right-hand wall: a wooden frame, a striped duvet and a pillow
-  const bed = new THREE.Group(); bed.position.set(RX - 13, FY, -12); room.add(bed);
-  bed.add(big(RB(24, 6, 46), M(0xc8925a), 0, 5, 0));
-  bed.add(big(RB(23, 4, 44), M(0xfdf6ee), 0, 9.5, 0));
-  const duvT = roomTex(64, 64, (g, w) => { g.fillStyle = '#4fb8ff'; g.fillRect(0, 0, w, w); g.fillStyle = '#7ad7ff'; g.fillRect(0, 0, w / 2, w); g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(48, 32, 6, 0, 7); g.fill(); }, 4, 1);
-  bed.add(big(RB(25, 2.4, 32), tm(0xffffff, duvT), 0, 12, 7));
-  bed.add(big(RB(16, 3.6, 8), M(0xffffff), 0, 13, -17));
-  bed.add(big(RB(26, 22, 2), M(0xc8925a), 0, 11, -23.5));
-  bed.add(big(RB(26, 13, 2), M(0xc8925a), 0, 6.5, 23.5));
-  // a bedside table with a glowing lamp
-  const lamp = new THREE.Group(); lamp.position.set(RX - 30, FY, -34); room.add(lamp);
-  lamp.add(big(RB(10, 10, 8), M(0xffffff), 0, 5, 0));
-  lamp.add(big(RB(.6, 2, .3), M(0xd9b98a), 0, 7.5, 4.1));
-  lamp.add(big(new THREE.CylinderGeometry(1.8, 2.4, 1.2, 16), M(0x8a6bff), 0, 10.6, 0));
-  lamp.add(big(new THREE.CylinderGeometry(.4, .4, 4, 8), M(0xfdf6ee), 0, 13, 0));
-  lamp.add(big(new THREE.CylinderGeometry(2.6, 4, 4.4, 20, 1, true), M(0xffe8a0, {emissive:0xffc860, emissiveIntensity:.9, side:THREE.DoubleSide}), 0, 16.4, 0));
-  const lampLight = new THREE.PointLight(0xffc880, 40, 40, 1.4); lampLight.position.set(0, 15, 0); lamp.add(lampLight);
+  // a little bunny-ear cactus in a pink pot, peeking up behind the big one
+  const potB = new THREE.Group(); potB.position.set(6, SILL, -29); room.add(potB);
+  potB.add(big(new THREE.CylinderGeometry(4.6, 3.6, 7, 20), M(0xff8ab8), 0, 3.5, 0));
+  potB.add(big(new THREE.CylinderGeometry(5, 5, 1.4, 20), M(0xffaad0), 0, 7.2, 0));
+  const opM = M(0x6cc24a), padG = new THREE.SphereGeometry(1, 16, 12);
+  [[0, 12.5, 0, 4.4, 0], [-3.4, 19.5, 0, 2.8, .5], [3.2, 20.5, 0, 2.6, -.45], [-.4, 21.5, .5, 2.2, .05]].forEach(([x, y, z, s, rz]) => { const p = big(padG.clone(), opM, x, y, z); p.scale.set(s * .8, s * 1.15, s * .38); p.rotation.z = rz; potB.add(p); });
+  // a watering can on the sill, front left
+  const can = new THREE.Group(); can.position.set(-22, SILL, 8); can.rotation.y = .7; room.add(can);
+  const canM = M(0x4fc2b0);
+  can.add(big(new THREE.CylinderGeometry(4, 4.4, 8, 24), canM, 0, 4, 0));
+  can.add(big(new THREE.CylinderGeometry(3.4, 4, 1, 24), M(0x6ad8c4), 0, 8.4, 0));
+  const spout = big(new THREE.CylinderGeometry(.5, .9, 9, 10), canM, 6.6, 6.5, 0); spout.rotation.z = -.95; can.add(spout);
+  can.add(big(new THREE.CylinderGeometry(1.4, .9, 1.2, 12), M(0x6ad8c4), 10.2, 9.1, 0).rotateZ(-.95));
+  can.add(big(new THREE.TorusGeometry(3, .55, 8, 20, Math.PI), canM, -1, 8.2, 0));
 }
 // moon: a starfield, a ringed planet and a little blue world far away
 {
@@ -501,7 +556,7 @@ bake(islandIn, [craters, balloons, knot]);
 bake(groups.sea, [duck, ball]); bake(duck); bake(ball);
 bake(groups.lava);
 bake(groups.moon, [cheese]); bake(cheese);
-bake(groups.spikes, [rope, ...mobile]); mobile.forEach(m => bake(m));
+bake(groups.spikes, [rope]); bake(rope);
 bake(groups.sky, [plane]);
 bake(groups.ice, cubes);
 clouds.forEach(c => bake(c));
@@ -865,7 +920,7 @@ const DEFS = {
   snowpile: {set:'ice', name:'Snow Pile', mass:1, w:1.4, bot:.02, make(g, b) {
     [[0, .0, 0, .55], [.4, -.05, .1, .38], [-.35, -.05, -.1, .4]].forEach(([x, y, z, r]) => { const m = mk(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff), x, y, z); g.add(m); b.addShape(...cvx(m, new THREE.SphereGeometry(r, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2))); }); }},
 };
-// hedgehog's room pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
+// cactus windowsill pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
 [['crate', 0xff4f7a], ['hut', 0xffae2e], ['lighthouse', 0x8a6bff], ['barrel', 0x4fd27a], ['plank', 0xffae2e], ['palm', 0x4fd27a], ['castle', 0xff9f6b],
  ['burger', 0x34c4ff], ['penguin', 0x34c4ff], ['igloo', 0xd8f4ff], ['birdhouse', 0x4fd27a], ['basket', 0xffae2e], ['ketchup', 0x8a6bff], ['kebab', 0xff4f7a], ['rocket', 0xff4f7a], ['satellite', 0x34c4ff], ['crystal', 0xb98aff], ['pod', 0x4fd27a]].forEach(([k, c]) => {
   const base = DEFS[k];
@@ -1413,7 +1468,7 @@ const TWISTS = {
 };
 const TW_KEYS = Object.keys(TWISTS);
 const hashN = n => { let a = Math.imul(n ^ 0x9e3779b9, 2654435761) >>> 0; a ^= a >>> 15; a = Math.imul(a, 2246822519) >>> 0; a ^= a >>> 13; return a >>> 0; };
-// the worlds with a hazard, and which one: sparks popping out of the BBQ coals, meteors on the moon, a whale under the ice floe. The sea, hedgehog's room and sky have none
+// the worlds with a hazard, and which one: sparks popping out of the BBQ coals, meteors on the moon, a whale under the ice floe. The sea, cactus windowsill and sky have none
 const HZ = {lava:'spark', moon:'meteor', ice:'whale'};
 const dailyWorld = d => WORLDS[hashN(d) % WORLDS.length];
 // a Stormy Day needs a hazard to make stormier, so a hazard-free world gets the next twist in the list instead
@@ -2435,7 +2490,7 @@ function mapExit() {
     buzz(HapticFeedbackStyle.Heavy);
   }, 760);
 }
-// what a tipped island does: the sea capsizes it, the BBQ and the hedgehog's room drop it off its skewer or rope, space flips it and spins it
+// what a tipped island does: the sea capsizes it, the BBQ and the cactus windowsill drop it off its skewer or cord, space flips it and spins it
 function stepTip(dt) {
   const b = islandBody, topY = b.position.y - L.piv;
   if (L.die === 'splash') {
@@ -2529,7 +2584,7 @@ function frame() {
     }
     if (hz.t >= hz.dur) { hz = null; fin.visible = false; }
   }
-  // the hedgehog's room hangs on a rope: knocked sideways, it swings back and forth like a pendulum and settles.
+  // the cactus windowsill island hangs on a cord: knocked sideways, it swings back and forth like a pendulum and settles.
   // Each swing throws the tower the other way (weight up high lags behind), so tall towers get flung about
   if (lvId === 'spikes') {
     const ax = -9.8 / ROPE * swing.x - .45 * swing.vx, az = -9.8 / ROPE * swing.z - .45 * swing.vz;
@@ -2683,7 +2738,6 @@ function frame() {
     cubes.forEach((c, i) => { c.position.y = c.userData.y + Math.sin(t * .9 + i * 1.7) * .12; c.rotation.y += dt * .03 * (i % 2 ? 1 : -1); });
   }
   if (lvId === 'sea') { duck.position.y = L.floor - .4 + Math.sin(t * 1.1) * .25; duck.rotation.z = Math.sin(t * .9) * .06; duck.rotation.y = -.9 + Math.sin(t * .2) * .25; ball.position.y = L.floor + 1.4 + Math.sin(t * 1.3 + 1) * .2; ball.rotation.y += dt * .25; }
-  if (lvId === 'spikes') mobile.forEach(m => { m.rotation.y = t * .15; });
   if (lvId === 'moon') { cheese.rotation.y = -.6 + t * .08; cheese.rotation.x = .3 + Math.sin(t * .3) * .1; cheese.position.y = 3 + Math.sin(t * .5) * .6; }
   if (lvId === 'sky') {
     // the paper plane loops a wide lazy circle behind the island, banking into the turn
