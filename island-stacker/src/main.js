@@ -118,9 +118,16 @@ let L = LEVELS.sea, lvId = 'sea';
 const world = new CANNON.World({gravity: V(0, -9.82, 0)});
 world.solver.iterations = 22;
 // how calm the island is: a multiplier on what pushes it, on the spring that rights it, and on how fast its wobble dies out
-const CALM_PUSH = .7, CALM_K = 1.3, CALM_D = 1.5;
-// glue joints are stiffer than cannon's default (1e7, 4), so stacks bend less
-const stiffen = lc => { for (const e of lc.equations) e.setSpookParams(4e7, 3, 1 / 60); return lc; };
+const calmPush = () => .55 + .25 * diff(), CALM_K = 1.3, CALM_D = 1.5;
+// glue joints: full strength (stiffer than cannon's default 1e7) where a piece sits squarely on what's below it,
+// bendy where it only just touches (perched on a corner or a tip), so a well-supported, wide tower stays rigid and a wobbly one sways
+const stiffen = (lc, s = 1) => { for (const e of lc.equations) e.setSpookParams(4e7 * s * s, 3, 1 / 60); return lc; };
+function contactOf(a, b) {
+  if (a === islandBody || b === islandBody) return 1;
+  a.updateAABB(); b.updateAABB(); const A = a.aabb, B = b.aabb;
+  const ox = Math.min(A.upperBound.x, B.upperBound.x) - Math.max(A.lowerBound.x, B.lowerBound.x), oz = Math.min(A.upperBound.z, B.upperBound.z) - Math.max(A.lowerBound.z, B.lowerBound.z);
+  return Math.min(1, Math.max(.3, Math.sqrt(Math.max(0, ox) * Math.max(0, oz)) / .9));
+}
 world.defaultContactMaterial.friction = 1.1;
 world.defaultContactMaterial.restitution = .02;
 const jellyMat = new CANNON.Material('jelly');
@@ -826,29 +833,49 @@ ring.visible = line.visible = false; scene.add(ring, line);
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
 
 // ---------- par marker ----------
-// two rings: par beats the level (it sits halfway between the first and second stars), exceptional is the top goal
-function makeRing(col) {
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, .04, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.75}));
+// two hoops: par beats the level (it sits halfway between the first and second stars), exceptional is the top goal.
+// They hang off to one side, further out each level, and a piece of the tower has to reach up into them: a straight
+// column in the middle never gets there, so you have to build out and balance the other side
+const HOOP_R = .8;
+function makeRing(col, r = 3.4) {
+  const hoop = r < 2, ring = new THREE.Mesh(new THREE.TorusGeometry(r, hoop ? .07 : .04, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.75}));
+  // a hoop shines a faint column down to the island, so you can see where to build under it
+  const beam = hoop ? new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 40, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.13, depthWrite:false, side:THREE.DoubleSide})) : null;
+  if (beam) ring.add(beam);
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv), label = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
   label.scale.set(2.5, .5, 1); scene.add(ring, label);
-  return {ring, label, cv, tex, set(y, text, fill) {
-    ring.position.y = y; label.position.set(3.6, y + .35, .6); ring.material.color.set(fill);
+  return {ring, label, cv, tex, set(y, text, fill, hx = 0, hz = 0) {
+    ring.position.set(hx, y, hz); ring.material.color.set(fill);
+    if (beam) { beam.scale.y = Math.max(.01, y); beam.material.color.set(fill); label.position.set(hx, y + .55, hz); } else label.position.set(3.6, y + .35, .6);
     const x = cv.getContext('2d'); x.clearRect(0, 0, 320, 64); x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 312, 56, 28); x.fill();
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 160, 34); tex.needsUpdate = true;
   }};
 }
-const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff'), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
-let par = 5;
+const parR = makeRing('#ffd95a', HOOP_R), exR = makeRing('#d6b4ff', HOOP_R), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
+let par = 5, parX = 0, parZ = 0, exX = 0, exZ = 0;
+// how far out the hoops hang grows with the level: nearly over the middle at first, well out to the side later
+const hoopD = () => .35 + 1.4 * diff();
+// is a landed piece of the tower up in the hoop at (x, z), height y? The middle of the piece has to be inside the hoop
+// (so its weight really is out to the side; a long plank lying across a centred tower doesn't count), and its top has to
+// reach the hoop's height (the hoop counts as a column: reaching above it is fine)
+function inHoop(x, z, y) {
+  for (const p of pieces) {
+    if (!p.landed || p.dead || p.hazard || p.fall || p.drift !== undefined || (state === 'fall' && p === cur)) continue;
+    if (p.b.aabb.upperBound.y < y) continue;
+    if (Math.hypot(p.b.position.x - x, p.b.position.z - z) < HOOP_R) return true;
+  }
+  return false;
+}
 // a ring only counts once the tower has stayed above it for HOLD seconds; while you're holding, its label counts down
 const HOLD = 3;
 let parHold = 0, exHold = 0, ringKey = '';
 function drawRings() {
   const pc = !madePar && parHold > 0 ? Math.ceil((HOLD - parHold) * 10) / 10 : 0, ec = !madeEx && exHold > 0 ? Math.ceil((HOLD - exHold) * 10) / 10 : 0;
-  const key = [madePar, madeEx, pc, ec, par, EX, mode].join();
+  const key = [madePar, madeEx, pc, ec, par, EX, mode, parX, exX].join();
   if (key === ringKey) return; ringKey = key;
-  parR.set(par, madePar ? 'Bank it?' : pc ? `Hold it! ${pc.toFixed(1)}` : `Par ${par.toFixed(1)} cm`, madePar ? '#5ee08a' : pc ? '#ffffff' : '#ffd95a');
-  exR.set(EX, madeEx ? (mode === 'daily' ? 'Double stars!' : 'Exceptional!') : ec ? `Hold it! ${ec.toFixed(1)}` : `×2 stars ${EX.toFixed(0)} cm`, madeEx ? '#5ee08a' : ec ? '#ffffff' : '#d6b4ff');
+  parR.set(par, madePar ? 'Bank it?' : pc ? `Hold it! ${pc.toFixed(1)}` : `Par ${par.toFixed(1)} cm`, madePar ? '#5ee08a' : pc ? '#ffffff' : '#ffd95a', parX, parZ);
+  exR.set(EX, madeEx ? (mode === 'daily' ? 'Double stars!' : 'Exceptional!') : ec ? `Hold it! ${ec.toFixed(1)}` : `×2 stars ${EX.toFixed(0)} cm`, madeEx ? '#5ee08a' : ec ? '#ffffff' : '#d6b4ff', exX, exZ);
 }
 
 // ---------- stars ----------
@@ -888,6 +915,9 @@ function placeStars() {
   stars = (mode === 'tower' ? [] : genStars()).map(([x, y, z], i) => makeStar(x, y, z, i, had >> i & 1));
   starCount = 0; runGot = 0; showStars();
   par = mode === 'tower' ? 999 : Math.round((stars[0].y + stars[1].y) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
+  // the two hoops sit on different sides, so the ×2 one means balancing the other way
+  const hr = seeded(seedN * 31 + 7), ha = hr() * Math.PI * 2, hd = hoopD();
+  parX = Math.cos(ha) * hd; parZ = Math.sin(ha) * hd; exX = Math.cos(ha + 2.4) * hd * .85; exZ = Math.sin(ha + 2.4) * hd * .85;
   $('ptick').style.left = (par / EX * 100) + '%';
 }
 function makeStar(x, y, z, i, old) {
@@ -942,7 +972,8 @@ function stepStars(dt) {
     } else st.sh.visible = false;
     if (st.got) { st.pop += dt; st.g.scale.setScalar(Math.max(0, 1 + st.pop * 3 - st.pop * st.pop * 12)); st.g.position.y += dt * 2; continue; }
     st.m.rotation.y = Math.sin(t * 1.3 + st.x * 2) * 1.1; st.g.position.y = st.y + Math.sin(t * 2 + st.x) * .08;
-    if (state !== 'aim' && state !== 'fall') continue;
+    // nothing is collected once the island has tipped: pieces flying off a collapsing tower don't grab stars
+    if ((state !== 'aim' && state !== 'fall') || tipped) continue;
     for (const p of pieces) {
       if (!p.landed || p.dead) continue;
       p.b.updateAABB(); const a = p.b.aabb, cx = Math.max(a.lowerBound.x, Math.min(st.x, a.upperBound.x)), cy = Math.max(a.lowerBound.y, Math.min(st.y, a.upperBound.y)), cz = Math.max(a.lowerBound.z, Math.min(st.z, a.upperBound.z));
@@ -963,7 +994,11 @@ let top = 0, maxTop = 0, camY = 4, lookY = 1, camDistS = 14, madePar = false, ma
 // ---------- levels and save ----------
 // level n uses world n-1 mod 4, and its rings sit a bit higher than the level before
 const WORLDS = ['sea', 'lava', 'moon', 'spikes', 'sky', 'ice'];
-const levelEx = n => Math.round((6 + .75 * (n - 1)) * 10) / 10;
+// one difficulty curve for the levels: rises quickly at first, then levels out (0 at level 1, about .5 by level 9, .8 by 20).
+// Ring heights, how far out the hoops hang, how touchy the island is and how hard hazards hit all follow it
+const curve = n => 1 - Math.exp(-(n - 1) / 12);
+const diff = () => mode === 'tower' ? .5 : curve(level);
+const levelEx = n => Math.round((6 + 8 * curve(n)) * 10) / 10;
 let level = 1, EX = levelEx(1), roundT = 0, paused = false, lastRank = null;
 // ---------- play modes: the numbered levels, the Daily Island and Sky's the Limit ----------
 // mode 'level' plays level n; 'daily' is today's island (same for everyone, three tries); 'tower' has no rings, just build as high as you dare
@@ -1175,7 +1210,7 @@ function stick() {
     const key = Math.min(p.b.id, o.id) + ':' + Math.max(p.b.id, o.id);
     if (pairs.has(key)) continue;
     pairs.add(key);
-    const op = pieceOf.get(o), lc = stiffen(new CANNON.LockConstraint(p.b, o, {maxForce:L.glue || 50000, collideConnected:false}));
+    const op = pieceOf.get(o), lc = stiffen(new CANNON.LockConstraint(p.b, o, {maxForce:L.glue || 50000, collideConnected:false}), contactOf(p.b, o));
     world.addConstraint(lc); glues.push(lc); p.joints++; if (op) op.joints++;
   }
   pending.length = 0;
@@ -1212,7 +1247,7 @@ function restoreSnap(s) {
   for (const [a, b] of s.glue) {
     const A = bodyOf(a), B = bodyOf(b); if (!A || !B) continue;
     const key = Math.min(A.id, B.id) + ':' + Math.max(A.id, B.id); if (pairs.has(key)) continue; pairs.add(key);
-    const lc = stiffen(new CANNON.LockConstraint(A, B, {maxForce:L.glue || 50000, collideConnected:false})); world.addConstraint(lc); glues.push(lc);
+    const lc = stiffen(new CANNON.LockConstraint(A, B, {maxForce:L.glue || 50000, collideConnected:false}), contactOf(A, B)); world.addConstraint(lc); glues.push(lc);
     if (a >= 0) made[a].joints++; if (b >= 0) made[b].joints++;
   }
   if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 6); wpY = (Math.floor(s.h / WP) + 1) * WP; }
@@ -1566,7 +1601,7 @@ $('btabs').addEventListener('click', e => { const b = e.target.closest('button[d
 $('boardBtn').addEventListener('click', () => showBoard(save.unlocked >= TOWER_FROM && !dailyState().best ? 'week' : 'daily'));
 $('storeBtn').addEventListener('click', openStore);
 $('storeBtn2').addEventListener('click', () => { menu(); openStore(); });
-// you can bank once the yellow ring is held; in Sky's the Limit, any time the tower is standing
+// you can bank once the yellow hoop is held; in Sky's the Limit, any time the tower is standing
 const canBank = () => (state === 'aim' || state === 'fall') && !tipped && (mode === 'tower' ? top >= .5 : madePar);
 // you can only bank a tower that's standing still enough: a little sway is fine, sliding, lurching or a hard lean is not.
 // It must stay calm for a moment before the button wakes up, so it doesn't flicker
@@ -1618,6 +1653,9 @@ function drawMap(tilt, T) {
     box3.setFromObject(cur.g); mx.setLineDash([3, 2]); mx.strokeStyle = '#fff'; mx.lineWidth = 1.6;
     mx.strokeRect(c + box3.min.x * MS, c + box3.min.z * MS, (box3.max.x - box3.min.x) * MS, (box3.max.z - box3.min.z) * MS); mx.setLineDash([]);
   }
+  // the hoop you're going for, as a dashed circle
+  const hp = mode === 'tower' ? null : !madePar ? [parX, parZ, '#ffd95a'] : !madeEx ? [exX, exZ, '#d6b4ff'] : null;
+  if (hp) { mx.setLineDash([4, 3]); mx.lineWidth = 2.5; mx.strokeStyle = hp[2]; mx.beginPath(); mx.arc(c + hp[0] * MS, c + hp[1] * MS, HOOP_R * MS, 0, 7); mx.stroke(); mx.setLineDash([]); }
   mx.textAlign = 'center'; mx.textBaseline = 'middle';
   for (const st of stars) {
     if (st.got) continue;
@@ -1774,9 +1812,10 @@ let hz = null, hazT = 7, hazN = 0, shots = [];
 // the first 12 levels are calm; from level 13 each world's hazard arrives, gentle at first, stronger every lap of the worlds
 const HZ_FROM = 13;
 // the Daily Island always has its world's hazard, gently (twice as often on a stormy day); in Sky's the Limit it grows with the tower
-const tier = () => mode === 'tower' ? Math.floor(maxTop / 4) : mode === 'daily' ? 0 : Math.max(0, Math.floor((level - HZ_FROM) / WORLDS.length));
-const hzPow = () => mode === 'tower' ? .45 + .07 * maxTop : mode === 'daily' ? (twist === 'stormy' ? .7 : .6) : .55 + .4 * tier() + .02 * Math.max(0, level - HZ_FROM);
-const hzRate = () => mode === 'tower' ? 1 + .08 * maxTop : mode === 'daily' ? (twist === 'stormy' ? 2 : 1) : 1 + .2 * tier();
+const tier = () => mode === 'tower' ? Math.floor(maxTop / 4) : mode === 'daily' ? 0 : Math.max(0, Math.floor((level - HZ_FROM) / 12));
+const hzCurve = () => 1 - Math.exp(-Math.max(0, level - HZ_FROM) / 12);
+const hzPow = () => mode === 'tower' ? .45 + .07 * maxTop : mode === 'daily' ? (twist === 'stormy' ? .7 : .6) : .55 + .5 * hzCurve();
+const hzRate = () => mode === 'tower' ? 1 + .08 * maxTop : mode === 'daily' ? (twist === 'stormy' ? 2 : 1) : 1 + .3 * hzCurve();
 const hazOn = () => mode !== 'level' || level >= HZ_FROM;
 // whale fin for the ice floe
 const fin = mk(new THREE.ConeGeometry(.45, 1.1, 3), M(0x2a3a52)); fin.scale.z = .3; fin.visible = false; scene.add(fin);
@@ -1968,7 +2007,7 @@ function frame() {
     else { tx -= az * high * .16; tz += ax * high * .16; }
   }
   // tuned calmer: pushes lean it less, the spring pulls back harder and the wobble dies out sooner
-  wx += (tx * T.g * CALM_PUSH - e3.x * K * CALM_K - wx * T.d * CALM_D) * dt; wz += (tz * T.g * CALM_PUSH - e3.z * K * CALM_K - wz * T.d * CALM_D) * dt;
+  const PUSH = calmPush(); wx += (tx * T.g * PUSH - e3.x * K * CALM_K - wx * T.d * CALM_D) * dt; wz += (tz * T.g * PUSH - e3.z * K * CALM_K - wz * T.d * CALM_D) * dt;
   const tilt = Math.hypot(e3.x, e3.z);
   // held at its limit for over a second, the island tips: everything comes unstuck and it keeps rolling over
   if (!tipped && (state === 'aim' || state === 'fall')) {
@@ -2023,10 +2062,11 @@ function frame() {
     maxTop = Math.max(maxTop, top); updateHud();
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
     // the tower has to stay above a ring for a few seconds; reaching one brings a hazard soon after, so every win survives one
-    if (!madePar && !parHold && top >= par && !hz) hazT = Math.min(hazT, .4);
-    if (madePar && !madeEx && !exHold && top >= EX && !hz) hazT = Math.min(hazT, .4);
-    parHold = !madePar && top >= par && !tipped ? parHold + dt : 0;
-    exHold = !madeEx && top >= EX && !tipped ? exHold + dt : 0;
+    const inPar = !madePar && mode !== 'tower' && inHoop(parX, parZ, par), inEx = madePar && !madeEx && mode !== 'tower' && inHoop(exX, exZ, EX);
+    if (inPar && !parHold && !hz) hazT = Math.min(hazT, .4);
+    if (inEx && !exHold && !hz) hazT = Math.min(hazT, .4);
+    parHold = inPar && !tipped ? parHold + dt : 0;
+    exHold = inEx && !tipped ? exHold + dt : 0;
     if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); }
     // holding the top ring banks a level straight away, stars and all, at double. On the Daily Island you can keep climbing for a better score
     if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); if (mode === 'level') { bankTop = Math.max(bankTop, top); gameOver(true); } else toast('Double stars! Bank it, or keep climbing'); }
@@ -2146,7 +2186,7 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {api:RundotGameAPI, loadPacks, get pp() { return pieces.filter(p => !p.dead && p.landed).map(p => [p.key, +p.b.position.x.toFixed(2), +p.b.position.z.toFixed(2), +p.b.aabb.upperBound.y.toFixed(2)]); }, get tl() { return wob.lean; }, get hoops() { return {par, parX, parZ, EX, exX, exZ, d:hoopD()}; }, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
