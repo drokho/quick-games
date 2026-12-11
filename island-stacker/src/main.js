@@ -21,7 +21,7 @@ addEventListener('pointerdown', () => step(3, 'first_tap', 'boot', 0), {once:tru
 const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -160,7 +160,7 @@ let wx = 0, wz = 0;
 const groups = {sea:new THREE.Group(), lava:new THREE.Group(), moon:new THREE.Group(), spikes:new THREE.Group(), sky:new THREE.Group(), ice:new THREE.Group()};
 Object.values(groups).forEach(g => scene.add(g));
 const waveGeo = new THREE.PlaneGeometry(90, 90, 50, 50); waveGeo.rotateX(-Math.PI / 2);
-const wavePos = waveGeo.attributes.position, waveBase = Float32Array.from(wavePos.array);
+const wavePos = waveGeo.attributes.position, waveNrm = waveGeo.attributes.normal, waveBase = Float32Array.from(wavePos.array);
 const seaMat = M(0x22a9bd, {roughness:.45});
 const waves = new THREE.Mesh(waveGeo, seaMat); waves.receiveShadow = true; scene.add(waves);
 // sea: a few rocks
@@ -188,7 +188,7 @@ const bbqCoals = [];
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + .3, l = big(new THREE.CylinderGeometry(.5, .5, 12, 10), steel, Math.cos(a) * 11, GF - 9, Math.sin(a) * 11); l.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); groups.lava.add(l); }
   // coals: a heap of briquettes, some dark, some glowing, over an orange bed
   const bed = new THREE.Mesh(new THREE.CircleGeometry(GR - 1, 48).rotateX(-Math.PI / 2), M(0xc8401a, {emissive:0xb02a00, emissiveIntensity:.6})); bed.position.y = GF - 2.3; groups.lava.add(bed);
-  const bq = new THREE.SphereGeometry(.55, 10, 7); bq.scale(1, .62, .85);
+  const bq = new THREE.SphereGeometry(.55, 8, 5); bq.scale(1, .62, .85);
   const dark = [], hot = [];
   for (let x = -GR; x < GR; x += 1.05) for (let z = -GR; z < GR; z += 1.05) { const d = Math.hypot(x, z); if (d < GR - 1.6) (Math.random() < .22 ? hot : dark).push([x + rnd(-.3, .3), GF - 2.05 + rnd(-.1, .15) + (d > GR - 4 ? -(d - GR + 4) * .35 : 0), z + rnd(-.3, .3)]); }
   const m4 = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -199,7 +199,7 @@ const bbqCoals = [];
   });
   hot.forEach(c => bbqCoals.push(c));
   // the lawn far below, a white picket fence round the yard, a big tree and some bushes
-  const lawn = new THREE.Mesh(new THREE.CircleGeometry(160, 48).rotateX(-Math.PI / 2), M(0x7cc85a)); lawn.position.y = GF - 14; lawn.receiveShadow = true; groups.lava.add(lawn);
+  const lawn = new THREE.Mesh(new THREE.CircleGeometry(40.5, 48).rotateX(-Math.PI / 2), M(0x7cc85a)); lawn.position.y = GF - 14; groups.lava.add(lawn);
   const stripes = new THREE.Mesh(new THREE.RingGeometry(40, 160, 48, 1).rotateX(-Math.PI / 2), M(0x6cba4c)); stripes.position.y = GF - 13.95; groups.lava.add(stripes);
   const ps = new THREE.Shape(); ps.moveTo(-.9, 0); ps.lineTo(.9, 0); ps.lineTo(.9, 9); ps.lineTo(0, 10.4); ps.lineTo(-.9, 9); ps.closePath();
   const pg = new THREE.ExtrudeGeometry(ps, {depth:.4, bevelEnabled:false}).translate(0, -5.2, -.2), pin = pg.clone().scale(1.1, 1.03, 1.6);
@@ -236,7 +236,8 @@ const HOG = 16, HOGY = .35, HOGC = SF - HOG * HOGY, hogY = (x, z) => HOGC + HOGY
 const pitFloor = new THREE.Mesh(new THREE.SphereGeometry(HOG, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), M(0x6a4630)); pitFloor.scale.y = HOGY; pitFloor.position.y = HOGC; pitFloor.receiveShadow = true; groups.spikes.add(pitFloor);
 {
   const pts = []; for (let x = -14.5; x <= 14.5; x += .72) for (let z = -14.5; z <= 14.5; z += .72) if (Math.hypot(x, z) < 14.6) pts.push([x + rnd(-.2, .2), z + rnd(-.2, .2), rnd(.9, 1.4)]);
-  const quill = new THREE.ConeGeometry(.2, 1, 6).translate(0, .5, 0), tipG = new THREE.ConeGeometry(.07, .24, 6).translate(0, .88, 0);
+  // open-ended: a quill's base is buried in the skin and a tip's sits inside its quill, so neither needs a cap
+  const quill = new THREE.ConeGeometry(.2, 1, 6, 1, true).translate(0, .5, 0), tipG = new THREE.ConeGeometry(.07, .24, 6, 1, true).translate(0, .88, 0);
   const spikeMesh = new THREE.InstancedMesh(quill, M(0x4a2e1e), pts.length), tipMesh = new THREE.InstancedMesh(tipG, M(0xd8c0a0), pts.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), sc = new THREE.Vector3();
   pts.forEach(([x, z, h], i) => {
@@ -352,13 +353,24 @@ const roomTex = (w, h, draw, rx = 1, ry = 1) => { const t = canvasTex(w, h, draw
   earth.position.set(30, 22, -58); groups.moon.add(earth);
 }
 // sky: a sea of fat clouds below, and balloons tied round the island's rim, floating straight up (they tilt with it)
-const puffMat = M(0xffffff), puffPink = M(0xffe8f0);
+const puffMat = M(0xffffff), puffPink = M(0xffe8f0), skyPuffs = [], puffIMs = [], puffM = new THREE.Matrix4();
 {
   const r = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
-  for (let i = 0; i < 46; i++) {
-    const a = r() * 6.28, d = 3 + r() * 30, s = 1.6 + r() * 2.6, m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), i % 5 ? puffMat : puffPink);
-    m.position.set(Math.cos(a) * d, LEVELS.sky.floor + r() * .8 - .4, Math.sin(a) * d); m.scale.y = .55; m.receiveShadow = true; groups.sky.add(m);
+  // two instanced meshes (white and pink) instead of a mesh per puff: they drift, so their matrices are rewritten each frame
+  for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = 3 + r() * 30, s = 1.6 + r() * 2.6; skyPuffs.push({x:Math.cos(a) * d, y:LEVELS.sky.floor + r() * .8 - .4, z:Math.sin(a) * d, s, pink:!(i % 5), i}); }
+  const pg = new THREE.IcosahedronGeometry(1, 1);
+  [puffMat, puffPink].forEach((mat, k) => {
+    const list = skyPuffs.filter(p => p.pink === !!k), im = new THREE.InstancedMesh(pg, mat, list.length);
+    list.forEach((p, j) => { p.im = im; p.j = j; }); im.receiveShadow = true; im.frustumCulled = false; groups.sky.add(im); puffIMs.push(im);
+  });
+  stepPuffs(0);
+}
+function stepPuffs(dt) {
+  for (const p of skyPuffs) {
+    p.x += dt * .25 * (1 + p.i % 3 * .3); if (p.x > 34) p.x = -34;
+    puffM.makeScale(p.s, p.s * .55, p.s).setPosition(p.x, p.y, p.z); p.im.setMatrixAt(p.j, puffM);
   }
+  for (const im of puffIMs) im.instanceMatrix.needsUpdate = true;
 }
 const balloons = new THREE.Group(); islandIn.add(balloons);
 [0xff4f6a, 0xffc83a, 0x4fb8ff, 0x6ad46a, 0xb98aff, 0xff9a3a].forEach((c, i) => {
@@ -399,7 +411,7 @@ const snow = (() => { const n = 220, pos = new Float32Array(n * 3); for (let i =
   const pts = new THREE.Points(g, new THREE.PointsMaterial({color:0xffffff, size:.32, map:bubbleTex, transparent:true, opacity:.85, depthWrite:false})); groups.ice.add(pts); return g; })();
 // one giant everyday thing per world, so the island reads as tiny
 const grillDog = [];
-const duck = new THREE.Group(), ball = new THREE.Group(), mallow = new THREE.Group(), cheese = new THREE.Group(), plane = new THREE.Group();
+const duck = new THREE.Group(), ball = new THREE.Group(), cheese = new THREE.Group(), plane = new THREE.Group();
 {
   const yel = M(0xffd23a), org = M(0xff8a1f), blk = M(0x1a1018);
   duck.add(big(new THREE.SphereGeometry(3, 28, 20), yel, 0, 1, 0)); duck.children[0].scale.set(1.35, .85, 1);
@@ -413,12 +425,6 @@ const duck = new THREE.Group(), ball = new THREE.Group(), mallow = new THREE.Gro
   [0xff4a4a, 0xffffff, 0x3a8aff, 0xffd23a, 0xffffff, 0x4ac46a].forEach((c, i) => { const w = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 16, i * Math.PI / 3, Math.PI / 3), M(c)); w.castShadow = true; ball.add(w); });
   const bi = new THREE.Mesh(new THREE.SphereGeometry(2.4 * 1.03, 24, 16), inkMat); ball.add(bi);
   ball.position.set(1.5, LEVELS.sea.floor + 1.4, -17); ball.rotation.x = .5; groups.sea.add(ball);
-  // BBQ: a marshmallow on a stick, toasting over the grill from somewhere above
-  const stick = big(new THREE.CylinderGeometry(.38, .45, 40, 10), M(0xb88a5a), 0, 20, 0); mallow.add(stick);
-  mallow.add(big(new THREE.CylinderGeometry(2.4, 2.4, 2, 28), M(0xfbf2e0), 0, 1.2, 0));
-  mallow.add(big(new THREE.CylinderGeometry(2.45, 2.3, 1.4, 28), M(0xd08a3a), 0, -.4, 0));
-  mallow.add(mk(new THREE.CylinderGeometry(2, 1.4, .3, 24), M(0x7a4018), 0, -1.2, 0));
-  mallow.position.set(-12, -1, -16); mallow.rotation.set(.15, 0, .55); groups.lava.add(mallow);
   // a giant hot dog sizzling on the grate behind the island, grill marks and all
   {
     const hd = new THREE.Group(), sm = M(0xc8502a), mark = M(0x5a2010);
@@ -447,6 +453,59 @@ for (let i = 0; i < 5; i++) {
   c.position.set(-30 + i * 14, 9 + (i % 3) * 3, -28 - (i % 2) * 8); scene.add(c); clouds.push(c);
 }
 
+// ---------- static scenery, baked ----------
+// every scenery mesh is a draw call of its own, and its ink outline another. Once the worlds are built, the parts that never
+// move are merged: one mesh per look (same material settings), and all their outlines into one ink mesh drawn after them.
+// Anything that moves or gets shown and hidden on its own is passed in skip and left alone (or baked inside its own group)
+islMats.forEach(m => m.userData.live = true); cloudMat.userData.live = true;
+const matKey = m => m.userData.live ? m.uuid : [m.type, m.color && m.color.getHex(), m.emissive && m.emissive.getHex(), m.emissiveIntensity, m.transparent, m.opacity, m.side, m.map ? m.map.uuid : '', m.fog, m.depthWrite].join();
+// big scenery that catches shadows: the lowest quality stage turns that off
+const shadowCatchers = [];
+function bake(root, skip = []) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), buckets = new Map(), hulls = [], done = [], wp = new THREE.Vector3();
+  const rel = o => new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+  const only = (g, names, m) => { const o = new THREE.BufferGeometry(); for (const n of names) if (g.attributes[n]) o.setAttribute(n, g.attributes[n].clone()); if (g.index) o.setIndex(g.index.clone()); return o.applyMatrix4(m); };
+  (function walk(o) {
+    if (o !== root && (skip.includes(o) || !o.visible)) return;
+    if (o.isMesh && !o.isInstancedMesh && !o.userData.hull && !Array.isArray(o.material) && !o.material.transparent && o.children.every(c => c.userData.hull)) {
+      const m = rel(o);
+      if (m.determinant() > 0) {
+        const mat = o.material, names = mat.map ? ['position', 'normal', 'uv'] : ['position', 'normal'];
+        // only things near the island can throw a shadow anyone sees (the sun's shadow box covers just the island)
+        o.getWorldPosition(wp); const cast = o.castShadow && Math.hypot(wp.x, wp.z) < 9;
+        // and only scenery round the middle can catch one: far-off or huge things (lawn, walls) skip the shadow lookup
+        const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+        const bs = g.boundingSphere.clone().applyMatrix4(o.matrixWorld), recv = o.receiveShadow && Math.hypot(bs.center.x, bs.center.z) < 14 && bs.radius < 40;
+        const key = matKey(mat) + '|' + cast + recv + '|' + !!g.index;
+        if (!buckets.has(key)) buckets.set(key, {mat, cast, recv, geos:[]});
+        buckets.get(key).geos.push(only(o.geometry, names, m));
+        for (const h of o.children) if (h.visible) hulls.push(only(o.geometry, ['position'], rel(h)));
+        done.push(o); return;
+      }
+    }
+    o.children.forEach(walk);
+  })(root);
+  done.forEach(o => o.parent.remove(o));
+  for (const b of buckets.values()) {
+    const m = new THREE.Mesh(mergeGeometries(b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = b.recv; root.add(m);
+    if (b.recv && root !== islandIn) shadowCatchers.push(m);
+  }
+  // outlines: indexed and unindexed shapes can't share a buffer, so at most two ink meshes
+  for (const ix of [true, false]) {
+    const gs = hulls.filter(g => !!g.index === ix); if (!gs.length) continue;
+    const h = new THREE.Mesh(mergeGeometries(gs), inkMat); h.userData.hull = true; h.raycast = noRay; h.renderOrder = 1; root.add(h);
+  }
+}
+bake(islandIn, [craters, balloons, knot]);
+bake(groups.sea, [duck, ball]); bake(duck); bake(ball);
+bake(groups.lava);
+bake(groups.moon, [cheese]); bake(cheese);
+bake(groups.spikes, [rope, ...mobile]); mobile.forEach(m => bake(m));
+bake(groups.sky, [plane]);
+bake(groups.ice, cubes);
+clouds.forEach(c => bake(c));
+
 // ---------- particles ----------
 // fire: glowing points that add light and fade
 const ftex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -458,9 +517,12 @@ function fireSystem(n, size) {
   // add light without touching canvas alpha, so sparks over the see-through sky don't turn into dark blots
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({size, map:ftex, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor}));
   pts.frustumCulled = false; scene.add(pts);
-  return {geo, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
+  return {geo, busy:true, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
 }
-const flames = fireSystem(320, 2.4), embers = fireSystem(160, .18);
+// the big flames are for bursts (a toasted island); the coals' steady flicker uses smaller, fewer ones, cheap on a phone's GPU
+const flames = fireSystem(320, 2.4), embers = fireSystem(160, .18), coalFire = fireSystem(40, 1.5);
+// how much ambient effect to make: the lowest quality stage halves it
+let fx = 1;
 // smoke: soft grey puffs that drift up, grow and fade (drawn normally, not added as light)
 const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.6, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -470,28 +532,32 @@ const smoke = (() => {
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({size:3.2, map:smokeTex, vertexColors:true, transparent:true, depthWrite:false}));
   pts.frustumCulled = false; scene.add(pts);
-  return {geo, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
+  return {geo, busy:true, parts: Array.from({length:n}, () => ({life:0, max:1, x:0, y:-99, z:0, vx:0, vy:0, vz:0}))};
 })();
+// a spent particle is parked far out of view: left where it died, the GPU would still fill its (invisible) sprite every frame
+const PARK = -1e4;
 function stepSmoke(dt) {
-  const pos = smoke.geo.attributes.position.array, col = smoke.geo.attributes.color.array;
+  if (!smoke.busy) return;
+  const pos = smoke.geo.attributes.position.array, col = smoke.geo.attributes.color.array; let live = 0;
   smoke.parts.forEach((p, i) => {
     if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * .3; }
     const a = Math.max(0, p.life / p.max), f = Math.min(1, (1 - a) * 5) * a * .8;
-    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.life > 0 ? p.y : PARK; pos[i * 3 + 2] = p.z; live += p.life > 0;
     col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = .5 + a * .35; col[i * 4 + 3] = f;
   });
-  smoke.geo.attributes.position.needsUpdate = smoke.geo.attributes.color.needsUpdate = true;
+  smoke.geo.attributes.position.needsUpdate = smoke.geo.attributes.color.needsUpdate = true; smoke.busy = live > 0;
 }
-function emit(sys, x, y, z, vx, vy, vz, life) { const p = sys.parts.find(q => q.life <= 0); if (p) Object.assign(p, {x, y, z, vx, vy, vz, life, max:life}); }
+function emit(sys, x, y, z, vx, vy, vz, life) { const p = sys.parts.find(q => q.life <= 0); if (p) { Object.assign(p, {x, y, z, vx, vy, vz, life, max:life}); sys.busy = true; } }
 function stepFire(sys, dt) {
-  const pos = sys.geo.attributes.position.array, col = sys.geo.attributes.color.array;
+  if (!sys.busy) return;
+  const pos = sys.geo.attributes.position.array, col = sys.geo.attributes.color.array; let live = 0;
   sys.parts.forEach((p, i) => {
     if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     const a = Math.max(0, p.life / p.max), f = a * (1 - a) * 3.2;
-    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.life > 0 ? p.y : PARK; pos[i * 3 + 2] = p.z; live += p.life > 0;
     col[i * 3] = f; col[i * 3 + 1] = f * (.18 + a * .4); col[i * 3 + 2] = f * a * .08;
   });
-  sys.geo.attributes.position.needsUpdate = sys.geo.attributes.color.needsUpdate = true;
+  sys.geo.attributes.position.needsUpdate = sys.geo.attributes.color.needsUpdate = true; sys.busy = live > 0;
 }
 // blobs: little balls of jelly or water that fly out, fall and settle
 const blobGeo = new THREE.SphereGeometry(1, 10, 8);
@@ -1019,7 +1085,14 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(.16, .26, 28).rotateX(-Math.P
 const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:.55}));
 ring.visible = line.visible = false; scene.add(ring, line);
-const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
+const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), rayO = new THREE.Vector3(), rayList = [];
+// what a ray straight down at (x, z) could hit: the islands, and only the pieces whose box (plus a margin for parts drawn a
+// little past their physics shape) is over that spot, so the per-frame rays don't test every triangle of the whole tower
+function rayDown(x, z, ok) {
+  rayList.length = 0; rayList.push(island); if (F.active) rayList.push(fIn);
+  for (const p of pieces) { if (!ok(p) || p === cur && state === 'aim') continue; p.b.updateAABB(); const a = p.b.aabb; if (x > a.lowerBound.x - .5 && x < a.upperBound.x + .5 && z > a.lowerBound.z - .5 && z < a.upperBound.z + .5) rayList.push(p.g); }
+  return rayList;
+}
 
 // ---------- par marker ----------
 // two big rings around the island: par beats the level (it sits halfway between the first and second stars), exceptional is
@@ -1269,8 +1342,8 @@ function collect(st) {
 function stepStars(dt) {
   for (const st of stars) {
     if (!st.got) {
-      ray.set(new THREE.Vector3(st.x, st.y - .2, st.z), DOWN);
-      const hit = ray.intersectObjects([island, ...(F.active ? [fIn] : []), ...pieces.filter(p => p.landed && !p.dead).map(p => p.g)], true)[0];
+      ray.set(rayO.set(st.x, st.y - .2, st.z), DOWN);
+      const hit = ray.intersectObjects(rayDown(st.x, st.z, p => p.landed && !p.dead), true)[0];
       st.sh.visible = !!hit && state !== 'menu';
       if (hit) { st.sh.position.copy(hit.point).y += .03; st.sh.rotation.y = st.m.rotation.y * .3; starShadowMat.opacity = .3 + Math.sin(t * 3) * .08; }
     } else st.sh.visible = false;
@@ -1402,7 +1475,7 @@ const thumbs = {};
 }
 
 function setLevel(id) {
-  lvId = id; L = LEVELS[id];
+  lvId = id; L = LEVELS[id]; qWait = Math.max(qWait, 1.5);
   for (const k in groups) groups[k].visible = k === id;
   document.body.style.background = L.bg;
   for (const k in L.css) document.documentElement.style.setProperty('--' + k, L.css[k]);
@@ -1893,10 +1966,13 @@ function kill(p) {
   shake = Math.min(1, shake + .6);
   buzz(HapticFeedbackStyle.Heavy);
 }
+// (written only when a value changes: touching the page every frame makes the browser redo its layout)
+const hudWas = {};
+const hudSet = (id, k, v) => { if (hudWas[id] === v) return; hudWas[id] = v; if (k === 'w') $(id).style.width = v; else $(id).textContent = v; };
 function updateHud() {
-  $('hval').textContent = top.toFixed(1);
-  $('parfill').style.width = Math.min(100, maxTop / EX * 100) + '%';
-  $('cnt').textContent = state === 'fall' ? pieces.length - 1 : pieces.length;
+  hudSet('hval', 't', top.toFixed(1));
+  hudSet('parfill', 'w', Math.min(100, maxTop / EX * 100).toFixed(1) + '%');
+  hudSet('cnt', 't', String(state === 'fall' ? pieces.length - 1 : pieces.length));
 }
 
 // ---------- input ----------
@@ -2075,6 +2151,51 @@ function goalFrame(topY, camUp) {
   for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (place(m).fit) hi = m; else lo = m; }
   return goalRes = {dist:hi, place};
 }
+
+// ---------- adaptive quality ----------
+// phones differ a lot. While the game runs it watches how long frames take, and if it can't keep up (frames averaging over
+// 22 ms across 1.5 s) it steps down one stage: first sharpness (pixel ratio 2 → 1.75 → 1.5 → 1.25 → 1, never below 1), then
+// shadow detail, then fewer ambient effects. It steps back up only after a long smooth spell, and never back into a stage
+// that proved too slow after stepping up into it, so it settles instead of flipping back and forth
+const QL = (() => {
+  const dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2)), l = [];
+  for (const pr of [dpr, 1.75, 1.5, 1.25, 1]) if (pr <= dpr && !l.some(q => q.pr === pr)) l.push({pr, shadow:1024, fx:1});
+  l.push({pr:1, shadow:512, fx:1, low:true}, {pr:1, shadow:512, fx:.5, low:true});
+  return l;
+})();
+let qi = Math.max(0, QL.findIndex(q => q.pr <= 1.75)), qTop = 0, qUp = false, qSum = 0, qN = 0, qWait = 3, qGood = 0;
+function setQuality(i) {
+  const up = i < qi; qi = i; const q = QL[i];
+  if (renderer.getPixelRatio() !== q.pr) renderer.setPixelRatio(q.pr);
+  if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  // the low stages stop big scenery catching shadows; the island, the water and the pieces keep theirs
+  for (const m of shadowCatchers) m.receiveShadow = !q.low;
+  fx = q.fx; qUp = up; qSum = qN = qGood = 0; qWait = 2;
+}
+// dev: ?slow=30 adds 30 ms of busy work to every frame, to try the step-down
+const SLOW = import.meta.env.DEV ? +(location.search.match(/[?&]slow=(\d+)/) || [])[1] || 0 : 0;
+// dev: ?qstub=16 makes the quality watcher see 16 ms frames whatever the real ones (change it live with __ist.dbg.qstub)
+let QSTUB = import.meta.env.DEV ? +(location.search.match(/[?&]qstub=(\d+)/) || [])[1] || 0 : 0;
+// dev: ?q=0 pins a quality stage (0 = sharpest), for like-for-like measurements
+const QPIN = import.meta.env.DEV && /[?&]q=\d/.test(location.search) ? Math.min(QL.length - 1, +location.search.match(/[?&]q=(\d)/)[1]) : -1;
+function watchQuality(raw) {
+  if (QPIN >= 0) { if (qi !== QPIN) setQuality(QPIN); return; }
+  // a hitch (a shader compiling, the tab coming back) says nothing about the steady frame rate
+  if (paused || document.hidden || raw > .25) { qSum = qN = 0; return; }
+  if ((qWait -= raw) > 0) return;
+  qSum += raw; qN++;
+  if (qSum < 1.5) return;
+  const ms = qSum / qN * 1000; qSum = qN = 0;
+  if (ms > 22 && qi < QL.length - 1) {
+    // too slow right after stepping up: that stage is off limits from now on
+    if (qUp) qTop = qi + 1;
+    setQuality(qi + 1);
+  } else if (ms < 18 && qi > qTop) {
+    // smooth (a 60 Hz screen shows ~16.7 ms) for 9 s in a row: try one stage sharper
+    if ((qGood += 1.5) >= 9) setQuality(qi - 1);
+  } else qGood = 0;
+}
+setQuality(qi);
 
 // ---------- loop ----------
 function resize() {
@@ -2342,20 +2463,26 @@ function stepTip(dt) {
     if (L.die === 'poof') { tipV = Math.max(tipV, -22); if (topY < -90) { tipV = 0; tipW = 0; b.velocity.set(0, 0, 0); } }
     if (L.die === 'burn' && topY - 2.6 < L.floor) {
       islLanded = true; shake = 1; buzz(HapticFeedbackStyle.Heavy);
-      for (let i = 0; i < 120; i++) { const a = rnd(0, 6.28), sp = rnd(1, 5); emit(flames, b.position.x, L.floor + .3, b.position.z, Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp, rnd(.6, 1.6)); }
+      for (let i = 0; i < 120 * fx; i++) { const a = rnd(0, 6.28), sp = rnd(1, 5); emit(flames, b.position.x, L.floor + .3, b.position.z, Math.cos(a) * sp, rnd(3, 9), Math.sin(a) * sp, rnd(.6, 1.6)); }
     }
   } else if (L.die === 'burn') {
     // settles on the grate and sizzles: flames lick up round it and smoke rolls off
     tipW *= Math.exp(-dt * 2); b.velocity.set(0, topY > L.floor + 1.6 ? -.6 : 0, 0);
-    if (Math.random() < .5) emit(flames, b.position.x + rnd(-2.5, 2.5), L.floor + .1, b.position.z + rnd(-2.5, 2.5), 0, rnd(1, 2.5), 0, rnd(.4, .9));
-    if (Math.random() < .12) emit(smoke, b.position.x + rnd(-2.5, 2.5), L.floor + 1, b.position.z + rnd(-2.5, 2.5), rnd(-.3, .3), rnd(1.2, 2.2), rnd(-.3, .3), rnd(3, 5));
+    if (Math.random() < dt * 22 * fx) emit(flames, b.position.x + rnd(-2.5, 2.5), L.floor + .1, b.position.z + rnd(-2.5, 2.5), 0, rnd(1, 2.5), 0, rnd(.4, .9));
+    if (Math.random() < dt * 4 * fx) emit(smoke, b.position.x + rnd(-2.5, 2.5), L.floor + 1, b.position.z + rnd(-2.5, 2.5), rnd(-.3, .3), rnd(1.2, 2.2), rnd(-.3, .3), rnd(3, 5));
   }
   tipAng += tipW * dt;
   b.angularVelocity.set(tipAx.x * tipW, 0, tipAx.z * tipW);
 }
+// dev: ?fixdt steps the game a phone's 1/60 s per frame whatever the real frame time, so effects build up as they would on a phone
+const FIXDT = import.meta.env.DEV && /[?&]fixdt/.test(location.search);
 function frame() {
-  const dt = Math.min(clock.getDelta(), 1 / 20);
+  const raw = clock.getDelta();
+  let dt = Math.min(raw, 1 / 20);
+  if (FIXDT) dt = 1 / 60;
   if (paused) { requestAnimationFrame(frame); return; }
+  watchQuality(QSTUB ? QSTUB / 1000 : raw);
+  if (SLOW) { const e = performance.now() + SLOW; while (performance.now() < e); }
   t += dt; lock -= dt;
 
   // the island is a see-saw on its pivot: off-centre weight pushes it over, a spring pulls it back, and it wobbles.
@@ -2501,8 +2628,8 @@ function frame() {
     const g = cur.g;
     g.position.set(aimX, Math.max(top, F.active ? F.y : 0) + .9 + cur.def.bot + Math.sin(t * 2.2) * .06, aimZ);
     g.rotation.y += (rotY - g.rotation.y) * Math.min(1, dt * 12);
-    ray.set(new THREE.Vector3(g.position.x, g.position.y - cur.def.bot - .01, g.position.z), DOWN);
-    const hit = ray.intersectObjects([island, ...(F.active ? [fIn] : []), ...pieces.filter(p => !p.dead).map(p => p.g)], true)[0];
+    ray.set(rayO.set(g.position.x, g.position.y - cur.def.bot - .01, g.position.z), DOWN);
+    const hit = ray.intersectObjects(rayDown(g.position.x, g.position.z, p => !p.dead), true)[0];
     ring.visible = line.visible = !!hit;
     if (hit) {
       ring.position.copy(hit.point).y += .02;
@@ -2524,16 +2651,20 @@ function frame() {
     for (let i = 0; i < wavePos.count; i++) {
       const x = waveBase[i * 3], z = waveBase[i * 3 + 2];
       wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp;
+      // the normal straight from the slope of that formula (cheaper than rebuilding it from the triangles)
+      const sx = Math.cos(x * .4 + t * spd) * .4 * amp, sz = -Math.sin(z * .45 + t * spd * 1.3) * .45 * amp, k = 1 / Math.sqrt(sx * sx + 1 + sz * sz);
+      waveNrm.array[i * 3] = -sx * k; waveNrm.array[i * 3 + 1] = k; waveNrm.array[i * 3 + 2] = -sz * k;
     }
-    wavePos.needsUpdate = true; waveGeo.computeVertexNormals();
+    wavePos.needsUpdate = waveNrm.needsUpdate = true;
   }
   if (lvId === 'lava') {
     // the coals breathe: little licks of flame and sparks through the grate, and now and then a wisp of smoke
-    if (Math.random() < .7) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(flames, c[0], GF - 1.6, c[2], 0, rnd(.8, 1.8), 0, rnd(.35, .8)); }
-    if (Math.random() < .25) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(embers, c[0], GF - 1.2, c[2], rnd(-.3, .3), rnd(1.2, 3), rnd(-.3, .3), rnd(2, 4)); }
-    if (Math.random() < .05) { const a = rnd(0, 6.28), d = rnd(4, 14); emit(smoke, Math.cos(a) * d, GF, Math.sin(a) * d, rnd(-.2, .4), rnd(1, 1.8), rnd(-.2, .2), rnd(4, 7)); }
+    // (rates per second, so a fast phone doesn't make more of them than a slow one)
+    if (Math.random() < dt * 20 * fx) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(coalFire, c[0], GF - 1.6, c[2], 0, rnd(.8, 1.6), 0, rnd(.3, .65)); }
+    if (Math.random() < dt * 12 * fx) { const c = bbqCoals[Math.floor(Math.random() * bbqCoals.length)]; emit(embers, c[0], GF - 1.2, c[2], rnd(-.3, .3), rnd(1.2, 3), rnd(-.3, .3), rnd(2, 4)); }
+    if (Math.random() < dt * 1.2 * fx) { const a = rnd(0, 6.28), d = rnd(4, 14); emit(smoke, Math.cos(a) * d, GF, Math.sin(a) * d, rnd(-.2, .4), rnd(1, 1.8), rnd(-.2, .2), rnd(4, 7)); }
   }
-  stepFire(flames, dt); stepFire(embers, dt); stepSmoke(dt); stepBlobs(dt); stepStars(dt); stepShots(dt);
+  stepFire(flames, dt); stepFire(embers, dt); stepFire(coalFire, dt); stepSmoke(dt); stepBlobs(dt); stepStars(dt); stepShots(dt);
   glow.intensity = L.glow[1] ? L.glow[1] + Math.sin(t * 7) * 3 + rnd(0, 4) : 0;
   splats = splats.filter(s => { if (s.userData.ring === undefined) return true; s.userData.ring += dt; s.scale.setScalar(1 + s.userData.ring * 6); s.material.opacity = Math.max(0, 1 - s.userData.ring); if (s.userData.ring > 1) { scene.remove(s); return false; } return true; });
   for (const c of clouds) { c.position.x += dt * .4; if (c.position.x > 40) c.position.x = -40; }
@@ -2543,7 +2674,6 @@ function frame() {
     cubes.forEach((c, i) => { c.position.y = c.userData.y + Math.sin(t * .9 + i * 1.7) * .12; c.rotation.y += dt * .03 * (i % 2 ? 1 : -1); });
   }
   if (lvId === 'sea') { duck.position.y = L.floor - .4 + Math.sin(t * 1.1) * .25; duck.rotation.z = Math.sin(t * .9) * .06; duck.rotation.y = -.9 + Math.sin(t * .2) * .25; ball.position.y = L.floor + 1.4 + Math.sin(t * 1.3 + 1) * .2; ball.rotation.y += dt * .25; }
-  if (lvId === 'lava') { mallow.rotation.y = t * .25; mallow.position.y = -1 + Math.sin(t * .6) * .3; }
   if (lvId === 'spikes') mobile.forEach(m => { m.rotation.y = t * .15; });
   if (lvId === 'moon') { cheese.rotation.y = -.6 + t * .08; cheese.rotation.x = .3 + Math.sin(t * .3) * .1; cheese.position.y = 3 + Math.sin(t * .5) * .6; }
   if (lvId === 'sky') {
@@ -2551,7 +2681,7 @@ function frame() {
     const a = t * .16, px = Math.sin(a) * 30, pz = -24 + Math.cos(a) * 9, py = 4 + Math.sin(t * .4) * 2;
     plane.position.set(px, py, pz); plane.lookAt(px + Math.cos(a) * 30, py + Math.cos(t * .4) * .8, pz - Math.sin(a) * 9); plane.rotateZ(-.35);
   }
-  if (lvId === 'sky') groups.sky.children.forEach((c, i) => { c.position.x += dt * .25 * (1 + i % 3 * .3); if (c.position.x > 34) c.position.x = -34; });
+  if (lvId === 'sky') stepPuffs(dt);
   if (foam.visible) { const f = 1 + Math.sin(t * 2) * .02; foam.scale.set(f, .4, f); foam.quaternion.copy(island.quaternion); foam.visible = !tipped; }
 
   // camera rises with the stack, pulls back on tall, narrow screens, and shakes when something is lost
@@ -2613,6 +2743,11 @@ if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && go
   const ring = rr => box([...Array(24)].map((_, i) => P(Math.cos(i / 24 * 6.283) * 3.4, rr.ring.position.y, Math.sin(i / 24 * 6.283) * 3.4)));
   return {par:ring(parR), ex:ring(exR), parLabel:spr(parR.label), exLabel:spr(exR.label), stars:stars.map(s => box([P(s.x - .4, s.y + .4, s.z), P(s.x + .4, s.y - .4, s.z)])), island:box([...Array(24)].map((_, i) => P(Math.cos(i / 24 * 6.283) * 3, 0, Math.sin(i / 24 * 6.283) * 3))), vend:$('vend').getBoundingClientRect().top, W:innerWidth, H:innerHeight};
 }, api:RundotGameAPI, loadPacks, get pp() { return pieces.filter(p => !p.dead && p.landed).map(p => [p.key, +p.b.position.x.toFixed(2), +p.b.position.z.toFixed(2), +p.b.aabb.upperBound.y.toFixed(2)]); }, get vel() { return pieces.map(p => +p.b.velocity.length().toFixed(3)); }, get iw() { return [wx, wz].map(v => +v.toFixed(4)); }, get tl() { return wob.lean; }, get rings() { return {par, EX, hasStar:hasStar(), label:parR.label.userData.text, exLabel:exR.label.userData.text, parOp:parR.ring.material.opacity}; }, get starPos() { return stars.map(s => ({i:s.i, x:+s.x.toFixed(2), y:s.y, z:+s.z.toFixed(2), got:s.got, old:!!s.old})); }, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get float() { supports(); return {on:F.on, active:F.active, x:F.x, y:F.y, z:F.z, r:FR, onFloat:pieces.filter(p => !p.dead && floatOnly(p)).length, onMain:pieces.filter(p => !p.dead && p.landed && !floatOnly(p)).length, nf:pieces.filter(p => p.nf).length, glues:glues.length, sides:pieces.map(p => p.dead ? 'x' : sideOf(p.b) || '-').join('')}; }, activateFloat() { activateFloat(false); }, aim(x, z) { aimX = x; aimZ = z; }, floatOff() { setFloat(null); }, get ev() { return window.__ev; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+// dev builds only: what the renderer drew last frame (draw calls, triangles, points), what it holds, and live particles
+if (import.meta.env.DEV) window.__ist.dbg = {set qstub(v) { QSTUB = v; }, get quality() { return {qi, qTop, levels:QL.length, ...QL[qi], pr:renderer.getPixelRatio(), shadowMap:sun.shadow.mapSize.x, fx}; }, setQuality, scene, renderer, sun, groups, flames, embers, coalFire, smoke, island, camera};
+if (import.meta.env.DEV) window.__ist.rinfo = () => { const live = s => s.parts.reduce((n, p) => n + (p.life > 0), 0); return {...renderer.info.render, ...renderer.info.memory, pr:renderer.getPixelRatio(), particles:live(flames) + live(embers) + live(coalFire) + live(smoke), spritePx:spritePx()}; };
+// dev: screen area (device px) of every particle sprite the GPU rasterizes (dead ones too, if they're still in view): the fill cost of the effects
+const spritePx = () => { const v = new THREE.Vector3(), H = renderer.domElement.height; let a = 0; for (const pts of scene.children.filter(o => o.isPoints && o.visible)) { const pa = pts.geometry.attributes.position, n = Math.min(pa.count, pts.geometry.drawRange.count); for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(camera.matrixWorldInverse); if (v.z > -.1) continue; const d = pts.material.size * H / 2 / -v.z; v.applyMatrix4(camera.projectionMatrix); if (Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue; a += Math.min(d, 1024) ** 2; } } return Math.round(a); };
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
