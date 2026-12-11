@@ -865,6 +865,8 @@ const starShadowGeo = new THREE.ShapeGeometry(starShape).rotateX(-Math.PI / 2);
 const starShadowMat = new THREE.MeshBasicMaterial({color:0x1a1030, transparent:true, opacity:.42, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2});
 // runGot: new stars grabbed this round, held until you bank them
 let stars = [], starCount = 0, ghostMask = 0, runGot = 0;
+// the HUD's star count: on a level, every star of it you have (saved before plus new this round); elsewhere, this round's
+const showStars = () => { $('stars').textContent = mode === 'level' ? bits(ghostMask | runGot) : starCount; };
 // new spots every round: spread around the island, one low, one middling, one near par
 // each level's stars are fixed (seeded by the level number) and climb a little higher every level
 function seeded(n) {
@@ -885,7 +887,7 @@ function placeStars() {
   const had = ghostMask;
   starK = 0;
   stars = (mode === 'tower' ? [] : genStars()).map(([x, y, z], i) => makeStar(x, y, z, i, had >> i & 1));
-  starCount = 0; runGot = 0; $('stars').textContent = '0';
+  starCount = 0; runGot = 0; showStars();
   par = mode === 'tower' ? 999 : Math.round((stars[0].y + stars[1].y) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
   $('ptick').style.left = (par / EX * 100) + '%';
 }
@@ -916,12 +918,19 @@ function collect(st) {
     for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
     say(`★ +1 · the ${st.y} cm star`); buzz(HapticFeedbackStyle.Success); track('tower_star', {height:st.y}); return;
   }
-  st.got = true; starCount++; $('stars').textContent = starCount;
   // held, not saved: it only counts once you bank the level, and it's lost if the tower falls first
   const sv = mode === 'level' ? lvSave(level) : {got:0}, fresh = !(sv.got >> st.i & 1);
-  if (fresh) runGot |= 1 << st.i;
+  st.got = true;
+  if (!fresh) {
+    // a faded star you already have: it just pops, and nothing says you collected it
+    for (let i = 0; i < 10; i++) emit(embers, st.x, st.y, st.z, rnd(-1.5, 1.5), rnd(-.5, 2), rnd(-1.5, 1.5), rnd(.4, .8));
+    const tt = $('toast'); tt.textContent = 'Already got this one'; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+    return;
+  }
+  starCount++;
+  runGot |= 1 << st.i; showStars();
   for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
-  const tt = $('toast'); tt.textContent = fresh ? `New star! ★ ${bits(runGot)} to bank` : `Star ${starCount} of 3`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+  const tt = $('toast'); tt.textContent = `New star! ★ ${bits(runGot)} to bank`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
   buzz(HapticFeedbackStyle.Success);
 }
 function stepStars(dt) {
@@ -1192,7 +1201,7 @@ function takeSnap() {
 // rebuild a snapshot on a level island: same pieces, same places, same glue
 function restoreSnap(s) {
   clearAll();
-  madePar = !!s.madePar; madeEx = !!s.madeEx; runGot = s.got || 0; starCount = s.cnt || 0; maxTop = s.maxTop || 0; $('stars').textContent = starCount;
+  madePar = !!s.madePar; madeEx = !!s.madeEx; runGot = s.got || 0; starCount = s.cnt || 0; maxTop = s.maxTop || 0; showStars();
   $('bar').classList.toggle('made', madePar); $('bar').classList.toggle('ex', madeEx);
   for (const st of stars) if ((s.starsGot || []).includes(st.i)) { st.got = true; st.g.visible = false; }
   const ip = islandBody.position, made = [];
