@@ -1307,7 +1307,7 @@ $('levels').addEventListener('click', () => { const m = mode; menu(); if (m === 
 $('levelsBtn').addEventListener('click', showLevels);
 $('lvBack').addEventListener('click', () => $('start').classList.add('hidden'));
 $('menuBtn').addEventListener('click', () => { if (state === 'aim' || state === 'fall') { track('round_quit', {mode, level, world:lvId, height:Math.round(maxTop * 10) / 10, reached_par:madePar, pieces:pieces.length, seconds:Math.round(t - roundT)}); menu(); } });
-$('done').addEventListener('click', () => { if (canBank()) { bankTop = top; gameOver(true); } });
+$('done').addEventListener('click', () => { if (bankReady()) { bankTop = top; gameOver(true); } });
 $('dailyBtn').addEventListener('click', startDaily);
 $('towerBtn').addEventListener('click', () => { if (save.unlocked >= TOWER_FROM) startTower(); });
 $('btabs').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (b) showBoard(b.dataset.b); });
@@ -1316,6 +1316,17 @@ $('storeBtn').addEventListener('click', openStore);
 $('storeBtn2').addEventListener('click', () => { menu(); openStore(); });
 // you can bank once the yellow ring is held; in Sky's the Limit, any time the tower is standing
 const canBank = () => (state === 'aim' || state === 'fall') && !tipped && (mode === 'tower' ? top >= .5 : madePar);
+// you can only bank a tower that's standing still enough: a little sway is fine, sliding, lurching or a hard lean is not.
+// It must stay calm for a moment before the button wakes up, so it doesn't flicker
+let wob = {fast:0, lean:0, spin:0}, calmT = 0;
+const CALM = .35;
+function shaky() {
+  if (tipped || tipT > 0) return 'Tipping over!';
+  if (wob.lean > .62) return 'Leaning too far';
+  if (wob.fast > 1.1 || wob.spin > .5) return 'Still wobbling…';
+  return '';
+}
+const bankReady = () => canBank() && calmT >= CALM;
 $('findBtn').addEventListener('click', () => { const n = missingLevel(); if (n) start(n); });
 $('sclose').addEventListener('click', () => { $('store').classList.add('hidden'); renderMenu(); });
 $('shop').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) buy(b.dataset.k); });
@@ -1709,6 +1720,12 @@ function frame() {
   // height of everything that has landed
   top = 0;
   for (const p of pieces) { if (p.dead || (state === 'fall' && p === cur)) continue; p.b.updateAABB(); top = Math.max(top, p.b.aabb.upperBound.y); }
+  // how settled the tower is: the fastest-moving piece that's part of it, and how far the island leans
+  let fast = 0;
+  for (const p of pieces) { if (p.dead || p.hazard || !p.landed || p.fall || p.drift !== undefined) continue; fast = Math.max(fast, p.b.velocity.length()); }
+  wob = {fast, lean:tilt / T.lim, spin:Math.hypot(wx, wz)};
+  const why = shaky();
+  calmT = why ? 0 : calmT + dt;
   if (state === 'aim' || state === 'fall') {
     maxTop = Math.max(maxTop, top); updateHud();
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
@@ -1721,9 +1738,11 @@ function frame() {
     // holding the top ring banks a level straight away, stars and all, at double. On the Daily Island you can keep climbing for a better score
     if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); if (mode === 'level') gameOver(true); else toast('Double stars! Bank it, or keep climbing'); }
     // in the scored modes the bank button shows the height you'd bank
-    if (mode !== 'level' && (state === 'aim' || state === 'fall')) {
-      if (mode === 'tower') $('done').classList.toggle('hidden', !canBank());
-      const lbl = `Bank ${top.toFixed(1)} m ✓`; if (lbl !== bankLbl) { bankLbl = lbl; $('done').textContent = lbl; }
+    if (mode === 'tower') $('done').classList.toggle('hidden', !canBank());
+    // greyed out with the reason while the tower is moving too much to bank
+    if (canBank()) {
+      const ok = calmT >= CALM, lbl = !ok ? `${why || 'Steady…'} ✋` : mode !== 'level' ? `Bank ${top.toFixed(1)} m ✓` : 'Bank it ✓';
+      if (lbl !== bankLbl) { bankLbl = lbl; $('done').textContent = lbl; $('done').disabled = !ok; $('done').classList.toggle('wait', !ok); }
     }
     drawRings();
   }
@@ -1831,7 +1850,7 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__ist = {get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
