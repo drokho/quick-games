@@ -89,27 +89,27 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const LEVELS = {
   sea: {name:'Calm Sea', short:'Sea', blurb:'A floating island. Gentle tipping.', over:'Splash!', swatch:'linear-gradient(#5fb7ea,#22a9bd)',
     bg:'linear-gradient(#5fb7ea,#a9dcf3 50%,#c4e7f3)', fog:[0xc4e7f3, 24, 75], hemi:[0xe2f5ff, 0x6a8f5a, 1.3], sun:[0xfff1d6, 2.4], glow:[0, 0], ex:12,
-    floor:-.6, deathY:-1.2, piv:-.6, bot:-1, tilt:{g:.3, k:6, d:2.5, lim:.3, a:.85, sw:.014}, look:[1, .8, 3.4], first:'crate', die:'splash', cloud:0xffffff,
+    floor:-.6, deathY:-1.2, piv:-.6, bot:-1, tilt:{g:.3, k:6, d:2.5, lim:.3, a:.85}, look:[1, .8, 3.4], first:'crate', die:'splash', cloud:0xffffff,
     css:{cab1:'#1d5f7a', cab2:'#123f52', trim:'#ffd95a', col:'#0c3446', heat:'#0a5a8a'}},
   lava: {name:'Lava Pit', short:'Lava', blurb:'Balanced on a pole over fire.', over:'Toasted!', swatch:'linear-gradient(#4a1530,#ff5a1f)',
     bg:'linear-gradient(#1c0b24,#4a1530 38%,#a83a24 70%,#e0662c)', fog:[0xb5452a, 22, 70], hemi:[0xb08ac0, 0xff6a2a, 1.1], sun:[0xffc29a, 1.9], glow:[0xff6a20, 28], ex:10,
-    floor:-5.5, deathY:-4.9, piv:-2.6, bot:-2.9, tilt:{g:.45, k:5, d:1.1, lim:.5, a:.6, sw:.012}, look:[-.8, -.2, 4.6], first:'basalt', die:'burn', cloud:0x4a2c38,
+    floor:-5.5, deathY:-4.9, piv:-2.6, bot:-2.9, tilt:{g:.45, k:5, d:1.1, lim:.5, a:.6}, look:[-.8, -.2, 4.6], first:'basalt', die:'burn', cloud:0x4a2c38,
     css:{cab1:'#3b2230', cab2:'#21101a', trim:'#ff7a2e', col:'#1a0c14', heat:'#ff3a00'}},
   moon: {name:'Tiny Moon', short:'Moon', blurb:'Low gravity. Lose a piece to space.', over:'Lost in space!', swatch:'linear-gradient(#0b1030,#7a5cff)',
     bg:'radial-gradient(ellipse at 70% 15%,#2a2f6a,#0b1030 55%,#05060f)', fog:[0x0b1030, 34, 95], hemi:[0xc8d4ff, 0x30304a, 1.25], sun:[0xffffff, 2.7], glow:[0, 0], ex:10, grav:-3.6,
-    floor:-4, deathY:-3.4, piv:-.6, bot:-2, tilt:{g:.35, k:5, d:1.1, lim:.42, a:.75, sw:.008}, look:[.6, .6, 3.6], first:'pod', die:'drift', cloud:0, isl:[0xb8bcc8, 0x8a8f9c, 0x5a5e6a],
+    floor:-4, deathY:-3.4, piv:-.6, bot:-2, tilt:{g:.35, k:5, d:1.1, lim:.42, a:.75}, look:[.6, .6, 3.6], first:'pod', die:'drift', cloud:0, isl:[0xb8bcc8, 0x8a8f9c, 0x5a5e6a],
     css:{cab1:'#1c2448', cab2:'#10152e', trim:'#7ad7ff', col:'#0a0e22', heat:'#7a5cff'}},
   spikes: {name:'Spike Pit', short:'Spikes', blurb:'Hangs over a hedgehog. Jelly bursts on its quills.', over:'Splat!', swatch:'linear-gradient(#3b2a6b,#ff7ad9)',
     bg:'linear-gradient(#141a3a,#3b2a6b 42%,#9a5fb8 78%,#e8a8cc)', fog:[0x9a6ab0, 20, 66], hemi:[0xd8c8ff, 0x403060, 1.4], sun:[0xf4e8ff, 2.1], glow:[0xff5ac8, 16], ex:8,
-    floor:-6.5, deathY:-4.8, piv:0, bot:-2.9, tilt:{g:.32, k:4.5, d:.8, lim:.5, a:1.6, sw:.02}, look:[-2.2, -1.4, 5.2], first:'jcrate', die:'burst', cloud:0x5a4a8a,
+    floor:-6.5, deathY:-4.8, piv:0, bot:-2.9, tilt:{g:.32, k:4.5, d:.8, lim:.5, a:1.6}, look:[-2.2, -1.4, 5.2], first:'jcrate', die:'burst', cloud:0x5a4a8a,
     css:{cab1:'#3a2a66', cab2:'#22183f', trim:'#ff7ad9', col:'#1a1233', heat:'#ff2a8a'}},
   sky: {name:'Balloon Sky', short:'Sky', blurb:'Held up by balloons, high above the clouds.', over:'Poof!', swatch:'linear-gradient(#7ec8ff,#ffd0b0)',
     bg:'linear-gradient(#5aaef0,#9fd4fb 40%,#ffe3c8 85%)', fog:[0xffe6d0, 26, 80], hemi:[0xf4fbff, 0xffc8a8, 1.35], sun:[0xfff4e0, 2.3], glow:[0, 0], ex:10,
-    floor:-7, deathY:-4.6, piv:0, bot:-2.9, tilt:{g:.34, k:4.8, d:.9, lim:.46, a:1.2, sw:.018}, look:[-1.8, -1.2, 4.8], first:'basket', die:'poof', cloud:0xffffff,
+    floor:-7, deathY:-4.6, piv:0, bot:-2.9, tilt:{g:.34, k:4.8, d:.9, lim:.46, a:1.2}, look:[-1.8, -1.2, 4.8], first:'basket', die:'poof', cloud:0xffffff,
     css:{cab1:'#3a7ad0', cab2:'#2a5aa0', trim:'#ffb81f', col:'#1a3a70', heat:'#ff8a5a'}},
   ice: {name:'Lemonade', short:'Lemonade', blurb:'An ice cube in a giant glass. Cold glue snaps easily.', over:'Brrr!', swatch:'linear-gradient(#bfe8ff,#4a8ac0)',
     bg:'linear-gradient(#bfe6f0,#fdf3c8 55%,#fff8dc)', fog:[0xfdf0c4, 24, 76], hemi:[0xf0f8ff, 0x8ab0c8, 1.35], sun:[0xffffff, 2.2], glow:[0, 0], ex:9, glue:16000,
-    floor:-.6, deathY:-1.2, piv:-.6, bot:-1, tilt:{g:.3, k:6, d:2.2, lim:.32, a:.9, sw:.014}, look:[1, .8, 3.4], first:'iceblock', die:'splash', cloud:0xffffff, isl:[0xf4fbff, 0xa8d8f0, 0x5a9ac0],
+    floor:-.6, deathY:-1.2, piv:-.6, bot:-1, tilt:{g:.3, k:6, d:2.2, lim:.32, a:.9}, look:[1, .8, 3.4], first:'iceblock', die:'splash', cloud:0xffffff, isl:[0xf4fbff, 0xa8d8f0, 0x5a9ac0],
     css:{cab1:'#3a7aa8', cab2:'#2a5a80', trim:'#7ad7ff', col:'#12324a', heat:'#3aa0ff'}},
 };
 let L = LEVELS.sea, lvId = 'sea';
@@ -1017,7 +1017,7 @@ async function syncTime() { try { const r = await RundotGameAPI.requestTimeAsync
 // the Daily Island opens once level 3 is banked, Sky's the Limit once level 6 is
 const DAILY_FROM = 4, TOWER_FROM = 7, TRIES = 3;
 const TWISTS = {
-  classic: {name:'Classic Day', blurb:'Just you, the island and its hazard.'},
+  classic: {name:'Classic Day', blurb:'Just you and the island.'},
   floaty: {name:'Floaty Day', blurb:'Half gravity: everything drifts down slowly.'},
   silly: {name:'Silly Day', blurb:'Only ridiculous pieces in the cards.'},
   jelly: {name:'Jelly Day', blurb:'Everything is bouncy jelly.'},
@@ -1026,7 +1026,11 @@ const TWISTS = {
 };
 const TW_KEYS = Object.keys(TWISTS);
 const hashN = n => { let a = Math.imul(n ^ 0x9e3779b9, 2654435761) >>> 0; a ^= a >>> 15; a = Math.imul(a, 2246822519) >>> 0; a ^= a >>> 13; return a >>> 0; };
-const dailyWorld = d => WORLDS[hashN(d) % WORLDS.length], dailyTwist = d => TW_KEYS[hashN(d * 7 + 3) % TW_KEYS.length];
+// the worlds with a hazard, and which one: fireballs out of the lava, meteors on the moon, a whale under the ice floe. The sea, Spike Pit and sky have none
+const HZ = {lava:'fireball', moon:'meteor', ice:'whale'};
+const dailyWorld = d => WORLDS[hashN(d) % WORLDS.length];
+// a Stormy Day needs a hazard to make stormier, so a hazard-free world gets the next twist in the list instead
+const dailyTwist = d => { const i = hashN(d * 7 + 3) % TW_KEYS.length, k = TW_KEYS[i]; return k === 'stormy' && !HZ[dailyWorld(d)] ? TW_KEYS[(i + 1) % TW_KEYS.length] : k; };
 const towerWorld = w => WORLDS[(w % WORLDS.length + WORLDS.length) % WORLDS.length];
 // the streak never resets: each day you bank the Daily Island moves you one step along a 7-day track, however long you were away
 const STREAK = [2, 2, 3, 3, 4, 4, 'gift'];
@@ -1281,7 +1285,7 @@ function start(n = level) {
   track('level_start', {level:n, world:WORLDS[(n - 1) % WORLDS.length]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
   // the first time each world's hazard shows up, say what's coming
-  if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length) say({wave:'Watch out: waves!', fireball:'Watch out: fireballs!', meteor:'Watch out: meteors!', wind:'Watch out: wind!', whale:'Watch out: a whale!'}[HZ[lvId]]);
+  if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length && HZ[lvId]) say({fireball:'Watch out: fireballs!', meteor:'Watch out: meteors!', whale:'Watch out: a whale!'}[HZ[lvId]]);
 }
 // today's island: the same world, twist and stars for everyone, three tries a day, scored on the height you bank
 function startDaily() {
@@ -1670,12 +1674,6 @@ function drawMap(tilt, T) {
   mx.beginPath(); mx.arc(c + dx, c + dy, 6, 0, 7); mx.fill(); mx.stroke();
 }
 
-// the travelling ridge of a wave hazard
-function swell(x, z) {
-  if (!hz || hz.kind !== 'wave') return 0;
-  const k = hz.t / hz.dur, d = x * Math.cos(hz.a) + z * Math.sin(hz.a) - (-14 + 28 * k), w = 2.4;
-  return .5 * Math.min(1.6, hz.str) * Math.exp(-d * d / (w * w));
-}
 // ---------- loop ----------
 function resize() {
   const vh = $('vend').classList.contains('hidden') ? 0 : $('vend').offsetHeight;
@@ -1806,17 +1804,16 @@ try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
   RundotGameAPI.lifecycles.onResume(() => { paused = false; claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
 } catch (e) {}
-// ---------- hazards: every world has its own, gentle on a first visit and stronger each time you come back ----------
-const HZ = {sea:'wave', lava:'fireball', moon:'meteor', spikes:'wind', sky:'wind', ice:'whale'};
+// ---------- hazards: lava, moon and ice each have their own (HZ, above), gentle on a first visit and stronger each time you come back ----------
 let hz = null, hazT = 7, hazN = 0, shots = [];
 // the first 12 levels are calm; from level 13 each world's hazard arrives, gentle at first, stronger every lap of the worlds
 const HZ_FROM = 13;
-// the Daily Island always has its world's hazard, gently (twice as often on a stormy day); in Sky's the Limit it grows with the tower
+// the Daily Island has its world's hazard (if it has one), gently (twice as often on a stormy day); in Sky's the Limit it grows with the tower
 const tier = () => mode === 'tower' ? Math.floor(maxTop / 4) : mode === 'daily' ? 0 : Math.max(0, Math.floor((level - HZ_FROM) / 12));
 const hzCurve = () => 1 - Math.exp(-Math.max(0, level - HZ_FROM) / 12);
 const hzPow = () => mode === 'tower' ? .45 + .07 * maxTop : mode === 'daily' ? (twist === 'stormy' ? .7 : .6) : .55 + .5 * hzCurve();
 const hzRate = () => mode === 'tower' ? 1 + .08 * maxTop : mode === 'daily' ? (twist === 'stormy' ? 2 : 1) : 1 + .3 * hzCurve();
-const hazOn = () => mode !== 'level' || level >= HZ_FROM;
+const hazOn = () => !!HZ[lvId] && (mode !== 'level' || level >= HZ_FROM);
 // whale fin for the ice floe
 const fin = mk(new THREE.ConeGeometry(.45, 1.1, 3), M(0x2a3a52)); fin.scale.z = .3; fin.visible = false; scene.add(fin);
 const hzBall = new THREE.SphereGeometry(1, 14, 10);
@@ -1852,10 +1849,10 @@ function penguin() {
   spray(p.b.position.x, L.floor, p.b.position.z, M(0xffffff), 14, 3, L.floor - .1, true);
 }
 function startHazard() {
-  const kind = HZ[lvId], pw = hzPow(), a = rnd(0, 6.28); hazN++;
-  if (kind === 'wind') { hz = {kind, a, t:0, dur:2, str:1.1 * pw}; whoosh(a); }
-  else if (kind === 'wave') hz = {kind, a, t:0, dur:3.2, str:1 * pw};
-  else if (kind === 'whale') {
+  const kind = HZ[lvId], pw = hzPow(), a = rnd(0, 6.28);
+  if (!kind) return;
+  hazN++;
+  if (kind === 'whale') {
     if (tier() > 0 && hazN % 2 === 0) { penguin(); return; }
     hz = {kind, a, t:0, dur:2.6, str:.38 * pw, hit:false}; fin.visible = true;
   } else if (kind === 'fireball') { const n = 1 + Math.min(3, tier()); for (let i = 0; i < n; i++) setTimeout(() => { if (state === 'aim' || state === 'fall') launch('fireball'); }, i * 350); }
@@ -1876,12 +1873,6 @@ function stepShots(dt) {
 }
 // a satellite floats: no gravity on it
 world.addEventListener('preStep', () => { for (const sh of shots) if (sh.float && sh.b.world) sh.b.force.y -= sh.b.mass * world.gravity.y; });
-// wind lines sweep across the screen the way the gust blows
-function whoosh(a) {
-  buzz(HapticFeedbackStyle.Light);
-  const w = $('gust'), dir = Math.cos(a) >= 0 ? 'r' : 'l';
-  w.className = 'gust'; void w.offsetWidth; w.className = 'gust go ' + dir;
-}
 // ---------- silly exits: when a level is lost, the map in the corner leaves in some silly way ----------
 const EXITS = {flush:1, yeet:1, pop:1, frisbee:1, shrink:1};
 let lastExit = '';
@@ -1973,18 +1964,13 @@ function frame() {
     high += p.b.mass * hh;
   }
   const K = T.k * (1 + .7 * ground);
-  // tall towers catch the breeze: a gentle sway that grows with how much weight is up high (an empty island stays still)
-  tx += T.sw * high * Math.sin(t * .9); tz += T.sw * high * Math.cos(t * .7 + 1);
-  // hazards: every so often this world's hazard arrives. Tall towers catch more wind and waves; weight low down (K, above) resists
+  // hazards: on a world that has one (lava, moon, ice), every so often it arrives
   if ((state === 'aim' || state === 'fall') && !tipped && high > 0 && hazOn()) {
     hazT -= dt;
     if (hazT <= 0) { startHazard(); hazT = rnd(6, 9) / hzRate(); }
   }
   if (hz) {
     hz.t += dt; const k = Math.min(1, hz.t / hz.dur), dx = Math.cos(hz.a), dz = Math.sin(hz.a);
-    // on the rope, wind mostly swings the island (below) rather than leaning it
-    if (hz.kind === 'wind') { const f = Math.sin(Math.PI * k) * hz.str * (1 + high * .3) * (lvId === 'spikes' ? .4 : 1); tx += dz * f; tz -= dx * f; }
-    if (hz.kind === 'wave') { const f = Math.sin(Math.PI * 2 * k) * hz.str * (1 + high * .12); tx += dz * f; tz -= dx * f; }
     if (hz.kind === 'whale') {
       // a fin heads for the floe... then a thump from underneath
       const r = 15 - 11.4 * Math.min(1, k / .7);
@@ -1996,12 +1982,10 @@ function frame() {
     }
     if (hz.t >= hz.dur) { hz = null; fin.visible = false; }
   }
-  // Spike Pit hangs on a rope: wind shoves it sideways and it swings back and forth like a pendulum.
+  // Spike Pit hangs on a rope: knocked sideways, it swings back and forth like a pendulum and settles.
   // Each swing throws the tower the other way (weight up high lags behind), so tall towers get flung about
   if (lvId === 'spikes') {
-    let fx = 0, fz = 0;
-    if (hz && hz.kind === 'wind') { const f = Math.sin(Math.PI * Math.min(1, hz.t / hz.dur)) * hz.str * .8; fx = Math.cos(hz.a) * f; fz = Math.sin(hz.a) * f; }
-    const ax = -9.8 / ROPE * swing.x - .45 * swing.vx + fx, az = -9.8 / ROPE * swing.z - .45 * swing.vz + fz;
+    const ax = -9.8 / ROPE * swing.x - .45 * swing.vx, az = -9.8 / ROPE * swing.z - .45 * swing.vz;
     swing.vx += ax * dt; swing.vz += az * dt;
     if (tipped) { swing.x += swing.vx * dt; swing.z += swing.vz * dt; }
     else { tx -= az * high * .16; tz += ax * high * .16; }
@@ -2121,7 +2105,7 @@ function frame() {
     const [amp, spd] = lvId === 'lava' ? [.14, .6] : lvId === 'ice' ? [.04, .8] : [.07, 1.2];
     for (let i = 0; i < wavePos.count; i++) {
       const x = waveBase[i * 3], z = waveBase[i * 3 + 2];
-      wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp + swell(x, z);
+      wavePos.array[i * 3 + 1] = Math.sin(x * .4 + t * spd) * amp + Math.cos(z * .45 + t * spd * 1.3) * amp;
     }
     wavePos.needsUpdate = true; waveGeo.computeVertexNormals();
   }
