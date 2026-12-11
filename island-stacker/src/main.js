@@ -2,6 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
 window.__ok = true;
@@ -59,6 +60,20 @@ function ink(m, th = .028) {
   h.scale.copy(sc); h.position.set(c.x * (1 - sc.x), c.y * (1 - sc.y), c.z * (1 - sc.z));
   h.userData.hull = true; h.raycast = noRay; m.add(h);
   return m;
+}
+// a physics shape that is exactly a mesh's outline (its convex hull), so roofs, cones and spikes collide where they're drawn.
+// Pass a low-poly stand-in geometry for round things. Call once the mesh is posed inside its piece
+function cvx(m, geo = m.geometry) {
+  m.updateWorldMatrix(true, false);
+  const pa = geo.attributes.position, pts = [];
+  for (let i = 0; i < pa.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld));
+  const h = new ConvexHull().setFromPoints(pts), idx = new Map(), vertices = [], faces = [];
+  for (const f of h.faces) {
+    const fi = []; let e = f.edge;
+    do { const v = e.head(); if (!idx.has(v)) { idx.set(v, vertices.length); vertices.push(new CANNON.Vec3(v.point.x, v.point.y, v.point.z)); } fi.push(idx.get(v)); e = e.next; } while (e !== f.edge);
+    faces.push(fi);
+  }
+  return new CANNON.ConvexPolyhedron({vertices, faces});
 }
 const mk = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return OUTLINE ? ink(m) : m; };
 // rounded boxes read as toys rather than blocks
@@ -139,7 +154,9 @@ groups.lava.add(mk(new THREE.SphereGeometry(.26, 10, 8), M(0x5a4a44), 0, -2.6, 0
 [[8,-6,1,2.2],[-8.5,-2,.8,3],[-6,-9,.9,2.5],[9,-9,1.3,4.5],[-11,-7,1.1,3.8],[13,2,1.4,3],[-14,3,1.2,5]].forEach(([x,z,rr,h]) => groups.lava.add(mk(new THREE.CylinderGeometry(rr, rr * 1.15, h, 6), M(0x2b2122), x, -5.8 + h / 2, z)));
 // spikes: a rope up into the sky and a floor of steel spikes
 const SF = LEVELS.spikes.floor;
-groups.spikes.add(mk(new THREE.CylinderGeometry(.05, .05, 40, 6), M(0xd9b98a), 0, 20, 0));
+// the rope hangs from high above; its bottom end follows the island as it swings
+const rope = mk(new THREE.CylinderGeometry(.05, .05, 40, 6).translate(0, -20, 0), M(0xd9b98a), 0, 40, 0); groups.spikes.add(rope);
+const ROPE = 8, swing = {x:0, z:0, vx:0, vz:0};
 const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), M(0x2a2040)); pitFloor.position.y = SF; pitFloor.receiveShadow = true; groups.spikes.add(pitFloor);
 {
   const pts = []; for (let x = -13; x <= 13; x += .75) for (let z = -13; z <= 13; z += .75) if (Math.hypot(x, z) < 13) pts.push([x + rnd(-.2, .2), z + rnd(-.2, .2), rnd(.8, 1.3)]);
@@ -161,7 +178,8 @@ const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI
   const earth = new THREE.Mesh(new THREE.SphereGeometry(2.4, 20, 14), toon(0x3a8ae0, {fog:false, emissive:0x10306a, emissiveIntensity:.5}));
   earth.position.set(30, 22, -58); groups.moon.add(earth);
 }
-// sky: a sea of fat clouds below, and balloons tied to the island's rim (they tilt with it)
+// sky: a sea of fat clouds below, and balloons tied to the island's rim (they tilt with it). They float out past the edge,
+// round the back and sides, so they never sit in the tower or between it and the camera
 const puffMat = M(0xffffff), puffPink = M(0xffe8f0);
 {
   const r = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
@@ -171,10 +189,10 @@ const puffMat = M(0xffffff), puffPink = M(0xffe8f0);
   }
 }
 const balloons = new THREE.Group(); islandIn.add(balloons);
-[[0xff4f6a, 0], [0xffc83a, 1.26], [0x4fb8ff, 2.51], [0x6ad46a, 3.77], [0xb98aff, 5.03]].forEach(([c, a], i) => {
-  const h = 4.6 + (i % 2) * .7, x = Math.cos(a) * 1.4, z = Math.sin(a) * 1.4, bm = mk(new THREE.SphereGeometry(.62, 18, 14), M(c), x, h, z); bm.scale.y = 1.18; bm.castShadow = false; balloons.add(bm);
+[[0xff4f6a, 2.9], [0xffc83a, 3.75], [0x4fb8ff, 4.6], [0x6ad46a, 5.45], [0xb98aff, 6.3]].forEach(([c, a], i) => {
+  const h = 3.6 + (i % 2) * .8, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7, bm = mk(new THREE.SphereGeometry(.62, 18, 14), M(c), x, h, z); bm.scale.y = 1.18; bm.castShadow = false; balloons.add(bm);
   const knotB = mk(new THREE.ConeGeometry(.1, .16, 8), M(c), x, h - .78, z); balloons.add(knotB);
-  const sx = Math.cos(a) * 2.7, sz = Math.sin(a) * 2.7, len = Math.hypot(x - sx, h - .85, z - sz);
+  const sx = Math.cos(a) * 2.95, sz = Math.sin(a) * 2.95, len = Math.hypot(x - sx, h - .85, z - sz);
   const str = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, len, 4), new THREE.MeshBasicMaterial({color:0x5a5a6a}));
   str.position.set((x + sx) / 2, (h - .85) / 2, (z + sz) / 2); str.lookAt(x, h - .85, z); str.rotateX(Math.PI / 2); balloons.add(str);
 });
@@ -255,7 +273,7 @@ const DEFS = {
   hut: {set:'sea', name:'Beach Hut', mass:1.5, w:1.6, bot:.6, make(g, b) {
     g.add(mk(RB(1.2, .8, 1), M(0xfff4e2), 0, -.2, 0));
     const rg = new THREE.CylinderGeometry(.75, .75, 1.1, 3); rg.rotateX(-Math.PI / 2);
-    g.add(mk(rg, M(0x2fb7c8), 0, .575, 0));
+    const roof = mk(rg, M(0x2fb7c8), 0, .575, 0); g.add(roof); b.addShape(cvx(roof));
     g.add(mk(RB(.26, .42, .03), M(0x6b4226), 0, -.39, .51));
     g.add(mk(RB(.24, .22, .03), M(0x9fd8f0), .36, -.15, .51));
     b.addShape(new CANNON.Box(V(.6, .4, .5)), V(0, -.2, 0));
@@ -267,7 +285,7 @@ const DEFS = {
     for (let i = 0; i < 6; i++) { const lg = new THREE.Group(); lg.position.set(.1, .9, 0); lg.rotation.set(0, i / 6 * Math.PI * 2, -.4); lg.add(mk(RB(.9, .05, .26), lm, .45, 0, 0)); g.add(lg); }
     [[.12, .8, .1], [-.05, .8, -.12]].forEach(([x, y, z]) => g.add(mk(new THREE.SphereGeometry(.1, 8, 6), M(0x5c3a1e), x, y, z)));
     b.addShape(new CANNON.Cylinder(.13, .13, 1.8, 8));
-    b.addShape(new CANNON.Cylinder(.75, .75, .16, 10), V(0, .86, 0)); }},
+    b.addShape(new CANNON.Cylinder(.2, .95, .38, 10), V(.1, .74, 0)); }},
   lighthouse: {set:'sea', name:'Lighthouse', mass:1.4, w:1, bot:.8, make(g, b) {
     g.add(mk(new THREE.CylinderGeometry(.3, .42, 1.6, 12), M(0xfffaf0)));
     g.add(mk(new THREE.CylinderGeometry(.385, .405, .24, 12), M(0xe5533d), 0, -.4, 0));
@@ -290,11 +308,11 @@ const DEFS = {
     g.add(mk(new THREE.ConeGeometry(.28, .5, 14), M(0xe5533d), 0, .37, 0));
     g.add(mk(new THREE.SphereGeometry(.08, 8, 6), M(0xffd95a, {emissive:0xffb020, emissiveIntensity:.8}), 0, .66, 0));
     b.addShape(new CANNON.Cylinder(.32, .32, .47, 12), V(0, -.115, 0));
-    b.addShape(new CANNON.Cylinder(.06, .28, .5, 10), V(0, .37, 0)); }},
+    b.addShape(new CANNON.Cylinder(.06, .28, .5, 10), V(0, .37, 0)); b.addShape(new CANNON.Sphere(.08), V(0, .66, 0)); }},
   boat: {set:'sea', name:'Rowboat', mass:.6, w:1.1, bot:.18, make(g, b) {
     const hm = M(0x3f8fd0);
     g.add(mk(RB(1.2, .36, .7), hm));
-    for (const s of [1, -1]) { const pg = new THREE.CylinderGeometry(.4, .4, .36, 3); pg.rotateY(s * Math.PI / 2); g.add(mk(pg, hm, s * .8, 0, 0)); }
+    for (const s of [1, -1]) { const pg = new THREE.CylinderGeometry(.4, .4, .36, 3); pg.rotateY(s * Math.PI / 2); const e = mk(pg, hm, s * .8, 0, 0); g.add(e); b.addShape(cvx(e)); }
     g.add(mk(RB(1.5, .04, .56), M(0xfff4e2), 0, .17, 0));
     [-.3, .3].forEach(x => g.add(mk(RB(.14, .06, .66), M(0x8a5c30), x, .21, 0)));
     b.addShape(new CANNON.Box(V(1.05, .18, .35))); }},
@@ -302,7 +320,7 @@ const DEFS = {
     const sm = M(0xe9c98a);
     g.add(mk(RB(1.1, .6, 1.1), sm));
     for (const [x, z] of [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]]) {
-      g.add(mk(new THREE.CylinderGeometry(.18, .22, .5, 8), sm, x, .55, z)); g.add(mk(new THREE.ConeGeometry(.2, .22, 8), sm, x, .91, z));
+      g.add(mk(new THREE.CylinderGeometry(.18, .22, .5, 8), sm, x, .55, z)); const c = mk(new THREE.ConeGeometry(.2, .22, 8), sm, x, .91, z); g.add(c); b.addShape(cvx(c));
       b.addShape(new CANNON.Cylinder(.2, .2, .5, 8), V(x, .55, z));
     }
     g.add(mk(RB(.32, .32, .04), M(0x9a7a4a), 0, -.14, .56));
@@ -321,7 +339,7 @@ const DEFS = {
     g.add(mk(RB(.7, .2, .5), im, 0, -.2, 0));
     g.add(mk(RB(.35, .2, .3), im, 0, 0, 0));
     g.add(mk(RB(1, .25, .45), im, 0, .22, 0));
-    const h = new THREE.ConeGeometry(.12, .45, 8); h.rotateZ(-Math.PI / 2); g.add(mk(h, im, .72, .26, 0));
+    const h = new THREE.ConeGeometry(.12, .45, 8); h.rotateZ(-Math.PI / 2); const horn = mk(h, im, .72, .26, 0); g.add(horn); b.addShape(cvx(horn));
     b.addShape(new CANNON.Box(V(.35, .1, .25)), V(0, -.2, 0));
     b.addShape(new CANNON.Box(V(.175, .1, .15)));
     b.addShape(new CANNON.Box(V(.5, .125, .225)), V(0, .22, 0)); }},
@@ -348,15 +366,14 @@ const DEFS = {
   deadtree: {set:'lava', name:'Dead Tree', mass:.6, w:1.3, bot:.8, make(g, b) {
     const bm = M(0x2a2020);
     g.add(mk(new THREE.CylinderGeometry(.08, .16, 1.6, 6), bm));
-    [[.25, .3, -.7], [-.22, .5, .8], [.1, .7, .3]].forEach(([x, y, r]) => { const m = mk(new THREE.CylinderGeometry(.03, .06, .6, 5), bm, x, y, 0); m.rotation.z = r; g.add(m); });
-    b.addShape(new CANNON.Cylinder(.14, .14, 1.6, 8));
-    b.addShape(new CANNON.Box(V(.4, .05, .2)), V(0, .6, 0)); }},
+    [[.25, .3, -.7], [-.22, .5, .8], [.1, .7, .3]].forEach(([x, y, r]) => { const m = mk(new THREE.CylinderGeometry(.03, .06, .6, 5), bm, x, y, 0); m.rotation.z = r; g.add(m); b.addShape(cvx(m)); });
+    b.addShape(new CANNON.Cylinder(.14, .14, 1.6, 8)); }},
   brazier: {set:'lava', name:'Brazier', mass:.45, w:1.2, bot:.7, make(g, b) {
     const im = M(0x5a4030, {metalness:.5, roughness:.5});
     g.add(mk(new THREE.CylinderGeometry(.3, .35, .08, 8), im, 0, -.66, 0));
     g.add(mk(new THREE.CylinderGeometry(.05, .05, 1.1, 6), im, 0, -.15, 0));
     g.add(mk(new THREE.CylinderGeometry(.35, .18, .25, 10), im, 0, .52, 0));
-    g.add(mk(new THREE.ConeGeometry(.22, .45, 8), M(0xffb020, {emissive:0xff6a00, emissiveIntensity:1.4}), 0, .85, 0));
+    const fl = mk(new THREE.ConeGeometry(.22, .45, 8), M(0xffb020, {emissive:0xff6a00, emissiveIntensity:1.4}), 0, .85, 0); g.add(fl); b.addShape(cvx(fl));
     b.addShape(new CANNON.Cylinder(.35, .35, .08, 8), V(0, -.66, 0));
     b.addShape(new CANNON.Cylinder(.06, .06, 1.1, 6), V(0, -.15, 0));
     b.addShape(new CANNON.Cylinder(.35, .18, .25, 10), V(0, .52, 0)); }},
@@ -374,7 +391,7 @@ const DEFS = {
   satellite: {set:'moon', name:'Satellite', mass:.55, w:1.4, bot:.3, make(g, b) {
     g.add(mk(RB(.5, .6, .5), M(0xd8a830, {metalness:.6, roughness:.35})));
     [-.8, .8].forEach(x => { g.add(mk(RB(1, .04, .45), M(0x2a4ab0, {metalness:.4, roughness:.3}), x, 0, 0)); g.add(mk(RB(.3, .03, .03), M(0xc0c4cc), x * .5, 0, 0)); });
-    g.add(mk(new THREE.ConeGeometry(.18, .2, 10), M(0xf4f4f8), 0, .4, 0));
+    const sc = mk(new THREE.ConeGeometry(.18, .2, 10), M(0xf4f4f8), 0, .4, 0); g.add(sc); b.addShape(cvx(sc));
     b.addShape(new CANNON.Box(V(.25, .3, .25)));
     b.addShape(new CANNON.Box(V(1.3, .03, .225))); }},
   moonrock: {set:'moon', name:'Moon Rock', mass:1.3, w:2, bot:.38, make(g, b) {
@@ -392,15 +409,15 @@ const DEFS = {
     g.add(mk(RB(.5, .3, .5), M(0x8a8f9c), 0, -.3, 0));
     g.add(mk(new THREE.CylinderGeometry(.06, .06, .4, 6), M(0xc0c4cc), 0, .05, 0));
     const d = mk(new THREE.SphereGeometry(.55, 16, 6, 0, Math.PI * 2, 0, Math.PI / 3), M(0xf4f4f8, {side:THREE.DoubleSide})); d.rotation.x = Math.PI + .5; d.position.y = .7; g.add(d);
+    b.addShape(cvx(d, new THREE.SphereGeometry(.55, 10, 2, 0, Math.PI * 2, 0, Math.PI / 3)));
     b.addShape(new CANNON.Box(V(.25, .15, .25)), V(0, -.3, 0));
     b.addShape(new CANNON.Cylinder(.06, .06, .4, 6), V(0, .05, 0));
-    b.addShape(new CANNON.Cylinder(.48, .15, .25, 10), V(0, .4, 0)); }},
+    }},
   crystal: {set:'moon', name:'Crystal', mass:1, w:1.2, bot:.5, make(g, b) {
     g.add(mk(new THREE.CylinderGeometry(.42, .45, .2, 7), M(0x6a6e7a), 0, -.4, 0));
     const cm = M(0xb98aff, {emissive:0x7a4aff, emissiveIntensity:.7, roughness:.2});
-    [[0, .15, 0, 1.3, 0], [.2, .0, .1, .8, .4], [-.18, -.02, -.08, .9, -.45]].forEach(([x, y, z, s, r]) => { const m = mk(new THREE.OctahedronGeometry(.26), cm, x, y, z); m.scale.set(1, s * 2, 1); m.rotation.z = r; g.add(m); });
-    b.addShape(new CANNON.Cylinder(.45, .45, .2, 7), V(0, -.4, 0));
-    b.addShape(new CANNON.Box(V(.25, .45, .25)), V(0, .15, 0)); }},
+    [[0, .15, 0, 1.3, 0], [.2, .0, .1, .8, .4], [-.18, -.02, -.08, .9, -.45]].forEach(([x, y, z, s, r]) => { const m = mk(new THREE.OctahedronGeometry(.26), cm, x, y, z); m.scale.set(1, s * 2, 1); m.rotation.z = r; g.add(m); b.addShape(cvx(m)); });
+    b.addShape(new CANNON.Cylinder(.45, .45, .2, 7), V(0, -.4, 0)); }},
   solar: {set:'moon', name:'Solar Panel', mass:.5, w:1.2, bot:.05, make(g, b) {
     g.add(mk(RB(2.4, .08, .9), M(0xc0c4cc, {metalness:.5})));
     for (let i = 0; i < 4; i++) g.add(mk(RB(.54, .09, .8), M(0x2a4ab0, {metalness:.4, roughness:.25}), -.9 + i * .6, 0, 0));
@@ -420,31 +437,34 @@ const DEFS = {
     b.addShape(new CANNON.Cylinder(.52, .45, .8, 10)); }},
   kite: {set:'sky', name:'Kite', mass:.3, w:1.2, bot:.1, make(g, b) {
     const sh = new THREE.Shape(); sh.moveTo(0, .9); sh.lineTo(.55, 0); sh.lineTo(0, -.6); sh.lineTo(-.55, 0); sh.lineTo(0, .9);
-    g.add(mk(new THREE.ExtrudeGeometry(sh, {depth:.08, bevelEnabled:false}).rotateX(-Math.PI / 2).translate(0, -.04, 0), M(0xff5a7a)));
+    const kd = mk(new THREE.ExtrudeGeometry(sh, {depth:.08, bevelEnabled:false}).rotateX(-Math.PI / 2).translate(0, -.04, 0), M(0xff5a7a)); g.add(kd); b.addShape(cvx(kd));
     const st = mk(RB(.04, .06, 1.5), M(0xffd83a), 0, .03, .15); g.add(st);
     [.75, .95, 1.15].forEach((z, i) => g.add(mk(RB(.22, .05, .12), M([0x4fb8ff, 0x6ad46a, 0xffc83a][i]), (i % 2 - .5) * .2, 0, z)));
-    b.addShape(new CANNON.Box(V(.4, .05, .55)), V(0, 0, -.1)); }},
+    b.addShape(new CANNON.Box(V(.17, .04, .42)), V(0, .01, .8)); }},
   birdhouse: {set:'sky', name:'Birdhouse', mass:.8, w:1.5, bot:.45, make(g, b) {
     g.add(mk(RB(.7, .7, .7), M(0x6ad4c8), 0, -.1, 0));
-    const roof = new THREE.CylinderGeometry(.6, .6, .85, 3); roof.rotateX(-Math.PI / 2); g.add(mk(roof, M(0xff7a4a), 0, .42, 0));
+    const rg = new THREE.CylinderGeometry(.6, .6, .85, 3); rg.rotateX(-Math.PI / 2); const roof = mk(rg, M(0xff7a4a), 0, .42, 0); g.add(roof); b.addShape(cvx(roof));
     g.add(mk(new THREE.CircleGeometry(.12, 16), M(0x1b2440), 0, 0, .356));
     g.add(mk(new THREE.CylinderGeometry(.03, .03, .2, 6).rotateX(Math.PI / 2), M(0x8a5a2a), 0, -.2, .45));
     b.addShape(new CANNON.Box(V(.35, .35, .35)), V(0, -.1, 0));
-    b.addShape(new CANNON.Box(V(.45, .15, .42)), V(0, .4, 0)); }},
+    }},
   plane: {set:'sky', name:'Toy Plane', mass:.7, w:1.3, bot:.25, make(g, b) {
     g.add(mk(new THREE.CylinderGeometry(.2, .14, 1.4, 12).rotateZ(Math.PI / 2), M(0xffc83a)));
     g.add(mk(RB(.4, .06, 1.9), M(0xff4f6a), .1, 0, 0));
     g.add(mk(RB(.25, .05, .8), M(0xff4f6a), -.62, .08, 0));
     g.add(mk(RB(.25, .35, .05), M(0xff4f6a), -.62, .2, 0));
-    g.add(mk(RB(.05, .7, .1), M(0x5a5a6a), .74, 0, 0));
+    g.add(mk(RB(.05, .5, .1), M(0x5a5a6a), .74, 0, 0));
     g.add(mk(new THREE.SphereGeometry(.12, 10, 8), M(0x7ad7ff), .15, .17, 0));
     b.addShape(new CANNON.Cylinder(.2, .2, 1.4, 8), V(0, 0, 0), new CANNON.Quaternion().setFromEuler(0, 0, Math.PI / 2));
-    b.addShape(new CANNON.Box(V(.2, .04, .95)), V(.1, 0, 0)); }},
+    b.addShape(new CANNON.Box(V(.2, .04, .95)), V(.1, 0, 0));
+    b.addShape(new CANNON.Box(V(.125, .03, .4)), V(-.62, .08, 0)); b.addShape(new CANNON.Box(V(.125, .175, .03)), V(-.62, .2, 0));
+    b.addShape(new CANNON.Box(V(.03, .25, .05)), V(.74, 0, 0)); b.addShape(new CANNON.Sphere(.12), V(.15, .17, 0)); }},
   windmill: {set:'sky', name:'Windmill', mass:1.1, w:1, bot:.7, make(g, b) {
     g.add(mk(new THREE.CylinderGeometry(.28, .45, 1.4, 8), M(0xfff4e2)));
     g.add(mk(new THREE.ConeGeometry(.36, .4, 8), M(0xe5533d), 0, .9, 0));
     const hub = new THREE.Group(); hub.position.set(0, .55, .32);
-    for (let i = 0; i < 4; i++) { const bl = mk(RB(.12, .7, .03), M(0x8a5a2a), 0, .38, 0), arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2 + .4; arm.add(bl); hub.add(arm); }
+    for (let i = 0; i < 4; i++) { const bl = mk(RB(.12, .7, .03), M(0x8a5a2a), 0, .38, 0), arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2 + .4; arm.add(bl); hub.add(arm);
+      const a = arm.rotation.z; b.addShape(new CANNON.Box(V(.06, .35, .03)), V(-Math.sin(a) * .38, .55 + Math.cos(a) * .38, .32), new CANNON.Quaternion().setFromEuler(0, 0, a)); }
     g.add(hub);
     b.addShape(new CANNON.Cylinder(.3, .45, 1.4, 8));
     b.addShape(new CANNON.Cylinder(.05, .36, .4, 8), V(0, .9, 0)); }},
@@ -454,7 +474,8 @@ const DEFS = {
     g.add(mk(new THREE.CylinderGeometry(.35, .4, .12, 10), M(0x5a5a6a), 0, -.74, 0));
     g.add(mk(new THREE.CylinderGeometry(.04, .04, 1.3, 6), M(0x5a5a6a), 0, -.05, 0));
     g.add(mk(RB(1, .05, .05), M(0xffc83a, {metalness:.6}), 0, .45, 0));
-    g.add(mk(new THREE.ConeGeometry(.12, .25, 4).rotateZ(-Math.PI / 2), M(0xffc83a, {metalness:.6}), .58, .45, 0));
+    const ar = mk(new THREE.ConeGeometry(.12, .25, 4).rotateZ(-Math.PI / 2), M(0xffc83a, {metalness:.6}), .58, .45, 0); g.add(ar); b.addShape(cvx(ar));
+    b.addShape(new CANNON.Box(V(.125, .1, .02)), V(-.48, .45, 0));
     g.add(mk(RB(.25, .2, .03), M(0xffc83a, {metalness:.6}), -.48, .45, 0));
     b.addShape(new CANNON.Cylinder(.4, .4, .12, 8), V(0, -.74, 0));
     b.addShape(new CANNON.Cylinder(.06, .06, 1.3, 6), V(0, -.05, 0));
@@ -467,7 +488,8 @@ const DEFS = {
     b.addShape(new CANNON.Box(V(.45, .45, .45))); }},
   igloo: {set:'ice', name:'Igloo', mass:1.4, w:1.5, bot:.02, make(g, b) {
     g.add(mk(new THREE.SphereGeometry(.65, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0xf4fbff)));
-    g.add(mk(new THREE.CylinderGeometry(.22, .22, .45, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI), M(0xe2f2fc), 0, 0, .6));
+    g.add(mk(new THREE.CylinderGeometry(.22, .22, .45, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), M(0xe2f2fc), 0, 0, .6));
+    b.addShape(new CANNON.Box(V(.22, .11, .14)), V(0, .11, .68));
     for (let i = 1; i < 3; i++) g.add(mk(new THREE.TorusGeometry(.65 * Math.cos(i * .5), .015, 4, 24).rotateX(Math.PI / 2), M(0xb8dcf0), 0, .65 * Math.sin(i * .5), 0));
     b.addShape(new CANNON.Cylinder(.65, .65, .3, 12), V(0, .15, 0));
     b.addShape(new CANNON.Cylinder(.38, .62, .35, 12), V(0, .47, 0)); }},
@@ -487,19 +509,18 @@ const DEFS = {
     b.addShape(new CANNON.Box(V(.8, .14, .3)), V(0, -.04, 0)); }},
   fishhut: {set:'ice', name:'Fishing Hut', mass:1.2, w:1.3, bot:.45, make(g, b) {
     g.add(mk(RB(.9, .85, .8), M(0x3a8ad0), 0, -.03, 0));
-    const roof = new THREE.CylinderGeometry(.62, .62, .95, 3); roof.rotateX(-Math.PI / 2); g.add(mk(roof, M(0xf4fbff), 0, .55, 0));
+    const rg = new THREE.CylinderGeometry(.62, .62, .95, 3); rg.rotateX(-Math.PI / 2); const roof = mk(rg, M(0xf4fbff), 0, .55, 0); g.add(roof); b.addShape(cvx(roof));
     g.add(mk(RB(.28, .45, .04), M(0x2a5a8a), .15, -.2, .41));
     g.add(mk(new THREE.CylinderGeometry(.07, .07, .4, 8), M(0x5a5a6a), -.25, .8, -.1));
     b.addShape(new CANNON.Box(V(.45, .43, .4)), V(0, -.03, 0));
-    b.addShape(new CANNON.Box(V(.47, .18, .45)), V(0, .5, 0)); }},
+    b.addShape(new CANNON.Cylinder(.07, .07, .4, 8), V(-.25, .8, -.1)); }},
   icicle: {set:'ice', name:'Icicle Tower', mass:.8, w:1, bot:.9, make(g, b) {
     const cm = M(0xd8f2ff, {emissive:0x8ad8ff, emissiveIntensity:.25});
     g.add(mk(new THREE.CylinderGeometry(.16, .32, 1.8, 6), cm));
-    [[.25, -.4, .5], [-.22, -.3, -.5]].forEach(([x, y, r]) => { const m = mk(new THREE.ConeGeometry(.12, .7, 6), cm, x, y, 0); m.rotation.z = r; g.add(m); });
+    [[.25, -.4, .5], [-.22, -.3, -.5]].forEach(([x, y, r]) => { const m = mk(new THREE.ConeGeometry(.12, .7, 6), cm, x, y, 0); m.rotation.z = r; g.add(m); b.addShape(cvx(m)); });
     b.addShape(new CANNON.Cylinder(.16, .32, 1.8, 6)); }},
   snowpile: {set:'ice', name:'Snow Pile', mass:1, w:1.4, bot:.02, make(g, b) {
-    [[0, .0, 0, .55], [.4, -.05, .1, .38], [-.35, -.05, -.1, .4]].forEach(([x, y, z, r]) => { const m = mk(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff), x, y, z); g.add(m); });
-    b.addShape(new CANNON.Cylinder(.75, .85, .4, 10), V(0, .2, 0)); }},
+    [[0, .0, 0, .55], [.4, -.05, .1, .38], [-.35, -.05, -.1, .4]].forEach(([x, y, z, r]) => { const m = mk(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff), x, y, z); g.add(m); b.addShape(cvx(m, new THREE.SphereGeometry(r, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2))); }); }},
 };
 // Spike Pit pieces: jelly versions of things from the other levels. While one is built, every material becomes jelly tinted toward its own colour
 [['crate', 0xff4f7a], ['hut', 0xffae2e], ['lighthouse', 0x8a6bff], ['barrel', 0x4fd27a], ['plank', 0xffae2e], ['palm', 0x4fd27a], ['castle', 0xff9f6b],
@@ -537,7 +558,8 @@ const SILLY = {
     g.add(mk(new THREE.SphereGeometry(.24, 12, 10), y, .32, .38, 0));
     g.add(mk(RB(.22, .08, .2), M(0xff8a1f), .56, .33, 0));
     [-.1, .1].forEach(z => g.add(mk(new THREE.SphereGeometry(.04, 6, 5), M(0x1a1a1a), .5, .46, z)));
-    const tail = mk(new THREE.ConeGeometry(.12, .25, 8), y, -.5, .12, 0); tail.rotation.z = .9; g.add(tail);
+    const tail = mk(new THREE.ConeGeometry(.12, .25, 8), y, -.5, .12, 0); tail.rotation.z = .9; g.add(tail); b.addShape(cvx(tail));
+    b.addShape(new CANNON.Box(V(.11, .04, .1)), V(.56, .33, 0));
     b.addShape(new CANNON.Box(V(.46, .3, .38)), V(0, -.05, 0));
     b.addShape(new CANNON.Sphere(.24), V(.32, .38, 0)); }},
   gnome: {cost:3, name:'Garden Gnome', joke:'Guards your tower. Badly.', mass:.6, bot:.55, make(g, b) {
@@ -551,11 +573,9 @@ const SILLY = {
   pizza: {cost:4, name:'Pizza Slice', joke:'Flat, cheesy, surprisingly good floor.', mass:.5, bot:.06, make(g, b) {
     const sh = new THREE.Shape(); sh.moveTo(0, -1); sh.lineTo(.75, .8); sh.lineTo(-.75, .8); sh.lineTo(0, -1);
     const geo = new THREE.ExtrudeGeometry(sh, {depth:.1, bevelEnabled:false}).rotateX(-Math.PI / 2).translate(0, -.05, 0);
-    g.add(mk(geo, M(0xffcf5a)));
+    const pz = mk(geo, M(0xffcf5a)); g.add(pz); b.addShape(cvx(pz));
     g.add(mk(RB(1.62, .16, .22), M(0xd99a4a), 0, .02, -.85));
     [[0, .3], [.28, -.35], [-.26, -.3], [.05, -.55]].forEach(([x, z]) => g.add(mk(new THREE.CylinderGeometry(.13, .13, .03, 14), M(0xd23a2a), x, .065, z)));
-    b.addShape(new CANNON.Box(V(.5, .06, .5)), V(0, 0, -.25));
-    b.addShape(new CANNON.Box(V(.18, .06, .3)), V(0, 0, .55));
     b.addShape(new CANNON.Box(V(.81, .08, .11)), V(0, .02, -.85)); }},
   banana: {cost:4, name:'Banana', joke:'Mostly a slipping hazard.', mass:.4, bot:.21, make(g, b) {
     const yl = M(0xffe04a), R = 1.1;
@@ -573,7 +593,7 @@ const SILLY = {
   disco: {cost:5, name:'Disco Ball', joke:'Rolls. Shines. Ruins towers.', mass:.7, bot:.45, make(g, b) {
     g.add(mk(new THREE.IcosahedronGeometry(.45, 1), M(0xdfe4f0, {metalness:.95, roughness:.15, emissive:0x6a5aff, emissiveIntensity:.15})));
     g.add(mk(new THREE.CylinderGeometry(.06, .06, .12, 8), M(0x8a8f9c, {metalness:.7}), 0, .5, 0));
-    b.addShape(new CANNON.Sphere(.45)); }},
+    b.addShape(new CANNON.Sphere(.45)); b.addShape(new CANNON.Cylinder(.06, .06, .12, 8), V(0, .5, 0)); }},
   toilet: {cost:6, name:'Toilet', joke:'Somebody had to.', mass:1.1, bot:.4, make:toiletMake(0xf8f8fb, {roughness:.3})},
   cow: {cost:7, name:'Cow', joke:'Moo-ved here for the view.', mass:1.6, bot:.58, make(g, b) {
     const w = M(0xf8f6f0), k = M(0x222222), legs = M(0xf8f6f0);
@@ -599,7 +619,7 @@ const SILLY = {
   snowman: {cost:8, name:'Snowman', joke:'Not built for Lava.', mass:.9, bot:.45, make(g, b) {
     const s = M(0xffffff, {roughness:.6});
     [[.42, -.03], [.3, .6], [.21, 1.02]].forEach(([r, y]) => { g.add(mk(new THREE.SphereGeometry(r, 14, 10), s, 0, y, 0)); b.addShape(new CANNON.Sphere(r), V(0, y, 0)); });
-    g.add(mk(new THREE.CylinderGeometry(.16, .16, .24, 12), M(0x1a1a1a), 0, 1.3, 0));
+    g.add(mk(new THREE.CylinderGeometry(.16, .16, .24, 12), M(0x1a1a1a), 0, 1.3, 0)); b.addShape(new CANNON.Cylinder(.16, .16, .24, 10), V(0, 1.3, 0)); b.addShape(new CANNON.Cylinder(.24, .24, .04, 12), V(0, 1.19, 0));
     g.add(mk(new THREE.CylinderGeometry(.24, .24, .03, 12), M(0x1a1a1a), 0, 1.19, 0));
     const nose = mk(new THREE.ConeGeometry(.045, .22, 8), M(0xff8a1f), 0, 1.0, .28); nose.rotation.x = Math.PI / 2; g.add(nose);
     [-.07, .07].forEach(x => g.add(mk(new THREE.SphereGeometry(.03, 6, 5), M(0x1a1a1a), x, 1.08, .19))); }},
@@ -607,6 +627,8 @@ const SILLY = {
     const k = M(0x16161c, {roughness:.25, metalness:.2});
     g.add(mk(RB(1.5, .4, 1), k, 0, .15, 0));
     const lid = mk(RB(1.45, .03, .95), k, 0, .6, -.2); lid.rotation.x = -.5; g.add(lid);
+    b.addShape(new CANNON.Box(V(.725, .04, .475)), V(0, .6, -.2), new CANNON.Quaternion().setFromEuler(-.5, 0, 0));
+    b.addShape(new CANNON.Box(V(.65, .05, .13)), V(0, .27, .6));
     g.add(mk(RB(1.3, .06, .24), M(0xffffff), 0, .25, .58));
     for (let i = 0; i < 9; i++) g.add(mk(RB(.07, .04, .14), k, -.56 + i * .14, .29, .54));
     [[-.6, .35], [.6, .35], [0, -.4]].forEach(([x, z]) => g.add(mk(new THREE.CylinderGeometry(.06, .05, .5, 7), k, x, -.3, z)));
@@ -919,7 +941,7 @@ function clearAll() {
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = true;
   pieces = []; cur = null; top = maxTop = 0; madePar = madeEx = false; parHold = exHold = 0; ringKey = ''; clearHazards(); tipT = 0; tipped = false; placeStars(); drawRings(); $('bar').classList.remove('made', 'ex'); aimZ = 0; aimX = lvId === 'spikes' ? 1.3 : 0;
   islandBody.quaternion.set(0, 0, 0, 1); islandBody.angularVelocity.set(0, 0, 0); island.quaternion.set(0, 0, 0, 1);
-  islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0);
+  islandBody.position.set(0, L.piv, 0); islandBody.velocity.set(0, 0, 0); island.position.set(0, L.piv, 0); swing.x = swing.z = swing.vx = swing.vz = 0;
   if (lvId === 'spikes' && !ropeOn) { islandBody.addShape(ropeShape, V(0, 4, 0)); ropeOn = true; islandBody.updateBoundingRadius(); }
   $('heat').style.opacity = 0;
 }
@@ -1306,7 +1328,8 @@ function frame() {
   }
   if (hz) {
     hz.t += dt; const k = Math.min(1, hz.t / hz.dur), dx = Math.cos(hz.a), dz = Math.sin(hz.a);
-    if (hz.kind === 'wind') { const f = Math.sin(Math.PI * k) * hz.str * (1 + high * .3); tx += dz * f; tz -= dx * f; }
+    // on the rope, wind mostly swings the island (below) rather than leaning it
+    if (hz.kind === 'wind') { const f = Math.sin(Math.PI * k) * hz.str * (1 + high * .3) * (lvId === 'spikes' ? .4 : 1); tx += dz * f; tz -= dx * f; }
     if (hz.kind === 'wave') { const f = Math.sin(Math.PI * 2 * k) * hz.str * (1 + high * .12); tx += dz * f; tz -= dx * f; }
     if (hz.kind === 'whale') {
       // a fin heads for the floe... then a thump from underneath
@@ -1318,6 +1341,16 @@ function frame() {
       }
     }
     if (hz.t >= hz.dur) { hz = null; fin.visible = false; }
+  }
+  // Spike Pit hangs on a rope: wind shoves it sideways and it swings back and forth like a pendulum.
+  // Each swing throws the tower the other way (weight up high lags behind), so tall towers get flung about
+  if (lvId === 'spikes') {
+    let fx = 0, fz = 0;
+    if (hz && hz.kind === 'wind') { const f = Math.sin(Math.PI * Math.min(1, hz.t / hz.dur)) * hz.str * .8; fx = Math.cos(hz.a) * f; fz = Math.sin(hz.a) * f; }
+    const ax = -9.8 / ROPE * swing.x - .45 * swing.vx + fx, az = -9.8 / ROPE * swing.z - .45 * swing.vz + fz;
+    swing.vx += ax * dt; swing.vz += az * dt;
+    if (tipped) { swing.x += swing.vx * dt; swing.z += swing.vz * dt; }
+    else { tx -= az * high * .16; tz += ax * high * .16; }
   }
   wx += (tx * T.g - e3.x * K - wx * T.d) * dt; wz += (tz * T.g - e3.z * K - wz * T.d) * dt;
   const tilt = Math.hypot(e3.x, e3.z);
@@ -1341,12 +1374,17 @@ function frame() {
     if (Math.abs(e3.x) > T.lim && Math.sign(wx) === Math.sign(e3.x)) wx = 0;
     if (Math.abs(e3.z) > T.lim && Math.sign(wz) === Math.sign(e3.z)) wz = 0;
     islandBody.angularVelocity.set(wx, 0, wz);
+    if (lvId === 'spikes') islandBody.velocity.set(swing.vx, (swing.x * swing.vx + swing.z * swing.vz) / ROPE, swing.vz);
   }
   if (state !== 'aim' && state !== 'fall') $('heat').style.opacity = 0;
   else $('heat').style.opacity = Math.min(.9, Math.max(0, (tilt - T.lim * .25) / (T.lim * .75)) * .6 + tipT * .35 * (1 + Math.sin(t * 18) * .3));
 
   world.step(1 / 60, dt, 4);
   stick();
+  if (lvId === 'spikes') {
+    if (!tipped) { swing.x = islandBody.position.x; swing.z = islandBody.position.z; }
+    const dy = 40 - L.piv - .14; rope.rotation.set(-Math.atan2(swing.z, dy), 0, Math.atan2(swing.x, dy)); rope.scale.y = Math.hypot(swing.x, swing.z, dy) / 40;
+  }
   island.position.set(islandBody.position.x, islandBody.position.y, islandBody.position.z);
   island.quaternion.set(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w);
   for (const p of pieces) {
@@ -1455,7 +1493,15 @@ function frame() {
   requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
-if (import.meta.env.DEV) window.__ist = {hazard() { startHazard(); }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
+if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
+  // compares what each piece looks like with its physics shapes: how far the visible model sticks out past them
+  const g = new THREE.Group(), b = new CANNON.Body({mass:1}); DEFS[k].make(g, b); g.updateMatrixWorld(true);
+  const vb = new THREE.Box3(); const v3 = new THREE.Vector3(); g.traverse(o => { if (!o.isMesh || o.userData.hull) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i++) vb.expandByPoint(v3.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld)); });
+  b.updateAABB(); const a = b.aabb;
+  const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
+  return [k, Math.max(...out), out.join(' ')];
+}).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
+if (import.meta.env.DEV) window.__ist = {hazard() { startHazard(); }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // boot to the home screen
 setLevel('sea'); resize();
 loadSave().finally(() => {
