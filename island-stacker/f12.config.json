@@ -3,7 +3,7 @@
   "title": "Island Stacker",
   "shortName": "Stacker",
   "description": "Stack a tower on a tiny island without tipping it over.",
-  "about": "Pick a piece from the vending machine, drag to aim and let go to drop. Everything sticks, but tall towers bend, and if the island leans too far for too long it tips over.\n\nPass the yellow par ring to beat a level. Reach the lilac exceptional ring to get on the leaderboard. The worlds cycle as you climb: sea, lava, moon and spikes.\n\nCollect stars to spend in the Star Store on ridiculous pieces: a rubber duck, a cow, a grand piano, even a golden toilet. Stars you already have show faint on a replay, so you can see which ones are still out there.\n\nSix island types take turns: Calm Sea, Lava Pit, Tiny Moon, Spike Pit, Balloon Sky and Ice Floe. Lose a level and it leaves in a silly way.",
+  "about": "Pick a piece, drag to aim and let go to drop. Everything sticks, but tall towers bend, and if the island leans too far for too long it tips over.\n\nBuild past the yellow ring and hold it there while the world fights back: waves, fireballs, meteors, wind and a nosy whale. Then decide: bank the level, or keep going for the purple ring and double stars. If your tower falls before you bank, you lose the level and the stars you grabbed.\n\nSpend stars in the Star Store on ridiculous pieces: a rubber duck, a cow, a grand piano, even a golden toilet.\n\nSix island types take turns: Calm Sea, Lava Pit, Tiny Moon, Spike Pit, Balloon Sky and Ice Floe.",
   "themeColor": "#1d5f7a",
   "background": "#5fb7ea",
   "orientation": "portrait",

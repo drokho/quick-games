@@ -685,8 +685,8 @@ function drawRings() {
   const pc = !madePar && parHold > 0 ? Math.ceil((HOLD - parHold) * 10) / 10 : 0, ec = !madeEx && exHold > 0 ? Math.ceil((HOLD - exHold) * 10) / 10 : 0;
   const key = [madePar, madeEx, pc, ec, par, EX].join();
   if (key === ringKey) return; ringKey = key;
-  parR.set(par, madePar ? 'Level beaten!' : pc ? `Hold it! ${pc.toFixed(1)}` : `Par ${par.toFixed(1)} m`, madePar ? '#5ee08a' : pc ? '#ffffff' : '#ffd95a');
-  exR.set(EX, madeEx ? 'Exceptional!' : ec ? `Hold it! ${ec.toFixed(1)}` : `Exceptional ${EX.toFixed(0)} m`, madeEx ? '#5ee08a' : ec ? '#ffffff' : '#d6b4ff');
+  parR.set(par, madePar ? 'Bank it?' : pc ? `Hold it! ${pc.toFixed(1)}` : `Par ${par.toFixed(1)} m`, madePar ? '#5ee08a' : pc ? '#ffffff' : '#ffd95a');
+  exR.set(EX, madeEx ? 'Exceptional!' : ec ? `Hold it! ${ec.toFixed(1)}` : `×2 stars ${EX.toFixed(0)} m`, madeEx ? '#5ee08a' : ec ? '#ffffff' : '#d6b4ff');
 }
 
 // ---------- stars ----------
@@ -700,7 +700,8 @@ const ghostMat = toon(0xfff4c0, {emissive:0xffe080, emissiveIntensity:.3, transp
 // each star casts a star-shaped shadow straight down onto whatever is under it, so you can see where to build
 const starShadowGeo = new THREE.ShapeGeometry(starShape).rotateX(-Math.PI / 2);
 const starShadowMat = new THREE.MeshBasicMaterial({color:0x1a1030, transparent:true, opacity:.42, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2});
-let stars = [], starCount = 0, ghostMask = 0;
+// runGot: new stars grabbed this round, held until you bank them
+let stars = [], starCount = 0, ghostMask = 0, runGot = 0;
 // new spots every round: spread around the island, one low, one middling, one near par
 // each level's stars are fixed (seeded by the level number) and climb a little higher every level
 function seeded(n) {
@@ -726,17 +727,17 @@ function placeStars() {
     scene.add(g, sh);
     return {g, m, sh, x, y, z, i, old, got:false, pop:0};
   });
-  starCount = 0; $('stars').textContent = '0';
+  starCount = 0; runGot = 0; $('stars').textContent = '0';
   par = Math.round((stars[0].y + stars[1].y) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
   $('ptick').style.left = (par / EX * 100) + '%';
 }
 function collect(st) {
   st.got = true; starCount++; $('stars').textContent = starCount;
-  // banked straight away, so a star counts even if the tower falls a moment later
+  // held, not saved: it only counts once you bank the level, and it's lost if the tower falls first
   const sv = lvSave(level), fresh = !(sv.got >> st.i & 1);
-  if (fresh) { sv.got |= 1 << st.i; sv.stars = bits(sv.got); persist(); }
+  if (fresh) runGot |= 1 << st.i;
   for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
-  const tt = $('toast'); tt.textContent = fresh ? (bits(sv.got) === 3 ? 'All 3 stars!' : `New star! ★ ${starsToSpend()} to spend`) : `Star ${starCount} of 3`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
+  const tt = $('toast'); tt.textContent = fresh ? `New star! ★ ${bits(runGot)} to bank` : `Star ${starCount} of 3`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
   buzz(HapticFeedbackStyle.Success);
 }
 function stepStars(dt) {
@@ -777,7 +778,8 @@ let save = {unlocked:1, lv:{}, lbSent:0, ftue:0, own:[], spent:0, fresh:null}, s
 const lvSave = n => save.lv[n] || (save.lv[n] = {best:0, stars:0, beat:0, got:0});
 // which of a level's three stars you have, as bits; stars are what the Star Store takes
 const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1);
-const starsEarned = () => Object.values(save.lv).reduce((s, l) => s + bits(l.got || 0), 0);
+// a level banked over its exceptional ring pays its stars double
+const starsEarned = () => Object.values(save.lv).reduce((s, l) => s + bits(l.got || 0) * (l.beat === 2 ? 2 : 1), 0);
 const starsToSpend = () => Math.max(0, starsEarned() - (save.spent || 0));
 // keep the better of two saves, so a late cloud read never loses progress made this session
 function mergeSave(d) {
@@ -857,7 +859,7 @@ function renderMenu() {
   $('lvs').innerHTML = Array.from({length:n}, (_, i) => {
     const k = i + 1, w = LEVELS[WORLDS[i % WORLDS.length]], sv = save.lv[k] || {stars:0, beat:0}, locked = k > save.unlocked;
     return `<button class="tile${locked ? ' locked' : ''}" data-n="${k}" style="background:${w.swatch}" ${locked ? 'disabled aria-label="Level ' + k + ' locked"' : 'aria-label="Level ' + k + ', ' + w.short + '"'}>
-      <b>${k}</b><small>${w.short}</small><span class="ts">${locked ? 'locked' : '★'.repeat(sv.stars) + '<i>' + '★'.repeat(3 - sv.stars) + '</i>'}${sv.beat === 2 ? ' ◆' : ''}</span></button>`;
+      <b>${k}</b><small>${w.short}</small><span class="ts">${locked ? 'locked' : '★'.repeat(sv.stars) + '<i>' + '★'.repeat(3 - sv.stars) + '</i>'}${sv.beat === 2 ? ' ×2' : ''}</span></button>`;
   }).join('');
 }
 
@@ -865,7 +867,7 @@ function renderMenu() {
 function missingLevel() { for (let n = 1; n < save.unlocked; n++) if (bits(lvSave(n).got || 0) < 3) return n; return 0; }
 function renderStore() {
   const have = starsToSpend(), own = save.own || [];
-  $('sbal').innerHTML = `You have <b>★ ${have}</b> to spend. Get more by collecting stars on any level.`;
+  $('sbal').innerHTML = `You have <b>★ ${have}</b> to spend. Get more by banking stars on any level. Levels banked over the purple ring pay double.`;
   $('shop').innerHTML = SILLY_KEYS.map(k => {
     const it = SILLY[k], got = own.includes(k), can = have >= it.cost;
     return `<div class="item${got ? ' own' : ''}"><img src="${thumbs[k]}" alt=""><b>${it.name}</b><small>${it.joke}</small>${got ? '<span class="owned">Unlocked ✓</span>' : `<button data-k="${k}" ${can ? '' : 'disabled'} aria-label="Unlock ${it.name} for ${it.cost} stars">★ ${it.cost}</button>`}</div>`;
@@ -970,19 +972,24 @@ const showLevels = () => { renderMenu(); $('start').classList.remove('hidden'); 
 function gameOver(finished = false) {
   state = 'over'; ring.visible = line.visible = false;
   if (cur && !pieces.includes(cur)) { scene.remove(cur.g); cur = null; }
-  const sv = lvSave(level), n = pieces.filter(p => !p.dead).length, isBest = maxTop > sv.best + 1e-6;
-  sv.beat = Math.max(sv.beat, madeEx ? 2 : madePar ? 1 : 0); sv.stars = bits(sv.got || 0);
+  // nothing from this round counts until it's banked: a fall before that loses the level and the stars grabbed
+  const sv = lvSave(level), n = pieces.filter(p => !p.dead).length, isBest = maxTop > sv.best + 1e-6, banked = finished && madePar;
+  const before = starsToSpend(), lostStars = bits(runGot);
+  if (banked) { sv.beat = Math.max(sv.beat, madeEx ? 2 : 1); sv.got = (sv.got || 0) | runGot; save.unlocked = Math.max(save.unlocked, level + 1); }
+  sv.stars = bits(sv.got || 0);
   if (isBest) sv.best = Math.round(maxTop * 10) / 10;
-  if (madePar) save.unlocked = Math.max(save.unlocked, level + 1);
   persist(); submitBoard();
-  track('level_end', {level, world:lvId, result:finished ? 'finished' : 'lost', beaten:madePar, exceptional:madeEx, height:Math.round(maxTop * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
-  if (madePar && level === 1) ftue(2, 'level1_beaten');
+  track('level_end', {level, world:lvId, result:banked ? 'banked' : 'lost', beaten:banked, reached_par:madePar, exceptional:banked && madeEx, height:Math.round(maxTop * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
+  if (banked && level === 1) ftue(2, 'level1_beaten');
   $('best').textContent = sv.best.toFixed(1);
-  $('otitle').textContent = madeEx ? 'Exceptional!' : madePar ? 'Level beaten!' : L.over;
+  $('otitle').textContent = banked ? (madeEx ? 'Exceptional!' : 'Banked!') : madePar ? 'Lost it all!' : L.over;
   $('final').textContent = maxTop.toFixed(1);
-  $('osub').textContent = '★'.repeat(starCount) + '☆'.repeat(3 - starCount) + ' · ' + (madeEx ? `Over the ${EX.toFixed(1)} m exceptional ring` : madePar ? `Beat par · ${(EX - maxTop).toFixed(1)} m short of exceptional` : `${(par - maxTop).toFixed(1)} m short of par`) + (isBest ? ' · new best!' : ` · best ${sv.best.toFixed(1)} m`) + ` · ★ ${starsToSpend()} to spend`;
-  $('nextlv').classList.toggle('hidden', !madePar); $('nextlv').textContent = `Level ${level + 1}`;
-  $('again').classList.toggle('ghost', madePar);
+  const gain = starsToSpend() - before;
+  $('osub').textContent = banked
+    ? (gain ? `★ +${gain}${madeEx ? ' (double stars!)' : ''}` : 'Level banked') + (madeEx ? ` · over the ${EX.toFixed(1)} m ring` : ` · hold the ${EX.toFixed(1)} m ring for double stars`) + ` · ★ ${starsToSpend()} to spend`
+    : (madePar ? `It fell before you banked it${lostStars ? `, and took ★ ${lostStars} with it` : ''}` : `${(par - maxTop).toFixed(1)} m short of par`) + (isBest ? ' · new best!' : ` · best ${sv.best.toFixed(1)} m`);
+  $('nextlv').classList.toggle('hidden', save.unlocked <= level); $('nextlv').textContent = `Level ${level + 1}`;
+  $('again').classList.toggle('ghost', save.unlocked > level);
   // a lost level leaves in some silly way first; the results come up once it's gone
   if (!finished) setTimeout(() => { if (state === 'over') mapExit(); }, 500);
   setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2400);
@@ -1399,8 +1406,9 @@ function frame() {
     if (madePar && !madeEx && !exHold && top >= EX && !hz) hazT = Math.min(hazT, .4);
     parHold = !madePar && top >= par && !tipped ? parHold + dt : 0;
     exHold = !madeEx && top >= EX && !tipped ? exHold + dt : 0;
-    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Level beaten!'); $('done').classList.remove('hidden'); }
-    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); toast('Exceptional!'); }
+    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); $('done').classList.remove('hidden'); }
+    // holding the top ring banks the level straight away, stars and all, at double
+    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); gameOver(true); }
     drawRings();
   }
 
