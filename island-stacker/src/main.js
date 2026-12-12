@@ -17,6 +17,117 @@ step(1, 'load_started', 'boot', 0);
 addEventListener('error', e => track('client_error', {message:String(e.message).slice(0, 200), where:`${e.filename}:${e.lineno}`}));
 addEventListener('unhandledrejection', e => track('client_error', {message:String(e.reason && e.reason.message || e.reason).slice(0, 200), where:'promise'}));
 addEventListener('pointerdown', () => step(3, 'first_tap', 'boot', 0), {once:true});
+// ---------- sound: a small Web Audio engine. Every sound is a local file in public/audio (nothing is fetched from anywhere
+// else). The sound effects download once the game has loaded and decode on the first tap; music downloads when it's first
+// needed. sfx() is throttled (a cooldown per sound, a few copies of one sound at most, MAXV voices in all) so a collapsing
+// tower can't pile up dozens of clatters
+const SND = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale'];
+  // per-sound loudness trim, shortest gap between two of the same sound, and random pitch spread for the ones that repeat a lot
+  const VOL = {tap:.55, drop:.5, thud:.85, squish:.85, clink:.7, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85};
+  const GAP = {tap:.05, drop:.08, thud:.07, squish:.07, clink:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1};
+  const VARY = {tap:.06, drop:.08, thud:.12, squish:.12, clink:.12, stick:.1, splat:.12, star:.04, meteor:.1, fireball:.1, crash:.05};
+  const MAXV = 8, MAXSAME = 3, MUSIC_VOL = .55;
+  const url = n => `./audio/${n}.mp3`;
+  let ctx = null, master = null, sfxBus = null, musBus = null, muted = false, away = false, held = false;
+  const bytes = {}, bufs = {}, last = {}, musBytes = {}, musBuf = {};
+  let voices = [], musWant = null, musCur = null, fetched = false, peak = 0;
+  const log = [];
+  const live = () => ctx && ctx.state === 'running';
+  const decode = ab => new Promise((res, rej) => { try { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); } catch (e) { rej(e); } });
+  function make() {
+    if (ctx || !AC) return ctx;
+    try {
+      ctx = new AC();
+      master = ctx.createGain(); master.connect(ctx.destination);
+      sfxBus = ctx.createGain(); sfxBus.connect(master);
+      musBus = ctx.createGain(); musBus.gain.value = MUSIC_VOL; musBus.connect(master);
+      ctx.onstatechange = () => { if (!live()) return; if (muted || away || held) sleep(); else { decodeAll(); syncMusic(); } };
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+  // runs only when sound is wanted: not muted, the page showing and the RUN app not paused
+  function wake() {
+    if (!ctx || muted || away || held) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    else { decodeAll(); syncMusic(); }
+  }
+  function sleep() { if (ctx && ctx.state !== 'closed') ctx.suspend().catch(() => {}); }
+  // the first touch or key press is allowed to start audio. Old iOS also wants a sound played inside that touch
+  function unlock() {
+    if (!make()) return;
+    if (!unlock.done) { unlock.done = true; try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch (e) {} }
+    // a context can start up running: if sound is off (or the page is away) it goes straight back to sleep
+    if (muted || away || held) sleep(); else wake();
+    if (live() || muted) ['pointerdown', 'touchend', 'keydown'].forEach(ev => removeEventListener(ev, unlock, true));
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, true));
+  // after the game has loaded: download every sound effect (small files) so they're ready to decode on the first tap
+  function fetchAll() {
+    if (fetched) return; fetched = true;
+    for (const n of NAMES) fetch(url(n)).then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (ab) { bytes[n] = ab; decodeAll(); } }).catch(() => {});
+  }
+  function decodeAll() {
+    if (!ctx) return;
+    for (const n in bytes) { const ab = bytes[n]; delete bytes[n]; decode(ab).then(b => { bufs[n] = b; }).catch(() => {}); }
+  }
+  function sfx(n, o = {}) {
+    const rec = {n, t:+performance.now().toFixed(0), ok:false};
+    if (import.meta.env.DEV) { log.push(rec); if (log.length > 400) log.shift(); }
+    if (muted || !live() || !bufs[n]) { rec.why = muted ? 'muted' : !live() ? 'asleep' : 'loading'; return false; }
+    const now = ctx.currentTime;
+    if (now - (last[n] ?? -9) < (GAP[n] ?? .3)) { rec.why = 'gap'; return false; }
+    voices = voices.filter(v => v.end > now);
+    if (voices.length >= MAXV || voices.filter(v => v.n === n).length >= MAXSAME) { rec.why = 'busy'; return false; }
+    const v = VARY[n] || 0, rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * v);
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = bufs[n]; s.playbackRate.value = rate;
+    g.gain.value = Math.max(0, Math.min(1.5, (o.vol ?? 1) * (VOL[n] ?? 1)));
+    s.connect(g); g.connect(sfxBus); s.start();
+    s.onended = () => { try { g.disconnect(); } catch (e) {} };
+    voices.push({n, end:now + bufs[n].duration / rate}); last[n] = now; peak = Math.max(peak, voices.length);
+    rec.ok = true; return true;
+  }
+  // music: one looping track at a time, crossfading when it changes. Only the playing track stays decoded
+  async function syncMusic() {
+    if (!live()) return;
+    const n = musWant;
+    if (musCur && musCur.n === n) return;
+    if (musCur) {
+      const c = musCur; musCur = null;
+      if (c.g) { c.g.gain.cancelScheduledValues(ctx.currentTime); c.g.gain.setTargetAtTime(0, ctx.currentTime, .35); }
+      setTimeout(() => { try { c.s && c.s.stop(); c.g && c.g.disconnect(); } catch (e) {} if (c.n !== musWant && !(musCur && musCur.n === c.n)) delete musBuf[c.n]; }, 2200);
+    }
+    if (!n) return;
+    const me = musCur = {n};
+    try {
+      if (!musBuf[n]) {
+        if (!musBytes[n]) musBytes[n] = await fetch(url(`music_${n}`)).then(r => { if (!r.ok) throw new Error('music ' + r.status); return r.arrayBuffer(); });
+        // decodeAudioData takes the buffer it's given, so it gets a copy and the download stays for next time
+        musBuf[n] = await decode(musBytes[n].slice(0));
+      }
+    } catch (e) { if (musCur === me) musCur = null; return; }
+    if (musCur !== me || !live()) { if (musCur === me) musCur = null; return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = musBuf[n]; s.loop = true; s.connect(g); g.connect(musBus);
+    g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.4);
+    s.start(); me.s = s; me.g = g;
+  }
+  function music(n) { musWant = n; syncMusic(); }
+  function setMuted(m) {
+    muted = !!m;
+    if (!ctx) return;
+    if (muted) sleep(); else wake();
+  }
+  // the page hidden or the RUN app paused: everything goes quiet until it's back
+  document.addEventListener('visibilitychange', () => { away = document.visibilityState === 'hidden'; if (away) sleep(); else wake(); });
+  const hold = on => { held = on; if (on) sleep(); else wake(); };
+  return {sfx, music, setMuted, fetchAll, hold, get muted() { return muted; },
+    debug:{log, get state() { return ctx ? ctx.state : 'none'; }, get voices() { return ctx ? voices.filter(v => v.end > ctx.currentTime).length : 0; }, get peak() { return peak; }, resetPeak() { peak = 0; },
+      get music() { return musCur && musCur.g ? musCur.n : null; }, get musicWant() { return musWant; }, get loaded() { return Object.keys(bufs); }}};
+})();
+const sfx = SND.sfx;
 {
 const $ = id => document.getElementById(id);
 const canvas = $('c');
@@ -1320,7 +1431,7 @@ function activateFloat(quiet) {
   // reaching the ring without a star would also say "grab a star first": say both at once
   if (!madePar && mode !== 'tower' && !hasStar()) { parWarned = true; say('The floating island is solid! Grab a star ★'); }
   else say('The floating island is solid! Build on it');
-  buzz(HapticFeedbackStyle.Light);
+  buzz(HapticFeedbackStyle.Light); sfx('float');
   track('float_reached', {mode, level, world:lvId, height:Math.round(top * 10) / 10, seconds:Math.round(t - roundT)});
 }
 // the solid island rocks on its pivot: the main island's see-saw (seesawLoad, seesawSpin, seesawLim) with its own tuning, pushed
@@ -1433,7 +1544,7 @@ function collect(st) {
     // tower stars pay straight away, once a week each
     st.got = true; const ts = towerState(); if (!ts.stars.includes(st.i)) ts.stars.push(st.i); save.bonus = (save.bonus || 0) + 1; persist();
     for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
-    say(`★ +1 · the ${st.y} cm star`); buzz(HapticFeedbackStyle.Success); track('tower_star', {height:st.y}); return;
+    say(`★ +1 · the ${st.y} cm star`); buzz(HapticFeedbackStyle.Success); sfx('star'); track('tower_star', {height:st.y}); return;
   }
   // held, not saved: it only counts once you bank the level, and it's lost if the tower falls first
   const sv = mode === 'level' ? lvSave(level) : {got:0}, fresh = !(sv.got >> st.i & 1);
@@ -1442,13 +1553,13 @@ function collect(st) {
     // a faded star you already have: it just pops, and nothing says you collected it
     for (let i = 0; i < 10; i++) emit(embers, st.x, st.y, st.z, rnd(-1.5, 1.5), rnd(-.5, 2), rnd(-1.5, 1.5), rnd(.4, .8));
     const tt = $('toast'); tt.textContent = 'Already got this one'; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
-    return;
+    sfx('star', {vol:.35, rate:.9}); return;
   }
   starCount++;
   runGot |= 1 << st.i; showStars();
   for (let i = 0; i < 40; i++) emit(embers, st.x, st.y, st.z, rnd(-3, 3), rnd(-1, 4), rnd(-3, 3), rnd(.6, 1.4));
   const tt = $('toast'); tt.textContent = `New star! ★ ${bits(runGot)} to bank`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
-  buzz(HapticFeedbackStyle.Success);
+  buzz(HapticFeedbackStyle.Success); sfx('star');
 }
 function stepStars(dt) {
   for (const st of stars) {
@@ -1541,6 +1652,8 @@ function mergeSave(d) {
   save.spent = Math.max(save.spent || 0, d.spent || 0); save.own = [...new Set([...(save.own || []), ...(d.own || [])])]; if (d.fresh && !save.fresh) save.fresh = d.fresh;
   // the saved copy's daily deal wins for the same day, so every device agrees on it
   if (d.deal && (!save.deal || d.deal.day >= save.deal.day)) save.deal = d.deal;
+  // the sound setting: the stored one, unless it was changed this session before the cloud read came back
+  if (typeof d.mute === 'boolean' && !muteTouched) save.mute = d.mute;
   save.asked = save.asked || d.asked; save.bonus = Math.max(save.bonus || 0, d.bonus || 0); save.seen = Math.max(save.seen || 0, d.seen || 0);
   if (d.streak && d.streak.n > (save.streak || {n:0}).n) save.streak = d.streak;
   if (d.daily && (!save.daily || d.daily.day > save.daily.day)) save.daily = d.daily;
@@ -1655,7 +1768,7 @@ function buy(k) {
   if (!it || (save.own || []).includes(k) || starsToSpend() < c) return;
   save.own = [...(save.own || []), k]; save.spent = (save.spent || 0) + c; save.fresh = k; persist();
   track('store_unlock', {item:k, cost:c, deal:c < it.cost});
-  buzz(HapticFeedbackStyle.Success);
+  buzz(HapticFeedbackStyle.Success); sfx('buy');
   renderStore(); renderMenu();
   const tt = $('toast'); tt.textContent = `${it.name} unlocked!`; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show');
 }
@@ -1670,13 +1783,19 @@ function makePiece(key) {
     p.landed = true;
     if (def.jelly) p.jig = Math.min(1, Math.max(p.jig, Math.abs(e.contact.getImpactVelocityAlongNormal()) / 4));
     // everything is sticky: whatever a piece first lands on, it locks to. Lean the island too far for too long and it tips over
-    if (p.hitT === null) p.hitT = t;
+    if (p.hitT === null) {
+      p.hitT = t;
+      // the dropped piece touching down: a squish for jelly, a clink for small hard things, a soft wooden thud for the rest
+      if (p === cur && state === 'fall' && !p.hazard) { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); sfx(def.jelly ? 'squish' : HARD.has(key) ? 'clink' : 'thud', {vol:Math.min(1, .45 + v / 7)}); }
+    }
     if (p.hitT === t && !tipped) pending.push([p, e.body]);
     // a moment after landing, a touch that crosses between the two islands may still swap which one it's glued to
     else if (!tipped && F.active && t - p.hitT <= SWAP && (e.body === floatBody || sideOf(p.b) === 'F')) pending.push([p, e.body, true]);
   });
   return p;
 }
+// pieces that land with a light clink instead of a thud: metal, glass, ice and other small hard things
+const HARD = new Set(['paperclip', 'tack', 'coin', 'die', 'sugar', 'button', 'satellite', 'pod', 'rocket', 'radar', 'solar', 'crystal', 'iceblock', 'icicle', 'saucejar', 'vane', 'disco', 'toilet', 'goldloo', 'lighthouse']);
 // the three pieces to choose from, as cards along the bottom
 function renderMachine() {
   $('cols').innerHTML = cols.map((col, c) => `<button class="card${c === sel ? ' sel' : ''}" data-c="${c}" aria-label="Choose ${DEFS[col[0]].name}" aria-pressed="${c === sel}"><img src="${thumbs[col[0]]}" alt=""><span>${DEFS[col[0]].name}</span></button>`).join('');
@@ -1699,6 +1818,7 @@ function drop() {
   ring.visible = line.visible = false;
   $('hint').style.opacity = 0;
   $('vend').classList.add('busy'); renderMachine();
+  sfx('drop');
 }
 // a piece belongs to the island it's sitting on: one resting on the floating island's top glues to that, anything else to
 // the main tower. A joint joining the main island's tower to the floating island's is never made: the two supports move
@@ -1731,6 +1851,7 @@ function stick() {
     pairs.add(key);
     const op = pieceOf.get(o), lc = stiffen(new CANNON.LockConstraint(p.b, o, {maxForce:L.glue || 50000, collideConnected:false}), contactOf(p.b, o));
     world.addConstraint(lc); glues.push(lc); glueChanged(); p.joints++; if (op) op.joints++; (p.own = p.own || []).push(lc);
+    if (!p.stuck && p === cur && state === 'fall') { p.stuck = true; setTimeout(() => sfx('stick'), 70); }
   }
   pending.length = 0;
   // a main-tower piece that has bumped into the floating island goes through it from now on
@@ -1807,6 +1928,7 @@ function resumePlay() {
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('vend').classList.remove('busy'); $('hint').style.opacity = 1; bankLbl = ''; calmT = 0;
   state = 'aim'; cur = null; choose(sel); updateHud(); resize();
+  crashed = false; creakT = -9; sndUi();
 }
 function clearAll() {
   for (const g of glues) world.removeConstraint(g); glues = []; glueChanged(); wx = wz = 0; pending = []; pairs.clear(); pieceOf.clear();
@@ -1878,7 +2000,24 @@ function begin() {
   $('vend').classList.remove('busy');
   $('hint').style.opacity = 1;
   resize(); state = 'aim'; choose(0); updateHud();
+  SND.music('game'); sndUi(); crashed = false; creakT = -9;
 }
+// ---------- sound hooks shared by the round: one crash per fall, a creak at most every few seconds ----------
+let crashed = false, creakT = -9, muteTouched = false;
+const crashSnd = () => { if (crashed) return; crashed = true; sfx('crash'); };
+// the speaker button: top-right on the home screen, under the map in a round, hidden on the loading screen
+function sndUi() {
+  const b = $('snd'), m = !!save.mute, inRound = state !== 'menu';
+  b.classList.remove('hidden'); b.classList.toggle('lv', inRound); b.classList.toggle('off', m);
+  b.setAttribute('aria-pressed', String(m)); b.setAttribute('aria-label', m ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off');
+}
+$('snd').addEventListener('click', () => {
+  save.mute = !save.mute; muteTouched = true; SND.setMuted(save.mute); persist(); sndUi();
+  track('sound_toggle', {on:!save.mute});
+  if (!save.mute) setTimeout(() => sfx('tap'), 120);
+});
+// every other button gives a soft pop when pressed
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && b.id !== 'snd' && !b.disabled) sfx('tap'); });
 function say(txt) { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
 // home: the next level's island turns slowly behind a quick how-to and the big Play button
 function menu() {
@@ -1886,6 +2025,7 @@ function menu() {
   ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social', 'more', 'finish', 'tpick'].forEach(id => $(id).classList.add('hidden'));
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('home').classList.remove('hidden'); resize();
+  SND.music('home'); sndUi();
 }
 const showLevels = () => { renderMenu(); $('start').classList.remove('hidden'); };
 // the round ends when a piece is lost, or when the player banks a beaten level with Finish
@@ -1895,11 +2035,16 @@ function gameOver(finished = false) {
   ['hint', 'rot', 'done', 'finish', 'menuBtn'].forEach(id => $(id).classList.add('hidden'));
   $('vend').classList.add('busy');
   // fell after a bank: the bank is safe, so offer to carry on from it
-  if (!finished && snap) { fell(); return; }
+  if (!finished && snap) { fell(); crashSnd(); return; }
   setDock(false);
   if (mode === 'daily') dailyOver(finished);
   else if (mode === 'tower') towerOver(finished);
   else levelOver(finished);
+  // a banked round gets a little fanfare; a new best a cha-ching when the results come up
+  const won = finished && (mode === 'tower' ? bankTop > 0 : madePar), best = roundRec.best || roundRec.ever || roundRec.wk || roundRec.lvBest;
+  if (won) setTimeout(() => { if (state === 'over') sfx('win'); }, 350);
+  else crashSnd();
+  if (best) setTimeout(() => { if (state === 'over') sfx('buy', {vol:.8}); }, won ? 1900 : 2400);
   // a lost round leaves in some silly way first; the results come up once it's gone
   if (!finished) setTimeout(() => { if (state === 'over') mapExit(); }, 500);
   setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2400);
@@ -1955,14 +2100,14 @@ function secure() {
 function bankNow() {
   bankTop = Math.max(bankTop, top); banked = true; snap = takeSnap(); secure(); bankLbl = '';
   track('bank', {mode, level, height:Math.round(bankTop * 10) / 10, stars:starCount});
-  buzz(HapticFeedbackStyle.Success);
+  buzz(HapticFeedbackStyle.Success); sfx('bank');
   say(mode === 'level' ? 'Banked! Go for ×2, or tap I\'m done' : `Banked ${bankTop.toFixed(1)} cm! Keep climbing, or tap I'm done`);
 }
 // Sky's the Limit save point: held above a blue ring, the tower is kept for next time and the height is banked
 function saveWaypoint() {
   const ts = towerState(), s = takeSnap(); ts.snap = s; snap = s; banked = true; bankTop = Math.max(bankTop, s.h); secure();
   track('tower_savepoint', {height:wpY, pieces:s.pieces.length});
-  say(`Save point! Your tower is saved at ${wpY} cm`); buzz(HapticFeedbackStyle.Success);
+  say(`Save point! Your tower is saved at ${wpY} cm`); buzz(HapticFeedbackStyle.Success); sfx('save');
   wpY += WP; wpHold = 0; bankLbl = '';
 }
 function levelOver(finished) {
@@ -1970,7 +2115,7 @@ function levelOver(finished) {
   const sv = lvSave(level), n = pieces.filter(p => !p.dead).length, isBest = maxTop > sv.best + 1e-6, banked = finished && madePar;
   const lostStars = bits(runGot);
   if (banked) secure();
-  if (isBest) sv.best = Math.round(maxTop * 10) / 10;
+  if (isBest) { sv.best = Math.round(maxTop * 10) / 10; if (maxTop > .5) roundRec.lvBest = true; }
   persist();
   track('level_end', {level, world:lvId, result:banked ? 'banked' : 'lost', beaten:banked, reached_par:madePar, exceptional:banked && madeEx, height:Math.round((banked ? bankTop : maxTop) * 10) / 10, stars:starCount, pieces:n, seconds:Math.round(t - roundT)});
   if (banked && level === 1) { ftue(2, 'level1_beaten'); if (!save.asked) setTimeout(askSocial, 1600); }
@@ -2066,7 +2211,7 @@ function kill(p) {
     // puddles are see-through and never write depth, so where two overlap their colours mix instead of flickering through each other
     const pm = mat.clone(); pm.transparent = true; pm.opacity = .62; pm.depthWrite = false; pm.polygonOffset = true; pm.polygonOffsetFactor = pm.polygonOffsetUnits = -2;
     const s = new THREE.Mesh(new THREE.CircleGeometry(rnd(.9, 1.3), 24).rotateX(-Math.PI / 2), pm); s.position.set(x, SF + .95 + splats.length * .004, z); s.renderOrder = 2; scene.add(s); splats.push(s);
-    world.removeBody(p.b); p.g.visible = false;
+    world.removeBody(p.b); p.g.visible = false; sfx('splat', {vol:.8});
   } else if (L.die === 'drift') {
     // no air, no floor: it just tumbles away into space
     const d = Math.hypot(x, z) || 1;
@@ -2369,7 +2514,7 @@ function renderMore() {
 function openMore() { renderMore(); $('more').classList.remove('hidden'); track('daily_more_open', {stars:starsToSpend(), ad_used:!!dailyState().ad}); }
 const closeMore = () => $('more').classList.add('hidden');
 function addTry(how) { const ds = dailyState(); ds.extra = (ds.extra || 0) + 1; if (how === 'ad') ds.ad = true; persist(); track('daily_extra_try', {how, day:ds.day, extra:ds.extra}); closeMore(); startDaily(); }
-$('buyTry').addEventListener('click', () => { if (starsToSpend() < 1) return; save.spent = (save.spent || 0) + 1; buzz(HapticFeedbackStyle.Success); addTry('star'); });
+$('buyTry').addEventListener('click', () => { if (starsToSpend() < 1) return; save.spent = (save.spent || 0) + 1; buzz(HapticFeedbackStyle.Success); sfx('buy'); addTry('star'); });
 let adBusy = false;
 $('adTry').addEventListener('click', async () => {
   if (adBusy || dailyState().ad) return; adBusy = true;
@@ -2401,7 +2546,7 @@ async function claimStars() {
   try {
     const q = await RundotGameAPI.entitlements.getQuantity('star_credit'); if (!(q > 0)) return 0;
     await RundotGameAPI.entitlements.consumeEntitlement('star_credit', q, () => { save.bonus = (save.bonus || 0) + q; persist(); }, 'Added to the Star Store');
-    track('stars_claimed', {stars:q}); buzz(HapticFeedbackStyle.Success);
+    track('stars_claimed', {stars:q}); buzz(HapticFeedbackStyle.Success); sfx('buy');
     if (!$('store').classList.contains('hidden')) renderStore(); renderMenu(); toast(`★ ${q} added!`);
     return q;
   } catch (e) { return 0; }
@@ -2470,8 +2615,8 @@ function sessionEnd(trigger) {
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? sessionEnd('hidden') : sessionStart('return'));
 addEventListener('pagehide', () => sessionEnd('pagehide'));
 try {
-  RundotGameAPI.lifecycles.onPause(() => { paused = true; persist(); });
-  RundotGameAPI.lifecycles.onResume(() => { paused = false; claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
+  RundotGameAPI.lifecycles.onPause(() => { paused = true; SND.hold(true); persist(); });
+  RundotGameAPI.lifecycles.onResume(() => { paused = false; SND.hold(false); claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
 } catch (e) {}
 // ---------- hazards: BBQ, moon and ice each have their own (HZ, above), gentle on a first visit and stronger each time you come back ----------
 let hz = null, hazT = 7, hazN = 0, shots = [];
@@ -2501,8 +2646,12 @@ function launch(kind) {
   // a spark is a glowing chunk of ember; a meteor a little ball of light
   const m = new THREE.Mesh(kind === 'spark' ? hzEmber : hzBall, M(col, {emissive:kind === 'spark' ? 0xff6a00 : col, emissiveIntensity:kind === 'spark' ? 1.2 : .9})); m.scale.setScalar(r); scene.add(m);
   const sh = {kind, b, g:m, life:4, hit:false};
-  b.addEventListener('collide', e => { if (!sh.hit && e.body !== islandBody) { sh.hit = true; buzz(HapticFeedbackStyle.Medium); for (let i = 0; i < 24; i++) emit(embers, b.position.x, b.position.y, b.position.z, rnd(-3, 3), rnd(-1, 3), rnd(-3, 3), rnd(.4, 1)); } });
+  b.addEventListener('collide', e => {
+    // a meteor thumps on whatever it hits first, the island included
+    if (kind === 'meteor' && !sh.thud) { sh.thud = true; sfx('meteor', {vol:e.body === islandBody ? .6 : .8}); }
+    if (!sh.hit && e.body !== islandBody) { sh.hit = true; buzz(HapticFeedbackStyle.Medium); for (let i = 0; i < 24; i++) emit(embers, b.position.x, b.position.y, b.position.z, rnd(-3, 3), rnd(-1, 3), rnd(-3, 3), rnd(.4, 1)); } });
   world.addBody(b); shots.push(sh);
+  if (kind === 'spark') sfx('fireball', {vol:.75});
 }
 function satellite() {
   const pw = hzPow(), g = new THREE.Group(), b = new CANNON.Body({mass:1.4 * pw, linearDamping:0, angularDamping:.4});
@@ -2517,6 +2666,7 @@ function penguin() {
   p.hazard = true; p.b.position.set(Math.cos(a) * 3.7, L.floor - .1, Math.sin(a) * 3.7); p.b.velocity.set(-Math.cos(a) * 1.1, 6, -Math.sin(a) * 1.1);
   world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p);
   spray(p.b.position.x, L.floor, p.b.position.z, M(0xffffff), 14, 3, L.floor - .1, true);
+  sfx('whale', {vol:.5, rate:1.25});
 }
 function startHazard() {
   const kind = HZ[lvId], pw = hzPow(), a = rnd(0, 6.28);
@@ -2602,7 +2752,7 @@ function stepTip(dt) {
     b.velocity.set(tipD.x * 1.6, tipV, tipD.z * 1.6);
     if (L.die === 'burst' && topY < SF + 2.7) {
       // stuck fast on the spikes
-      islLanded = true; tipW = 0; b.velocity.set(0, 0, 0); shake = 1; buzz(HapticFeedbackStyle.Heavy);
+      islLanded = true; tipW = 0; b.velocity.set(0, 0, 0); shake = 1; buzz(HapticFeedbackStyle.Heavy); sfx('splat', {rate:.85});
       for (let i = 0; i < 30; i++) emit(embers, b.position.x, SF + 1, b.position.z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), rnd(.6, 1.4));
     }
     // balloon sky: nothing to land on, it drops through the clouds and out of sight
@@ -2650,7 +2800,7 @@ function frame() {
       const r = 15 - 11.4 * Math.min(1, k / .7);
       fin.position.set(-dx * r, L.floor + .25 + Math.sin(t * 6) * .04, -dz * r); fin.rotation.y = Math.atan2(dx, dz); fin.visible = k < .7;
       if (k >= .7 && !hz.hit) {
-        hz.hit = true; wx += dz * hz.str; wz -= dx * hz.str; shake = Math.min(1, shake + .5); buzz(HapticFeedbackStyle.Heavy);
+        hz.hit = true; wx += dz * hz.str; wz -= dx * hz.str; shake = Math.min(1, shake + .5); buzz(HapticFeedbackStyle.Heavy); sfx('whale');
         spray(-dx * 3.3, L.floor, -dz * 3.3, M(0xffffff), 30, 5, L.floor - .1, true);
       }
     }
@@ -2669,6 +2819,8 @@ function frame() {
   // held at its limit for over a second, the island tips: everything comes unstuck and it keeps rolling over
   if (!tipped && (state === 'aim' || state === 'fall')) {
     tipT = tilt > T.lim * .95 ? tipT + dt : Math.max(0, tipT - dt * 2);
+    // leaning on its limit: the tower creaks (once, then not again for a while)
+    if (tipT > .15 && t - creakT > 2.5) { creakT = t; sfx('creak'); }
     if (tipT > 1.1) {
       tipped = true;
       for (const g of glues) world.removeConstraint(g); glues = []; glueChanged();
@@ -2677,7 +2829,7 @@ function frame() {
       tipD.set(-tipAx.z, 0, tipAx.x);
       if (lvId === 'sky') balloons.children.forEach((c, i) => { if (c.geometry.type !== 'SphereGeometry') { c.visible = false; return; } const w = c.getWorldPosition(new THREE.Vector3()); setTimeout(() => { if (!c.visible) return; c.visible = false; spray(w.x, w.y, w.z, c.material, 14, 4, -99, true); buzz(HapticFeedbackStyle.Light); }, i * 90); });
       shake = Math.min(1, shake + .5);
-      buzz(HapticFeedbackStyle.Warning);
+      buzz(HapticFeedbackStyle.Warning); crashSnd();
     }
   }
   if (tipped) stepTip(dt);
@@ -2735,9 +2887,9 @@ function frame() {
     if (inEx && !exHold && !hz) hazT = Math.min(hazT, .4);
     parHold = inPar && !tipped ? parHold + dt : 0;
     exHold = inEx && !tipped ? exHold + dt : 0;
-    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); }
+    if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); sfx('ring'); }
     // holding the top ring banks a level straight away, stars and all, at double. On the Daily Island you can keep climbing for a better score
-    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); if (mode === 'level') { bankTop = Math.max(bankTop, top); gameOver(true); } else toast('Double stars! Bank it, or keep climbing'); }
+    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); sfx('ring2'); if (mode === 'level') { bankTop = Math.max(bankTop, top); gameOver(true); } else toast('Double stars! Bank it, or keep climbing'); }
     updateBankUi(why);
     // Sky's the Limit: stars ahead of the tower, and the next save point ring to hold
     if (mode === 'tower') {
@@ -2879,6 +3031,8 @@ if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && go
 }, api:RundotGameAPI, loadPacks, get pp() { return pieces.filter(p => !p.dead && p.landed).map(p => [p.key, +p.b.position.x.toFixed(2), +p.b.position.z.toFixed(2), +p.b.aabb.upperBound.y.toFixed(2)]); }, get vel() { return pieces.map(p => +p.b.velocity.length().toFixed(3)); }, get iw() { return [wx, wz].map(v => +v.toFixed(4)); }, get tl() { return wob.lean; }, get rings() { return {par, EX, hasStar:hasStar(), label:parR.label.userData.text, exLabel:exR.label.userData.text, parOp:parR.ring.material.opacity}; }, get starPos() { return stars.map(s => ({i:s.i, x:+s.x.toFixed(2), y:s.y, z:+s.z.toFixed(2), got:s.got, old:!!s.old})); }, force(k) { if (cur) scene.remove(cur.g); cur = makePiece(k); scene.add(cur.g); }, thumbs, TINY_KEYS, wp(y) { wpY = y; }, grab() { const st = stars.find(s => !s.got); if (st) collect(st); return st && st.i; }, get starIds() { return stars.filter(s => !s.got).map(s => s.i); }, spend: () => starsToSpend(), get snapH() { return snap && snap.h; }, get banked() { return banked; }, get nPieces() { return pieces.filter(p => !p.dead).length; }, startTower, get wob() { return {...wob, calmT, why:shaky()}; }, cover(dx = 0, dz = 0) { [parR, exR].forEach(r => { r.ring.visible = r.label.visible = false; }); stars.forEach(st => st.g.visible = false); duck.position.x += dx; duck.position.z += dz; }, hazard() { startHazard(); }, startDaily, startTower, bank() { $('done').click(); }, get mode() { return mode; }, get hazN() { return hazN; }, get swing() { return swing; }, get par() { return par; }, get top() { return top; }, get holding() { return parHold; }, get madePar() { return madePar; }, get maxTop() { return maxTop; }, get tipped() { return tipped; }, start, menu, give(n) { lvSave(99).got = 0; save.spent = (save.spent || 0) - n; }, get save() { return save; }, drop:(x, z) => { aimX = x; aimZ = z; lock = 0; drop(); }, tip() { islandBody.quaternion.setFromEuler(L.tilt.lim, 0, 0); tipT = 2; }, get state() { return state; }, get float() { supports(); return {on:F.on, active:F.active, x:F.x, y:F.y, z:F.z, r:FR, onFloat:pieces.filter(p => !p.dead && floatOnly(p)).length, onMain:pieces.filter(p => !p.dead && p.landed && !floatOnly(p)).length, nf:pieces.filter(p => p.nf).length, glues:glues.length, sides:pieces.map(p => p.dead ? 'x' : sideOf(p.b) || '-').join('')}; }, activateFloat() { activateFloat(false); }, aim(x, z) { aimX = x; aimZ = z; }, floatOff() { setFloat(null); }, get ev() { return window.__ev; }, get island() { return islandBody.position.y; }, get pieces() { return pieces.map(p => [p.dead, p.float, +p.b.position.y.toFixed(2)]); }};
 // dev builds only: what the renderer drew last frame (draw calls, triangles, points), what it holds, and live particles
 if (import.meta.env.DEV) window.__ist.dbg = {set qstub(v) { QSTUB = v; }, get quality() { return {qi, qTop, levels:QL.length, ...QL[qi], pr:renderer.getPixelRatio(), shadowMap:sun.shadow.mapSize.x, fx}; }, setQuality, scene, renderer, sun, groups, flames, embers, coalFire, smoke, island, camera};
+// dev: which sounds were asked for (ok, or why not), voices playing, the most at once, and the music
+if (import.meta.env.DEV) window.__ist.audio = SND.debug;
 if (import.meta.env.DEV) window.__ist.rinfo = () => { const live = s => s.parts.reduce((n, p) => n + (p.life > 0), 0); return {...renderer.info.render, ...renderer.info.memory, pr:renderer.getPixelRatio(), particles:live(flames) + live(embers) + live(coalFire) + live(smoke), spritePx:spritePx()}; };
 // dev: screen area (device px) of every particle sprite the GPU rasterizes (dead ones too, if they're still in view): the fill cost of the effects
 const spritePx = () => { const v = new THREE.Vector3(), H = renderer.domElement.height; let a = 0; for (const pts of scene.children.filter(o => o.isPoints && o.visible)) { const pa = pts.geometry.attributes.position, n = Math.min(pa.count, pts.geometry.drawRange.count); for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(camera.matrixWorldInverse); if (v.z > -.1) continue; const d = pts.material.size * H / 2 / -v.z; v.applyMatrix4(camera.projectionMatrix); if (Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue; a += Math.min(d, 1024) ** 2; } } return Math.round(a); };
@@ -2886,8 +3040,11 @@ const spritePx = () => { const v = new THREE.Vector3(), H = renderer.domElement.
 setLevel('sea'); resize();
 Promise.all([loadSave(), syncTime()]).finally(() => {
   step(2, 'load_finished', 'boot', 0); sessionStart('open'); loadPacks(); claimStars();
+  SND.setMuted(save.mute);
   $('load').classList.add('hidden');
   menu();
   requestAnimationFrame(frame);
+  // sounds download once the game is up, so they never slow the start
+  setTimeout(SND.fetchAll, 300);
 });
 }
