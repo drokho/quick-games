@@ -177,5 +177,16 @@ export class Renderer {
   }
   hideTarget() { this.outline.visible = false; this.cracks.visible = false; }
 
-  render() { this.three.render(this.scene, this.camera); }
+  render() {
+    // the world first, then the hand in its own pass so water, glass and fog never show through it
+    const hv = this.hand.visible;
+    this.hand.visible = false;
+    this.three.render(this.scene, this.camera);
+    if (!hv) return;
+    this.hand.visible = true;
+    this.three.autoClear = false;
+    this.three.clearDepth();
+    this.three.render(this.hand, this.camera);
+    this.three.autoClear = true;
+  }
 }

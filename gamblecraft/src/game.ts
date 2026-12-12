@@ -157,7 +157,7 @@ export class Game {
     this.input.pollPad(dt);
     this.stream(menu ? 12 : 6);
     const ready = this.world.isLoaded(Math.floor(this.body.x), Math.floor(this.body.z)) && this.loadedOnce;
-    if (!menu && ready) this.handleActions();
+    if (!menu && ready) this.handleActions(dt);
     if (ready) {
       // the world keeps going while menus are open (furnaces smelt, night comes)
       this.time = (this.time + dt / DAY_LEN) % 1;
@@ -333,7 +333,7 @@ export class Game {
     if (b.onGround) {
       this.stepDist += moved;
       if (this.stepDist > 1.8) { this.stepDist = 0; if (below) sfx.step(matOf(below)); }
-      this.exhaust(moved * (inp.sprint ? 0.1 : 0.01));
+      this.exhaust(moved * (inp.sprint ? 0.1 : 0.025));
     }
     // falling
     if (!b.onGround && !inWater && !this.flying) { if (this.fallStart === null || b.y > this.fallStart) this.fallStart = Math.max(this.fallStart ?? b.y, b.y); }
@@ -365,6 +365,7 @@ export class Game {
       this.regen += dt;
       if (this.regen > 1 && this.health < 20) { this.health++; this.regen = 0; this.ui.hud(); }
     } else {
+      this.exhaust(dt * 0.025); // a slow tummy rumble: about 1 🍗 every 2½ minutes
       this.regen += dt;
       if (this.hunger >= 16 && this.health < 20 && this.regen > 3) { this.health++; this.regen = 0; this.exhaust(3); this.ui.hud(); }
       if (this.hunger <= 0) {
@@ -376,6 +377,10 @@ export class Game {
     this.hurtCd -= dt;
     if (b.y < -20) { this.damage(100, 'void'); }
   }
+
+  private sayT = 0;
+  /** A toast that won't repeat every tap. */
+  private say(t: string) { const now = performance.now(); if (now - this.sayT > 2500) { this.sayT = now; this.ui.toast(t); } }
 
   exhaust(x: number) {
     if (this.creative || this.peaceful) return;
@@ -446,9 +451,26 @@ export class Game {
       for (const c of [...this.renderer.hand.children]) this.renderer.hand.remove(c);
       for (const m of this.handMats) m.dispose();
       this.handMats = [];
-      if (key) {
+      if (!key) {
+        // an empty hand shows your arm, so punching looks like punching
+        const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, fog: false });
+        const tint = new THREE.Color('#e8b08a');
+        const geo = new THREE.BoxGeometry(0.12, 0.12, 0.42);
+        const cols: number[] = [];
+        const pos = geo.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) { const k = i < 8 ? 0.8 : i < 16 ? 0.95 : i < 20 ? 1 : 0.85; cols.push(tint.r * k, tint.g * k, tint.b * k); }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        mat.vertexColors = true;
+        const arm = new THREE.Mesh(geo, mat);
+        arm.position.set(0.02, 0.08, -0.05);
+        arm.rotation.set(0.55, -0.3, 0.1);
+        arm.renderOrder = 999;
+        this.renderer.hand.add(arm);
+        this.handMats = [mat];
+      } else {
         const { mesh, mats } = itemMesh(key, this.renderer.tex);
-        for (const m of mats) { m.depthTest = false; m.depthWrite = false; }
+        // drawn last (after water and glass), on top of everything
+        for (const m of mats) { m.depthTest = false; m.depthWrite = false; m.transparent = true; }
         mesh.renderOrder = 999;
         if (isBlockItem(key) && block(key).shape !== 'cross' && block(key).shape !== 'torch') { mesh.scale.setScalar(0.22); mesh.rotation.set(0, 0.7, 0); }
         else { mesh.scale.setScalar(0.62); mesh.rotation.set(0, -0.5, 0.2); }
@@ -458,7 +480,12 @@ export class Game {
     }
     this.swing = Math.max(0, this.swing - dt * 4);
     const s = Math.sin(this.swing * Math.PI);
-    this.renderer.hand.position.set(0.36 - s * 0.1, -0.3 - s * 0.08 + bob * 0.5, -0.6 - s * 0.1);
+    // keep the hand on screen when the screen is tall and narrow
+    const cam3 = this.renderer.camera as THREE.PerspectiveCamera;
+    const hx = Math.min(0.36, 0.6 * Math.tan((cam3.fov * Math.PI) / 360) * cam3.aspect * 0.72);
+    const hy = cam3.aspect < 1 ? -0.2 : -0.3;
+    this.renderer.hand.scale.setScalar(cam3.aspect < 1 ? Math.max(0.55, cam3.aspect) : 1);
+    this.renderer.hand.position.set(hx - s * 0.1, hy - s * 0.08 + bob * 0.5, -0.6 - s * 0.1);
     this.renderer.hand.rotation.set(-s * 0.6, 0, 0);
     if (this.handMats.length) {
       const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
@@ -489,8 +516,8 @@ export class Game {
     return { hit, mob: null };
   }
 
-  private handleActions() {
-    const inp = this.input, dt = 1 / 60;
+  private handleActions(dt: number) {
+    const inp = this.input;
     for (const a of inp.actions.splice(0)) {
       if (a === 'inventory') { this.input.release(); this.input.exitLock(); this.ui.openInventory('bag'); }
       else if (a === 'escape' || a === 'pause') { this.input.release(); this.ui.openPause(); }
@@ -514,7 +541,7 @@ export class Game {
     // taps / right clicks
     const uses = inp.uses.splice(0);
     if (inp.useHeld && this.useCd <= 0 && !uses.length) uses.push({ sx: null, sy: null });
-    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; }
+    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) this.swing = Math.max(this.swing, 1); }
 
     // holding: mine or hit
     if (inp.mine && look) {
@@ -676,8 +703,10 @@ export class Game {
       }
     }
     // eat
-    if (def?.food && (this.hunger < 20 || this.creative || def.id === I.golden_apple)) {
-      if (this.creative) return;
+    if (def?.food) {
+      if (this.creative) { this.say('No need to eat in Creative!'); return; }
+      if (this.hunger >= 20 && def.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); return; }
+      this.swing = 1;
       this.hunger = Math.min(20, this.hunger + def.food.hunger);
       if (def.id === I.golden_apple) this.health = Math.min(20, this.health + 8);
       sfx.eat();
