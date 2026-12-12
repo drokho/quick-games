@@ -37,9 +37,10 @@ async function loadClips() {
     for (let name = queue.shift(); name; name = queue.shift()) {
       try {
         const r = await fetch(`${base}sfx/${name}.mp3`);
-        if (!r.ok) continue;
+        if (!r.ok || (r.headers.get('content-type') ?? '').includes('html')) continue;
         const data = await r.arrayBuffer();
-        const buf = await new Promise<AudioBuffer>((ok, bad) => ctx!.decodeAudioData(data, ok, bad));
+        // old tablets only know the callback form; newer ones also return a promise we must catch
+        const buf = await new Promise<AudioBuffer>((ok, bad) => { const pr = ctx!.decodeAudioData(data, ok, bad) as Promise<AudioBuffer> | undefined; pr?.catch?.(bad); });
         clips.set(name, buf);
       } catch { /* keep the synthesized sound */ }
     }
@@ -116,9 +117,9 @@ export const sfx = {
   pop() { tone(520, 0.08, 0.18, 'sine', 500); },
   pickup() { if (!clip('pickup', 0.5, 1, 0.1)) tone(520, 0.08, 0.18, 'sine', 500); },
   hurt() { if (!clip('hurt', 0.8)) tone(330, 0.16, 0.25, 'square', -160); },
-  mobHurt(kind: string) { if (!clip(`${kind}_hurt`, 0.8)) { const hi = kind === 'chicken' || kind === 'sheep'; tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); } },
+  mobHurt(kind: string) { if (!clip(`${kind}_hurt`, 0.55)) { const hi = kind === 'chicken' || kind === 'sheep'; tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); } },
   /** A creature's call, quieter the further away it is. */
-  mobIdle(kind: string, dist: number) { clip(`${kind}_idle`, Math.max(0, 0.6 * (1 - dist / 18)), 1, 0.1); },
+  mobIdle(kind: string, dist: number) { clip(`${kind}_idle`, Math.max(0, 0.45 * (1 - dist / 18)), 1, 0.1); },
   crunch() { if (!clip('crunch', 0.6, 1, 0.12)) noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
   eat() { if (!clip('gulp', 0.7)) for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
   whoosh() { clip('whoosh', 0.35, 1, 0.15); },
