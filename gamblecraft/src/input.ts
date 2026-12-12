@@ -1,6 +1,6 @@
 // Controls for every device:
 //  - Computer: mouse look (pointer lock), WASD, left click mine/hit, right click place/use.
-//  - Touch: left thumb joystick, drag anywhere else to look, tap to place/use/hit, hold to mine.
+//  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit, hold to mine.
 //  - Game controller: sticks, triggers, bumpers.
 
 export interface Tap { sx: number | null; sy: number | null }
@@ -34,7 +34,6 @@ export class Input {
   private lookPtr: { id: number; x: number; y: number; sx: number; sy: number; t: number; mode: 'pending' | 'look' | 'mine'; timer: number } | null = null;
   private padPrev: boolean[] = [];
   private lastJumpTap = 0;
-  stickEl!: HTMLDivElement; knobEl!: HTMLDivElement;
 
   constructor(public canvas: HTMLCanvasElement, public layer: HTMLElement) {
     this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -74,7 +73,6 @@ export class Input {
     layer.addEventListener('pointermove', e => this.pmove(e));
     layer.addEventListener('pointerup', e => this.pup(e));
     layer.addEventListener('pointercancel', e => this.pup(e));
-    this.makeStick();
   }
   private isTouchEvent = false;
 
@@ -119,30 +117,51 @@ export class Input {
   }
 
   // ---------------------------------------------------------------- touch
-  private makeStick() {
-    this.stickEl = document.createElement('div');
-    this.stickEl.className = 'stick';
-    this.knobEl = document.createElement('div');
-    this.knobEl.className = 'knob';
-    this.stickEl.appendChild(this.knobEl);
-    this.layer.appendChild(this.stickEl);
+  /** The touch D-pad: one pointer drives it, and sliding the thumb between arrows changes direction. */
+  bindDpad(pad: HTMLElement) {
+    let id = -1;
+    let lastUp = 0, upWas = false;
+    const arms = ['u', 'd', 'l', 'r'].map(k => pad.querySelector('.' + k) as HTMLElement);
+    const set = (x: number, z: number) => {
+      this.move.x = x; this.move.z = z;
+      this.stick = x || z ? { id, ox: 0, oy: 0, x, y: z } : null;
+      arms[0]?.classList.toggle('down', z > 0); arms[1]?.classList.toggle('down', z < 0);
+      arms[2]?.classList.toggle('down', x < 0); arms[3]?.classList.toggle('down', x > 0);
+      const up = z > 0 && x === 0;
+      if (up && !upWas) { const now = performance.now(); if (now - lastUp < 330) this.sprint = true; lastUp = now; }
+      if (z <= 0) this.sprint = false;
+      upWas = up;
+    };
+    const at = (e: PointerEvent) => {
+      const r = pad.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+      if (Math.hypot(dx, dy) < 0.22) return set(0, 0);
+      // 8 directions: diagonals when the thumb sits between two arrows
+      const a = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4));
+      const dirs: [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+      const [x, z] = dirs[((a % 8) + 8) % 8];
+      set(x, z);
+    };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (!this.enabled || id !== -1) return;
+      id = e.pointerId;
+      try { pad.setPointerCapture(id); } catch { /* fine */ }
+      at(e);
+    });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === id) { e.preventDefault(); at(e); } });
+    const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; set(0, 0); this.sprint = false; upWas = false; };
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+    this.dpadReset = () => { id = -1; set(0, 0); };
   }
+  private dpadReset: () => void = () => undefined;
   private pdown(e: PointerEvent) {
     if (e.pointerType === 'mouse') { this.isTouchEvent = false; return; }
     this.isTouchEvent = true;
     this.touch = true;
     if (!this.enabled) return;
     e.preventDefault();
-    const w = innerWidth, h = innerHeight;
-    if (!this.stick && e.clientX < w * 0.42 && e.clientY > h * 0.3) {
-      this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 };
-      this.stickEl.style.display = 'block';
-      this.stickEl.style.left = e.clientX + 'px';
-      this.stickEl.style.top = e.clientY + 'px';
-      this.knobEl.style.transform = 'translate(-50%,-50%)';
-      try { this.layer.setPointerCapture(e.pointerId); } catch { /* fine */ }
-      return;
-    }
     if (this.lookPtr) return;
     const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), mode: 'pending' as 'pending' | 'look' | 'mine', timer: 0 };
     lp.timer = window.setTimeout(() => {
@@ -153,16 +172,6 @@ export class Input {
   }
   private pmove(e: PointerEvent) {
     if (e.pointerType === 'mouse') return;
-    if (this.stick && e.pointerId === this.stick.id) {
-      const r = 52 * prefs.controlSize;
-      let dx = e.clientX - this.stick.ox, dy = e.clientY - this.stick.oy;
-      const d = Math.hypot(dx, dy);
-      if (d > r) { dx *= r / d; dy *= r / d; }
-      this.knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      this.move.x = dx / r; this.move.z = -dy / r;
-      this.sprint = d > r * 1.25;
-      return;
-    }
     const lp = this.lookPtr;
     if (!lp || e.pointerId !== lp.id) return;
     const dx = e.clientX - lp.x, dy = e.clientY - lp.y;
@@ -176,12 +185,6 @@ export class Input {
   }
   private pup(e: PointerEvent) {
     if (e.pointerType === 'mouse') return;
-    if (this.stick && e.pointerId === this.stick.id) {
-      this.stick = null;
-      this.stickEl.style.display = 'none';
-      this.move.x = 0; this.move.z = 0; this.sprint = false;
-      return;
-    }
     const lp = this.lookPtr;
     if (!lp || e.pointerId !== lp.id) return;
     clearTimeout(lp.timer);
@@ -244,7 +247,7 @@ export class Input {
     this.keys.clear();
     if (this.lookPtr) clearTimeout(this.lookPtr.timer);
     this.lookPtr = null; this.stick = null;
-    if (this.stickEl) this.stickEl.style.display = 'none';
+    this.dpadReset();
   }
   endFrame() {
     this.look.dx = 0; this.look.dy = 0; this.jumpPressed = false; this.hotbarDelta = 0; this.hotbarPick = -1;

@@ -281,9 +281,24 @@ export class Game {
       const up = (inp.jump || inp.flyUp ? 1 : 0) - (inp.sneak || inp.flyDown ? 1 : 0);
       b.vy += (up * 9 - b.vy) * Math.min(1, dt * 8);
     } else if (inWater) {
-      b.vy -= 9 * dt;
-      if (inp.jump) b.vy = Math.min(b.vy + 30 * dt, 3.2);
-      b.vy = Math.max(b.vy, -3.5);
+      // kids float: you drift up to the surface on your own; sneak (or ⬇) dives
+      const headUnder = headId === B.water;
+      const want = inp.jump ? 3.2 : sneak ? -2.6 : headUnder ? 1.8 : -0.4;
+      b.vy += (want - b.vy) * Math.min(1, dt * (b.vy > want ? 6 : 3));
+      // swimming into a bank climbs it, and hops out at the top
+      if (ml > 0.3 && !sneak && b.vy < 6) {
+        const ax = Math.floor(b.x + mx / ml * 0.6), az = Math.floor(b.z + mz / ml * 0.6);
+        const fy = Math.floor(b.y + 0.05);
+        const solidAt = (x: number, y: number, z: number) => isSolid[w.get(x, y, z)];
+        const roof = solidAt(Math.floor(b.x), fy + 2, Math.floor(b.z));
+        if (!roof && (solidAt(ax, fy, az) || solidAt(ax, fy + 1, az))) {
+          let climbed = false;
+          for (let k = 0; k <= 1; k++) {
+            if (solidAt(ax, fy + k, az) && !solidAt(ax, fy + k + 1, az) && !solidAt(ax, fy + k + 2, az)) { b.vy = k === 0 ? 6.5 : 9; climbed = true; break; }
+          }
+          if (!climbed) b.vy = Math.max(b.vy, 3);
+        }
+      }
     } else {
       b.vy -= 28 * dt;
       b.vy = Math.max(b.vy, -55);

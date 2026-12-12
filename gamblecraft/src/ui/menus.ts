@@ -589,7 +589,8 @@ export function helpContent(): HTMLElement {
   box.innerHTML = `
   <h3>Touch</h3>
   <ul>
-    <li><b>Left thumb:</b> put it anywhere on the left side to walk. Push it all the way to run.</li>
+    <li><b>Arrows</b> (bottom left) walk. Slide your thumb between them to go sideways. Tap ▲ twice and hold to run.</li>
+    <li><b>In water</b> you float up. Swim into the shore to climb out; ⬇ dives.</li>
     <li><b>Drag</b> anywhere else to look around.</li>
     <li><b>Tap</b> a spot to place a block or use something (doors, chests, beds). Tap a creature to hit it.</li>
     <li><b>Hold</b> on a block to dig or chop it.</li>

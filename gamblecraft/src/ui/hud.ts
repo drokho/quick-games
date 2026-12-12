@@ -65,6 +65,8 @@ export class Hud {
   private lastSel = -1;
   private lastHeld = -1;
   private sneakOn = false;
+  private liftKey = '';
+  private bottomEl!: HTMLElement;
 
   constructor(public game: Game, parent: HTMLElement) {
     this.root = el('div', 'hud', parent);
@@ -74,6 +76,7 @@ export class Hud {
     this.stats = el('div', 'stats', this.root);
     this.nameTip = el('div', 'nametip', this.root);
     const bottom = el('div', 'bottom', this.root);
+    this.bottomEl = bottom;
     this.bars = el('div', 'bars', bottom);
     const left = el('div', 'barl', this.bars);
     this.armor = el('div', 'row', left);
@@ -98,7 +101,9 @@ export class Hud {
     this.touchBtns = el('div', 'touch', this.root);
     const pause = el('div', 'tbtn pause', this.touchBtns, '<span>❚❚</span>');
     pause.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('pause'); });
-    this.jumpBtn = el('div', 'tbtn jump', this.touchBtns, '<span>▲</span>');
+    const pad = el('div', 'dpad', this.touchBtns, '<b class="u">▲</b><b class="l">◀</b><b class="r">▶</b><b class="d">▼</b><i></i>');
+    game.input.bindDpad(pad);
+    this.jumpBtn = el('div', 'tbtn jump', this.touchBtns, '<span>⤒</span>');
     this.sneakBtn = el('div', 'tbtn sneak', this.touchBtns, '<span>⬇</span>');
     this.upBtn = el('div', 'tbtn up', this.touchBtns, '<span>⇧</span>');
     this.downBtn = el('div', 'tbtn down', this.touchBtns, '<span>⇩</span>');
@@ -137,7 +142,7 @@ export class Hud {
     this.root.classList.toggle('creative', g.creative);
     if (this.root.classList.contains('flying') !== g.flying) {
       this.root.classList.toggle('flying', g.flying);
-      this.jumpBtn.innerHTML = g.flying ? '<span>⇧</span>' : '<span>▲</span>';
+      this.jumpBtn.innerHTML = g.flying ? '<span>⇧</span>' : '<span>⤒</span>';
       this.downBtn.classList.remove('down'); g.input.flyDown = false;
     }
     for (let i = 0; i < 9; i++) {
@@ -172,7 +177,18 @@ export class Hud {
       this.stats.textContent = `${g.fps} fps · ${Math.round(g.renderer.scale * 100)}% · x ${Math.floor(b.x)} y ${Math.floor(b.y)} z ${Math.floor(b.z)} · day ${g.day}`;
     }
     const s = Math.max(0.7, Math.min(1.4, g.settings.controlSize));
-    this.touchBtns.style.setProperty('--b', `${Math.round(64 * s)}px`);
+    const narrow = Math.max(0.8, Math.min(1, innerWidth / 560));
+    this.touchBtns.style.setProperty('--b', `${Math.round(64 * s * narrow)}px`);
+    // keep the D-pad and buttons above the hotbar and hearts
+    const key = `${innerWidth}x${innerHeight}:${g.creative}`;
+    if (key !== this.liftKey && this.bottomEl.offsetHeight) {
+      this.liftKey = key;
+      const r = this.bottomEl.getBoundingClientRect(), bpx = Math.round(64 * s * narrow);
+      const lift = `${Math.max(0, Math.round(innerHeight - r.top + 8))}px`;
+      // only lift a side if the hotbar actually reaches under it
+      this.touchBtns.style.setProperty('--liftL', r.left < 18 + bpx * 2.9 + 8 ? lift : '0px');
+      this.touchBtns.style.setProperty('--liftR', r.right > innerWidth - (bpx * 2.75 + 34) ? lift : '0px');
+    }
     this.loading.style.display = g.loadedOnce ? 'none' : 'flex';
     if (!g.loadedOnce) (this.loading.querySelector('b') as HTMLElement).style.width = `${Math.round(g.loadProgress() * 100)}%`;
   }
