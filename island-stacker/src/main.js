@@ -122,6 +122,26 @@ const world = new CANNON.World({gravity: V(0, -9.82, 0)});
 world.solver.iterations = 22;
 // how calm the island is: a multiplier on what pushes it, on the spring that rights it, and on how fast its wobble dies out
 const calmPush = () => .55 + .25 * diff(), CALM_K = 1.3, CALM_D = 1.5;
+// a see-saw island (the main one and the floating one): the weight on it, in its own frame. Weight high up makes any lean
+// worse (like balancing a broom); weight sitting right on it (ground) steadies it. piv: how far its top is above its pivot
+// (negative), keep: which pieces stand on it
+function seesawLoad(body, T, piv, e, keep) {
+  let tx = 0, tz = 0, ground = 0, high = 0;
+  const inv = body.quaternion.conjugate();
+  for (const p of pieces) {
+    if (!p.landed || p.dead || !keep(p)) continue;
+    const l = inv.vmult(p.b.position.vsub(body.position)), hh = Math.max(0, l.y + piv);
+    tx += p.b.mass * (l.z + T.a * hh * Math.sin(e.x)); tz -= p.b.mass * (l.x - T.a * hh * Math.sin(e.z));
+    if (hh < 1) ground += p.b.mass;
+    high += p.b.mass * hh;
+  }
+  return {tx, tz, ground, high, inv, K:T.k * (1 + .7 * ground)};
+}
+// ...then one step of its spin about one axis: the push leans it, a spring pulls it back and the wobble dies out (tuned calmer:
+// pushes lean it less, the spring pulls back harder and the wobble dies out sooner)
+const seesawSpin = (w, push, e, K, T, dt) => w + (push * T.g * calmPush() - e * K * CALM_K - w * T.d * CALM_D) * dt;
+// at its tilt limit it stops leaning any further that way
+const seesawLim = (w, e, T) => Math.abs(e) > T.lim && Math.sign(w) === Math.sign(e) ? 0 : w;
 // glue joints: full strength (stiffer than cannon's default 1e7) where a piece sits squarely on what's below it,
 // bendy where it only just touches (perched on a corner or a tip), so a well-supported, wide tower stays rigid and a wobbly one sways
 const stiffen = (lc, s = 1) => { for (const e of lc.equations) e.setSpookParams(4e7 * s * s, 3, 1 / 60); return lc; };
@@ -1166,16 +1186,18 @@ function makeRing(col, side = 1) {
   const edge = new THREE.Mesh(new THREE.TorusGeometry(3.4, .07, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:INK, side:THREE.BackSide, transparent:true, opacity:.75, fog:false})); ring.add(edge);
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv), label = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
-  // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen
+  // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen.
+  // A floating island on the right moves the par label to the left, off the island (see setFloat)
   label.scale.set(2.5, .5, 1); scene.add(ring, label);
-  return {ring, label, cv, tex, set(y, text, fill, op = .75) {
-    ring.position.y = y; label.position.set(side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = edge.material.opacity = op;
+  const o = {ring, label, cv, tex, side, set(y, text, fill, op = .75) {
+    ring.position.y = y; label.position.set(o.side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = edge.material.opacity = op;
     const x = cv.getContext('2d'); x.clearRect(0, 0, 320, 64); x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 312, 56, 28); x.fill();
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     // long labels shrink to fit the pill
     const w = x.measureText(text).width; if (w > 290) x.font = `700 ${Math.floor(32 * 290 / w)}px Fredoka, system-ui, sans-serif`;
     x.fillText(text, 160, 34); tex.needsUpdate = true;
   }};
+  return o;
 }
 const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff', -1), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
 let par = 5;
@@ -1195,12 +1217,18 @@ function drawRings() {
 }
 
 // ---------- floating island ----------
-// from level 5 (and on the Daily Island) a little island hovers off to one side, about halfway up to par. It starts as a
-// ghost that pieces fall straight through; touch it with the tower and it pops solid, and from then on it's a steady new
-// place to build: fixed in the air, it never tips, and what stands on it doesn't push the main island over
+// from level 5 (and on the Daily Island) a little island hovers off to one side, its top level with the yellow (par) ring.
+// It starts as a ghost that pieces fall straight through; build the tower up to the yellow ring (the same height that lights
+// the ring) and it pops solid, and from then on it's a new place to build: a smaller see-saw of its own that tips under
+// off-centre weight like the main island (a bit livelier, being small), and what stands on it doesn't push the main island over
 const FLOAT_FROM = 5, FR = .9;
+// how it tips (the same knobs as a world's tilt, see seesawLoad), and how far below its top it pivots
+const FT = {g:1, k:2.8, d:2, lim:.35, a:.6}, FP = .3;
 const F = {on:false, active:false, x:0, y:0, z:0, pop:9};
-const floatG = new THREE.Group(), fIn = new THREE.Group(); floatG.add(fIn); scene.add(floatG);
+let fwx = 0, fwz = 0;
+const fe3 = new CANNON.Vec3();
+// floatG sits on the pivot and turns with the body; fIn lifts the picture so its top is FP above that
+const floatG = new THREE.Group(), fIn = new THREE.Group(); floatG.add(fIn); fIn.position.y = FP; scene.add(floatG);
 const fMats = [M(0x6cc24a), M(0xf0d29a), M(0x6e5f52)];
 fIn.add(mk(new THREE.CylinderGeometry(FR, FR, .14, 22), fMats[0], 0, -.07, 0));
 fIn.add(mk(new THREE.CylinderGeometry(FR + .05, .6, .28, 22), fMats[1], 0, -.28, 0));
@@ -1209,20 +1237,21 @@ fIn.add(mk(new THREE.CylinderGeometry(FR + .05, .6, .28, 22), fMats[1], 0, -.28,
   [[.34, -.46, .18, .12], [-.26, -.52, -.22, .1]].forEach(([x, y, z, s]) => fIn.add(mk(new THREE.DodecahedronGeometry(s), fMats[2], x, y, z))); }
 // the ghost's glowing white rim
 const fRim = new THREE.Mesh(new THREE.TorusGeometry(FR + .02, .05, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.85})); fRim.raycast = noRay; fIn.add(fRim);
-// a soft glow behind the ghost, and a "Reach me!" tag above it
+// a soft glow behind the ghost, and a "Reach the ring!" tag under it
 const fGlow = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xbfeaff, transparent:true, opacity:.5, depthWrite:false}));
 fGlow.scale.set(3.6, 2.8, 1); scene.add(fGlow);
-const fTag = new THREE.Sprite(new THREE.SpriteMaterial({transparent:true, depthTest:false, map:canvasTex(256, 64, (x, w, h) => {
+const fTag = new THREE.Sprite(new THREE.SpriteMaterial({transparent:true, depthTest:false, map:canvasTex(320, 64, (x, w, h) => {
   x.fillStyle = '#ffffffe0'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 26); x.fill();
-  x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Reach me!', w / 2, h / 2 + 2);
+  x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Reach the ring!', w / 2, h / 2 + 2);
 })}));
-fTag.scale.set(1.7, .42, 1); fTag.renderOrder = 3; scene.add(fTag);
+fTag.scale.set(2.1, .42, 1); fTag.renderOrder = 3; scene.add(fTag);
 floatG.visible = fGlow.visible = fTag.visible = false;
 // physics: the same shape as the picture (a flat top tapering to a point). Group 2; it ignores group 4, the tower pieces that
 // already reach through it (see noFloat)
-const floatBody = new CANNON.Body({type:CANNON.Body.STATIC});
-floatBody.addShape(new CANNON.Cylinder(FR + .05, .6, .42, 16), V(0, -.21, 0));
-floatBody.addShape(new CANNON.Cylinder(.6, .05, .36, 10), V(0, -.6, 0));
+// It's kinematic, turning about its pivot (FP below its top), like the main island
+const floatBody = new CANNON.Body({type:CANNON.Body.KINEMATIC});
+floatBody.addShape(new CANNON.Cylinder(FR + .05, .6, .42, 16), V(0, FP - .21, 0));
+floatBody.addShape(new CANNON.Cylinder(.6, .05, .36, 10), V(0, FP - .6, 0));
 floatBody.collisionFilterGroup = 2; floatBody.collisionFilterMask = ~4;
 // how wide the island is at a height h below its top (0 down to -.78)
 const floatRad = h => h >= -.42 ? .6 + .35 * (1 + h / .42) : .05 + .55 * Math.max(0, 1 + (h + .42) / .36);
@@ -1232,32 +1261,38 @@ function floatLook(solid) {
   fIn.traverse(o => { if (o.userData.hull) o.visible = solid; if (o.isMesh && !o.userData.hull) o.castShadow = solid; });
   fGlow.material.opacity = solid ? 0 : .5; fTag.visible = !solid;
 }
-// where this round's floating island goes (or null): seeded by the level (or the day) like the stars, at the lowest star's
-// angle (that star moves onto it), 2.0 to 2.6 out and 45 to 55% of the way up to par, further and higher on later levels
+// where this round's floating island goes (or null): seeded by the level (or the day) like the stars, off to one side,
+// 2.0 to 2.6 out (further on later levels; 3.1 in the sky), its top at the yellow ring's height. The stars stay where they
+// are (the lowest one at its usual height, below the ring); the island turns away from any it would sit on or hide
 function floatSpot(sts, parY) {
   if (mode === 'tower' || (mode === 'level' && level < FLOAT_FROM)) return null;
   const r = seeded(seedN * 31 + 7), kk = Math.min(1, diff() / curve(20));
   // off to the left or right as the camera sees it (never in front of the tower or hidden behind it)
-  const left = r() < .5;
-  let a = (left ? Math.PI - .26 : -.26) + (r() - .5) * .7;
-  const d = Math.round(Math.min(2.6, 2 + .6 * kk + (r() - .5) * .16) * 100) / 100, y = Math.max(1.2, Math.min(Math.floor(parY * 5.5) / 10, Math.round(parY * (.45 + .1 * kk + (r() - .5) * .03) * 10) / 10));
-  // keep clear of the other two stars (they sit far higher, so this rarely moves it)
-  // the stars turn with it, so the lowest one is the one that sits on the island
-  const turn = a - Math.atan2(sts[0][2], sts[0][0]);
-  for (const st of sts) { const sa = Math.atan2(st[2], st[0]) + turn, sd = Math.hypot(st[0], st[2]); st[0] = Math.round(Math.cos(sa) * sd * 100) / 100; st[2] = Math.round(Math.sin(sa) * sd * 100) / 100; }
-  for (let i = 0; i < 12 && sts.slice(1).some(([x, sy, z]) => Math.hypot(x - Math.cos(a) * d, z - Math.sin(a) * d) < FR + .6 && Math.abs(sy - y) < 1.6); i++) a += .5;
-  // in the balloon sky, sit between two balloon strings on the near side, where the balloons don't hide it
-  if (lvId === 'sky') a = 1.31 + (left ? 1 : -1) * Math.PI / 3;
-  return {x:Math.round(Math.cos(a) * d * 100) / 100, y, z:Math.round(Math.sin(a) * d * 100) / 100};
+  const left = r() < .5, jit = (r() - .5) * .7;
+  const d = Math.round(Math.min(2.6, 2 + .6 * kk + (r() - .5) * .16) * 100) / 100, y = parY;
+  // keep clear of the stars: not on top of one near its height, and never over one below it (it would roof it over)
+  const clear = (a, dd) => !sts.some(([x, sy, z]) => Math.hypot(x - Math.cos(a) * dd, z - Math.sin(a) * dd) < FR + .6 && (sy < y || Math.abs(sy - y) < 1.6));
+  const at = (a, dd) => ({x:Math.round(Math.cos(a) * dd * 100) / 100, y, z:Math.round(Math.sin(a) * dd * 100) / 100});
+  // in the balloon sky, sit between two balloons on the near side, just outside their ring, where they don't hide it
+  if (lvId === 'sky') { const sa = sd => 1.31 + sd * Math.PI / 3, s1 = left ? 1 : -1; return at(clear(sa(s1), 3.1) || !clear(sa(-s1), 3.1) ? sa(s1) : sa(-s1), 3.1); }
+  // try its own side first, nudging round a little each way, then the other side, then nudging further
+  for (const os of [[0, .35, -.35], [.7, -.7]]) for (const side of left ? [1, 0] : [0, 1]) for (const o of os) { const a = (side ? Math.PI - .26 : -.26) + jit + o; if (clear(a, d)) return at(a, d); }
+  let a = (left ? Math.PI - .26 : -.26) + jit;
+  for (let i = 0; i < 12 && !clear(a, d); i++) a += .5;
+  return at(a, d);
 }
 function setFloat(s) {
   F.on = !!s; F.active = false; F.pop = 9; floatG.visible = fGlow.visible = F.on;
+  // the island sits at the yellow ring's height: on the right, the par label would cover it, so it moves to the left
+  parR.side = s && s.x > 0 ? -1 : 1; ringKey = '';
   if (floatBody.world) world.removeBody(floatBody);
+  // level and still again
+  fwx = fwz = 0; floatBody.quaternion.set(0, 0, 0, 1); floatBody.angularVelocity.set(0, 0, 0); floatG.quaternion.identity();
   if (!s) { fTag.visible = false; return; }
   Object.assign(F, s);
-  floatBody.position.set(F.x, F.y, F.z); floatBody.collisionResponse = false; floatBody.aabbNeedsUpdate = true; world.addBody(floatBody);
+  floatBody.position.set(F.x, F.y - FP, F.z); floatBody.collisionResponse = false; floatBody.aabbNeedsUpdate = true; world.addBody(floatBody);
   (L.isl || [0x6cc24a, 0xf0d29a, 0x6e5f52]).forEach((c, i) => fMats[i].color.setHex(c));
-  floatG.position.set(F.x, F.y, F.z); floatG.scale.setScalar(1); fGlow.position.set(F.x, F.y - .3, F.z); fTag.position.set(F.x, F.y - 1.2, F.z);
+  floatG.position.set(F.x, F.y - FP, F.z); floatG.scale.setScalar(1); fGlow.position.set(F.x, F.y - .3, F.z); fTag.position.set(F.x, F.y - 1.2, F.z);
   floatLook(false);
 }
 // does a piece touch the island (with a little margin)? Its box is checked against the island's tapering shape
@@ -1270,30 +1305,42 @@ function touchesFloat(p, m) {
 // a tower piece that reaches into the island passes through it from then on: it's held up by its glue, and pressing on a
 // fixed island while the main one rocks would make the two fight
 const noFloat = p => { p.nf = true; p.b.collisionFilterGroup = 4; };
-function activateFloat(quiet, by) {
-  F.active = true; floatBody.collisionResponse = true; floatLook(true); floatG.position.y = F.y;
-  for (const q of pieces) if (!q.dead && !q.nf && sideOf(q.b) !== 'F' && touchesFloat(q, .12)) noFloat(q);
+// when the ghost turns solid, anything already inside it or brushing it (tower pieces built up through it, a piece falling
+// through it right then) keeps passing through instead of being shoved out by the physics; only pieces that arrive later
+// land on it
+const clearFloatOverlaps = () => { for (const q of pieces) if (!q.dead && !q.nf && sideOf(q.b) !== 'F' && touchesFloat(q, .12)) noFloat(q); };
+function activateFloat(quiet) {
+  F.active = true; clearFloatOverlaps(); floatBody.collisionResponse = true; floatLook(true); floatG.position.y = F.y - FP;
   if (quiet) return;
   F.pop = 0; shake = Math.min(1, shake + .3);
   // a white ring rushes out from its rim (it grows and fades with the splash rings)
   const ring = new THREE.Mesh(new THREE.RingGeometry(.3, .4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, depthWrite:false}));
   ring.position.set(F.x, F.y + .03, F.z); ring.userData.ring = 0; scene.add(ring); splats.push(ring);
   for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), r = rnd(0, FR); emit(embers, F.x + Math.cos(a) * r, F.y + rnd(-.4, .2), F.z + Math.sin(a) * r, Math.cos(a) * rnd(1, 3.5), rnd(.5, 4), Math.sin(a) * rnd(1, 3.5), rnd(.6, 1.4)); }
-  say('You reached the floating island!'); buzz(HapticFeedbackStyle.Success);
-  track('float_reached', {mode, level, world:lvId, height:Math.round((by ? by.b.aabb.upperBound.y : top) * 10) / 10, seconds:Math.round(t - roundT)});
+  // reaching the ring without a star would also say "grab a star first": say both at once
+  if (!madePar && mode !== 'tower' && !hasStar()) { parWarned = true; say('The floating island is solid! Grab a star ★'); }
+  else say('The floating island is solid! Build on it');
+  buzz(HapticFeedbackStyle.Light);
+  track('float_reached', {mode, level, world:lvId, height:Math.round(top * 10) / 10, seconds:Math.round(t - roundT)});
+}
+// the solid island rocks on its pivot: the main island's see-saw (seesawLoad, seesawSpin, seesawLim) with its own tuning, pushed
+// only by the pieces it holds up. As a ghost it stays level
+function tiltFloat(dt) {
+  if (!F.on || !F.active) { if (F.on) floatBody.angularVelocity.set(0, 0, 0); return; }
+  floatBody.quaternion.toEuler(fe3);
+  const {tx, tz, K} = seesawLoad(floatBody, FT, -FP, fe3, floatOnly);
+  fwx = seesawLim(seesawSpin(fwx, tx, fe3.x, K, FT, dt), fe3.x, FT); fwz = seesawLim(seesawSpin(fwz, tz, fe3.z, K, FT, dt), fe3.z, FT);
+  floatBody.angularVelocity.set(fwx, 0, fwz);
 }
 function stepFloat(dt) {
   if (!F.on) return;
+  // the picture turns with the body
+  floatG.quaternion.set(floatBody.quaternion.x, floatBody.quaternion.y, floatBody.quaternion.z, floatBody.quaternion.w);
   if (!F.active) {
     // the ghost bobs, breathes and glows
     const k = Math.sin(t * 1.6);
-    floatG.position.y = F.y + k * .08; fMats.forEach(m => m.opacity = .56 + k * .08); fRim.material.opacity = .65 + k * .2; fGlow.material.opacity = .55 + k * .15;
-    fTag.visible = state === 'aim' || state === 'fall'; fTag.position.y = F.y - 1.2 + k * .08; const lk = labelK(camDist); fTag.scale.set(1.9 * lk, .48 * lk, 1);
-    // a landed tower piece, standing on the main island through its glue, that reaches it wakes it up
-    if ((state === 'aim' || state === 'fall') && !tipped) for (const p of pieces) {
-      if (!p.landed || p.dead || p.hazard || p.fall || p.drift !== undefined || sideOf(p.b) !== 'M') continue;
-      if (touchesFloat(p, .06)) { activateFloat(false, p); break; }
-    }
+    floatG.position.y = F.y - FP + k * .08; fMats.forEach(m => m.opacity = .56 + k * .08); fRim.material.opacity = .65 + k * .2; fGlow.material.opacity = .55 + k * .15;
+    fTag.visible = state === 'aim' || state === 'fall'; fTag.position.y = F.y - 1.2 + k * .08; const lk = labelK(camDist); fTag.scale.set(2.4 * lk, .48 * lk, 1);
   } else if (F.pop < 1) {
     // pops solid: a quick squash and stretch (the physics doesn't move, only the picture)
     F.pop += dt; const s = Math.exp(-F.pop * 5) * Math.sin(F.pop * 18) * .18, f = Math.max(0, 1 - F.pop * 1.6);
@@ -1355,9 +1402,8 @@ function placeStars() {
   starK = 0;
   const gen = mode === 'tower' ? [] : genStars();
   par = mode === 'tower' ? 999 : Math.round((gen[0][1] + gen[1][1]) / 2 * 10) / 10; $('parv').textContent = par.toFixed(1);
-  // with a floating island, the lowest star moves onto it (par stays where those stars put it)
+  // a floating island goes where it's clear of the stars; the stars keep their places and heights
   setFloat(mode === 'tower' ? null : floatSpot(gen, par));
-  if (F.on) gen[0] = [F.x, Math.round((F.y + .75) * 10) / 10, F.z];
   stars = gen.map(([x, y, z], i) => makeStar(x, y, z, i, had >> i & 1));
   starCount = 0; runGot = 0; showStars();
   $('ptick').style.left = (par / EX * 100) + '%';
@@ -1656,10 +1702,10 @@ function drop() {
 }
 // a piece belongs to the island it's sitting on: one resting on the floating island's top glues to that, anything else to
 // the main tower. A joint joining the main island's tower to the floating island's is never made: the two supports move
-// differently (one rocks, one is fixed) and a joint between them would fight. A piece touching both still rests on both,
+// differently (each rocks on its own pivot) and a joint between them would fight. A piece touching both still rests on both,
 // it's only glued to one. Contacts come one physics step at a time, so for a moment after landing a piece that turns out
 // to sit on the other island can still swap its glue over (as long as nothing has been glued onto it yet)
-const onFloatTop = p => F.active && p.b.position.y > F.y && Math.hypot(p.b.position.x - F.x, p.b.position.z - F.z) < FR + .2;
+const onFloatTop = p => { if (!F.active) return false; const l = floatBody.quaternion.conjugate().vmult(p.b.position.vsub(floatBody.position)); return l.y > FP && Math.hypot(l.x, l.z) < FR + .2; };
 const SWAP = .25;
 const ownGlue = p => glues.every(g => (g.bodyA !== p.b && g.bodyB !== p.b) || (p.own || []).includes(g));
 function unstick(p) {
@@ -1698,15 +1744,22 @@ function takeSnap() {
   const iq = new THREE.Quaternion(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w).invert(), ip = islandBody.position;
   // -1 is the main island, -2 the floating one
   const idx = new Map(live.map((p, i) => [p.b, i])); idx.set(islandBody, -1); if (F.active) idx.set(floatBody, -2);
+  const fb = floatBody, fq = new THREE.Quaternion(fb.quaternion.x, fb.quaternion.y, fb.quaternion.z, fb.quaternion.w), fiq = fq.clone().invert();
   const ps = live.map(p => {
-    // pieces held by the floating island are kept where they are in the world (it doesn't move), the rest in the island's frame
-    if (floatOnly(p)) return {k:p.key, w:1, p:[r3(p.b.position.x), r3(p.b.position.y), r3(p.b.position.z)], q:[r3(p.b.quaternion.x), r3(p.b.quaternion.y), r3(p.b.quaternion.z), r3(p.b.quaternion.w)]};
+    // pieces held by the floating island are kept in its frame (it rocks on its own), the rest in the main island's
+    if (floatOnly(p)) {
+      const v = new THREE.Vector3(p.b.position.x - fb.position.x, p.b.position.y - fb.position.y, p.b.position.z - fb.position.z).applyQuaternion(fiq);
+      const q = fiq.clone().multiply(new THREE.Quaternion(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w)).normalize();
+      return {k:p.key, f:1, p:[r3(v.x), r3(v.y), r3(v.z)], q:[r3(q.x), r3(q.y), r3(q.z), r3(q.w)]};
+    }
     const v = new THREE.Vector3(p.b.position.x - ip.x, p.b.position.y - ip.y, p.b.position.z - ip.z).applyQuaternion(iq);
     const q = iq.clone().multiply(new THREE.Quaternion(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w)).normalize();
     return {k:p.key, p:[r3(v.x), r3(v.y), r3(v.z)], q:[r3(q.x), r3(q.y), r3(q.z), r3(q.w)], ...(p.nf ? {nf:1} : {})};
   });
   const glue = glues.filter(g => idx.has(g.bodyA) && idx.has(g.bodyB)).map(g => [idx.get(g.bodyA), idx.get(g.bodyB)]);
-  return {pieces:ps, glue, h:Math.round(top * 100) / 100, got:runGot, cnt:starCount, maxTop:Math.round(maxTop * 100) / 100, madePar, madeEx, starsGot:stars.filter(s => s.got).map(s => s.i), world:lvId, float:F.active};
+  return {pieces:ps, glue, h:Math.round(top * 100) / 100, got:runGot, cnt:starCount, maxTop:Math.round(maxTop * 100) / 100, madePar, madeEx, starsGot:stars.filter(s => s.got).map(s => s.i), world:lvId, float:F.active,
+    // the floating island's tilt and spin, so it comes back leaning the way it was
+    ...(F.active ? {fq:[r3(fq.x), r3(fq.y), r3(fq.z), r3(fq.w)], fw:[r3(fwx), r3(fwz)]} : {})};
 }
 // pieces that were renamed: a saved tower that still has the old name builds the piece that took its place
 const KEY_ALIAS = {basalt:'coalbag', anvil:'burger', lavarock:'tomato', pillar:'ketchup', cauldron:'saucejar', girder:'kebab', deadtree:'corn', brazier:'hotdog', janvil:'jburger', jpillar:'jketchup', jgirder:'jkebab'};
@@ -1716,13 +1769,22 @@ function restoreSnap(s) {
   madePar = !!s.madePar; madeEx = !!s.madeEx; runGot = s.got || 0; starCount = s.cnt || 0; maxTop = s.maxTop || 0; showStars();
   $('bar').classList.toggle('made', madePar); $('bar').classList.toggle('ex', madeEx);
   for (const st of stars) if ((s.starsGot || []).includes(st.i)) { st.got = true; st.g.visible = false; }
-  if (s.float && F.on) activateFloat(true);
-  const ip = islandBody.position, made = [];
+  if (s.float && F.on) {
+    activateFloat(true);
+    if (s.fq) { floatBody.quaternion.set(...s.fq); floatBody.quaternion.normalize(); [fwx, fwz] = s.fw || [0, 0]; floatBody.angularVelocity.set(fwx, 0, fwz); floatBody.aabbNeedsUpdate = true; }
+  }
+  const ip = islandBody.position, fb = floatBody, made = [];
   for (const r of s.pieces) {
     const k = DEFS[r.k] ? r.k : KEY_ALIAS[r.k];
     if (!DEFS[k]) { made.push(null); continue; }
-    const p = makePiece(k); if (r.w) p.b.position.set(...r.p); else p.b.position.set(ip.x + r.p[0], ip.y + r.p[1], ip.z + r.p[2]); p.b.quaternion.set(...r.q); if (r.nf) noFloat(p);
-    p.g.position.copy(p.b.position); p.g.quaternion.set(...r.q); p.landed = true; p.hitT = -1;
+    const p = makePiece(k);
+    if (r.f) {
+      // in the floating island's frame (w: an older save, kept where it was in the world)
+      const lp = fb.quaternion.vmult(V(...r.p)), lq = fb.quaternion.mult(new CANNON.Quaternion(...r.q));
+      p.b.position.set(fb.position.x + lp.x, fb.position.y + lp.y, fb.position.z + lp.z); p.b.quaternion.copy(lq); p.b.quaternion.normalize();
+    } else { if (r.w) p.b.position.set(...r.p); else p.b.position.set(ip.x + r.p[0], ip.y + r.p[1], ip.z + r.p[2]); p.b.quaternion.set(...r.q); }
+    if (r.nf) noFloat(p);
+    p.g.position.copy(p.b.position); p.g.quaternion.set(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w); p.landed = true; p.hitT = -1;
     world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p); made.push(p);
   }
   const bodyOf = i => i === -2 ? (F.active ? floatBody : null) : i < 0 ? islandBody : made[i] && made[i].b;
@@ -1733,6 +1795,8 @@ function restoreSnap(s) {
     if (a >= 0) made[a].joints++; if (b >= 0) made[b].joints++;
   }
   glueChanged();
+  // a restored tower poking into a solid floating island goes through it, as it did before
+  if (F.active) clearFloatOverlaps();
   if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 6); wpY = (Math.floor(s.h / WP) + 1) * WP; }
   top = s.h;
 }
@@ -1764,7 +1828,7 @@ function start(n = level) {
   track('level_start', {level:n, world:WORLDS[(n - 1) % WORLDS.length]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
   // the first time each world's hazard shows up, say what's coming
-  if (n === FLOAT_FROM) say('Build out to the floating island!');
+  if (n === FLOAT_FROM) say('Reach the yellow ring to make the floating island solid');
   if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length && HZ[lvId]) say({spark:'Watch out: sparks!', meteor:'Watch out: meteors!', whale:'Watch out: a whale!'}[HZ[lvId]]);
 }
 // today's island: the same world, twist and stars for everyone, three tries a day, scored on the height you bank
@@ -1801,7 +1865,7 @@ function startTower(cont) {
 }
 // what every round shares: a clean island, fresh cards and the playing screen
 function begin() {
-  $('social').classList.add('hidden'); clearAll(); roundT = t; lastRank = null; bankLbl = ''; sessRounds++;
+  $('social').classList.add('hidden'); clearAll(); roundT = t; introT = 0; lastRank = null; bankLbl = ''; sessRounds++;
   banked = false; snap = null; paid = 0; roundFirst = false; roundSent = 0; roundMsgs = []; roundRec = {}; bankTop = 0; stars0 = starsToSpend();
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   cols = [0, 1, 2].map(() => Array.from({length:2}, pick)); cols[0][0] = firstKey(); sel = 0;
@@ -2216,6 +2280,23 @@ function goalFrame(topY, camUp) {
   for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (place(m).fit) hi = m; else lo = m; }
   return goalRes = {dist:hi, place};
 }
+// the intro's overview: on a level or the Daily Island, the goal framing above (both rings, all stars, the floating island),
+// never closer than the play framing; in Sky's the Limit, the tower and the next save ring with a few rows of stars above
+function overview(topY, botY, camUp, playDist, playLook, tan) {
+  if (mode === 'tower') {
+    const hi = Math.max(topY, wpY) + 6;
+    return {dist:Math.max(playDist, (hi - botY) / 2 / tan * 1.4), look:Math.max(playLook, (hi + botY) / 2 - .4)};
+  }
+  const goal = stars.length ? goalFrame(topY, camUp) : null;
+  if (!goal) return {dist:playDist, look:playLook};
+  // keep the usual aim height unless that would push a goal out of the open band
+  const dist = Math.max(playDist, goal.dist), g = goal.place(dist), slack = Math.max(0, g.slack);
+  return {dist, look:Math.min(g.look + slack, Math.max(g.look - slack, playLook))};
+}
+// the intro's timing (s): how long the overview holds, then how long the zoom in takes. Any touch skips the hold
+const INTRO_HOLD = 1.5, INTRO_EASE = 1.1;
+let introT = 99;
+addEventListener('pointerdown', () => { if (introT < INTRO_HOLD) introT = INTRO_HOLD; }, true);
 
 // ---------- adaptive quality ----------
 // phones differ a lot. While the game runs it watches how long frames take, and if it can't keep up (frames averaging over
@@ -2554,18 +2635,9 @@ function frame() {
   // Weight high up makes any lean worse (like balancing a broom), so tall, thin towers get touchy
   const T = L.tilt;
   islandBody.quaternion.toEuler(e3);
-  // ...but weight sitting right on the island steadies it, so a wide, heavy ground floor lets you build higher
-  let tx = 0, tz = 0, ground = 0, high = 0;
-  const inv = islandBody.quaternion.conjugate();
-  for (const p of pieces) {
-    // what stands on the floating island weighs on that, not on this one
-    if (!p.landed || p.dead || floatOnly(p)) continue;
-    const l = inv.vmult(p.b.position.vsub(islandBody.position)), hh = Math.max(0, l.y + L.piv);
-    tx += p.b.mass * (l.z + T.a * hh * Math.sin(e3.x)); tz -= p.b.mass * (l.x - T.a * hh * Math.sin(e3.z));
-    if (hh < 1) ground += p.b.mass;
-    high += p.b.mass * hh;
-  }
-  const K = T.k * (1 + .7 * ground);
+  // ...but weight sitting right on the island steadies it, so a wide, heavy ground floor lets you build higher.
+  // What stands on the floating island weighs on that, not on this one
+  let {tx, tz, high, inv, K} = seesawLoad(islandBody, T, L.piv, e3, p => !floatOnly(p));
   // hazards: on a world that has one (BBQ, moon, ice), every so often it arrives
   if ((state === 'aim' || state === 'fall') && !tipped && high > 0 && hazOn()) {
     hazT -= dt;
@@ -2592,8 +2664,7 @@ function frame() {
     if (tipped) { swing.x += swing.vx * dt; swing.z += swing.vz * dt; }
     else { tx -= az * high * .16; tz += ax * high * .16; }
   }
-  // tuned calmer: pushes lean it less, the spring pulls back harder and the wobble dies out sooner
-  const PUSH = calmPush(); wx += (tx * T.g * PUSH - e3.x * K * CALM_K - wx * T.d * CALM_D) * dt; wz += (tz * T.g * PUSH - e3.z * K * CALM_K - wz * T.d * CALM_D) * dt;
+  wx = seesawSpin(wx, tx, e3.x, K, T, dt); wz = seesawSpin(wz, tz, e3.z, K, T, dt);
   const tilt = Math.hypot(e3.x, e3.z);
   // held at its limit for over a second, the island tips: everything comes unstuck and it keeps rolling over
   if (!tipped && (state === 'aim' || state === 'fall')) {
@@ -2611,13 +2682,14 @@ function frame() {
   }
   if (tipped) stepTip(dt);
   else {
-    if (Math.abs(e3.x) > T.lim && Math.sign(wx) === Math.sign(e3.x)) wx = 0;
-    if (Math.abs(e3.z) > T.lim && Math.sign(wz) === Math.sign(e3.z)) wz = 0;
+    wx = seesawLim(wx, e3.x, T); wz = seesawLim(wz, e3.z, T);
     islandBody.angularVelocity.set(wx, 0, wz);
     if (lvId === 'spikes') islandBody.velocity.set(swing.vx, (swing.x * swing.vx + swing.z * swing.vz) / ROPE, swing.vz);
   }
   if (state !== 'aim' && state !== 'fall') $('heat').style.opacity = 0;
   else $('heat').style.opacity = Math.min(.9, Math.max(0, (tilt - T.lim * .25) / (T.lim * .75)) * .6 + tipT * .35 * (1 + Math.sin(t * 18) * .3));
+
+  tiltFloat(dt);
 
   world.step(1 / 60, dt, 4);
   stick();
@@ -2652,6 +2724,8 @@ function frame() {
   calmT = why ? 0 : calmT + dt;
   if (state === 'aim' || state === 'fall') {
     maxTop = Math.max(maxTop, top); updateHud();
+    // the floating island turns solid the moment the tower reaches the yellow ring (the same height that lights the ring)
+    if (F.on && !F.active && !tipped && top >= F.y) activateFloat(false);
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
     // the tower has to stay above a ring for a few seconds; reaching one brings a hazard soon after, so every win survives one.
     // Par also needs a star touched this round: tall enough without one, it says so once and doesn't start holding
@@ -2749,30 +2823,27 @@ function frame() {
 
   // camera rises with the stack, pulls back on tall, narrow screens, and shakes when something is lost
   const [lookMin, lookOff, camUp] = L.look;
-  // on a level or the Daily Island it also never frames tighter than the round's goals: both rings with their labels
-  // and all three stars stay in view between the HUD and the card tray, from the very start of the round
-  const goal = mode !== 'tower' && (state === 'aim' || state === 'fall') && stars.length ? goalFrame(top + 2.6, camUp) : null;
   const over = state === 'over';
   // frame the whole build: from the island's underside to just above the hovering piece, plus the island's width
   const tan = Math.tan(THREE.MathUtils.degToRad(22.5));
   const topY = top + 2.6, botY = L.bot;
   const fitH = (topY - botY) / 2 / tan * 1.4, fitW = 4.4 / (tan * camera.aspect);
-  let wantDist = Math.max(12.5, fitH, fitW) * (over ? 1.2 : 1), want = Math.max(lookMin, (topY + botY) / 2 - .4);
-  if (goal) {
-    // pull back at least as far as the goals need, then keep the usual aim height unless that would push a goal out of the
-    // open band: clamping (rather than switching) keeps every change continuous, so the camera never jumps
-    wantDist = Math.max(wantDist, goal.dist);
-    const g = goal.place(wantDist), slack = Math.max(0, g.slack);
-    want = Math.min(g.look + slack, Math.max(g.look - slack, want));
+  const wantDist = Math.max(12.5, fitH, fitW) * (over ? 1.2 : 1), want = Math.max(lookMin, (topY + botY) / 2 - .4);
+  const playing = state === 'aim' || state === 'fall';
+  if (playing && introT < INTRO_HOLD + INTRO_EASE) {
+    // the round's intro: the overview first, held a moment, then an eased zoom in to the play framing (which keeps
+    // following the tower while it does, so it lands exactly where the usual camera would be)
+    const ov = overview(topY, botY, camUp, wantDist, want, tan), k = introT < INTRO_HOLD ? 0 : (introT - INTRO_HOLD) / INTRO_EASE, e = k * k * (3 - 2 * k);
+    camDistS = ov.dist + (wantDist - ov.dist) * e; lookY = ov.look + (want - ov.look) * e; camY = lookY + camUp * camDistS / 12.5;
+    introT += dt;
+  } else {
+    camDistS += (wantDist - camDistS) * Math.min(1, dt * 1.5);
+    lookY += ((over ? Math.min(want, (L.floor + 1) * .45) : want) - lookY) * Math.min(1, dt * (over ? 1.2 : 2));
+    camY += (lookY + camUp * camDistS / 12.5 - camY) * Math.min(1, dt * 2);
   }
-  // settle a little quicker in the first moments of a round, so the goals are framed by the time you start aiming
-  const quick = state !== 'menu' && t - roundT < 2.5 ? 1.8 : 1;
-  camDistS += (wantDist - camDistS) * Math.min(1, dt * 1.5 * quick);
   const dist = camDist = camDistS;
   const lk = labelK(dist);
   for (const r of [parR, exR]) { r.label.scale.set(2.5 * lk, .5 * lk, 1); r.label.position.y = r.ring.position.y + .1 + .25 * lk; }
-  lookY += ((over ? Math.min(want, (L.floor + 1) * .45) : want) - lookY) * Math.min(1, dt * (over ? 1.2 : 2) * quick);
-  camY += (lookY + camUp * dist / 12.5 - camY) * Math.min(1, dt * 2 * quick);
   shake = Math.max(0, shake - dt * 1.5);
   if (state === 'menu') {
     // home: slowly circle the island, looking a little below it so it sits in the top half of the screen
@@ -2797,7 +2868,7 @@ if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
   const out = [a.lowerBound.x - vb.min.x, vb.max.x - a.upperBound.x, a.lowerBound.y - vb.min.y, vb.max.y - a.upperBound.y, a.lowerBound.z - vb.min.z, vb.max.z - a.upperBound.z].map(v => +v.toFixed(2));
   return [k, Math.max(...out), out.join(' ')];
 }).filter(r => r[1] > .06).sort((a, b) => b[1] - a[1]);
-if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && goalRes.dist, camDist, lookY}; }, get proj() {
+if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && goalRes.dist, camDist, lookY, introT}; }, get ftilt() { floatBody.quaternion.toEuler(fe3); return {x:+fe3.x.toFixed(4), z:+fe3.z.toFixed(4), wx:+fwx.toFixed(4), wz:+fwz.toFixed(4), gx:+floatG.quaternion.x.toFixed(4), gz:+floatG.quaternion.z.toFixed(4), py:+floatBody.position.y.toFixed(3)}; }, ftip(x, z) { floatBody.quaternion.setFromEuler(x, 0, z); }, snapNow() { snap = takeSnap(); return snap; }, get proj() {
   // screen boxes (CSS px) of both rings, their labels and the stars, for framing tests
   const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(), P = (x, y, z) => { v.set(x, y, z).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
   const box = ps => { const xs = ps.map(q => q[0]), ys = ps.map(q => q[1]); return {l:Math.round(Math.min(...xs)), r:Math.round(Math.max(...xs)), t:Math.round(Math.min(...ys)), b:Math.round(Math.max(...ys))}; };
