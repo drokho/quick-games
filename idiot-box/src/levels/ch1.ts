@@ -1,46 +1,20 @@
-// Channel 1: eight boxes, each opened by a trick.
+// Channel 1: Basics. Ten boxes, each opened by a trick.
 import * as THREE from 'three';
-import type { Game, LevelDef } from './types';
-import { makeBox, frontLabel, lidLabel, tape, part, shadows, easeInOut, easeOutBack, type BoxParts } from './box';
-import { mat, labelPlane, labelTexture } from './stage';
-import { note } from './audio';
+import type { LevelDef } from '../types';
+import { note } from '../audio';
+import {
+  V, mesh, worldPos, hitbox, cycle, stand, popLid, makeBox, frontLabel, lidLabel, tape, part, shadows,
+  easeInOut, easeOutBack, mat, labelPlane, labelTexture, openAndWin,
+} from '../kit';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => new THREE.Mesh(g, m);
-const worldPos = (o: THREE.Object3D, local = V()) => o.localToWorld(local.clone());
-/** An invisible, bigger touch target for a small part. */
-const hitbox = (name: string, w: number, h: number, d: number) =>
-  part(mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })), name);
-function cycle(lines: string[]) { let i = 0; return () => lines[i++ % lines.length]; }
-
-/** Stand a box on the table, inside a `spin` group that pivots around the box's centre. */
-function stand(b: BoxParts) {
-  const root = new THREE.Group(), spin = new THREE.Group();
-  spin.position.y = b.h / 2;
-  b.group.position.y = -b.h / 2;
-  spin.add(b.group);
-  root.add(spin);
-  return { root, spin };
-}
-
-/** Pop the lid off upwards with a spin (used by several boxes). */
-function popLid(g: Game, b: BoxParts, dur = 0.6) {
-  const y0 = b.lidPivot.position.y;
-  g.sfx('open');
-  g.tween(dur, t => {
-    const e = easeOutBack(t);
-    b.lidPivot.rotation.x = -1.9 * e;
-    b.lidPivot.position.y = y0 + Math.sin(t * Math.PI) * 0.5;
-  });
-}
-
-export const LEVELS: LevelDef[] = [
+export const CH1: LevelDef[] = [
   // ------------------------------------------------------------------ 1
   {
     id: 'push', name: 'Push', icon: '🚪', sky: ['#3b2a63', '#ff9ec4'],
     intro: "An easy one to start. Open the box!",
     hints: ["Signs on doors aren't always right.", "What's the opposite of PUSH?", "Drag the knob DOWN, toward you, to pull the door open."],
     winText: "You pulled it off!",
+    test: [{ drag: 'knob', dx: 0, dy: 150 }],
     build(g) {
       const b = makeBox({ w: 1.6, h: 1.6, d: 1.4 });
       tape(b);
@@ -95,6 +69,7 @@ export const LEVELS: LevelDef[] = [
     intro: "This box has been training all week.",
     hints: ["This box wants a fight.", "Taps are too gentle. Throw a real punch!", "Swipe FAST right across the box."],
     winText: "Knockout! Winner by TKO.",
+    test: [{ tap: 'box' }, { swipe: [320, 0] }],
     build(g) {
       const b = makeBox({ w: 1.7, h: 1.4, d: 1.5, color: 0xe0453a });
       frontLabel(b, ['BOXING'], { bg: '#ffffff', fg: '#e0453a', h: b.h * 0.42 });
@@ -130,6 +105,7 @@ export const LEVELS: LevelDef[] = [
     intro: "This one's very particular about which way is up.",
     hints: ["The label is telling you something... but maybe not what you think.", "You can turn a box by dragging it.", "Flip it upside down! Drag the box up or down until it's on its head."],
     winText: "Turns out down was the way to go.",
+    test: [{ spin: [0, -270] }],
     build(g) {
       const b = makeBox({ w: 1.5, h: 1.6, d: 1.5 });
       tape(b);
@@ -154,6 +130,7 @@ export const LEVELS: LevelDef[] = [
     intro: "Brand new shoes! Well, a box of them.",
     hints: ["What do you do with shoes before you take them off?", "Untie them!", "Drag one of the dangling lace ends."],
     winText: "Knot bad at all!",
+    test: [{ drag: 'lace', dx: 10, dy: 120 }],
     build(g) {
       const b = makeBox({ w: 2.1, h: 0.85, d: 1.25, color: 0xff8a3d, lidColor: 0xf06a2a, inside: 0x7a3a10 });
       lidLabel(b, ['SHOES'], { bg: '#ffffff', fg: '#f06a2a', w: 1.0, h: 0.38 });
@@ -222,6 +199,7 @@ export const LEVELS: LevelDef[] = [
     intro: "Ooh, something precious in this one.",
     hints: ["Read the label carefully. Very carefully.", "Handle it... with CARE. Gently!", "Press and HOLD the handle until the circle fills up."],
     winText: "Gently does it. Nothing broken!",
+    test: [{ hold: 'handle', ms: 2000 }],
     build(g) {
       const b = makeBox({ w: 1.6, h: 1.3, d: 1.4, color: 0xe8d4a8 });
       frontLabel(b, ['FRAGILE', 'HANDLE WITH CARE'], { bg: '#ffffff', fg: '#e0302a', border: '#e0302a', h: b.h * 0.5 });
@@ -272,6 +250,7 @@ export const LEVELS: LevelDef[] = [
     intro: "Use your brain on this one.",
     hints: ["Stop staring at the box.", "Look around! Drag the background to walk around the table.", "There's a button on the table, behind the box."],
     winText: "Look at you, thinking outside the box!",
+    test: [{ orbit: 400 }, { tap: 'button' }],
     build(g) {
       const b = makeBox({ w: 1.6, h: 1.75, d: 1.4 });
       tape(b);
@@ -309,6 +288,7 @@ export const LEVELS: LevelDef[] = [
     intro: "Whatever you do... do NOT open this box.",
     hints: ["Have you tried following the instructions?", "Don't open it. Don't touch it. Don't do anything.", "Take your finger off the screen and just wait."],
     winText: "You did absolutely nothing. Perfect!",
+    test: [{ wait: 10000 }],
     build(g) {
       const b = makeBox({ w: 1.6, h: 1.4, d: 1.4, color: 0xd42a3a, inside: 0x3a0a12 });
       frontLabel(b, ['DO NOT', 'OPEN'], { bg: '#ffd23d', fg: '#1a1a1a', border: '#1a1a1a', h: b.h * 0.48, y: b.h * 0.55 });
@@ -345,6 +325,7 @@ export const LEVELS: LevelDef[] = [
     intro: "Ooh, a music box! At least, I think it is...",
     hints: ["Not everything on a box is a lid.", "What's that handle on the side for?", "Grab the crank and wind it round and round."],
     winText: "Pop goes the box!",
+    test: [{ tap: 'lid' }, { circle: 'crank', turns: 5 }],
     build(g) {
       const b = makeBox({ w: 1.5, h: 1.5, d: 1.5, color: 0xff5d8f, lidColor: 0xffd23d, inside: 0x5a1a3a });
       frontLabel(b, ['JACK'], { bg: '#ffffff', fg: '#7b3ff2', border: '#7b3ff2', h: b.h * 0.36, y: b.h * 0.6 });
@@ -407,10 +388,46 @@ export const LEVELS: LevelDef[] = [
   },
   // ------------------------------------------------------------------ 9
   {
+    id: 'checkbox', name: 'Checkbox', icon: '☑️', sky: ['#2a3a63', '#a8f0d8'],
+    intro: "This box came with a to-do list.",
+    hints: ["Read the sticker. It's a list of jobs.", "How do you finish a job on a to-do list?", "Tick the little square on the sticker!"],
+    winText: "Task complete!",
+    test: [{ tap: 'lid' }, { tap: 'check' }],
+    build(g) {
+      const b = makeBox({ w: 1.7, h: 1.4, d: 1.5 });
+      tape(b);
+      const { root, spin } = stand(b);
+      const sticker = labelPlane(['', 'Open this box'], b.w * 0.86, b.h * 0.5, { bg: '#fff9b8', fg: '#241a3a' });
+      sticker.position.set(0, b.h * 0.48, b.d / 2 + 0.006); sticker.rotation.z = -0.03;
+      const sq = (txt: string) => labelTexture([txt], { w: 128, h: 128, bg: '#ffffff', fg: '#2e8a5a', border: '#241a3a', size: 100 });
+      const boxMat = new THREE.MeshBasicMaterial({ map: sq(' ') });
+      const check = part(mesh(new THREE.PlaneGeometry(0.34, 0.34), boxMat), 'check');
+      check.position.set(-b.w * 0.3, b.h * 0.6, b.d / 2 + 0.012);
+      const checkHit = hitbox('check', 0.5, 0.5, 0.08); checkHit.position.copy(check.position);
+      const title = labelPlane(['TO DO:'], 0.7, 0.2, { fg: '#e0302a' }); title.position.set(-b.w * 0.18, b.h * 0.66, b.d / 2 + 0.01);
+      b.group.add(sticker, check, checkHit, title);
+      let done = false;
+      const tapLine = cycle(["Read the list!", "The lid won't budge until the job's done.", "Nope. Check the sticker."]);
+      return {
+        root, spin,
+        onTap(p) {
+          if (p === 'check' && !done) {
+            done = true; boxMat.map = sq('✓'); boxMat.needsUpdate = true; g.sfx('ding'); g.say('Ticked! Job done.');
+            setTimeout(() => openAndWin(g, b), 400);
+            return true;
+          }
+          if (p === 'box' || p === 'lid') { g.nope(tapLine()); return true; }
+        },
+      };
+    },
+  },
+  // ------------------------------------------------------------------ 10
+  {
     id: 'idiotbox', name: 'The Idiot Box', icon: '📺', sky: ['#14102a', '#5a3a9a'],
     intro: "The final box. The legendary... Idiot Box.",
     hints: ["Not every box has a lid. What do people call a TV?", "You don't open a TV. You turn it ON.", "Tap the remote on the table and press Power."],
     winText: "You found the remote and switched on the Idiot Box. You're no idiot!",
+    test: [{ tap: 'remote' }, { remote: ['POWER'] }],
     build(g) {
       const root = new THREE.Group(), spin = new THREE.Group();
       const W = 1.9, H = 1.4, D = 1.0;
@@ -438,7 +455,7 @@ export const LEVELS: LevelDef[] = [
       let on = false, staticT = 0;
       const tvLine = cycle(["That's a TV, silly. The original idiot box!", "No lid. No latch. No door. Hmm.", "You can't open a TV like that!"]);
       const turnOn = () => {
-        if (on) return; on = true; g.sfx('tv'); staticT = 0.7;
+        if (on) return; on = true; g.hideRemote(); g.sfx('tv'); staticT = 0.7;
         setTimeout(() => {
           const t = labelTexture(["YOU'RE NO", 'IDIOT!'], { w: 256, h: 192, bg: '#7de2ff', fg: '#241a3a', size: 52 });
           (screen.material as THREE.MeshBasicMaterial).map = t; (screen.material as THREE.MeshBasicMaterial).needsUpdate = true;

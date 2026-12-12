@@ -18,13 +18,14 @@ button { font-family: inherit; cursor: pointer; }
 #hud { position: fixed; top: calc(10px + var(--sat)); left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; z-index: 3; pointer-events: none; }
 .chip { flex: none; white-space: nowrap; pointer-events: auto; min-width: 52px; height: 52px; padding: 0 16px; border-radius: 26px; border: 0; background: var(--panel); color: var(--ink); font-size: 22px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 .chip.hint { margin-left: auto; font-size: 20px; }
+#muteBtn { min-width: 52px; padding: 0; font-size: 20px; }
 .chip.hint.glow { box-shadow: 0 0 0 4px var(--accent2), 0 6px 18px rgba(0,0,0,.25); }
-.level-title { min-width: 0; background: var(--panel); border-radius: 18px; padding: 6px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); line-height: 1.15; }
+.level-title { pointer-events: auto; border: 0; text-align: left; font-family: inherit; color: var(--ink); min-width: 0; background: var(--panel); border-radius: 18px; padding: 6px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); line-height: 1.15; }
 .level-title span { display: block; font-size: 13px; color: var(--muted); font-weight: 500; }
 .level-title b { font-size: 20px; }
 
 #host { position: fixed; left: 10px; right: 10px; bottom: calc(14px + var(--sab)); display: flex; align-items: flex-end; gap: 8px; z-index: 3; pointer-events: none; max-width: 560px; margin: 0 auto; }
-.telly { flex: none; width: 64px; height: 56px; background: #3a2d5c; border-radius: 12px; padding: 6px; position: relative; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.telly { pointer-events: auto; cursor: pointer; flex: none; width: 64px; height: 56px; background: #3a2d5c; border-radius: 12px; padding: 6px; position: relative; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .telly::before, .telly::after { content: ''; position: absolute; top: -14px; width: 3px; height: 16px; background: #3a2d5c; }
 .telly::before { left: 20px; transform: rotate(-25deg); } .telly::after { right: 20px; transform: rotate(25deg); }
 .telly .screen { width: 100%; height: 100%; background: #7de2ff; border-radius: 8px; position: relative; }
@@ -67,8 +68,16 @@ button { font-family: inherit; cursor: pointer; }
 .remote .ir { width: 18px; height: 8px; border-radius: 4px; background: #c33; }
 .remote .power { width: 70px; height: 70px; border-radius: 50%; border: 0; background: #ff3d3d; color: #fff; font-size: 34px; box-shadow: 0 0 0 4px rgba(255,255,255,.12); }
 .remote .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.remote .keys span { width: 30px; height: 26px; border-radius: 8px; background: #44444f; color: #ccc; font-size: 14px; display: grid; place-items: center; }
+.remote .keys button { width: 34px; height: 30px; border: 0; border-radius: 8px; background: #44444f; color: #ddd; font-size: 15px; font-weight: 700; display: grid; place-items: center; }
+.remote .keys button:active { background: #66667a; }
+.remote .keys .ok { grid-column: span 2; width: 100%; background: #2e8a5a; }
 .remote .small-btn { color: #bbb; margin-top: 0; }
 @keyframes rise { from { transform: translateY(80px) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (min-width: 700px) { .bubble p { font-size: 20px; } }
+
+.chan-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 12px; }
+.chan-nav h2 { margin: 0 !important; font-size: 19px !important; line-height: 1.2; }
+.chan-nav .chip { min-width: 44px; height: 44px; font-size: 18px; box-shadow: none; background: #f4ecdf; }
+.chan-nav .chip:disabled { opacity: .3; }
+.grid.ten { grid-template-columns: repeat(5, 1fr); }

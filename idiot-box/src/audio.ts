@@ -21,7 +21,8 @@ function tone(f: number, at: number, dur: number, type: OscillatorType, v: numbe
   o.connect(lp); lp.connect(g); g.connect(master); o.start(at); o.stop(at + dur + 0.05);
 }
 
-export type Sfx = 'tap' | 'nope' | 'open' | 'win' | 'crack' | 'whoosh' | 'punch' | 'creak' | 'pop' | 'hint' | 'click' | 'tv' | 'thud';
+export type Sfx = 'tap' | 'nope' | 'open' | 'win' | 'crack' | 'whoosh' | 'punch' | 'creak' | 'pop' | 'hint' | 'click' | 'tv' | 'thud'
+  | 'ding' | 'knock' | 'munch' | 'rub' | 'sneeze' | 'boing' | 'drum' | 'bell' | 'zap' | 'giggle' | 'splash' | 'buzz';
 export function sfx(k: Sfx) {
   if (!AC || AC.state !== 'running') return;
   const t = AC.currentTime;
@@ -39,6 +40,18 @@ export function sfx(k: Sfx) {
     case 'hint': tone(880, t, 0.2, 'sine', 0.1); tone(1320, t + 0.1, 0.25, 'sine', 0.1); break;
     case 'click': tone(1200, t, 0.05, 'square', 0.05); break;
     case 'tv': tone(60, t, 0.5, 'sine', 0.2, 50); tone(2000, t, 0.4, 'sine', 0.04, 4000); break;
+    case 'ding': tone(1568, t, 0.6, 'sine', 0.14); tone(2093, t + 0.05, 0.5, 'sine', 0.06); break;
+    case 'knock': tone(180, t, 0.1, 'triangle', 0.35, 110); break;
+    case 'munch': tone(240, t, 0.08, 'square', 0.06, 160); tone(220, t + 0.12, 0.08, 'square', 0.06, 140); break;
+    case 'rub': tone(500 + Math.random() * 200, t, 0.06, 'triangle', 0.05); break;
+    case 'sneeze': tone(900, t, 0.15, 'sawtooth', 0.04, 1400); tone(500, t + 0.18, 0.4, 'sawtooth', 0.07, 150); break;
+    case 'boing': tone(200, t, 0.4, 'sine', 0.2, 600); break;
+    case 'drum': tone(120, t, 0.18, 'sine', 0.35, 70); break;
+    case 'bell': tone(1318, t, 0.8, 'sine', 0.12); tone(1976, t, 0.6, 'sine', 0.05); break;
+    case 'zap': tone(1800, t, 0.12, 'sawtooth', 0.05, 300); break;
+    case 'giggle': [0, 0.09, 0.18, 0.27].forEach((d, i) => tone(700 + i * 90, t + d, 0.08, 'sine', 0.1)); break;
+    case 'splash': tone(900, t, 0.25, 'triangle', 0.08, 200); break;
+    case 'buzz': tone(220, t, 0.3, 'sawtooth', 0.04, 240); break;
   }
 }
 
