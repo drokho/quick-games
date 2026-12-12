@@ -1166,16 +1166,18 @@ function makeRing(col, side = 1) {
   const edge = new THREE.Mesh(new THREE.TorusGeometry(3.4, .07, 8, 72).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:INK, side:THREE.BackSide, transparent:true, opacity:.75, fog:false})); ring.add(edge);
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv), label = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
-  // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen
+  // the label sits on one side of the ring (par on the right, ×2 on the left), far enough in to stay on a phone screen.
+  // A floating island on the right moves the par label to the left, off the island (see setFloat)
   label.scale.set(2.5, .5, 1); scene.add(ring, label);
-  return {ring, label, cv, tex, set(y, text, fill, op = .75) {
-    ring.position.y = y; label.position.set(side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = edge.material.opacity = op;
+  const o = {ring, label, cv, tex, side, set(y, text, fill, op = .75) {
+    ring.position.y = y; label.position.set(o.side * 2.4, y + .35, .6); label.userData.text = text; ring.material.color.set(fill); ring.material.opacity = edge.material.opacity = op;
     const x = cv.getContext('2d'); x.clearRect(0, 0, 320, 64); x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 312, 56, 28); x.fill();
     x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     // long labels shrink to fit the pill
     const w = x.measureText(text).width; if (w > 290) x.font = `700 ${Math.floor(32 * 290 / w)}px Fredoka, system-ui, sans-serif`;
     x.fillText(text, 160, 34); tex.needsUpdate = true;
   }};
+  return o;
 }
 const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff', -1), wpR = (() => { const r = makeRing('#8fd8ff'), set = r.set; let k = ''; r.set = (y, text, fill) => { const kk = y + text + fill; if (kk !== k) { k = kk; set(y, text, fill); } }; r.ring.visible = r.label.visible = false; return r; })();
 let par = 5;
@@ -1195,9 +1197,10 @@ function drawRings() {
 }
 
 // ---------- floating island ----------
-// from level 5 (and on the Daily Island) a little island hovers off to one side, about halfway up to par. It starts as a
-// ghost that pieces fall straight through; touch it with the tower and it pops solid, and from then on it's a steady new
-// place to build: fixed in the air, it never tips, and what stands on it doesn't push the main island over
+// from level 5 (and on the Daily Island) a little island hovers off to one side, its top level with the yellow (par) ring.
+// It starts as a ghost that pieces fall straight through; build the tower up to the yellow ring (the same height that lights
+// the ring) and it pops solid, and from then on it's a steady new place to build: fixed in the air, it never tips, and what
+// stands on it doesn't push the main island over
 const FLOAT_FROM = 5, FR = .9;
 const F = {on:false, active:false, x:0, y:0, z:0, pop:9};
 const floatG = new THREE.Group(), fIn = new THREE.Group(); floatG.add(fIn); scene.add(floatG);
@@ -1209,14 +1212,14 @@ fIn.add(mk(new THREE.CylinderGeometry(FR + .05, .6, .28, 22), fMats[1], 0, -.28,
   [[.34, -.46, .18, .12], [-.26, -.52, -.22, .1]].forEach(([x, y, z, s]) => fIn.add(mk(new THREE.DodecahedronGeometry(s), fMats[2], x, y, z))); }
 // the ghost's glowing white rim
 const fRim = new THREE.Mesh(new THREE.TorusGeometry(FR + .02, .05, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.85})); fRim.raycast = noRay; fIn.add(fRim);
-// a soft glow behind the ghost, and a "Reach me!" tag above it
+// a soft glow behind the ghost, and a "Reach the ring!" tag under it
 const fGlow = new THREE.Sprite(new THREE.SpriteMaterial({map:ftex, color:0xbfeaff, transparent:true, opacity:.5, depthWrite:false}));
 fGlow.scale.set(3.6, 2.8, 1); scene.add(fGlow);
-const fTag = new THREE.Sprite(new THREE.SpriteMaterial({transparent:true, depthTest:false, map:canvasTex(256, 64, (x, w, h) => {
+const fTag = new THREE.Sprite(new THREE.SpriteMaterial({transparent:true, depthTest:false, map:canvasTex(320, 64, (x, w, h) => {
   x.fillStyle = '#ffffffe0'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 26); x.fill();
-  x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Reach me!', w / 2, h / 2 + 2);
+  x.fillStyle = '#0f3a4a'; x.font = '700 32px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Reach the ring!', w / 2, h / 2 + 2);
 })}));
-fTag.scale.set(1.7, .42, 1); fTag.renderOrder = 3; scene.add(fTag);
+fTag.scale.set(2.1, .42, 1); fTag.renderOrder = 3; scene.add(fTag);
 floatG.visible = fGlow.visible = fTag.visible = false;
 // physics: the same shape as the picture (a flat top tapering to a point). Group 2; it ignores group 4, the tower pieces that
 // already reach through it (see noFloat)
@@ -1233,25 +1236,27 @@ function floatLook(solid) {
   fGlow.material.opacity = solid ? 0 : .5; fTag.visible = !solid;
 }
 // where this round's floating island goes (or null): seeded by the level (or the day) like the stars, at the lowest star's
-// angle (that star moves onto it), 2.0 to 2.6 out and 45 to 55% of the way up to par, further and higher on later levels
+// angle (that star moves onto it), 2.0 to 2.6 out (further on later levels; 3.1 in the sky), its top at the yellow ring's height
 function floatSpot(sts, parY) {
   if (mode === 'tower' || (mode === 'level' && level < FLOAT_FROM)) return null;
   const r = seeded(seedN * 31 + 7), kk = Math.min(1, diff() / curve(20));
   // off to the left or right as the camera sees it (never in front of the tower or hidden behind it)
   const left = r() < .5;
   let a = (left ? Math.PI - .26 : -.26) + (r() - .5) * .7;
-  const d = Math.round(Math.min(2.6, 2 + .6 * kk + (r() - .5) * .16) * 100) / 100, y = Math.max(1.2, Math.min(Math.floor(parY * 5.5) / 10, Math.round(parY * (.45 + .1 * kk + (r() - .5) * .03) * 10) / 10));
-  // keep clear of the other two stars (they sit far higher, so this rarely moves it)
+  const d = Math.round(Math.min(2.6, 2 + .6 * kk + (r() - .5) * .16) * 100) / 100, y = parY;
+  // keep clear of the other two stars (the middle one can sit near par, so this turns it away from that one)
   // the stars turn with it, so the lowest one is the one that sits on the island
   const turn = a - Math.atan2(sts[0][2], sts[0][0]);
   for (const st of sts) { const sa = Math.atan2(st[2], st[0]) + turn, sd = Math.hypot(st[0], st[2]); st[0] = Math.round(Math.cos(sa) * sd * 100) / 100; st[2] = Math.round(Math.sin(sa) * sd * 100) / 100; }
   for (let i = 0; i < 12 && sts.slice(1).some(([x, sy, z]) => Math.hypot(x - Math.cos(a) * d, z - Math.sin(a) * d) < FR + .6 && Math.abs(sy - y) < 1.6); i++) a += .5;
-  // in the balloon sky, sit between two balloon strings on the near side, where the balloons don't hide it
-  if (lvId === 'sky') a = 1.31 + (left ? 1 : -1) * Math.PI / 3;
+  // in the balloon sky, sit between two balloons on the near side, just outside their ring, where they don't hide it
+  if (lvId === 'sky') { a = 1.31 + (left ? 1 : -1) * Math.PI / 3; return {x:Math.round(Math.cos(a) * 3.1 * 100) / 100, y, z:Math.round(Math.sin(a) * 3.1 * 100) / 100}; }
   return {x:Math.round(Math.cos(a) * d * 100) / 100, y, z:Math.round(Math.sin(a) * d * 100) / 100};
 }
 function setFloat(s) {
   F.on = !!s; F.active = false; F.pop = 9; floatG.visible = fGlow.visible = F.on;
+  // the island sits at the yellow ring's height: on the right, the par label would cover it, so it moves to the left
+  parR.side = s && s.x > 0 ? -1 : 1; ringKey = '';
   if (floatBody.world) world.removeBody(floatBody);
   if (!s) { fTag.visible = false; return; }
   Object.assign(F, s);
@@ -1270,17 +1275,23 @@ function touchesFloat(p, m) {
 // a tower piece that reaches into the island passes through it from then on: it's held up by its glue, and pressing on a
 // fixed island while the main one rocks would make the two fight
 const noFloat = p => { p.nf = true; p.b.collisionFilterGroup = 4; };
-function activateFloat(quiet, by) {
-  F.active = true; floatBody.collisionResponse = true; floatLook(true); floatG.position.y = F.y;
-  for (const q of pieces) if (!q.dead && !q.nf && sideOf(q.b) !== 'F' && touchesFloat(q, .12)) noFloat(q);
+// when the ghost turns solid, anything already inside it or brushing it (tower pieces built up through it, a piece falling
+// through it right then) keeps passing through instead of being shoved out by the physics; only pieces that arrive later
+// land on it
+const clearFloatOverlaps = () => { for (const q of pieces) if (!q.dead && !q.nf && sideOf(q.b) !== 'F' && touchesFloat(q, .12)) noFloat(q); };
+function activateFloat(quiet) {
+  F.active = true; clearFloatOverlaps(); floatBody.collisionResponse = true; floatLook(true); floatG.position.y = F.y;
   if (quiet) return;
   F.pop = 0; shake = Math.min(1, shake + .3);
   // a white ring rushes out from its rim (it grows and fades with the splash rings)
   const ring = new THREE.Mesh(new THREE.RingGeometry(.3, .4, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, depthWrite:false}));
   ring.position.set(F.x, F.y + .03, F.z); ring.userData.ring = 0; scene.add(ring); splats.push(ring);
   for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), r = rnd(0, FR); emit(embers, F.x + Math.cos(a) * r, F.y + rnd(-.4, .2), F.z + Math.sin(a) * r, Math.cos(a) * rnd(1, 3.5), rnd(.5, 4), Math.sin(a) * rnd(1, 3.5), rnd(.6, 1.4)); }
-  say('You reached the floating island!'); buzz(HapticFeedbackStyle.Success);
-  track('float_reached', {mode, level, world:lvId, height:Math.round((by ? by.b.aabb.upperBound.y : top) * 10) / 10, seconds:Math.round(t - roundT)});
+  // reaching the ring without a star would also say "grab a star first": say both at once
+  if (!madePar && mode !== 'tower' && !hasStar()) { parWarned = true; say('The floating island is solid! Grab a star ★'); }
+  else say('The floating island is solid! Build on it');
+  buzz(HapticFeedbackStyle.Light);
+  track('float_reached', {mode, level, world:lvId, height:Math.round(top * 10) / 10, seconds:Math.round(t - roundT)});
 }
 function stepFloat(dt) {
   if (!F.on) return;
@@ -1288,12 +1299,7 @@ function stepFloat(dt) {
     // the ghost bobs, breathes and glows
     const k = Math.sin(t * 1.6);
     floatG.position.y = F.y + k * .08; fMats.forEach(m => m.opacity = .56 + k * .08); fRim.material.opacity = .65 + k * .2; fGlow.material.opacity = .55 + k * .15;
-    fTag.visible = state === 'aim' || state === 'fall'; fTag.position.y = F.y - 1.2 + k * .08; const lk = labelK(camDist); fTag.scale.set(1.9 * lk, .48 * lk, 1);
-    // a landed tower piece, standing on the main island through its glue, that reaches it wakes it up
-    if ((state === 'aim' || state === 'fall') && !tipped) for (const p of pieces) {
-      if (!p.landed || p.dead || p.hazard || p.fall || p.drift !== undefined || sideOf(p.b) !== 'M') continue;
-      if (touchesFloat(p, .06)) { activateFloat(false, p); break; }
-    }
+    fTag.visible = state === 'aim' || state === 'fall'; fTag.position.y = F.y - 1.2 + k * .08; const lk = labelK(camDist); fTag.scale.set(2.4 * lk, .48 * lk, 1);
   } else if (F.pop < 1) {
     // pops solid: a quick squash and stretch (the physics doesn't move, only the picture)
     F.pop += dt; const s = Math.exp(-F.pop * 5) * Math.sin(F.pop * 18) * .18, f = Math.max(0, 1 - F.pop * 1.6);
@@ -1733,6 +1739,8 @@ function restoreSnap(s) {
     if (a >= 0) made[a].joints++; if (b >= 0) made[b].joints++;
   }
   glueChanged();
+  // a restored tower poking into a solid floating island goes through it, as it did before
+  if (F.active) clearFloatOverlaps();
   if (mode === 'tower') { towerStarsTo(Math.max(s.h, maxTop) + 6); wpY = (Math.floor(s.h / WP) + 1) * WP; }
   top = s.h;
 }
@@ -1764,7 +1772,7 @@ function start(n = level) {
   track('level_start', {level:n, world:WORLDS[(n - 1) % WORLDS.length]}); if (n === 2) ftue(3, 'level2_started');
   $('lvn').textContent = `Level ${n} · ${L.short}`; $('best').textContent = lvSave(n).best.toFixed(1); $('exv').textContent = EX.toFixed(1);
   // the first time each world's hazard shows up, say what's coming
-  if (n === FLOAT_FROM) say('Build out to the floating island!');
+  if (n === FLOAT_FROM) say('Reach the yellow ring to make the floating island solid');
   if (n >= HZ_FROM && n < HZ_FROM + WORLDS.length && HZ[lvId]) say({spark:'Watch out: sparks!', meteor:'Watch out: meteors!', whale:'Watch out: a whale!'}[HZ[lvId]]);
 }
 // today's island: the same world, twist and stars for everyone, three tries a day, scored on the height you bank
@@ -2652,6 +2660,8 @@ function frame() {
   calmT = why ? 0 : calmT + dt;
   if (state === 'aim' || state === 'fall') {
     maxTop = Math.max(maxTop, top); updateHud();
+    // the floating island turns solid the moment the tower reaches the yellow ring (the same height that lights the ring)
+    if (F.on && !F.active && !tipped && top >= F.y) activateFloat(false);
     const toast = txt => { const tt = $('toast'); tt.textContent = txt; tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); buzz(HapticFeedbackStyle.Success); };
     // the tower has to stay above a ring for a few seconds; reaching one brings a hazard soon after, so every win survives one.
     // Par also needs a star touched this round: tall enough without one, it says so once and doesn't start holding
