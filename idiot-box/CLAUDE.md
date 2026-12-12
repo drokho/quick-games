@@ -1,14 +1,16 @@
-# Idiot Box (prototype)
+# Mystery Box (prototype; folder and F12 slug are still `idiot-box`)
 
 A 3D puzzle game for kids: every box opens with a trick, usually a pun on its label. Inspired by
-trick-question games; "idiot box" is slang for a TV, and the last box of the channel is one.
+trick-question games. Renamed from "Idiot Box" (owner 2026-12-12: too harsh); keep player-facing
+text kind: no "idiot". The folder, package name and F12 slug stay `idiot-box` so the URL and saves
+don't change.
 Three.js + Vite + TypeScript, RUN SDK for saves. On F12 Games (kids); not yet registered on RUN.
 
 ## How it works
 
 - **100 boxes in 10 channels of 10** (`src/levels/ch1.ts` … `ch10.ts`, listed in `src/levels/index.ts`):
   Basics, Wordplay, Opposite Day, Patience, Look Around, Kitchen, Sports, Music, Nature, Behind the
-  Scenes (tricks that use the HUD: hint button, Telly, the title, mute). Box 100 is the Ultimate Idiot
+  Scenes (tricks that use the HUD: hint button, Telly, the title, mute). Box 100 is the Ultimate Mystery
   Box (remote: 1-0-0-OK). Each box is a `LevelDef`: name, icon, sky colours, Telly's intro line, three
   hints, win text, `build(game)` and `test` (the robot's solution). `build` makes the 3D box and returns
   input handlers (`onTap`, `onDrag`/`onDragEnd` for `dragParts`, `onHold` for `holdParts`, `onSwipe`,

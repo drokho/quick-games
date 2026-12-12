@@ -2,7 +2,7 @@
   "name": "idiot-box",
   "private": true,
   "version": "0.1.0",
-  "description": "Idiot Box: a 3D puzzle game where every box opens with a trick",
+  "description": "Mystery Box: a 3D puzzle game where every box opens with a trick",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -255,10 +255,10 @@ export const CH10: LevelDef[] = [
   },
   // ------------------------------------------------------------------ 100
   {
-    id: 'ultimate', name: 'The Ultimate Idiot Box', icon: '🏆', sky: ['#0a0820', '#6a3aca'],
-    intro: "This is it. Box 100. The Ultimate Idiot Box. It's waiting for a channel number...",
+    id: 'ultimate', name: 'The Ultimate Mystery Box', icon: '🏆', sky: ['#0a0820', '#6a3aca'],
+    intro: "This is it. Box 100. The Ultimate Mystery Box. It's waiting for a channel number...",
     hints: ["It's a TV again! Find the remote.", "Power won't do it this time. It wants a channel number.", "Which box is this? Type 1, 0, 0 and press OK on the remote."],
-    winText: "Channel 100: starring YOU! You opened every single box. You are officially NOT an idiot!",
+    winText: "Channel 100: starring YOU! You opened every single box. You solved every mystery!",
     test: [{ tap: 'remote' }, { remote: ['POWER'] }, { remote: ['1', '0', '0', 'OK'] }],
     build(g) {
       const root = new THREE.Group(), spin = new THREE.Group();

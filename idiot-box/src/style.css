@@ -80,4 +80,6 @@ button { font-family: inherit; cursor: pointer; }
 .chan-nav h2 { margin: 0 !important; font-size: 19px !important; line-height: 1.2; }
 .chan-nav .chip { min-width: 44px; height: 44px; font-size: 18px; box-shadow: none; background: #f4ecdf; }
 .chan-nav .chip:disabled { opacity: .3; }
-.grid.ten { grid-template-columns: repeat(5, 1fr); }
+.grid.ten { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.grid.ten .tile { min-width: 0; border-radius: 12px; }
+.grid.ten .ico { font-size: clamp(18px, 6vw, 28px); }

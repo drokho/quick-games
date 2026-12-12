@@ -423,10 +423,10 @@ export const CH1: LevelDef[] = [
   },
   // ------------------------------------------------------------------ 10
   {
-    id: 'idiotbox', name: 'The Idiot Box', icon: '📺', sky: ['#14102a', '#5a3a9a'],
-    intro: "The final box. The legendary... Idiot Box.",
+    id: 'idiotbox', name: 'The TV Box', icon: '📺', sky: ['#14102a', '#5a3a9a'],
+    intro: "The last box of the channel. A box with a screen? Hmm...",
     hints: ["Not every box has a lid. What do people call a TV?", "You don't open a TV. You turn it ON.", "Tap the remote on the table and press Power."],
-    winText: "You found the remote and switched on the Idiot Box. You're no idiot!",
+    winText: "You found the remote and switched on the TV box. Clever you!",
     test: [{ tap: 'remote' }, { remote: ['POWER'] }],
     build(g) {
       const root = new THREE.Group(), spin = new THREE.Group();
@@ -453,11 +453,11 @@ export const CH1: LevelDef[] = [
       remote.position.set(0.85, 0.05, 1.25); remote.rotation.y = 0.6;
       root.add(shadows(remote));
       let on = false, staticT = 0;
-      const tvLine = cycle(["That's a TV, silly. The original idiot box!", "No lid. No latch. No door. Hmm.", "You can't open a TV like that!"]);
+      const tvLine = cycle(["That's a TV, silly. A box with pictures inside!", "No lid. No latch. No door. Hmm.", "You can't open a TV like that!"]);
       const turnOn = () => {
         if (on) return; on = true; g.hideRemote(); g.sfx('tv'); staticT = 0.7;
         setTimeout(() => {
-          const t = labelTexture(["YOU'RE NO", 'IDIOT!'], { w: 256, h: 192, bg: '#7de2ff', fg: '#241a3a', size: 52 });
+          const t = labelTexture(["YOU'RE SO", 'CLEVER!'], { w: 256, h: 192, bg: '#7de2ff', fg: '#241a3a', size: 52 });
           (screen.material as THREE.MeshBasicMaterial).map = t; (screen.material as THREE.MeshBasicMaterial).needsUpdate = true;
           g.win(worldPos(screen));
         }, 800);

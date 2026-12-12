@@ -1,9 +1,9 @@
 {
   "slug": "idiot-box",
-  "title": "Idiot Box",
-  "shortName": "Idiot Box",
+  "title": "Mystery Box",
+  "shortName": "Mystery Box",
   "description": "Every box opens. Just never the way you think! A 3D puzzle game full of tricks and puns.",
-  "about": "Each box has a trick. The label says PUSH? Maybe pull. A box that says DO NOT OPEN? Maybe just leave it alone. Spin the boxes, walk around the table, and listen to Telly, your TV-head host, for hints.\n\nChannel 1 has eight boxes, ending with the legendary Idiot Box itself.",
+  "about": "Each box has a trick. The label says PUSH? Maybe pull. A box that says DO NOT OPEN? Maybe just leave it alone. Spin the boxes, walk around the table, and listen to Telly, your TV-head host, for hints.\n\n100 boxes in 10 channels, ending with the Ultimate Mystery Box.",
   "themeColor": "#ff5d8f",
   "background": "#2a1f45",
   "orientation": "any",
