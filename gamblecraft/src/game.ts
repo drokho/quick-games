@@ -570,7 +570,7 @@ export class Game {
     // taps / right clicks
     const uses = inp.uses.splice(0);
     if (inp.useHeld && this.useCd <= 0 && !uses.length && !food) uses.push({ sx: null, sy: null });
-    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) this.swing = 1; }
+    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) { this.swing = 1; sfx.whoosh(); } }
 
     // holding: mine or hit
     if (inp.mine && look && !eatHold) {
@@ -584,14 +584,14 @@ export class Game {
 
   private attack(m: Mob) {
     this.attackCd = 0.45;
-    this.swing = 1;
+    this.swing = 1; sfx.whoosh();
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
     if (this.net?.isGuest) {
       // the host's game decides what happens to creatures
       m.hurt = 0.3;
       this.net.hitMob(m, this.creative ? 100 : dmg);
-      sfx.mobHurt(m.kind === 'chicken' || m.kind === 'sheep');
+      sfx.mobHurt(m.kind);
       if (tool) this.inv.useHeld(tool.kind === 'sword' ? 1 : 2);
       return;
     }
@@ -600,7 +600,7 @@ export class Game {
     m.flee = 4;
     const dx = m.body.x - this.body.x, dz = m.body.z - this.body.z, l = Math.hypot(dx, dz) || 1;
     m.body.vx = dx / l * 7; m.body.vz = dz / l * 7; m.body.vy = 5;
-    sfx.mobHurt(m.kind === 'chicken' || m.kind === 'sheep');
+    sfx.mobHurt(m.kind);
     if (tool) this.inv.useHeld(tool.kind === 'sword' ? 1 : 2);
     this.exhaust(0.1);
     this.mobDamaged(m, null);
@@ -708,7 +708,7 @@ export class Game {
       if (id === B.chest) {
         let e = w.entities.get(key) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
-        this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
+        sfx.chest(); this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
       }
       if (id === B.furnace || id === B.furnace_lit) {
         let e = w.entities.get(key) as FurnaceState | undefined;
@@ -848,7 +848,7 @@ export class Game {
   private pickup(o: Drop): boolean {
     const left = this.inv.add(o.id, o.n, o.d);
     if (left === o.n) return false;
-    sfx.pop();
+    sfx.pickup();
     if (left > 0) { o.n = left; return false; }
     return true;
   }

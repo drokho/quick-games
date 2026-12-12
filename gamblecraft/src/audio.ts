@@ -1,4 +1,5 @@
-// Little synthesized sounds (no sound files): digging, placing, steps, pops, ouches.
+// Sound effects: recorded clips in public/sfx (made with RUN's sound generator), loaded after the
+// first tap. Until a clip has loaded, or if it can't, the little synthesized version plays instead.
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -16,6 +17,48 @@ export function unlockAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  void loadClips();
+}
+
+// ---------------------------------------------------------------- recorded clips
+const MATS = ['stone', 'wood', 'dirt', 'sand', 'grass', 'glass', 'wool', 'snow', 'plant'];
+const MOBS = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump'];
+const CLIPS = [
+  ...MATS.flatMap(m => [`break_${m}`, `dig_${m}`, `step_${m}`]),
+  ...MOBS.flatMap(m => [`${m}_hurt`, `${m}_idle`]),
+  'hurt', 'crunch', 'gulp', 'splash', 'whoosh', 'door', 'chest', 'pickup', 'poof', 'craft', 'chime',
+];
+const clips = new Map<string, AudioBuffer>();
+async function loadClips() {
+  const base = import.meta.env.BASE_URL;
+  // a few at a time, so an old tablet isn't swamped while the world loads
+  const queue = [...CLIPS];
+  const worker = async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) {
+      try {
+        const r = await fetch(`${base}sfx/${name}.mp3`);
+        if (!r.ok) continue;
+        const data = await r.arrayBuffer();
+        const buf = await new Promise<AudioBuffer>((ok, bad) => ctx!.decodeAudioData(data, ok, bad));
+        clips.set(name, buf);
+      } catch { /* keep the synthesized sound */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+/** Plays a clip; false if it isn't loaded (so the caller can synthesize instead). */
+function clip(name: string, vol = 1, pitch = 1, vary = 0.08): boolean {
+  const buf = clips.get(name);
+  if (!buf || !ctx || !master) return false;
+  if (audio.volume <= 0) return true;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = pitch * (1 - vary + Math.random() * vary * 2);
+  const gn = ctx.createGain();
+  gn.gain.value = vol;
+  src.connect(gn); gn.connect(master);
+  src.start();
+  return true;
 }
 export function setVolume(v: number) {
   audio.volume = v;
@@ -66,21 +109,26 @@ function tone(f: number, len: number, g: number, type: OscillatorType = 'sine', 
 }
 
 export const sfx = {
-  dig(m: Mat) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); },
-  brk(m: Mat) { const p = MAT[m]; noise(p.f, p.q, p.len * 2.2, p.g); noise(p.f * 0.6, p.q, p.len * 1.5, p.g * 0.6, 0.03); },
-  place(m: Mat) { const p = MAT[m]; noise(p.f * 0.8, p.q, p.len * 1.4, p.g); },
-  step(m: Mat) { const p = MAT[m]; noise(p.f, p.q, p.len * 0.8, p.g * 0.35); },
+  dig(m: Mat) { if (!clip(`dig_${m}`, 0.55)) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); } },
+  brk(m: Mat) { if (!clip(`break_${m}`, 0.8)) { const p = MAT[m]; noise(p.f, p.q, p.len * 2.2, p.g); noise(p.f * 0.6, p.q, p.len * 1.5, p.g * 0.6, 0.03); } },
+  place(m: Mat) { if (!clip(`dig_${m}`, 0.75, 0.85)) { const p = MAT[m]; noise(p.f * 0.8, p.q, p.len * 1.4, p.g); } },
+  step(m: Mat) { if (!clip(`step_${m}`, 0.3, 1, 0.12)) { const p = MAT[m]; noise(p.f, p.q, p.len * 0.8, p.g * 0.35); } },
   pop() { tone(520, 0.08, 0.18, 'sine', 500); },
-  hurt() { tone(330, 0.16, 0.25, 'square', -160); },
-  mobHurt(hi: boolean) { tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); },
-  crunch() { noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
-  eat() { for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
+  pickup() { if (!clip('pickup', 0.5, 1, 0.1)) tone(520, 0.08, 0.18, 'sine', 500); },
+  hurt() { if (!clip('hurt', 0.8)) tone(330, 0.16, 0.25, 'square', -160); },
+  mobHurt(kind: string) { if (!clip(`${kind}_hurt`, 0.8)) { const hi = kind === 'chicken' || kind === 'sheep'; tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); } },
+  /** A creature's call, quieter the further away it is. */
+  mobIdle(kind: string, dist: number) { clip(`${kind}_idle`, Math.max(0, 0.6 * (1 - dist / 18)), 1, 0.1); },
+  crunch() { if (!clip('crunch', 0.6, 1, 0.12)) noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
+  eat() { if (!clip('gulp', 0.7)) for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
+  whoosh() { clip('whoosh', 0.35, 1, 0.15); },
   click() { tone(880, 0.04, 0.12, 'triangle'); },
-  craft() { tone(660, 0.07, 0.15, 'triangle'); tone(990, 0.1, 0.15, 'triangle', 0, 0.07); },
-  splash() { noise(900, 0.5, 0.35, 0.35, 0, 'lowpass'); },
-  door() { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); },
-  fade() { tone(500, 0.5, 0.12, 'sine', -380); },
-  levelUp() { [523, 659, 784].forEach((f, i) => tone(f, 0.16, 0.14, 'triangle', 0, i * 0.08)); },
+  craft() { if (!clip('craft', 0.6, 1, 0.03)) { tone(660, 0.07, 0.15, 'triangle'); tone(990, 0.1, 0.15, 'triangle', 0, 0.07); } },
+  splash() { if (!clip('splash', 0.6)) noise(900, 0.5, 0.35, 0.35, 0, 'lowpass'); },
+  door() { if (!clip('door', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
+  chest() { if (!clip('chest', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
+  fade() { if (!clip('poof', 0.6)) tone(500, 0.5, 0.12, 'sine', -380); },
+  levelUp() { if (!clip('chime', 0.6, 1, 0)) [523, 659, 784].forEach((f, i) => tone(f, 0.16, 0.14, 'triangle', 0, i * 0.08)); },
 };
 
 import { B, block } from './blocks';

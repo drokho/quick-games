@@ -9,6 +9,7 @@ import { faceTiles, itemCanvas, tileUV } from './textures';
 import { lightAt } from './world/mesher';
 import { World } from './world/world';
 import { H } from './world/gen';
+import { sfx } from './audio';
 
 export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
@@ -25,6 +26,8 @@ export interface Mob {
   kind: MobKind; body: Body; yaw: number; hp: number; group: THREE.Group; mats: { m: THREE.MeshBasicMaterial; c: THREE.Color }[];
   legs: THREE.Object3D[]; walk: number; timer: number; dir: number; moving: boolean; flee: number; hurt: number;
   attackCd: number; fade: number; dead: boolean; id: number;
+  /** Seconds until this creature makes its noise. */
+  call?: number;
   /** Where the host says it is (guests only draw creatures; the host moves them). */
   tx?: number; ty?: number; tz?: number; tyaw?: number;
 }
@@ -211,6 +214,14 @@ export class Entities {
     onAttack: (dmg: number, from: Mob, target: string) => void, onPickup: (o: Drop) => boolean) {
     const w = this.world, player = targets[0];
     if (this.puppet) this.puppets(dt, daylight);
+    // creatures call out now and then when you're near
+    if (player) for (const m of this.mobs) {
+      m.call = (m.call ?? 3 + Math.random() * 15) - dt;
+      if (m.call > 0) continue;
+      m.call = 8 + Math.random() * 14;
+      const dd = Math.hypot(player.x - m.body.x, player.y - m.body.y, player.z - m.body.z);
+      if (dd < 18 && !m.dead && m.fade < 0.5) sfx.mobIdle(m.kind, dd);
+    }
     // ---- spawning
     this.spawnTimer -= dt;
     if (!this.puppet && this.spawnTimer <= 0) {
