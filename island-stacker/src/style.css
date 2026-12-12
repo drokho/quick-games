@@ -187,3 +187,11 @@ button.mode:disabled{opacity:.6;box-shadow:none;transform:translateY(3px)}
 #finish.wait{background:#9aa3b5;opacity:.92;cursor:default}
 #more,#tpick{z-index:6}
 #done.pair,#finish.pair{font-size:15px;padding-top:9px;padding-bottom:9px}
+
+/* sound on/off: a small ink-outlined speaker, top-right on the home screen and tucked under the map in a round */
+#snd{bottom:auto;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:46px;height:46px;z-index:2;box-shadow:0 3px 0 var(--ink)}
+#snd svg{width:24px;height:24px}
+#snd .x,#snd.off .on{display:none}
+#snd.off .x{display:inline}
+#snd.off{background:#e9e4da;color:#5a6178}
+#snd.lv{top:calc(10px + var(--st) + 120px + 10px);right:calc(10px + var(--sr) + 37px)}
