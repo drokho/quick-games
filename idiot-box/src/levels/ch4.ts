@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LevelDef } from '../types';
 import {
-  mesh, at, group, cycle, boxOn, tape, frontLabel, shadows, touchable, mat, sign, openAndWin, winTop, worldPos, display, cyl, sphere, face, easeInOut, easeOutBack, frontButton, button, block,
+  mesh, at, group, cycle, boxOn, tape, frontLabel, shadows, touchable, mat, sign, openAndWin, winTop, worldPos, display, cyl, sphere, face, easeInOut, easeOutBack, frontButton, button, block, facing,
 } from '../kit';
 
 export const CH4: LevelDef[] = [
@@ -48,9 +48,9 @@ export const CH4: LevelDef[] = [
   {
     id: 'shy', name: 'Shy Box', icon: '🙈', sky: ['#4a1f3a', '#ffb8d9'],
     intro: "This box is very, very shy.",
-    hints: ["It won't open while you're watching.", "Give it some privacy. Look away!", "Walk all the way around to the back of the table."],
+    hints: ["It won't open while you're watching.", "Give it some privacy. Look away!", "Turn the box round so its face looks away (or walk round the back of the table)."],
     winText: "Peekaboo! Shy boxes open when nobody's looking.",
-    test: [{ tap: 'box' }, { orbit: 400 }],
+    test: [{ tap: 'box' }, { spin: [262, 0] }],
     build(g) {
       const { b, root, spin } = boxOn({ w: 1.5, h: 1.3, d: 1.4, color: 0xffb8c9, lidColor: 0xf0a0b8, inside: 0x4a1f3a });
       const f = face(b.group, b.d / 2 + 0.01, b.h * 0.5, 1.1); f.mood('flat');
@@ -61,10 +61,12 @@ export const CH4: LevelDef[] = [
       return {
         root, spin,
         onTap(p) { if (p === 'box' || p === 'lid') { f.mood('o'); g.nope(line()); return true; } },
-        onOrbit(yaw) {
-          if (done || Math.abs(yaw) < 2.3) return;
-          done = true; g.say('*creak*... is it gone?');
-          g.tween(0.8, t => { b.lidPivot.rotation.x = -1.85 * easeInOut(t); }, () => { f.mood('happy'); winTop(g, b); });
+        // It opens once its face points away from you: walk round the table, or turn the box round.
+        update() {
+          if (done) return;
+          if (facing(g, spin) > -0.6) return;
+          done = true; g.holdSpin(true); g.say('*creak*... is it gone?');
+          g.tween(0.8, t => { b.lidPivot.rotation.x = -1.85 * easeInOut(t); }, () => { f.mood('happy'); g.holdSpin(false); winTop(g, b); });
         },
       };
     },

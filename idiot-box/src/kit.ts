@@ -31,6 +31,13 @@ export function stand(b: BoxParts) {
   root.add(spin);
   return { root, spin };
 }
+/** How much the box's front faces the camera: 1 = straight at you, -1 = its back is to you.
+ *  Counts both ways of looking round: turning the box and walking round the table. */
+export function facing(g: Game, spin: THREE.Object3D) {
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(spin.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const toCam = g.stage.camera.position.clone().sub(spin.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
+  return fwd.dot(toCam);
+}
 /** A standard box, stood on the table. */
 export function boxOn(o: Parameters<typeof makeBox>[0] = {}) { const b = makeBox(o); return { b, ...stand(b) }; }
 

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LevelDef } from '../types';
 import {
-  V, mesh, at, group, cycle, boxOn, tape, frontLabel, shadows, touchable, mat, sign, openAndWin, worldPos, cyl, sphere, easeInOut, frontButton, block, key, labelPlane,
+  V, mesh, at, group, cycle, boxOn, tape, frontLabel, shadows, touchable, mat, sign, openAndWin, worldPos, cyl, sphere, easeInOut, frontButton, block, key, labelPlane, facing,
 } from '../kit';
 
 /** Fly a prop to a world point, then call done. */
@@ -140,18 +140,17 @@ export const CH5: LevelDef[] = [
     intro: "This box comes with instructions.",
     hints: ["Where are the instructions?", "The front says to look at the back.", "Walk round to the back, read it, and do exactly what it says."],
     winText: "Instructions followed perfectly!",
-    test: [{ orbit: 390 }, { taps: 'box', n: 3, gap: 150 }],
+    test: [{ spin: [262, 0] }, { taps: 'box', n: 3, gap: 150 }],
     build(g) {
       const { b, root, spin } = boxOn({ w: 1.6, h: 1.4, d: 1.4 });
       frontLabel(b, ['INSTRUCTIONS', 'ON BACK →'], { bg: '#ffffff', fg: '#241a3a', h: b.h * 0.4 });
       const back = at(sign(['TAP ME', '3 TIMES', '(from back here)'], b.w * 0.8, b.h * 0.55, { fg: '#2b6fd1' }), 0, b.h * 0.5, -b.d / 2 - 0.01); back.rotation.y = Math.PI; b.group.add(back);
-      let taps = 0, lastT = 0, done = false, yaw = 0;
+      let taps = 0, lastT = 0, done = false;
       return {
         root, spin,
-        onOrbit(y) { yaw = y; },
         onTap(p) {
           if (done || !(p === 'box' || p === 'lid')) return;
-          if (Math.abs(yaw) < 2.0) { taps = 0; g.nope('Have you read the instructions?'); return true; }
+          if (facing(g, spin) > -0.5) { taps = 0; g.nope('Have you read the instructions?'); return true; }
           const now = performance.now(); if (now - lastT > 900) taps = 0; lastT = now; taps++;
           g.sfx('knock');
           if (taps >= 3) { done = true; g.say('Three! Perfect.'); openAndWin(g, b, 0.6, true); } else g.say(taps === 1 ? 'One...' : 'Two...');
