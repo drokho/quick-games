@@ -1,0 +1,175 @@
+// Every block in GambleCraft. A block id is also its item id (1..255); other items start at 256.
+// Add a block: give it the next id, a texture (drawn in textures.ts) and its rules here.
+
+export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed';
+export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
+export type Tex = string | { t: string; s: string; b?: string; f?: string };
+
+export interface BlockDef {
+  id: number;
+  key: string;
+  name: string;
+  tex: Tex;
+  shape: Shape;
+  /** Players and mobs bump into it. */
+  solid: boolean;
+  /** Fills its whole cube and hides the faces behind it (and blocks light). */
+  opaque: boolean;
+  /** Drawn with see-through pixels (leaves, glass, plants). */
+  cutout: boolean;
+  /** Light it gives off, 0..15. */
+  light: number;
+  /** Seconds to break by hand; -1 can't be broken. */
+  hardness: number;
+  tool: Tool;
+  /** Lowest tool tier that gets a drop (0 = anything, 1 wood, 2 stone, 3 iron, 4 glimmer). */
+  tier: number;
+  /** What breaking it gives: an item key (or keys with counts / chance), or 'self'. */
+  drop: string | null;
+  /** Plants, water and the like: placing a block here just replaces them. */
+  replaceable: boolean;
+  /** Falls when nothing is under it. */
+  gravity: boolean;
+  /** Turns to face the player when placed (furnace, chest, pumpkin, door, bed). */
+  facing: boolean;
+  /** Needs a solid block under it (plants, torches, crops). */
+  needsFloor: boolean;
+  /** Shown in the creative inventory. */
+  creative: boolean;
+  /** Seconds it burns in a furnace. */
+  fuel: number;
+}
+
+const defaults: Omit<BlockDef, 'id' | 'key' | 'name' | 'tex'> = {
+  shape: 'cube', solid: true, opaque: true, cutout: false, light: 0, hardness: 1, tool: null, tier: 0,
+  drop: 'self', replaceable: false, gravity: false, facing: false, needsFloor: false, creative: true, fuel: 0,
+};
+
+export const BLOCKS: BlockDef[] = [];
+export const B: Record<string, number> = {};
+
+function def(id: number, key: string, name: string, tex: Tex, o: Partial<BlockDef> = {}) {
+  const d: BlockDef = { ...defaults, id, key, name, tex, ...o };
+  if (d.shape !== 'cube' && d.shape !== 'slab' && o.opaque === undefined) d.opaque = false;
+  BLOCKS[id] = d;
+  B[key] = id;
+}
+const plant = { shape: 'cross' as Shape, solid: false, opaque: false, cutout: true, hardness: 0, replaceable: true, needsFloor: true };
+const wood = { hardness: 3, tool: 'axe' as Tool, fuel: 15 };
+const ore = (h: number, tier: number) => ({ hardness: h, tool: 'pick' as Tool, tier });
+const wool = { hardness: 1.2, fuel: 5 };
+
+def(0, 'air', 'Air', 'air', { solid: false, opaque: false, hardness: -1, drop: null, replaceable: true, creative: false });
+// ---- ground
+def(1, 'grass', 'Grass Block', { t: 'grass_top', s: 'grass_side', b: 'dirt' }, { hardness: 0.9, tool: 'shovel', drop: 'dirt' });
+def(2, 'dirt', 'Dirt', 'dirt', { hardness: 0.75, tool: 'shovel' });
+def(3, 'stone', 'Stone', 'stone', { hardness: 7.5, tool: 'pick', tier: 1, drop: 'cobble' });
+def(4, 'cobble', 'Cobblestone', 'cobble', { hardness: 10, tool: 'pick', tier: 1 });
+def(5, 'sand', 'Sand', 'sand', { hardness: 0.75, tool: 'shovel', gravity: true });
+def(6, 'gravel', 'Gravel', 'gravel', { hardness: 0.9, tool: 'shovel', gravity: true });
+def(7, 'clay', 'Clay', 'clay', { hardness: 0.9, tool: 'shovel', drop: 'clay_ball*4' });
+def(8, 'snow', 'Snow Block', 'snow', { hardness: 0.6, tool: 'shovel' });
+def(9, 'ice', 'Ice', 'ice', { hardness: 0.75, tool: 'pick', cutout: true, opaque: false, drop: null });
+def(10, 'water', 'Water', 'water', { shape: 'liquid', solid: false, opaque: false, hardness: -1, drop: null, replaceable: true, creative: false });
+def(11, 'deepstone', 'Deepstone', 'deepstone', { hardness: -1, drop: null, creative: false });
+def(12, 'snowy_grass', 'Snowy Grass', { t: 'snow', s: 'snowy_side', b: 'dirt' }, { hardness: 0.9, tool: 'shovel', drop: 'dirt' });
+def(13, 'slate', 'Slate', 'slate', { hardness: 9, tool: 'pick', tier: 1 });
+def(14, 'mossy_cobble', 'Mossy Cobblestone', 'mossy_cobble', { hardness: 10, tool: 'pick', tier: 1 });
+def(15, 'sandstone', 'Sandstone', { t: 'sandstone_top', s: 'sandstone' }, { hardness: 4, tool: 'pick', tier: 1 });
+def(16, 'farmland', 'Farmland', { t: 'farmland', s: 'dirt' }, { hardness: 0.75, tool: 'shovel', drop: 'dirt', creative: false });
+// ---- trees
+def(20, 'oak_log', 'Oak Log', { t: 'oak_log_top', s: 'oak_log' }, wood);
+def(21, 'oak_leaves', 'Oak Leaves', 'oak_leaves', { hardness: 0.3, cutout: true, opaque: false, drop: 'leaves:oak', fuel: 0 });
+def(22, 'oak_planks', 'Oak Planks', 'oak_planks', wood);
+def(23, 'birch_log', 'Birch Log', { t: 'birch_log_top', s: 'birch_log' }, wood);
+def(24, 'birch_leaves', 'Birch Leaves', 'birch_leaves', { hardness: 0.3, cutout: true, opaque: false, drop: 'leaves:birch' });
+def(25, 'birch_planks', 'Birch Planks', 'birch_planks', wood);
+def(26, 'pine_log', 'Pine Log', { t: 'pine_log_top', s: 'pine_log' }, wood);
+def(27, 'pine_leaves', 'Pine Needles', 'pine_leaves', { hardness: 0.3, cutout: true, opaque: false, drop: 'leaves:pine' });
+def(28, 'pine_planks', 'Pine Planks', 'pine_planks', wood);
+def(29, 'oak_sapling', 'Oak Sapling', 'oak_sapling', { ...plant, fuel: 5 });
+def(30, 'birch_sapling', 'Birch Sapling', 'birch_sapling', { ...plant, fuel: 5 });
+def(31, 'pine_sapling', 'Pine Sapling', 'pine_sapling', { ...plant, fuel: 5 });
+// ---- ores and minerals
+def(35, 'coal_ore', 'Coal Ore', 'coal_ore', { ...ore(10, 1), drop: 'coal' });
+def(36, 'iron_ore', 'Iron Ore', 'iron_ore', ore(10, 2));
+def(37, 'gold_ore', 'Gold Ore', 'gold_ore', ore(10, 3));
+def(38, 'glimmer_ore', 'Glimmer Ore', 'glimmer_ore', { ...ore(12, 3), drop: 'glimmer' });
+def(39, 'spark_ore', 'Sparkstone Ore', 'spark_ore', { ...ore(10, 2), drop: 'sparkdust*3', light: 6 });
+def(40, 'iron_block', 'Block of Iron', 'iron_block', ore(15, 2));
+def(41, 'gold_block', 'Block of Gold', 'gold_block', ore(15, 3));
+def(42, 'glimmer_block', 'Block of Glimmer', 'glimmer_block', ore(15, 3));
+def(43, 'coal_block', 'Block of Coal', 'coal_block', { ...ore(15, 1), fuel: 800 });
+def(44, 'sparkstone', 'Sparkstone', 'sparkstone', { hardness: 1.5, light: 15, drop: 'sparkdust*4' });
+// ---- building
+def(50, 'bricks', 'Bricks', 'bricks', { hardness: 10, tool: 'pick', tier: 1 });
+def(51, 'stone_bricks', 'Stone Bricks', 'stone_bricks', { hardness: 7.5, tool: 'pick', tier: 1 });
+def(52, 'glass', 'Glass', 'glass', { hardness: 0.45, cutout: true, opaque: false, drop: null });
+def(53, 'bookshelf', 'Bookshelf', { t: 'oak_planks', s: 'bookshelf' }, { hardness: 2.25, tool: 'axe', fuel: 15 });
+def(54, 'cobble_slab', 'Cobblestone Slab', 'cobble', { shape: 'slab', opaque: false, hardness: 10, tool: 'pick', tier: 1 });
+def(55, 'plank_slab', 'Oak Slab', 'oak_planks', { shape: 'slab', opaque: false, ...wood });
+def(56, 'brick_slab', 'Stone Brick Slab', 'stone_bricks', { shape: 'slab', opaque: false, hardness: 7.5, tool: 'pick', tier: 1 });
+def(57, 'fence', 'Oak Fence', 'oak_planks', { shape: 'fence', ...wood });
+def(58, 'door', 'Oak Door', { t: 'door_top', s: 'door_bottom' }, { shape: 'door', ...wood, facing: true, drop: 'door_item', creative: false, needsFloor: true });
+def(59, 'lamp', 'Spark Lamp', 'lamp', { hardness: 0.9, light: 15 });
+def(60, 'bounce', 'Bounce Block', 'bounce', { hardness: 0.3 });
+def(61, 'hay', 'Hay Bale', { t: 'hay_top', s: 'hay' }, { hardness: 1, tool: 'hoe', fuel: 30 });
+def(62, 'polished_slate', 'Polished Slate', 'polished_slate', { hardness: 9, tool: 'pick', tier: 1 });
+// ---- things you use
+def(70, 'workbench', 'Workbench', { t: 'bench_top', s: 'bench_side', b: 'oak_planks' }, { ...wood });
+def(71, 'furnace', 'Furnace', { t: 'furnace_top', s: 'furnace_side', b: 'furnace_top', f: 'furnace_front' }, { hardness: 10, tool: 'pick', tier: 1, facing: true });
+def(72, 'furnace_lit', 'Lit Furnace', { t: 'furnace_top', s: 'furnace_side', b: 'furnace_top', f: 'furnace_lit' }, { hardness: 10, tool: 'pick', tier: 1, facing: true, light: 13, drop: 'furnace', creative: false });
+def(73, 'chest', 'Chest', { t: 'chest_top', s: 'chest_side', b: 'chest_top', f: 'chest_front' }, { ...wood, facing: true });
+def(74, 'torch', 'Torch', 'torch', { shape: 'torch', solid: false, opaque: false, cutout: true, hardness: 0, light: 14, needsFloor: true });
+def(75, 'bed', 'Bed', { t: 'bed_top', s: 'bed_side', b: 'oak_planks' }, { shape: 'bed', opaque: false, hardness: 0.3, facing: true, drop: 'bed_item', creative: false });
+// ---- wool
+const WOOL: [string, string][] = [['white', 'White'], ['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['lime', 'Lime'], ['green', 'Green'], ['cyan', 'Cyan'], ['blue', 'Blue'], ['purple', 'Purple'], ['pink', 'Pink'], ['brown', 'Brown'], ['black', 'Black']];
+WOOL.forEach(([k, n], i) => def(80 + i, `wool_${k}`, `${n} Wool`, `wool_${k}`, wool));
+export const WOOL_COLORS = WOOL.map(w => w[0]);
+// ---- plants and food blocks
+def(100, 'tall_grass', 'Tall Grass', 'tall_grass', { ...plant, drop: 'seeds?0.15' });
+def(101, 'red_flower', 'Red Tulip', 'red_flower', { ...plant, drop: 'self' });
+def(102, 'yellow_flower', 'Buttercup', 'yellow_flower', { ...plant, drop: 'self' });
+def(103, 'blue_flower', 'Bluebell', 'blue_flower', { ...plant, drop: 'self' });
+def(104, 'red_mushroom', 'Red Mushroom', 'red_mushroom', { ...plant, drop: 'self' });
+def(105, 'brown_mushroom', 'Brown Mushroom', 'brown_mushroom', { ...plant, drop: 'self' });
+def(106, 'glowshroom', 'Glowshroom', 'glowshroom', { ...plant, drop: 'self', light: 9 });
+def(107, 'cactus', 'Cactus', { t: 'cactus_top', s: 'cactus' }, { shape: 'cactus', opaque: false, cutout: true, hardness: 0.4, needsFloor: true });
+def(108, 'pumpkin', 'Pumpkin', { t: 'pumpkin_top', s: 'pumpkin', f: 'pumpkin_face' }, { hardness: 1, tool: 'axe', facing: true });
+def(109, 'melon', 'Melon', { t: 'melon_top', s: 'melon' }, { hardness: 1, tool: 'axe', drop: 'melon_slice*4' });
+def(110, 'wheat', 'Wheat Crop', 'wheat_3', { shape: 'crop', solid: false, opaque: false, cutout: true, hardness: 0, replaceable: false, needsFloor: true, drop: 'crop', creative: false });
+def(111, 'dead_bush', 'Dry Bush', 'dead_bush', { ...plant, drop: 'stick?0.5', fuel: 5 });
+def(112, 'lily', 'Lily Pad', 'lily', { ...plant, needsFloor: false });
+
+export const isOpaque = new Uint8Array(256);
+export const isSolid = new Uint8Array(256);
+export const lightOf = new Uint8Array(256);
+export const isCutout = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  const d = BLOCKS[i];
+  if (!d) continue;
+  isOpaque[i] = d.opaque ? 1 : 0;
+  isSolid[i] = d.solid ? 1 : 0;
+  lightOf[i] = d.light;
+  isCutout[i] = d.cutout ? 1 : 0;
+}
+
+export const block = (id: number) => BLOCKS[id] ?? BLOCKS[0];
+
+/** Collision boxes of a block in its own 0..1 space ([minX,minY,minZ,maxX,maxY,maxZ]). */
+export function boxesOf(id: number, meta: number): number[][] {
+  const d = BLOCKS[id];
+  if (!d || !d.solid) return [];
+  switch (d.shape) {
+    case 'slab': return [[0, 0, 0, 1, 0.5, 1]];
+    case 'bed': return [[0, 0, 0, 1, 0.56, 1]];
+    case 'cactus': return [[1 / 16, 0, 1 / 16, 15 / 16, 1, 15 / 16]];
+    case 'fence': return [[0.375, 0, 0.375, 0.625, 1.5, 0.625]];
+    case 'door': {
+      if (meta & 4) return []; // open doors don't block
+      const f = meta & 3, t = 3 / 16;
+      return [f === 0 ? [0, 0, 1 - t, 1, 1, 1] : f === 1 ? [0, 0, 0, t, 1, 1] : f === 2 ? [0, 0, 0, 1, 1, t] : [1 - t, 0, 0, 1, 1, 1]];
+    }
+    default: return [[0, 0, 0, 1, 1, 1]];
+  }
+}

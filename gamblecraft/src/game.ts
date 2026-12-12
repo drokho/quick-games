@@ -1,0 +1,839 @@
+// The running game: the player, mining and building, survival rules, day and night, and loading the
+// world around you a few chunks at a time so slower tablets stay smooth.
+
+import * as THREE from 'three';
+import { B, block, BLOCKS, isSolid } from './blocks';
+import { I, isBlockItem, itemDef, ITEMS } from './items';
+import { Inventory } from './inventory';
+import { Input, prefs } from './input';
+import { Renderer } from './render';
+import { World, ck, pk, FurnaceState, ChestState } from './world/world';
+import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
+import { CS, H, SEA } from './world/gen';
+import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
+import { Entities, Mob, MOBS, itemMesh, Drop } from './entities';
+import { sfx, matOf, unlockAudio } from './audio';
+import { saveWorld, Settings, WorldSave } from './save';
+
+export const DAY_LEN = 720; // seconds for a whole day and night
+
+export interface GameUI {
+  hud(): void;
+  toast(text: string): void;
+  openInventory(kind: 'bag' | 'bench'): void;
+  openChest(key: string, c: ChestState): void;
+  openFurnace(key: string, f: FurnaceState): void;
+  openPause(): void;
+  death(): void;
+  menuOpen(): boolean;
+  closeMenu(): void;
+  flash(color: string): void;
+  sleep(): void;
+  openEmotes(): void;
+}
+
+export class Game {
+  renderer: Renderer;
+  world: World;
+  input: Input;
+  inv = new Inventory();
+  ents: Entities;
+  ui!: GameUI;
+  save: WorldSave;
+  body: Body = { x: 0.5, y: 40, z: 0.5, vx: 0, vy: 0, vz: 0, w: 0.6, h: 1.8, onGround: false, hitWall: false };
+  yaw = 0; pitch = -0.2;
+  health = 20; hunger = 20; air = 10; exhaustion = 0;
+  flying = false; alive = true;
+  spawn: [number, number, number] | null = null;
+  time = 0.05; day = 1;
+  private fallStart: number | null = null;
+  private regen = 0; private starve = 0; private cactusCd = 0; private drownCd = 0; private hurtCd = 0;
+  private mining: { x: number; y: number; z: number; id: number; t: number; need: number; snd: number } | null = null;
+  private mineCd = 0; private attackCd = 0; private useCd = 0;
+  private stepDist = 0;
+  private swing = 0;
+  private handKey = -1;
+  private handMats: THREE.Material[] = [];
+  private raycaster = new THREE.Raycaster();
+  private running = false;
+  private last = 0;
+  private fpsT = 0; private fpsN = 0; fps = 60;
+  private lowFor = 0; private highFor = 0;
+  private saveT = 0;
+  loadedOnce = false;
+  /** Multiplayer hook: called for every local block change and every frame. */
+  net: {
+    tick(dt: number): void; edit(x: number, y: number, z: number, id: number, meta: number): void; isGuest: boolean;
+    hurtOther(id: string, dmg: number, m: Mob): void; hitMob(m: Mob, dmg: number): void; entity(key: string): void; loot(to: string, m: Mob): void;
+  } | null = null;
+  others = new Map<string, { group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement }>();
+  stats = { show: false };
+
+  constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
+    this.renderer = new Renderer(canvas);
+    this.world = world;
+    this.save = save;
+    this.input = new Input(canvas, layer);
+    this.ents = new Entities(world, this.renderer.scene, this.renderer.tex);
+    this.world.onBreak = (x, y, z, id) => this.dropsFor(id, x, y, z, 0, true);
+    this.world.onEdit.push((x, y, z, id, meta) => this.net?.edit(x, y, z, id, meta));
+    this.inv.onChange.push(() => this.ui?.hud());
+    this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
+    this.time = save.time; this.day = save.day;
+    const p = save.player;
+    if (p) {
+      Object.assign(this.body, { x: p.x, y: p.y, z: p.z });
+      this.yaw = p.yaw; this.pitch = p.pitch; this.health = p.health; this.hunger = p.hunger; this.flying = p.flying && this.creative;
+      this.inv.load(p.inv); this.spawn = p.spawn;
+    } else {
+      this.findSpawn();
+      if (this.creative) this.giveCreativeStarter();
+    }
+    this.applySettings();
+  }
+
+  get creative() { return this.save.info.mode === 'creative'; }
+  get peaceful() { return this.save.info.difficulty === 'peaceful'; }
+
+  applySettings() {
+    const s = this.settings;
+    meshSettings.fancyLeaves = s.fancy;
+    prefs.sensitivity = s.sensitivity; prefs.invertY = s.invertY; prefs.autoJump = s.autoJump; prefs.controlSize = s.controlSize;
+    this.renderer.scale = s.scale;
+    this.renderer.camera.fov = s.fov;
+    this.renderer.setFog(s.renderDist * CS);
+    this.resize();
+    // leaves look changed: remesh everything
+    for (const k of this.world.chunks.keys()) this.world.remesh.add(k);
+  }
+  resize() { this.renderer.resize(innerWidth, innerHeight); }
+
+  private findSpawn() {
+    for (let r = 0; r < 200; r += 3) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const x = Math.round(Math.cos(a) * r), z = Math.round(Math.sin(a) * r);
+        this.world.load(Math.floor(x / CS), Math.floor(z / CS));
+        const y = this.world.surface(x, z);
+        const id = this.world.get(x, y, z);
+        if (y > SEA && (id === B.grass || id === B.sand || id === B.snowy_grass || id === B.dirt)) {
+          this.body.x = x + 0.5; this.body.z = z + 0.5; this.body.y = y + 1;
+          return;
+        }
+      }
+    }
+    this.body.y = this.world.surface(0, 0) + 1;
+  }
+  /** Fills an empty hotbar with building blocks (new creative worlds, guests, switching to creative). */
+  giveCreativeStarter() {
+    if (this.inv.slots.slice(0, 9).some(x => x)) return;
+    const start = [B.grass, B.oak_planks, B.cobble, B.glass, B.torch, B.bricks, B.oak_log, B.lamp, B.wool_red];
+    start.forEach((id, i) => { this.inv.slots[i] = { id, n: 64 }; });
+  }
+
+  start() {
+    this.running = true;
+    this.input.enabled = true;
+    this.last = performance.now();
+    const loop = (t: number) => {
+      if (!this.running) return;
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (t - this.last) / 1000);
+      this.last = t;
+      this.frame(dt);
+    };
+    requestAnimationFrame(loop);
+  }
+  stop() {
+    this.running = false;
+    this.input.enabled = false;
+    this.input.exitLock();
+  }
+
+  // ---------------------------------------------------------------- per frame
+  private frame(dt: number) {
+    const menu = this.ui.menuOpen();
+    this.input.enabled = !menu && this.alive;
+    this.input.pollPad(dt);
+    this.stream(menu ? 12 : 6);
+    const ready = this.world.isLoaded(Math.floor(this.body.x), Math.floor(this.body.z)) && this.loadedOnce;
+    if (!menu && ready) this.handleActions();
+    if (ready) {
+      // the world keeps going while menus are open (furnaces smelt, night comes)
+      this.time = (this.time + dt / DAY_LEN) % 1;
+      if (this.time < dt / DAY_LEN) this.day++;
+      this.world.tick(dt, Math.random);
+      if (!menu || this.net) this.updatePlayer(menu ? 0 : dt, menu);
+      const daylight = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
+      const cap = this.peaceful ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
+      const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
+      const targets = [me, ...this.netTargets()];
+      this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
+    }
+    this.net?.tick(dt);
+    this.updateOthers(dt);
+    this.updateCamera(dt);
+    const under = this.world.get(Math.floor(this.body.x), Math.floor(this.renderer.camera.position.y), Math.floor(this.body.z)) === B.water;
+    this.renderer.setTime(this.time, under);
+    this.renderer.render();
+    this.input.endFrame();
+    this.measure(dt);
+    this.saveT += dt;
+    if (this.saveT > 45 && !this.net?.isGuest) { this.saveT = 0; void this.persist(); }
+  }
+
+  private measure(dt: number) {
+    this.fpsT += dt; this.fpsN++;
+    if (this.fpsT >= 1) {
+      this.fps = Math.round(this.fpsN / this.fpsT);
+      this.fpsT = 0; this.fpsN = 0;
+      if (this.settings.autoScale && this.loadedOnce && !this.ui.menuOpen()) {
+        // slow tablet? draw fewer pixels; fast again? draw more
+        if (this.fps < 26) { this.lowFor++; this.highFor = 0; } else if (this.fps > 50) { this.highFor++; this.lowFor = 0; } else { this.lowFor = 0; this.highFor = 0; }
+        const r = this.renderer;
+        if (this.lowFor >= 3 && r.scale > 0.5) { r.scale = Math.max(0.5, r.scale - 0.1); this.resize(); this.lowFor = 0; }
+        if (this.highFor >= 6 && r.scale < this.settings.scale) { r.scale = Math.min(this.settings.scale, r.scale + 0.1); this.resize(); this.highFor = 0; }
+      }
+      this.ui.hud();
+      // furnaces glow while they burn, even when nobody is looking at them
+      for (const [k, e] of this.world.entities) if (e.kind === 'furnace') this.furnaceLook(k, e);
+    }
+    if (!this.loadedOnce && this.fpsN % 10 === 0) this.ui.hud();
+  }
+
+  // ---------------------------------------------------------------- chunk streaming
+  private stream(budgetMs: number) {
+    const w = this.world, rd = this.settings.renderDist;
+    const pcx = Math.floor(this.body.x / CS), pcz = Math.floor(this.body.z / CS);
+    const t0 = performance.now();
+    // changed chunks first (what you just built), nearest first
+    if (w.remesh.size) {
+      const list = [...w.remesh].map(k => { const [x, z] = k.split(',').map(Number); return { k, x, z, d: Math.hypot(x - pcx, z - pcz) }; }).sort((a, b) => a.d - b.d);
+      for (const c of list) {
+        if (performance.now() - t0 > budgetMs && c.d > 1.5) break;
+        w.remesh.delete(c.k);
+        const ch = w.chunks.get(c.k);
+        if (!ch || !ch.meshed) continue;
+        this.renderer.setChunk(c.k, c.x, c.z, meshChunk(w, c.x, c.z));
+      }
+    }
+    // load then mesh, in rings out from the player
+    const want: { x: number; z: number; d: number }[] = [];
+    for (let dz = -rd - 1; dz <= rd + 1; dz++) for (let dx = -rd - 1; dx <= rd + 1; dx++) {
+      const d = Math.hypot(dx, dz);
+      if (d <= rd + 1.5) want.push({ x: pcx + dx, z: pcz + dz, d });
+    }
+    want.sort((a, b) => a.d - b.d);
+    let did = 0;
+    for (const c of want) {
+      if (performance.now() - t0 > budgetMs && did > 0) break;
+      const key = ck(c.x, c.z);
+      if (!w.chunks.has(key)) { w.load(c.x, c.z); did++; continue; }
+      const ch = w.chunks.get(key)!;
+      if (ch.meshed || c.d > rd + 0.5) continue;
+      // need the neighbours for edges and light
+      let ok = true;
+      for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1; dx++) if (!w.chunks.has(ck(c.x + dx, c.z + dz))) { ok = false; break; }
+      if (!ok) continue;
+      this.renderer.setChunk(key, c.x, c.z, meshChunk(w, c.x, c.z));
+      ch.meshed = true;
+      did++;
+    }
+    if (!this.loadedOnce) {
+      const near = want.filter(c => c.d <= Math.min(2, rd));
+      if (near.every(c => w.chunks.get(ck(c.x, c.z))?.meshed)) { this.loadedOnce = true; this.ui.hud(); }
+    }
+    // forget far chunks (your changes stay saved in world.edits)
+    if (Math.random() < 0.05) for (const [key, ch] of w.chunks) {
+      if (Math.hypot(ch.cx - pcx, ch.cz - pcz) > rd + 4) { this.renderer.dropChunk(key); w.unload(key); }
+    }
+  }
+  loadProgress() {
+    const rd = Math.min(2, this.settings.renderDist), pcx = Math.floor(this.body.x / CS), pcz = Math.floor(this.body.z / CS);
+    let n = 0, m = 0;
+    for (let dz = -rd; dz <= rd; dz++) for (let dx = -rd; dx <= rd; dx++) { if (Math.hypot(dx, dz) > rd) continue; n++; if (this.world.chunks.get(ck(pcx + dx, pcz + dz))?.meshed) m++; }
+    return n ? m / n : 1;
+  }
+
+  // ---------------------------------------------------------------- player movement
+  private updatePlayer(dt: number, menu: boolean) {
+    if (!this.alive) return;
+    const b = this.body, inp = this.input, w = this.world;
+    if (!menu) {
+      this.yaw -= inp.look.dx;
+      this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - inp.look.dy));
+    }
+    const headId = w.get(Math.floor(b.x), Math.floor(b.y + 1.55), Math.floor(b.z));
+    const feetId = w.get(Math.floor(b.x), Math.floor(b.y + 0.2), Math.floor(b.z));
+    const inWater = feetId === B.water || headId === B.water;
+    const sneak = inp.sneak && !this.flying;
+    let speed = this.flying ? (inp.sprint ? 20 : 10.5) : sneak ? 1.4 : inp.sprint && this.hunger > 6 ? 5.8 : 4.3;
+    if (inWater && !this.flying) speed *= 0.55;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    let mx = (fx * inp.move.z + rx * inp.move.x), mz = (fz * inp.move.z + rz * inp.move.x);
+    const ml = Math.hypot(mx, mz);
+    if (ml > 1) { mx /= ml; mz /= ml; }
+    const tvx = mx * speed, tvz = mz * speed;
+    const accel = this.flying ? 6 : b.onGround ? 14 : inWater ? 6 : 3.2;
+    b.vx += (tvx - b.vx) * Math.min(1, dt * accel);
+    b.vz += (tvz - b.vz) * Math.min(1, dt * accel);
+    if (this.flying) {
+      const up = (inp.jump || inp.flyUp ? 1 : 0) - (inp.sneak || inp.flyDown ? 1 : 0);
+      b.vy += (up * 9 - b.vy) * Math.min(1, dt * 8);
+    } else if (inWater) {
+      b.vy -= 9 * dt;
+      if (inp.jump) b.vy = Math.min(b.vy + 30 * dt, 3.2);
+      b.vy = Math.max(b.vy, -3.5);
+    } else {
+      b.vy -= 28 * dt;
+      b.vy = Math.max(b.vy, -55);
+      if ((inp.jump || inp.jumpPressed) && b.onGround) { b.vy = 8.6; this.exhaust(0.05); }
+      // auto-jump: walking into a one-block step hops up it
+      if (prefs.autoJump && b.onGround && ml > 0.3 && !sneak) {
+        const ax = b.x + mx / Math.max(ml, 1e-3) * 0.55, az = b.z + mz / Math.max(ml, 1e-3) * 0.55;
+        const fy = Math.floor(b.y + 0.05);
+        if (isSolid[w.get(Math.floor(ax), fy, Math.floor(az))] && !isSolid[w.get(Math.floor(ax), fy + 1, Math.floor(az))] && !isSolid[w.get(Math.floor(ax), fy + 2, Math.floor(az))]
+          && !isSolid[w.get(Math.floor(b.x), fy + 2, Math.floor(b.z))]) {
+          const bid = w.get(Math.floor(ax), fy, Math.floor(az));
+          if (block(bid).shape !== 'slab' && bid !== B.fence) b.vy = 8.6;
+        }
+      }
+    }
+    // sneaking stops you walking off edges
+    if (sneak && b.onGround) {
+      if (!hasFloor(w, b, b.x + b.vx * dt, b.z)) b.vx = 0;
+      if (!hasFloor(w, b, b.x, b.z + b.vz * dt)) b.vz = 0;
+    }
+    const vyBefore = b.vy;
+    const ox = b.x, oz = b.z;
+    if (stuck(w, b)) b.y += 0.05; // pushed out of a block (sand fell on you)
+    move(w, b, dt, 0.55);
+    if (b.onGround && this.flying && !this.creative) this.flying = false;
+    if (b.onGround && this.flying && inp.sneak) this.flying = false;
+    // bounce blocks
+    const below = w.get(Math.floor(b.x), Math.floor(b.y - 0.05), Math.floor(b.z));
+    if (b.onGround && below === B.bounce && vyBefore < -4 && !sneak) { b.vy = -vyBefore * 0.85; b.onGround = false; this.fallStart = null; sfx.pop(); }
+    // footsteps
+    const moved = Math.hypot(b.x - ox, b.z - oz);
+    if (b.onGround) {
+      this.stepDist += moved;
+      if (this.stepDist > 1.8) { this.stepDist = 0; if (below) sfx.step(matOf(below)); }
+      this.exhaust(moved * (inp.sprint ? 0.1 : 0.01));
+    }
+    // falling
+    if (!b.onGround && !inWater && !this.flying) { if (this.fallStart === null || b.y > this.fallStart) this.fallStart = Math.max(this.fallStart ?? b.y, b.y); }
+    else {
+      if (this.fallStart !== null && b.onGround && !inWater) {
+        const fall = this.fallStart - b.y;
+        if (fall > 3.5 && below !== B.bounce && below !== B.hay) this.damage(Math.floor(fall - 3), 'fall');
+        else if (fall > 3.5 && below === B.hay) this.damage(Math.floor((fall - 3) * 0.2), 'fall');
+      }
+      this.fallStart = null;
+    }
+    if (inWater && !this.flying) this.fallStart = null;
+    if (this.creative) { this.health = 20; this.hunger = 20; this.air = 10; return; }
+    // air
+    if (headId === B.water) {
+      this.air -= dt;
+      if (this.air < 0) { this.drownCd -= dt; if (this.drownCd <= 0) { this.drownCd = 1; this.damage(2, 'drown'); } }
+    } else this.air = Math.min(10, this.air + dt * 4);
+    // cactus
+    this.cactusCd -= dt;
+    if (this.cactusCd <= 0) {
+      for (const [dx, dz] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35], [0, 0]]) {
+        if (w.get(Math.floor(b.x + dx), Math.floor(b.y + 0.5), Math.floor(b.z + dz)) === B.cactus || w.get(Math.floor(b.x + dx), Math.floor(b.y - 0.1), Math.floor(b.z + dz)) === B.cactus) { this.damage(1, 'cactus'); this.cactusCd = 0.6; break; }
+      }
+    }
+    // hunger and healing
+    if (this.peaceful) {
+      this.hunger = 20;
+      this.regen += dt;
+      if (this.regen > 1 && this.health < 20) { this.health++; this.regen = 0; this.ui.hud(); }
+    } else {
+      this.regen += dt;
+      if (this.hunger >= 16 && this.health < 20 && this.regen > 3) { this.health++; this.regen = 0; this.exhaust(3); this.ui.hud(); }
+      if (this.hunger <= 0) {
+        this.starve += dt;
+        const floor = this.save.info.difficulty === 'easy' ? 10 : 2;
+        if (this.starve > 4) { this.starve = 0; if (this.health > floor) this.damage(1, 'hunger'); }
+      }
+    }
+    this.hurtCd -= dt;
+    if (b.y < -20) { this.damage(100, 'void'); }
+  }
+
+  exhaust(x: number) {
+    if (this.creative || this.peaceful) return;
+    this.exhaustion += x;
+    if (this.exhaustion >= 4) { this.exhaustion = 0; this.hunger = Math.max(0, this.hunger - 1); this.ui.hud(); }
+  }
+
+  damage(n: number, why: string) {
+    if (this.creative || !this.alive || n <= 0) return;
+    if (why === 'mob') {
+      const armor = this.inv.armorPoints();
+      n = Math.max(1, Math.round(n * (1 - Math.min(20, armor) * 0.04)));
+      this.inv.damageArmor();
+    }
+    this.health = Math.max(0, this.health - n);
+    sfx.hurt();
+    this.ui.flash('rgba(255,40,40,0.35)');
+    this.ui.hud();
+    if (this.health <= 0) this.die();
+  }
+  hurtFrom(dmg: number, m: Mob) { this.hurtBy(dmg, m); }
+  private hurtBy(dmg: number, m: Mob) {
+    if (this.creative || this.hurtCd > 0) return;
+    this.hurtCd = 0.4;
+    const d = this.save.info.difficulty === 'easy' ? Math.ceil(dmg / 2) : dmg;
+    this.damage(d, 'mob');
+    // knock back
+    const dx = this.body.x - m.body.x, dz = this.body.z - m.body.z, l = Math.hypot(dx, dz) || 1;
+    this.body.vx += dx / l * 6; this.body.vz += dz / l * 6; this.body.vy = 5;
+  }
+  private die() {
+    this.alive = false;
+    this.mining = null;
+    this.renderer.hideTarget();
+    if (!this.save.info.keepInventory) {
+      for (let i = 0; i < 36; i++) { const s = this.inv.slots[i]; if (s) this.ents.drop(s.id, s.n, this.body.x, this.body.y + 1, this.body.z, s.d); this.inv.slots[i] = null; }
+      for (let i = 0; i < 4; i++) { const s = this.inv.armor[i]; if (s) this.ents.drop(s.id, s.n, this.body.x, this.body.y + 1, this.body.z, s.d); this.inv.armor[i] = null; }
+      this.inv.changed();
+    }
+    this.input.release();
+    this.input.exitLock();
+    this.ui.death();
+  }
+  respawn() {
+    this.alive = true;
+    this.health = 20; this.hunger = 20; this.air = 10; this.fallStart = null;
+    this.body.vx = this.body.vy = this.body.vz = 0;
+    if (this.spawn) {
+      const [x, y, z] = this.spawn;
+      this.body.x = x + 0.5; this.body.z = z + 0.5; this.body.y = y + 0.6;
+    } else this.findSpawn();
+    this.ui.hud();
+  }
+
+  // ---------------------------------------------------------------- camera and the held item
+  private updateCamera(dt: number) {
+    const cam = this.renderer.camera, b = this.body;
+    const eye = this.input.sneak && !this.flying ? 1.45 : 1.62;
+    const sp = Math.hypot(b.vx, b.vz);
+    const bob = b.onGround && sp > 0.5 ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
+    cam.position.set(b.x, b.y + eye + bob, b.z);
+    cam.rotation.order = 'YXZ';
+    cam.rotation.set(this.pitch, this.yaw, 0);
+    // held item
+    const held = this.inv.held, key = held ? held.id : 0;
+    if (key !== this.handKey) {
+      this.handKey = key;
+      for (const c of [...this.renderer.hand.children]) this.renderer.hand.remove(c);
+      for (const m of this.handMats) m.dispose();
+      this.handMats = [];
+      if (key) {
+        const { mesh, mats } = itemMesh(key, this.renderer.tex);
+        for (const m of mats) { m.depthTest = false; m.depthWrite = false; }
+        mesh.renderOrder = 999;
+        if (isBlockItem(key) && block(key).shape !== 'cross' && block(key).shape !== 'torch') { mesh.scale.setScalar(0.22); mesh.rotation.set(0, 0.7, 0); }
+        else { mesh.scale.setScalar(0.62); mesh.rotation.set(0, -0.5, 0.2); }
+        this.renderer.hand.add(mesh);
+        this.handMats = mats;
+      }
+    }
+    this.swing = Math.max(0, this.swing - dt * 4);
+    const s = Math.sin(this.swing * Math.PI);
+    this.renderer.hand.position.set(0.36 - s * 0.1, -0.3 - s * 0.08 + bob * 0.5, -0.6 - s * 0.1);
+    this.renderer.hand.rotation.set(-s * 0.6, 0, 0);
+    if (this.handMats.length) {
+      const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
+      const dl = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
+      const br = Math.max(0.2, Math.max(sky * (0.2 + 0.8 * dl), bl));
+      for (const m of this.handMats) (m as THREE.MeshBasicMaterial).color.setScalar(br);
+    }
+    this.renderer.hand.visible = this.alive;
+  }
+
+  // ---------------------------------------------------------------- mining, building, using
+  private rayFrom(sx: number | null, sy: number | null) {
+    const cam = this.renderer.camera;
+    const dir = new THREE.Vector3();
+    if (sx === null || sy === null) cam.getWorldDirection(dir);
+    else {
+      this.raycaster.setFromCamera(new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1), cam);
+      dir.copy(this.raycaster.ray.direction);
+    }
+    return { o: cam.position.clone(), d: dir };
+  }
+  get reach() { return this.creative ? 7 : 5; }
+  private target(sx: number | null, sy: number | null, water = false): { hit: Hit | null; mob: Mob | null } {
+    const { o, d } = this.rayFrom(sx, sy);
+    const hit = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, this.reach, water);
+    const mr = this.ents.rayMob(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(this.reach, 4));
+    if (mr && (!hit || mr.dist < hit.dist)) return { hit: null, mob: mr.mob };
+    return { hit, mob: null };
+  }
+
+  private handleActions() {
+    const inp = this.input, dt = 1 / 60;
+    for (const a of inp.actions.splice(0)) {
+      if (a === 'inventory') { this.input.release(); this.input.exitLock(); this.ui.openInventory('bag'); }
+      else if (a === 'escape' || a === 'pause') { this.input.release(); this.ui.openPause(); }
+      else if (a === 'fly' && this.creative) { this.flying = !this.flying; this.body.vy = 0; this.ui.hud(); }
+      else if (a === 'drop') this.dropHeld(false);
+      else if (a === 'pick') this.pickBlock();
+      else if (a === 'stats') this.stats.show = !this.stats.show;
+      else if (a === 'talk' && this.net) { this.input.release(); this.input.exitLock(); this.ui.openEmotes(); }
+    }
+    if (!this.alive) return;
+    if (inp.hotbarDelta) { this.inv.sel = ((this.inv.sel + inp.hotbarDelta) % 9 + 9) % 9; this.inv.changed(); }
+    if (inp.hotbarPick >= 0) { this.inv.sel = inp.hotbarPick; this.inv.changed(); }
+    this.mineCd -= dt; this.attackCd -= dt; this.useCd -= dt;
+
+    // outline the block you're pointing at
+    const aim = inp.mine ?? (inp.touch ? null : { sx: null, sy: null });
+    const look = aim ? this.target(aim.sx, aim.sy) : null;
+    if (look?.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
+    else this.renderer.hideTarget();
+
+    // taps / right clicks
+    const uses = inp.uses.splice(0);
+    if (inp.useHeld && this.useCd <= 0 && !uses.length) uses.push({ sx: null, sy: null });
+    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; }
+
+    // holding: mine or hit
+    if (inp.mine && look) {
+      if (look.mob) {
+        this.mining = null;
+        if (this.attackCd <= 0) this.attack(look.mob);
+      } else if (look.hit) this.dig(look.hit, dt);
+      else this.mining = null;
+    } else this.mining = null;
+  }
+
+  private attack(m: Mob) {
+    this.attackCd = 0.45;
+    this.swing = 1;
+    const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
+    const dmg = tool ? tool.damage : 1;
+    if (this.net?.isGuest) {
+      // the host's game decides what happens to creatures
+      m.hurt = 0.3;
+      this.net.hitMob(m, this.creative ? 100 : dmg);
+      sfx.mobHurt(m.kind === 'chicken' || m.kind === 'sheep');
+      if (tool) this.inv.useHeld(tool.kind === 'sword' ? 1 : 2);
+      return;
+    }
+    m.hp -= this.creative ? 100 : dmg;
+    m.hurt = 0.3;
+    m.flee = 4;
+    const dx = m.body.x - this.body.x, dz = m.body.z - this.body.z, l = Math.hypot(dx, dz) || 1;
+    m.body.vx = dx / l * 7; m.body.vz = dz / l * 7; m.body.vy = 5;
+    sfx.mobHurt(m.kind === 'chicken' || m.kind === 'sheep');
+    if (tool) this.inv.useHeld(tool.kind === 'sword' ? 1 : 2);
+    this.exhaust(0.1);
+    this.mobDamaged(m, null);
+  }
+  /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
+  mobDamaged(m: Mob, by: string | null) {
+    if (m.hp <= 0) {
+      if (by) this.net?.loot(by, m);
+      else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z);
+      this.ents.removeMob(m);
+      this.ents.mobs = this.ents.mobs.filter(x => x !== m);
+      sfx.fade();
+    }
+  }
+
+  /** Seconds to break a block with what you're holding (Infinity if it can't be broken). */
+  breakTime(id: number): number {
+    const d = block(id);
+    if (d.hardness < 0) return Infinity;
+    if (this.creative) return 0;
+    if (d.hardness === 0) return 0.05;
+    const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
+    const right = tool && d.tool && tool.kind === d.tool;
+    if (right && tool) return Math.max(0.05, (d.tier > 0 ? d.hardness * 0.3 : d.hardness) / tool.speed);
+    if (tool?.kind === 'sword' && (d.key.includes('leaves') || d.shape === 'cross')) return 0.05;
+    return d.hardness;
+  }
+  private dig(h: Hit, dt: number) {
+    if (this.mineCd > 0) return;
+    const m = this.mining;
+    if (!m || m.x !== h.x || m.y !== h.y || m.z !== h.z || m.id !== h.id) {
+      this.mining = { x: h.x, y: h.y, z: h.z, id: h.id, t: 0, need: this.breakTime(h.id), snd: 0 };
+      return;
+    }
+    m.t += dt; m.snd -= dt;
+    this.swing = Math.max(this.swing, 0.6);
+    if (m.snd <= 0) { m.snd = 0.22; sfx.dig(matOf(m.id)); }
+    if (m.t >= m.need) {
+      this.breakBlock(h.x, h.y, h.z);
+      this.mining = null;
+      this.mineCd = this.creative ? 0.18 : 0.05;
+    }
+  }
+
+  breakBlock(x: number, y: number, z: number) {
+    const w = this.world, id = w.get(x, y, z), meta = w.getMeta(x, y, z);
+    if (!id || block(id).hardness < 0) return;
+    sfx.brk(matOf(id));
+    // spill a chest or furnace
+    const ent = w.entities.get(pk(x, y, z));
+    if (ent && !this.creative) {
+      const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
+      for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
+    }
+    w.entities.delete(pk(x, y, z));
+    if (id === B.door) {
+      const oy = meta & 8 ? y - 1 : y + 1;
+      if (w.get(x, oy, z) === B.door) w.set(x, oy, z, 0);
+    }
+    w.set(x, y, z, 0);
+    if (!this.creative) {
+      this.dropsFor(id, x, y, z, meta);
+      const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
+      if (tool && block(id).hardness > 0) this.inv.useHeld(1);
+      this.exhaust(0.005);
+    }
+  }
+
+  /** What a broken block gives you. */
+  dropsFor(id: number, x: number, y: number, z: number, meta = 0, natural = false) {
+    const d = block(id);
+    const tool = !natural && this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
+    if (!natural && d.tier > 0 && !(tool && tool.kind === d.tool && tool.tier >= d.tier)) return;
+    const cx = x + 0.5, cy = y + 0.4, cz = z + 0.5;
+    const spec = d.drop;
+    if (!spec) return;
+    if (spec === 'self') { this.ents.drop(id, 1, cx, cy, cz); return; }
+    if (spec === 'crop') {
+      if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
+      else this.ents.drop(I.seeds, 1, cx, cy, cz);
+      return;
+    }
+    if (spec.startsWith('leaves:')) {
+      const kind = spec.slice(7);
+      const r = Math.random();
+      if (r < 0.06) this.ents.drop(I[`${kind}_sapling`], 1, cx, cy, cz);
+      else if (r < 0.09) this.ents.drop(I.stick, 1, cx, cy, cz);
+      else if (kind === 'oak' && r < 0.11) this.ents.drop(I.apple, 1, cx, cy, cz);
+      return;
+    }
+    const m = spec.match(/^(\w+)(?:\*(\d+))?(?:\?([\d.]+))?$/);
+    if (!m) return;
+    if (m[3] && Math.random() > Number(m[3])) return;
+    this.ents.drop(I[m[1]], Number(m[2] ?? 1), cx, cy, cz);
+  }
+
+  private use(sx: number | null, sy: number | null) {
+    const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
+    const { hit, mob } = this.target(sx, sy, held?.id === I.bucket);
+    if (mob) { if (this.attackCd <= 0) this.attack(mob); return; }
+    // tapping a useful block opens it (unless sneaking to build against it)
+    if (hit && !this.input.sneak) {
+      const id = hit.id, key = pk(hit.x, hit.y, hit.z);
+      if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
+      if (id === B.chest) {
+        let e = w.entities.get(key) as ChestState | undefined;
+        if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
+        this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
+      }
+      if (id === B.furnace || id === B.furnace_lit) {
+        let e = w.entities.get(key) as FurnaceState | undefined;
+        if (!e) { e = { kind: 'furnace', input: null, fuel: null, out: null, burn: 0, burnMax: 0, cook: 0 }; w.entities.set(key, e); }
+        this.input.release(); this.input.exitLock(); this.ui.openFurnace(key, e); return;
+      }
+      if (id === B.door) {
+        const m = w.getMeta(hit.x, hit.y, hit.z);
+        const oy = m & 8 ? hit.y - 1 : hit.y + 1;
+        w.set(hit.x, hit.y, hit.z, B.door, m ^ 4);
+        if (w.get(hit.x, oy, hit.z) === B.door) w.set(hit.x, oy, hit.z, B.door, w.getMeta(hit.x, oy, hit.z) ^ 4);
+        sfx.door();
+        return;
+      }
+      if (id === B.bed) {
+        this.spawn = [hit.x, hit.y + 1, hit.z];
+        const night = this.time > 0.5 && this.time < 0.98;
+        if (night) { this.ui.sleep(); }
+        else this.ui.toast('Spawn point set! You can sleep here at night.');
+        return;
+      }
+    }
+    // eat
+    if (def?.food && (this.hunger < 20 || this.creative || def.id === I.golden_apple)) {
+      if (this.creative) return;
+      this.hunger = Math.min(20, this.hunger + def.food.hunger);
+      if (def.id === I.golden_apple) this.health = Math.min(20, this.health + 8);
+      sfx.eat();
+      if (def.id === I.mushroom_stew) this.inv.slots[this.inv.sel] = { id: I.bowl, n: 1 };
+      else this.takeOne();
+      this.ui.hud();
+      return;
+    }
+    if (!hit || !held || !def) return;
+    // tools used on blocks
+    if (def.tool?.kind === 'hoe' && (hit.id === B.grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
+      w.set(hit.x, hit.y, hit.z, B.farmland); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
+    }
+    if (held.id === I.bucket) {
+      if (hit.id === B.water) { w.set(hit.x, hit.y, hit.z, 0); this.replaceOne(I.water_bucket); sfx.splash(); }
+      return;
+    }
+    if (held.id === I.seeds) {
+      if (hit.id === B.farmland && w.get(hit.x, hit.y + 1, hit.z) === 0) { w.set(hit.x, hit.y + 1, hit.z, B.wheat, 0); this.takeOne(); sfx.place('plant'); }
+      return;
+    }
+    const place = def.places ?? (isBlockItem(held.id) ? held.id : 0);
+    if (!place) return;
+    let { px, py, pz } = hit;
+    // clicking a plant or snow layer replaces it instead of building next to it
+    if (block(hit.id).replaceable && hit.id !== B.water) { px = hit.x; py = hit.y; pz = hit.z; }
+    if (py < 0 || py >= H) return;
+    const there = w.get(px, py, pz);
+    if (!block(there).replaceable) return;
+    const pd = block(place);
+    // don't build inside yourself (or a creature)
+    if (pd.solid && this.overlapsBody(px, py, pz)) return;
+    if (pd.needsFloor && place !== B.lily) {
+      const below = w.get(px, py - 1, pz);
+      if (place === B.cactus ? below !== B.sand && below !== B.cactus : !isSolid[below] && below !== B.farmland) { this.ui.toast(`${pd.name} needs ground under it.`); return; }
+      if (place === B.oak_sapling || place === B.birch_sapling || place === B.pine_sapling) {
+        if (below !== B.grass && below !== B.dirt && below !== B.snowy_grass && below !== B.farmland) { this.ui.toast('Saplings grow in dirt or grass.'); return; }
+      }
+    }
+    if (place === B.lily && w.get(px, py - 1, pz) !== B.water) return;
+    let meta = 0;
+    if (pd.facing) meta = [0, 3, 2, 1][((Math.round(this.yaw / (Math.PI / 2)) % 4) + 4) % 4];
+    if (place === B.door) {
+      if (!block(w.get(px, py + 1, pz)).replaceable || this.overlapsBody(px, py + 1, pz)) return;
+      w.set(px, py, pz, B.door, meta);
+      w.set(px, py + 1, pz, B.door, meta | 8);
+    } else if (place === B.water) {
+      w.set(px, py, pz, B.water, 0);
+      if (!this.creative) this.replaceOne(I.bucket);
+      sfx.splash();
+      this.swing = 1;
+      return;
+    } else w.set(px, py, pz, place, meta);
+    sfx.place(matOf(place));
+    this.swing = 1;
+    if (!this.creative) this.takeOne();
+  }
+  private overlapsBody(x: number, y: number, z: number) {
+    const b = this.body, r = b.w / 2;
+    if (b.x + r > x && b.x - r < x + 1 && b.y + b.h > y && b.y < y + 1 && b.z + r > z && b.z - r < z + 1) return true;
+    for (const m of this.ents.mobs) { const q = m.body, s = q.w / 2; if (q.x + s > x && q.x - s < x + 1 && q.y + q.h > y && q.y < y + 1 && q.z + s > z && q.z - s < z + 1) return true; }
+    return false;
+  }
+  private takeOne() {
+    const s = this.inv.held;
+    if (!s || this.creative) return;
+    if (--s.n <= 0) this.inv.slots[this.inv.sel] = null;
+    this.inv.changed();
+  }
+  private replaceOne(id: number) {
+    const s = this.inv.held;
+    if (!s) return;
+    if (s.n <= 1) this.inv.slots[this.inv.sel] = { id, n: 1 };
+    else { s.n--; if (this.inv.add(id, 1) > 0) this.ents.drop(id, 1, this.body.x, this.body.y + 1, this.body.z); }
+    this.inv.changed();
+  }
+  dropHeld(all: boolean) {
+    const s = this.inv.held;
+    if (!s) return;
+    const n = all ? s.n : 1;
+    const fx = -Math.sin(this.yaw) * Math.cos(this.pitch), fz = -Math.cos(this.yaw) * Math.cos(this.pitch);
+    this.ents.drop(s.id, n, this.body.x + fx * 0.6, this.body.y + 1.4, this.body.z + fz * 0.6, s.d, [fx * 4, 2.5, fz * 4], 1.2);
+    s.n -= n;
+    if (s.n <= 0) this.inv.slots[this.inv.sel] = null;
+    this.inv.changed();
+  }
+  /** Middle click: in creative, get the block you're looking at. */
+  private pickBlock() {
+    const { hit } = this.target(null, null);
+    if (!hit) return;
+    let id = hit.id;
+    if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds;
+    const at = this.inv.slots.findIndex(s => s?.id === id);
+    if (at >= 0 && at < 9) this.inv.sel = at;
+    else if (this.creative) this.inv.slots[this.inv.sel] = { id, n: 64 };
+    else if (at >= 9) { const t = this.inv.slots[this.inv.sel]; this.inv.slots[this.inv.sel] = this.inv.slots[at]; this.inv.slots[at] = t; }
+    this.inv.changed();
+  }
+  private pickup(o: Drop): boolean {
+    const left = this.inv.add(o.id, o.n, o.d);
+    if (left === o.n) return false;
+    sfx.pop();
+    if (left > 0) { o.n = left; return false; }
+    return true;
+  }
+
+  /** Lit furnaces glow while they're burning. */
+  furnaceLook(key: string, f: FurnaceState) {
+    const [x, y, z] = key.split(',').map(Number);
+    const id = this.world.get(x, y, z), lit = f.burn > 0;
+    if (id === B.furnace && lit) this.world.set(x, y, z, B.furnace_lit, this.world.getMeta(x, y, z));
+    else if (id === B.furnace_lit && !lit) this.world.set(x, y, z, B.furnace, this.world.getMeta(x, y, z));
+  }
+
+  sleepThrough() {
+    this.time = 0.02;
+    this.day++;
+    for (const m of [...this.ents.mobs]) if (MOBS[m.kind].hostile) this.ents.removeMob(m);
+    this.ents.mobs = this.ents.mobs.filter(m => !m.dead);
+  }
+
+  setMode(mode: 'survival' | 'creative') {
+    this.save.info.mode = mode;
+    if (mode === 'survival') this.flying = false;
+    else { this.giveCreativeStarter(); this.inv.changed(); }
+    this.ui.hud();
+  }
+
+  // ---------------------------------------------------------------- other players (multiplayer)
+  private netTargets() {
+    const out: { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }[] = [];
+    if (this.save.info.mode === 'creative') return out;
+    for (const [id, o] of this.others) out.push({ id, x: o.tx, y: o.ty, z: o.tz, heldId: 0, alive: true });
+    return out;
+  }
+  private updateOthers(dt: number) {
+    const k = Math.min(1, dt * 10);
+    for (const o of this.others.values()) {
+      o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.z += (o.tz - o.z) * k;
+      let dy = o.tyaw - o.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+      o.yaw += dy * k;
+      const sp = Math.hypot(o.tx - o.x, o.tz - o.z);
+      o.group.position.set(o.x, o.y, o.z);
+      o.group.rotation.y = o.yaw;
+      // swing arms and legs while they walk
+      const sw = Math.sin(performance.now() / 120) * Math.min(1, sp * 3) * 0.7;
+      for (const [n, k] of [['legL', 1], ['legR', -1], ['armL', -1], ['armR', 1]] as const) { const l = o.group.getObjectByName(n); if (l) l.rotation.x = sw * k; }
+      // name tag
+      const p = new THREE.Vector3(o.x, o.y + 2.2, o.z).project(this.renderer.camera);
+      const vis = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+      o.label.style.display = vis ? 'block' : 'none';
+      if (vis) o.label.style.transform = `translate(-50%,-100%) translate(${(p.x + 1) / 2 * innerWidth}px, ${(1 - p.y) / 2 * innerHeight}px)`;
+    }
+  }
+
+  // ---------------------------------------------------------------- saving
+  snapshot(): WorldSave {
+    const s = this.save;
+    s.time = this.time; s.day = this.day;
+    s.player = {
+      x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
+      flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn,
+    };
+    return s;
+  }
+  async persist(): Promise<boolean> {
+    if (this.net?.isGuest) return true;
+    const ok = await saveWorld(this.snapshot(), this.world);
+    if (!ok) this.ui.toast('Could not save: this device is out of room. Delete an old world to free some.');
+    return ok;
+  }
+}
+
+export { BLOCKS, ITEMS, unlockAudio };

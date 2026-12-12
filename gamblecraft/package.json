@@ -1,0 +1,25 @@
+{
+  "name": "gamblecraft",
+  "private": true,
+  "version": "0.1.0",
+  "description": "GambleCraft: a block-building sandbox with creative and survival modes, crafting and room-code multiplayer",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode pwa",
+    "build": "tsc --noEmit && vite build --mode pwa",
+    "build:pwa": "tsc --noEmit && vite build --mode pwa",
+    "dev:pwa": "vite --mode pwa",
+    "preview": "vite preview --outDir dist-pwa",
+    "release": "node ../f12-games/tools/release.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@series-inc/rundot-game-sdk": "^5.48.0",
+    "three": "0.162.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.162.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}

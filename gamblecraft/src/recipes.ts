@@ -1,0 +1,130 @@
+// Crafting and smelting. Recipes are drawn as grids (rows of letters) so the recipe book can show
+// the pattern, but crafting just needs the ingredients: no fiddly dragging on a tablet.
+// 2x2 recipes work anywhere; bigger ones need a workbench.
+
+import { WOOL_COLORS } from './blocks';
+import { I, TAGS, TIERS } from './items';
+
+export interface Recipe {
+  id: number;
+  out: number;
+  count: number;
+  grid: string[];
+  /** letter -> item key, or #tag */
+  key: Record<string, string>;
+  bench: boolean;
+  group: 'Basics' | 'Tools' | 'Armor' | 'Building' | 'Food' | 'Colors' | 'Useful';
+}
+export interface Smelt { input: number; out: number }
+
+export const RECIPES: Recipe[] = [];
+let rid = 0;
+function r(out: string, count: number, group: Recipe['group'], grid: string[], key: Record<string, string>) {
+  const outId = I[out];
+  if (outId === undefined) throw new Error('unknown recipe output ' + out);
+  for (const v of Object.values(key)) if (!v.startsWith('#') && I[v] === undefined) throw new Error('unknown ingredient ' + v);
+  const bench = grid.length > 2 || grid.some(row => row.length > 2);
+  RECIPES.push({ id: rid++, out: outId, count, grid, key, bench, group });
+}
+
+// ---- basics
+r('oak_planks', 4, 'Basics', ['L'], { L: 'oak_log' });
+r('birch_planks', 4, 'Basics', ['L'], { L: 'birch_log' });
+r('pine_planks', 4, 'Basics', ['L'], { L: 'pine_log' });
+r('stick', 4, 'Basics', ['P', 'P'], { P: '#planks' });
+r('workbench', 1, 'Basics', ['PP', 'PP'], { P: '#planks' });
+r('torch', 4, 'Basics', ['C', 'S'], { C: 'coal', S: 'stick' });
+r('torch', 4, 'Basics', ['C', 'S'], { C: 'charcoal', S: 'stick' });
+r('furnace', 1, 'Basics', ['CCC', 'C C', 'CCC'], { C: '#cobbles' });
+r('chest', 1, 'Basics', ['PPP', 'P P', 'PPP'], { P: '#planks' });
+r('bed_item', 1, 'Basics', ['WWW', 'PPP'], { W: '#wool', P: '#planks' });
+// ---- tools and armor
+const TOOL_GRIDS: Record<string, string[]> = {
+  pick: ['MMM', ' S ', ' S '], axe: ['MM', 'MS', ' S'], shovel: ['M', 'S', 'S'], sword: ['M', 'M', 'S'], hoe: ['MM', ' S', ' S'],
+};
+const TOOL_MAT: Record<string, string> = { wood: '#planks', stone: '#cobbles', iron: 'iron_bar', gold: 'gold_bar', glimmer: 'glimmer' };
+for (const t of TIERS) for (const [kind, grid] of Object.entries(TOOL_GRIDS)) r(`${t.key}_${kind}`, 1, 'Tools', grid, { M: TOOL_MAT[t.key], S: 'stick' });
+r('bucket', 1, 'Tools', ['I I', ' I '], { I: 'iron_bar' });
+const ARMOR_GRIDS: Record<string, string[]> = {
+  helmet: ['MMM', 'M M'], chestplate: ['M M', 'MMM', 'MMM'], leggings: ['MMM', 'M M', 'M M'], boots: ['M M', 'M M'],
+};
+const ARMOR_MAT: Record<string, string> = { leather: 'leather', iron: 'iron_bar', gold: 'gold_bar', glimmer: 'glimmer' };
+for (const [mat, ing] of Object.entries(ARMOR_MAT)) for (const [piece, grid] of Object.entries(ARMOR_GRIDS)) r(`${mat}_${piece}`, 1, 'Armor', grid, { M: ing });
+// ---- building
+r('stone_bricks', 4, 'Building', ['SS', 'SS'], { S: 'stone' });
+r('polished_slate', 4, 'Building', ['SS', 'SS'], { S: 'slate' });
+r('sandstone', 1, 'Building', ['SS', 'SS'], { S: 'sand' });
+r('bricks', 1, 'Building', ['BB', 'BB'], { B: 'brick' });
+r('clay', 1, 'Building', ['CC', 'CC'], { C: 'clay_ball' });
+r('mossy_cobble', 1, 'Building', ['CG'], { C: 'cobble', G: 'tall_grass' });
+r('cobble_slab', 6, 'Building', ['CCC'], { C: 'cobble' });
+r('plank_slab', 6, 'Building', ['PPP'], { P: '#planks' });
+r('brick_slab', 6, 'Building', ['SSS'], { S: 'stone_bricks' });
+r('fence', 3, 'Building', ['PSP', 'PSP'], { P: '#planks', S: 'stick' });
+r('door_item', 3, 'Building', ['PP', 'PP', 'PP'], { P: '#planks' });
+r('bookshelf', 1, 'Building', ['PPP', 'BBB', 'PPP'], { P: '#planks', B: 'book' });
+r('lamp', 1, 'Building', [' D ', 'DGD', ' D '], { D: 'sparkdust', G: 'glass' });
+r('sparkstone', 1, 'Building', ['DD', 'DD'], { D: 'sparkdust' });
+r('bounce', 1, 'Building', ['GG', 'GG'], { G: 'goo' });
+r('hay', 1, 'Building', ['WWW', 'WWW', 'WWW'], { W: 'wheat_item' });
+r('iron_block', 1, 'Building', ['III', 'III', 'III'], { I: 'iron_bar' });
+r('gold_block', 1, 'Building', ['III', 'III', 'III'], { I: 'gold_bar' });
+r('glimmer_block', 1, 'Building', ['III', 'III', 'III'], { I: 'glimmer' });
+r('coal_block', 1, 'Building', ['III', 'III', 'III'], { I: 'coal' });
+r('melon', 1, 'Building', ['MMM', 'MMM', 'MMM'], { M: 'melon_slice' });
+r('wool_white', 1, 'Building', ['SS', 'SS'], { S: 'string' });
+// ---- useful bits
+r('iron_bar', 9, 'Useful', ['B'], { B: 'iron_block' });
+r('gold_bar', 9, 'Useful', ['B'], { B: 'gold_block' });
+r('glimmer', 9, 'Useful', ['B'], { B: 'glimmer_block' });
+r('coal', 9, 'Useful', ['B'], { B: 'coal_block' });
+r('wheat_item', 9, 'Useful', ['B'], { B: 'hay' });
+r('paper', 3, 'Useful', ['WWW'], { W: 'wheat_item' });
+r('book', 1, 'Useful', ['PP', 'PL'], { P: 'paper', L: 'leather' });
+r('bowl', 4, 'Useful', ['P P', ' P '], { P: '#planks' });
+// ---- food
+r('bread', 1, 'Food', ['WWW'], { W: 'wheat_item' });
+r('cookie', 4, 'Food', ['WAW'], { W: 'wheat_item', A: 'apple' });
+r('pumpkin_pie', 1, 'Food', ['PW'], { P: 'pumpkin', W: 'wheat_item' });
+r('mushroom_stew', 1, 'Food', ['RB', 'O '], { R: 'red_mushroom', B: 'brown_mushroom', O: 'bowl' });
+r('golden_apple', 1, 'Food', ['GGG', 'GAG', 'GGG'], { G: 'gold_bar', A: 'apple' });
+// ---- colours: dyes from flowers, then dye white wool
+r('dye_red', 2, 'Colors', ['F'], { F: 'red_flower' });
+r('dye_yellow', 2, 'Colors', ['F'], { F: 'yellow_flower' });
+r('dye_blue', 2, 'Colors', ['F'], { F: 'blue_flower' });
+r('dye_white', 2, 'Colors', ['C'], { C: 'clay_ball' });
+r('dye_black', 2, 'Colors', ['C'], { C: 'coal' });
+const MIX: Record<string, string[]> = {
+  red: ['dye_red'], yellow: ['dye_yellow'], blue: ['dye_blue'], black: ['dye_black'],
+  orange: ['dye_red', 'dye_yellow'], green: ['dye_yellow', 'dye_blue'], purple: ['dye_red', 'dye_blue'], pink: ['dye_red', 'dye_white'],
+  lime: ['dye_yellow', 'dye_white'], cyan: ['dye_blue', 'dye_white'], brown: ['dye_red', 'dye_black'],
+};
+for (const c of WOOL_COLORS) {
+  const dyes = MIX[c];
+  if (!dyes) continue;
+  const key: Record<string, string> = { W: 'wool_white' };
+  const row = dyes.map((d, i) => { key[String.fromCharCode(65 + i)] = d; return String.fromCharCode(65 + i); }).join('');
+  r(`wool_${c}`, 1, 'Colors', ['W' + row], key);
+}
+
+export const SMELTS: Smelt[] = [
+  ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
+  ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
+  ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
+  ['clay', 'bricks'], ['stone', 'slate'],
+].map(([a, b]) => ({ input: I[a], out: I[b] }));
+export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);
+
+/** Seconds to smelt one item. */
+export const SMELT_TIME = 4;
+
+/** The item ids a recipe letter accepts. */
+export function accepts(v: string): number[] {
+  return v.startsWith('#') ? TAGS[v.slice(1)] : [I[v]];
+}
+/** Total ingredients of a recipe: list of [accepted ids, count]. */
+export function needs(rc: Recipe): { ids: number[]; n: number; label: string }[] {
+  const counts: Record<string, number> = {};
+  for (const row of rc.grid) for (const ch of row) if (ch !== ' ') counts[ch] = (counts[ch] ?? 0) + 1;
+  return Object.entries(counts).map(([ch, n]) => ({ ids: accepts(rc.key[ch]), n, label: rc.key[ch] }));
+}

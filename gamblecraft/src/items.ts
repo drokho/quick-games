@@ -1,0 +1,128 @@
+// Everything you can hold. Blocks are items 1..255 (see blocks.ts); these are the rest (256+).
+
+import { BLOCKS, B, block } from './blocks';
+
+export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword';
+export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
+
+export interface ItemDef {
+  id: number;
+  key: string;
+  name: string;
+  /** Sprite name in textures.ts (blocks use their own textures). */
+  icon: string;
+  stack: number;
+  tool?: { kind: ToolKind; tier: number; speed: number; damage: number; uses: number };
+  food?: { hunger: number };
+  armor?: { slot: ArmorSlot; points: number; uses: number };
+  fuel?: number;
+  /** Using it places this block (seeds, doors, beds, buckets). */
+  places?: number;
+  tint?: string;
+}
+
+export const ITEMS: ItemDef[] = [];
+export const I: Record<string, number> = {};
+
+// blocks double as items
+for (const d of BLOCKS) {
+  if (!d) continue;
+  ITEMS[d.id] = { id: d.id, key: d.key, name: d.name, icon: 'block', stack: 64, fuel: d.fuel || undefined };
+  I[d.key] = d.id;
+}
+
+let next = 256;
+function item(key: string, name: string, icon: string, o: Partial<ItemDef> = {}) {
+  const d: ItemDef = { id: next++, key, name, icon, stack: 64, ...o };
+  ITEMS[d.id] = d;
+  I[key] = d.id;
+  return d.id;
+}
+
+// ---- materials
+item('stick', 'Stick', 'stick', { fuel: 5 });
+item('coal', 'Coal', 'coal', { fuel: 80 });
+item('charcoal', 'Charcoal', 'charcoal', { fuel: 80 });
+item('iron_bar', 'Iron Bar', 'bar', { tint: '#d8d8e0' });
+item('gold_bar', 'Gold Bar', 'bar', { tint: '#ffd23d' });
+item('glimmer', 'Glimmer Gem', 'gem', { tint: '#8ae8ff' });
+item('sparkdust', 'Spark Dust', 'dust', { tint: '#ffcf4a' });
+item('clay_ball', 'Clay Ball', 'ball', { tint: '#a8b0c0' });
+item('brick', 'Brick', 'brick_item');
+item('string', 'String', 'string');
+item('feather', 'Feather', 'feather');
+item('leather', 'Leather', 'leather');
+item('goo', 'Gloom Goo', 'ball', { tint: '#7a5ad0' });
+item('bowl', 'Bowl', 'bowl', { fuel: 5 });
+item('bucket', 'Bucket', 'bucket', { stack: 16 });
+item('water_bucket', 'Water Bucket', 'water_bucket', { stack: 1, places: B.water });
+item('door_item', 'Oak Door', 'door_item', { places: B.door, stack: 16, fuel: 10 });
+item('bed_item', 'Bed', 'bed_item', { places: B.bed, stack: 1 });
+item('seeds', 'Wheat Seeds', 'seeds', { places: B.wheat });
+item('wheat_item', 'Wheat', 'wheat_item');
+item('book', 'Book', 'book');
+item('paper', 'Paper', 'paper');
+item('dye_red', 'Red Dye', 'dye', { tint: '#e0302a' });
+item('dye_yellow', 'Yellow Dye', 'dye', { tint: '#ffd23d' });
+item('dye_blue', 'Blue Dye', 'dye', { tint: '#3d6ae0' });
+item('dye_white', 'White Dye', 'dye', { tint: '#f4f4f4' });
+item('dye_black', 'Black Dye', 'dye', { tint: '#2a2a33' });
+// ---- food
+item('apple', 'Apple', 'apple', { food: { hunger: 4 }, tint: '#e0302a' });
+item('golden_apple', 'Golden Apple', 'apple', { food: { hunger: 8 }, tint: '#ffd23d' });
+item('bread', 'Bread', 'bread', { food: { hunger: 5 } });
+item('raw_meat', 'Raw Meat', 'meat', { food: { hunger: 2 }, tint: '#e87a7a' });
+item('cooked_meat', 'Cooked Meat', 'meat', { food: { hunger: 8 }, tint: '#a0582a' });
+item('raw_chicken', 'Raw Drumstick', 'drumstick', { food: { hunger: 2 }, tint: '#f0b8a8' });
+item('cooked_chicken', 'Roast Drumstick', 'drumstick', { food: { hunger: 6 }, tint: '#c07a3a' });
+item('melon_slice', 'Melon Slice', 'melon_slice', { food: { hunger: 2 } });
+item('mushroom_stew', 'Mushroom Stew', 'stew', { food: { hunger: 6 }, stack: 1 });
+item('pumpkin_pie', 'Pumpkin Pie', 'pie', { food: { hunger: 8 } });
+item('cookie', 'Cookie', 'cookie', { food: { hunger: 2 } });
+item('baked_potato', 'Toasted Mushroom', 'mushroom_item', { food: { hunger: 4 } });
+
+// ---- tools: wood, stone, iron, gold (fast but weak), glimmer
+export const TIERS = [
+  { key: 'wood', name: 'Wooden', tier: 1, speed: 2, damage: 0, uses: 60, color: '#b08850' },
+  { key: 'stone', name: 'Stone', tier: 2, speed: 4, damage: 1, uses: 130, color: '#9a9aa2' },
+  { key: 'iron', name: 'Iron', tier: 3, speed: 6, damage: 2, uses: 250, color: '#e4e4ec' },
+  { key: 'gold', name: 'Golden', tier: 1, speed: 12, damage: 0, uses: 32, color: '#ffd23d' },
+  { key: 'glimmer', name: 'Glimmer', tier: 4, speed: 8, damage: 3, uses: 1500, color: '#6ad8f0' },
+];
+const KINDS: { kind: ToolKind; name: string; dmg: number }[] = [
+  { kind: 'pick', name: 'Pickaxe', dmg: 2 }, { kind: 'axe', name: 'Axe', dmg: 3 }, { kind: 'shovel', name: 'Shovel', dmg: 1 },
+  { kind: 'sword', name: 'Sword', dmg: 4 }, { kind: 'hoe', name: 'Hoe', dmg: 1 },
+];
+for (const t of TIERS) for (const k of KINDS) {
+  item(`${t.key}_${k.kind}`, `${t.name} ${k.name}`, k.kind, { stack: 1, tint: t.color, fuel: t.key === 'wood' ? 10 : undefined,
+    tool: { kind: k.kind, tier: t.tier, speed: t.speed, damage: k.dmg + t.damage, uses: t.uses } });
+}
+// ---- armor
+const ARMOR: { key: string; name: string; color: string; mult: number; uses: number }[] = [
+  { key: 'leather', name: 'Leather', color: '#a0683b', mult: 1, uses: 60 },
+  { key: 'iron', name: 'Iron', color: '#e4e4ec', mult: 2, uses: 180 },
+  { key: 'gold', name: 'Golden', color: '#ffd23d', mult: 1.5, uses: 90 },
+  { key: 'glimmer', name: 'Glimmer', color: '#6ad8f0', mult: 3, uses: 450 },
+];
+const PIECES: { slot: ArmorSlot; key: string; name: string; pts: number }[] = [
+  { slot: 'head', key: 'helmet', name: 'Helmet', pts: 1 }, { slot: 'chest', key: 'chestplate', name: 'Chestplate', pts: 3 },
+  { slot: 'legs', key: 'leggings', name: 'Leggings', pts: 2 }, { slot: 'feet', key: 'boots', name: 'Boots', pts: 1 },
+];
+for (const a of ARMOR) for (const p of PIECES) {
+  item(`${a.key}_${p.key}`, `${a.name} ${p.name}`, p.key, { stack: 1, tint: a.color, armor: { slot: p.slot, points: Math.round(p.pts * a.mult), uses: a.uses } });
+}
+
+export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
+export const isBlockItem = (id: number) => id > 0 && id < 256;
+export const itemName = (id: number) => itemDef(id).name;
+export const maxStack = (id: number) => itemDef(id).stack;
+export const fuelOf = (id: number) => itemDef(id).fuel ?? (isBlockItem(id) ? block(id).fuel : 0);
+
+/** Item ids for a "tag" used in recipes: any planks, any log, any wool. */
+export const TAGS: Record<string, number[]> = {
+  planks: [B.oak_planks, B.birch_planks, B.pine_planks],
+  log: [B.oak_log, B.birch_log, B.pine_log],
+  wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
+  cobbles: [B.cobble, B.mossy_cobble],
+  meat_raw: [I.raw_meat, I.raw_chicken],
+};

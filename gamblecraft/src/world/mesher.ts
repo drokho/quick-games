@@ -1,0 +1,358 @@
+// Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
+// and flood-filled sun and torch light baked into each corner.
+
+import { B, BLOCKS, block, isOpaque, lightOf } from '../blocks';
+import { faceTiles, tileUV } from '../textures';
+import { CS, H } from './gen';
+import { ck, World } from './world';
+
+export interface MeshData {
+  pos: Float32Array; uv: Float32Array; light: Uint8Array; index: Uint32Array | Uint16Array;
+}
+export interface ChunkMesh { solid: MeshData | null; water: MeshData | null }
+
+export const settings = { fancyLeaves: true };
+
+// ---------------------------------------------------------------- face tables
+// face order matches faceTiles(): +x, -x, +y, -y, +z, -z
+const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const SHADE = [0.8, 0.8, 1, 0.55, 0.68, 0.68];
+const RAW: number[][][] = [
+  [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]],
+  [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]],
+  [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]],
+  [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+  [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+  [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]],
+];
+// put each face's corners in counter-clockwise order seen from outside
+const CORNERS = RAW.map((c, f) => {
+  const [a, b, d] = [c[0], c[1], c[2]];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+  const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const dot = cr[0] * N[f][0] + cr[1] * N[f][1] + cr[2] * N[f][2];
+  return dot > 0 ? c : [c[0], c[3], c[2], c[1]];
+});
+/** Texture coordinates of a point on a face (0..1 inside the block). */
+function faceUV(f: number, x: number, y: number, z: number): [number, number] {
+  switch (f) {
+    case 0: return [1 - z, y];
+    case 1: return [z, y];
+    case 2: return [x, 1 - z];
+    case 3: return [x, z];
+    case 4: return [x, y];
+    default: return [1 - x, y];
+  }
+}
+/** Which way a facing block's front points: meta 0 +z, 1 -x, 2 -z, 3 +x. */
+const FRONT_FACE = [4, 1, 5, 0];
+
+// ---------------------------------------------------------------- buffers
+class Buf {
+  pos = new Float32Array(4096 * 3); uv = new Float32Array(4096 * 2); light = new Uint8Array(4096 * 4); index = new Uint32Array(6144);
+  v = 0; i = 0;
+  reset() { this.v = 0; this.i = 0; }
+  private grow() {
+    const g = <T extends Float32Array | Uint8Array | Uint32Array>(a: T, n: number): T => { const b = new (a.constructor as { new(n: number): T })(n); b.set(a); return b; };
+    const cap = this.pos.length / 3 * 2;
+    this.pos = g(this.pos, cap * 3); this.uv = g(this.uv, cap * 2); this.light = g(this.light, cap * 4); this.index = g(this.index, cap * 1.5);
+  }
+  vert(x: number, y: number, z: number, u: number, v: number, sky: number, blk: number, ao: number) {
+    if (this.v * 3 + 3 > this.pos.length) this.grow();
+    const k = this.v;
+    this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z;
+    this.uv[k * 2] = u; this.uv[k * 2 + 1] = v;
+    this.light[k * 4] = sky; this.light[k * 4 + 1] = blk; this.light[k * 4 + 2] = ao; this.light[k * 4 + 3] = 255;
+    this.v++;
+  }
+  quad(flip: boolean) {
+    if (this.i + 6 > this.index.length) this.grow();
+    const b = this.v - 4, x = this.index;
+    if (!flip) { x[this.i++] = b; x[this.i++] = b + 1; x[this.i++] = b + 2; x[this.i++] = b; x[this.i++] = b + 2; x[this.i++] = b + 3; }
+    else { x[this.i++] = b + 1; x[this.i++] = b + 2; x[this.i++] = b + 3; x[this.i++] = b + 1; x[this.i++] = b + 3; x[this.i++] = b; }
+  }
+  out(): MeshData | null {
+    if (!this.i) return null;
+    const idx = this.v < 65536 ? Uint16Array.from(this.index.subarray(0, this.i)) : this.index.slice(0, this.i);
+    return { pos: this.pos.slice(0, this.v * 3), uv: this.uv.slice(0, this.v * 2), light: this.light.slice(0, this.v * 4), index: idx };
+  }
+}
+const solidBuf = new Buf(), waterBuf = new Buf();
+
+// ---------------------------------------------------------------- the region around a chunk
+const M = 14, R = CS + 2 * M, RR = R * R;
+let ids = new Uint8Array(RR * (H + 1)), metas = new Uint8Array(RR * (H + 1));
+let sky = new Uint8Array(RR * (H + 1)), blk = new Uint8Array(RR * (H + 1));
+let queue = new Int32Array(RR * (H + 1));
+/** Extra light lost going through a block (water and leaves dim the light a little). */
+const EXTRA = new Uint8Array(256);
+EXTRA[B.water] = 1; EXTRA[B.oak_leaves] = 1; EXTRA[B.birch_leaves] = 1; EXTRA[B.pine_leaves] = 1; EXTRA[B.ice] = 1;
+const opq = isOpaque;
+const ri = (x: number, y: number, z: number) => ((y < 0 ? 0 : y) * R + (z + M)) * R + (x + M);
+
+function fillRegion(world: World, cx: number, cz: number): number {
+  let top = 0;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const c = world.chunks.get(ck(cx + dx, cz + dz));
+    if (c && c.top > top) top = c.top;
+  }
+  const yMax = Math.min(H, top + 1);
+  const n = RR * (yMax + 1);
+  ids.fill(0, 0, n); metas.fill(0, 0, n);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const c = world.chunks.get(ck(cx + dx, cz + dz));
+    if (!c) continue;
+    // the part of this chunk inside the region
+    const lx0 = Math.max(0, -M - dx * CS), lx1 = Math.min(CS, CS + M - dx * CS);
+    const lz0 = Math.max(0, -M - dz * CS), lz1 = Math.min(CS, CS + M - dz * CS);
+    if (lx0 >= lx1 || lz0 >= lz1) continue;
+    for (let y = 0; y < yMax; y++) for (let lz = lz0; lz < lz1; lz++) {
+      const src = (y * CS + lz) * CS, dst = ri(dx * CS, y, dz * CS + lz);
+      for (let lx = lx0; lx < lx1; lx++) { ids[dst + lx] = c.blocks[src + lx]; metas[dst + lx] = c.meta[src + lx]; }
+    }
+  }
+  return yMax;
+}
+
+function light(yMax: number) {
+  const n = RR * (yMax + 1);
+  sky.fill(0, 0, n); blk.fill(0, 0, n);
+  // the top layer is open sky
+  sky.fill(15, RR * yMax, n);
+  // sunlight straight down each column
+  for (let c = 0; c < RR; c++) {
+    let l = 15;
+    for (let y = yMax - 1; y >= 0; y--) {
+      const i = y * RR + c, id = ids[i];
+      if (opq[id]) l = 0;
+      else if (EXTRA[id]) l = Math.max(0, l - EXTRA[id] - 1);
+      sky[i] = l;
+    }
+  }
+  // spread sideways and down into caves and under overhangs
+  let qh = 0, qt = 0;
+  const qn = queue.length;
+  for (let y = 0; y < yMax; y++) for (let z = 1; z < R - 1; z++) for (let x = 1; x < R - 1; x++) {
+    const i = y * RR + z * R + x, l = sky[i];
+    if (l < 2) continue;
+    if ((sky[i + 1] < l - 1 && !opq[ids[i + 1]]) || (sky[i - 1] < l - 1 && !opq[ids[i - 1]]) || (sky[i + R] < l - 1 && !opq[ids[i + R]]) ||
+      (sky[i - R] < l - 1 && !opq[ids[i - R]]) || (y > 0 && sky[i - RR] < l - 1 && !opq[ids[i - RR]])) queue[qt++ % qn] = i;
+  }
+  spread(sky, qh, qt, yMax);
+  // torches, lamps, glowshrooms...
+  qh = 0; qt = 0;
+  for (let i = 0; i < RR * yMax; i++) {
+    const e = lightOf[ids[i]];
+    if (e) { blk[i] = e; queue[qt++ % qn] = i; }
+  }
+  spread(blk, qh, qt, yMax);
+}
+function spread(L: Uint8Array, qh: number, qt: number, yMax: number) {
+  const qn = queue.length, lim = RR * yMax;
+  while (qh < qt) {
+    const i = queue[qh++ % qn], l = L[i];
+    if (l < 2) continue;
+    const x = i % R, z = ((i / R) | 0) % R;
+    const nb = [x < R - 1 ? i + 1 : -1, x > 0 ? i - 1 : -1, z < R - 1 ? i + R : -1, z > 0 ? i - R : -1, i + RR < lim ? i + RR : -1, i - RR];
+    for (let k = 0; k < 6; k++) {
+      const j = nb[k];
+      if (j < 0) continue;
+      const id = ids[j];
+      if (opq[id]) continue;
+      const nl = l - 1 - EXTRA[id];
+      if (nl > L[j]) { L[j] = nl; if (nl > 1) queue[qt++ % qn] = j; }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- building the mesh
+export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
+  const yMax = fillRegion(world, cx, cz);
+  light(yMax);
+  solidBuf.reset(); waterBuf.reset();
+  const fancy = settings.fancyLeaves;
+  const ox = cx * CS, oz = cz * CS;
+
+  const isLeaf = (id: number) => id === B.oak_leaves || id === B.birch_leaves || id === B.pine_leaves;
+  // does a face of block `id` next to neighbour `nid` need drawing?
+  const show = (id: number, nid: number) => {
+    if (opq[nid]) return false;
+    if (!fancy && isLeaf(nid)) return false;
+    if (nid === id && (BLOCKS[id].cutout || id === B.water)) return isLeaf(id) && fancy;
+    return true;
+  };
+
+  for (let y = 0; y < yMax; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+    const i = ri(x, y, z), id = ids[i];
+    if (!id) continue;
+    const d = BLOCKS[id];
+    if (!d) continue;
+    const wx = ox + x, wz = oz + z;
+    if (d.shape === 'cube') {
+      const tiles = faceTiles(id);
+      let tl = tiles;
+      if (d.facing) {
+        const front = FRONT_FACE[metas[i] & 3];
+        tl = [tiles[0], tiles[0], tiles[2], tiles[3], tiles[0], tiles[0]];
+        tl[front] = tiles[4];
+      }
+      if (isLeaf(id) && !fancy) tl = tl.map(t => t + '_fast');
+      for (let f = 0; f < 6; f++) {
+        const n = N[f], j = ri(x + n[0], y + n[1], z + n[2]);
+        if (y + n[1] < 0) continue;
+        if (!show(id, ids[j])) continue;
+        cubeFace(solidBuf, f, x, y, z, wx, wz, tl[f]);
+      }
+    } else if (d.shape === 'liquid') {
+      const above = ids[ri(x, y + 1, z)];
+      const top = above === B.water ? 1 : 0.875;
+      for (let f = 0; f < 6; f++) {
+        const n = N[f], nid = ids[ri(x + n[0], y + n[1], z + n[2])];
+        if (y + n[1] < 0 || opq[nid] || nid === B.water || (nid === B.ice && f === 2)) continue;
+        box(waterBuf, f, y, wx, wz, 0, 0, 0, 1, top, 1, 'water', i);
+      }
+    } else shape(d.shape, id, i, x, y, z, wx, wz);
+  }
+  return { solid: solidBuf.out(), water: waterBuf.out() };
+}
+
+const AO = [140, 178, 216, 255];
+function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number, wz: number, tile: string) {
+  const n = N[f], [u0, v0, u1, v1] = tileUV(tile);
+  const ax = x + n[0], ay = y + n[1], az = z + n[2];
+  const a = ri(ax, ay, az);
+  const aos = [0, 0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const c = CORNERS[f][k];
+    // the two in-plane directions toward this corner
+    const t1 = [0, 0, 0], t2 = [0, 0, 0];
+    if (n[0] !== 0) { t1[1] = c[1] ? 1 : -1; t2[2] = c[2] ? 1 : -1; }
+    else if (n[1] !== 0) { t1[0] = c[0] ? 1 : -1; t2[2] = c[2] ? 1 : -1; }
+    else { t1[0] = c[0] ? 1 : -1; t2[1] = c[1] ? 1 : -1; }
+    const s1 = ri(ax + t1[0], ay + t1[1], az + t1[2]), s2 = ri(ax + t2[0], ay + t2[1], az + t2[2]);
+    const cc = ri(ax + t1[0] + t2[0], ay + t1[1] + t2[1], az + t1[2] + t2[2]);
+    const o1 = opq[ids[s1]], o2 = opq[ids[s2]], o3 = opq[ids[cc]];
+    const ao = o1 && o2 ? 0 : 3 - o1 - o2 - o3;
+    let sk = sky[a], bl = blk[a], cnt = 1;
+    if (!o1) { sk += sky[s1]; bl += blk[s1]; cnt++; }
+    if (!o2) { sk += sky[s2]; bl += blk[s2]; cnt++; }
+    if (!o3 && !(o1 && o2)) { sk += sky[cc]; bl += blk[cc]; cnt++; }
+    aos[k] = ao;
+    const [fu, fv] = faceUV(f, c[0], c[1], c[2]);
+    b.vert(wx + c[0], y + c[1], wz + c[2], u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv,
+      Math.round((sk / cnt) * 17), Math.round((bl / cnt) * 17), Math.round(AO[ao] * SHADE[f]));
+  }
+  b.quad(aos[0] + aos[2] < aos[1] + aos[3]);
+}
+
+/** A face of a smaller box inside the block, lit evenly from the block's own cell. */
+function box(b: Buf, f: number, y: number, wx: number, wz: number,
+  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile: string, li: number, uvo?: [number, number, number, number]) {
+  const [u0, v0, u1, v1] = uvo ?? tileUV(tile);
+  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), sh = Math.round(255 * SHADE[f]);
+  for (let k = 0; k < 4; k++) {
+    const c = CORNERS[f][k];
+    const px = c[0] ? x1 : x0, py = c[1] ? y1 : y0, pz = c[2] ? z1 : z0;
+    const [fu, fv] = faceUV(f, px, py, pz);
+    b.vert(wx + px, y + py, wz + pz, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, sk, bl, sh);
+  }
+  b.quad(false);
+}
+
+/** A flat see-through card (plants), drawn from both sides. */
+function card(b: Buf, wx: number, y: number, wz: number, ax: number, az: number, bx: number, bz: number, tile: string, li: number, h = 1, yo = 0) {
+  const [u0, v0, u1, v1] = tileUV(tile);
+  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17);
+  const P = [[ax, yo, az, u0, v0], [bx, yo, bz, u1, v0], [bx, yo + h, bz, u1, v1], [ax, yo + h, az, u0, v1]];
+  for (const p of P) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235);
+  b.quad(false);
+  for (const p of [P[1], P[0], P[3], P[2]]) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235);
+  b.quad(false);
+}
+
+function shape(s: string, id: number, i: number, x: number, y: number, z: number, wx: number, wz: number) {
+  const b = solidBuf, m = metas[i];
+  const sideOpen = (f: number) => { const n = N[f]; return !opq[ids[ri(x + n[0], y + n[1], z + n[2])]]; };
+  const tiles = faceTiles(id);
+  switch (s) {
+    case 'cross': {
+      if (id === B.lily) {
+        const [u0, v0, u1, v1] = tileUV('lily');
+        const sk = Math.round(sky[i] * 17), bl = Math.round(blk[i] * 17);
+        b.vert(wx, y + 0.02, wz, u0, v0, sk, bl, 255); b.vert(wx, y + 0.02, wz + 1, u0, v1, sk, bl, 255);
+        b.vert(wx + 1, y + 0.02, wz + 1, u1, v1, sk, bl, 255); b.vert(wx + 1, y + 0.02, wz, u1, v0, sk, bl, 255);
+        b.quad(false);
+        return;
+      }
+      const t = tiles[0];
+      card(b, wx, y, wz, 0.12, 0.12, 0.88, 0.88, t, i);
+      card(b, wx, y, wz, 0.12, 0.88, 0.88, 0.12, t, i);
+      return;
+    }
+    case 'crop': {
+      const t = `wheat_${Math.min(3, m & 3)}`;
+      card(b, wx, y, wz, 0.25, 0, 0.25, 1, t, i); card(b, wx, y, wz, 0.75, 0, 0.75, 1, t, i);
+      card(b, wx, y, wz, 0, 0.25, 1, 0.25, t, i); card(b, wx, y, wz, 0, 0.75, 1, 0.75, t, i);
+      return;
+    }
+    case 'torch': {
+      for (let f = 0; f < 6; f++) {
+        if (f === 3) continue;
+        if (f === 2) { const [u0, v0, u1, v1] = tileUV('torch'); box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i, [u0 + (u1 - u0) * 7 / 16, v0 + (v1 - v0) * 12 / 16, u0 + (u1 - u0) * 9 / 16, v0 + (v1 - v0) * 13 / 16]); continue; }
+        box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i);
+      }
+      return;
+    }
+    case 'slab':
+      for (let f = 0; f < 6; f++) if (f === 2 || sideOpen(f)) box(b, f, y, wx, wz, 0, 0, 0, 1, 0.5, 1, tiles[f], i);
+      return;
+    case 'bed':
+      for (let f = 0; f < 6; f++) if (f === 2 || sideOpen(f)) box(b, f, y, wx, wz, 0, 0, 0, 1, 9 / 16, 1, tiles[f], i);
+      return;
+    case 'cactus': {
+      const e = 1 / 16;
+      for (let f = 0; f < 6; f++) {
+        if ((f === 2 || f === 3) && !sideOpen(f)) continue;
+        if ((f === 2 && ids[ri(x, y + 1, z)] === B.cactus) || (f === 3 && ids[ri(x, y - 1, z)] === B.cactus)) continue;
+        box(b, f, y, wx, wz, e, 0, e, 1 - e, 1, 1 - e, tiles[f], i);
+      }
+      return;
+    }
+    case 'door': {
+      let f = m & 3;
+      if (m & 4) f = (f + 1) & 3;
+      const t = 3 / 16, tile = m & 8 ? 'door_top' : 'door_bottom';
+      const bx = f === 0 ? [0, 0, 1 - t, 1, 1, 1] : f === 1 ? [0, 0, 0, t, 1, 1] : f === 2 ? [0, 0, 0, 1, 1, t] : [1 - t, 0, 0, 1, 1, 1];
+      for (let k = 0; k < 6; k++) box(b, k, y, wx, wz, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], tile, i);
+      return;
+    }
+    case 'fence': {
+      const t = tiles[0];
+      const P = [6 / 16, 10 / 16];
+      for (let f = 0; f < 6; f++) if (f !== 3 || sideOpen(3)) box(b, f, y, wx, wz, P[0], 0, P[0], P[1], 1, P[1], t, i);
+      const conn = (dx: number, dz: number) => { const n = ids[ri(x + dx, y, z + dz)]; return n === B.fence || (opq[n] && n !== 0); };
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!conn(dx, dz)) continue;
+        for (const [y0, y1] of [[6 / 16, 9 / 16], [12 / 16, 15 / 16]]) {
+          const x0 = dx > 0 ? P[1] : dx < 0 ? 0 : 7 / 16, x1 = dx > 0 ? 1 : dx < 0 ? P[0] : 9 / 16;
+          const z0 = dz > 0 ? P[1] : dz < 0 ? 0 : 7 / 16, z1 = dz > 0 ? 1 : dz < 0 ? P[0] : 9 / 16;
+          for (let f = 0; f < 6; f++) box(b, f, y, wx, wz, x0, y0, z0, x1, y1, z1, t, i);
+        }
+      }
+      return;
+    }
+  }
+}
+
+/** Brightness (0..1 sky, 0..1 block) at a world spot, for lighting mobs and dropped items. */
+export function lightAt(world: World, x: number, y: number, z: number): [number, number] {
+  const fx = Math.floor(x), fy = Math.floor(y), fz = Math.floor(z);
+  const sky = world.skyAt(fx, fy, fz) ? 1 : 0.35;
+  let bl = 0;
+  for (let dy = -2; dy <= 2; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+    const e = lightOf[world.get(fx + dx, fy + dy, fz + dz)];
+    if (e) bl = Math.max(bl, (e - Math.abs(dx) - Math.abs(dy) - Math.abs(dz)) / 15);
+  }
+  return [sky, Math.max(0, bl)];
+}
+export { block };

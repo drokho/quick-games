@@ -1,0 +1,191 @@
+// The in-game overlay: hotbar, hearts and food, air bubbles, crosshair, messages and the touch buttons.
+
+import { iconURL } from '../textures';
+import { itemDef, itemName } from '../items';
+import type { Game } from '../game';
+import { Slot } from '../world/world';
+
+export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', parent?: HTMLElement, html?: string) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  parent?.appendChild(e);
+  return e;
+};
+
+// little pixel icons for hearts, food and air
+function pix(rows: string[], pal: Record<string, string>) {
+  const c = document.createElement('canvas');
+  c.width = 9; c.height = 9;
+  const g = c.getContext('2d')!;
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  return c.toDataURL();
+}
+const HEART = ['.kk...kk.', 'krrk.krrk', 'krwrkrrrk', 'krrrrrrrk', 'krrrrrrrk', '.krrrrrk.', '..krrrk..', '...krk...', '....k....'];
+const HALF = ['.kk...kk.', 'krrk.keek', 'krwrkeeek', 'krrrreeek', 'krrrreeek', '.krrreek.', '..krrek..', '...kek...', '....k....'];
+const FOOD = ['......kk.', '.....kbbk', '....kbbk.', '..kkkbk..', '.kmmmmk..', 'kmwmmmk..', 'kmmmmmk..', 'kmmmmk...', '.kkkk....'];
+const FOODH = ['......kk.', '.....kbbk', '....kbbk.', '..kkkbk..', '.keemmk..', 'keeemmk..', 'keeemmk..', 'keeemk...', '.kkkk....'];
+const BUB = ['..kkkk...', '.kbbbbk..', 'kbwbbbbk.', 'kbwbbbbk.', 'kbbbbbbk.', 'kbbbbbbk.', '.kbbbbk..', '..kkkk...', '.........'];
+const ICONS = {
+  heart: pix(HEART, { k: '#2a0a0a', r: '#ff3040', w: '#ffb0b0' }),
+  half: pix(HALF, { k: '#2a0a0a', r: '#ff3040', w: '#ffb0b0', e: '#4a1a1a' }),
+  heart0: pix(HEART, { k: '#2a0a0a', r: '#4a1a1a', w: '#4a1a1a' }),
+  food: pix(FOOD, { k: '#2a140a', b: '#f0e8d8', m: '#c8783a', w: '#f0b070' }),
+  foodh: pix(FOODH, { k: '#2a140a', b: '#f0e8d8', m: '#c8783a', e: '#3a2414' }),
+  food0: pix(FOOD, { k: '#2a140a', b: '#5a4a3a', m: '#3a2414', w: '#3a2414' }),
+  bubble: pix(BUB, { k: '#0a2a5a', b: '#5ab0ff', w: '#e0f4ff' }),
+  armor: pix(['.kkk.kkk.', 'kaaakaaak', 'kaaaaaaak', 'kawaaaaak', '.kaaaaak.', '.kaaaaak.', '.kaaaaak.', '.kaaaaak.', '..kkkkk..'], { k: '#202028', a: '#c8c8d8', w: '#ffffff' }),
+};
+
+export function slotHTML(s: Slot, big = false) {
+  if (!s) return '';
+  const def = itemDef(s.id);
+  const wear = def.tool ? def.tool.uses : def.armor ? def.armor.uses : 0;
+  const bar = wear && s.d ? `<i class="wear"><b style="width:${Math.max(0, 100 - (s.d / wear) * 100)}%;background:hsl(${Math.max(0, 120 - (s.d / wear) * 120)},80%,50%)"></b></i>` : '';
+  return `<img src="${iconURL(s.id)}" draggable="false" alt="">${s.n > 1 ? `<span class="n${big ? ' big' : ''}">${s.n}</span>` : ''}${bar}`;
+}
+
+export class Hud {
+  root: HTMLDivElement;
+  hotbar: HTMLDivElement;
+  slots: HTMLDivElement[] = [];
+  bars: HTMLDivElement;
+  hearts: HTMLDivElement; food: HTMLDivElement; air: HTMLDivElement; armor: HTMLDivElement;
+  cross: HTMLDivElement;
+  msg: HTMLDivElement;
+  flashEl: HTMLDivElement;
+  stats: HTMLDivElement;
+  nameTip: HTMLDivElement;
+  touchBtns: HTMLDivElement;
+  jumpBtn: HTMLDivElement; sneakBtn: HTMLDivElement; upBtn: HTMLDivElement; downBtn: HTMLDivElement;
+  loading: HTMLDivElement;
+  talk: HTMLDivElement;
+  private msgTimer = 0;
+  private tipTimer = 0;
+  private lastSel = -1;
+  private lastHeld = -1;
+  private sneakOn = false;
+
+  constructor(public game: Game, parent: HTMLElement) {
+    this.root = el('div', 'hud', parent);
+    this.cross = el('div', 'cross', this.root);
+    this.flashEl = el('div', 'flash', this.root);
+    this.msg = el('div', 'msg', this.root);
+    this.stats = el('div', 'stats', this.root);
+    this.nameTip = el('div', 'nametip', this.root);
+    const bottom = el('div', 'bottom', this.root);
+    this.bars = el('div', 'bars', bottom);
+    const left = el('div', 'barl', this.bars);
+    this.armor = el('div', 'row', left);
+    this.hearts = el('div', 'row', left);
+    const right = el('div', 'barr', this.bars);
+    this.air = el('div', 'row', right);
+    this.food = el('div', 'row', right);
+    const hbRow = el('div', 'hbrow', bottom);
+    this.hotbar = el('div', 'hotbar', hbRow);
+    for (let i = 0; i < 9; i++) {
+      const s = el('div', 'slot', this.hotbar);
+      s.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.inv.sel = i; game.inv.changed(); });
+      this.slots.push(s);
+    }
+    this.talk = el('div', 'hbtn talk', hbRow, '<span>💬</span>');
+    this.talk.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('talk'); });
+    const bag = el('div', 'hbtn bag', hbRow, '<span>•••</span>');
+    bag.title = 'Bag (E)';
+    bag.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('inventory'); });
+
+    // touch buttons
+    this.touchBtns = el('div', 'touch', this.root);
+    const pause = el('div', 'tbtn pause', this.touchBtns, '<span>❚❚</span>');
+    pause.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('pause'); });
+    this.jumpBtn = el('div', 'tbtn jump', this.touchBtns, '<span>▲</span>');
+    this.sneakBtn = el('div', 'tbtn sneak', this.touchBtns, '<span>⬇</span>');
+    this.upBtn = el('div', 'tbtn up', this.touchBtns, '<span>⇧</span>');
+    this.downBtn = el('div', 'tbtn down', this.touchBtns, '<span>⇩</span>');
+    game.input.bindHold(this.jumpBtn, d => game.input.touchJump(d));
+    game.input.bindHold(this.upBtn, d => { game.input.flyUp = d; });
+    game.input.bindHold(this.downBtn, d => { game.input.flyDown = d; });
+    // sneak is a toggle on touch (much easier than holding)
+    this.sneakBtn.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      this.sneakOn = !this.sneakOn; game.input.sneak = this.sneakOn;
+      this.sneakBtn.classList.toggle('on', this.sneakOn);
+    });
+    this.loading = el('div', 'loading', this.root, '<div class="lt">Building the world…</div><div class="lbar"><b></b></div>');
+    this.update();
+  }
+
+  /** Keep sneak on after a menu closes (touch toggle). */
+  restoreSneak() { if (this.sneakOn) this.game.input.sneak = true; }
+
+  toast(text: string, ms = 2600) {
+    this.msg.textContent = text;
+    this.msg.classList.add('show');
+    clearTimeout(this.msgTimer);
+    this.msgTimer = window.setTimeout(() => this.msg.classList.remove('show'), ms);
+  }
+  flash(color: string) {
+    this.flashEl.style.transition = 'none';
+    this.flashEl.style.background = color;
+    this.flashEl.style.opacity = '1';
+    requestAnimationFrame(() => { this.flashEl.style.transition = 'opacity 0.5s'; this.flashEl.style.opacity = '0'; });
+  }
+
+  update() {
+    const g = this.game, inv = g.inv;
+    this.root.classList.toggle('is-touch', g.input.touch);
+    this.root.classList.toggle('creative', g.creative);
+    if (this.root.classList.contains('flying') !== g.flying) {
+      this.root.classList.toggle('flying', g.flying);
+      this.jumpBtn.innerHTML = g.flying ? '<span>⇧</span>' : '<span>▲</span>';
+      this.downBtn.classList.remove('down'); g.input.flyDown = false;
+    }
+    for (let i = 0; i < 9; i++) {
+      const s = this.slots[i];
+      s.innerHTML = slotHTML(inv.slots[i]);
+      s.classList.toggle('sel', i === inv.sel);
+    }
+    const held = inv.held?.id ?? 0;
+    if (inv.sel !== this.lastSel || held !== this.lastHeld) {
+      this.lastSel = inv.sel; this.lastHeld = held;
+      if (held) {
+        this.nameTip.textContent = itemName(held);
+        this.nameTip.classList.add('show');
+        clearTimeout(this.tipTimer);
+        this.tipTimer = window.setTimeout(() => this.nameTip.classList.remove('show'), 1500);
+      }
+    }
+    if (!g.creative) {
+      this.hearts.innerHTML = row(g.health, ICONS.heart, ICONS.half, ICONS.heart0);
+      this.food.innerHTML = row(g.hunger, ICONS.food, ICONS.foodh, ICONS.food0, true);
+      const ap = inv.armorPoints();
+      this.armor.innerHTML = ap ? row(ap, ICONS.armor, ICONS.armor, '', false, true) : '';
+      const air = Math.ceil(g.air);
+      this.air.innerHTML = g.air < 10 ? new Array(Math.max(0, air)).fill(`<img src="${ICONS.bubble}">`).join('') : '';
+    }
+    this.bars.style.display = g.creative ? 'none' : '';
+    this.talk.style.display = g.net ? '' : 'none';
+    this.cross.style.display = g.input.touch ? 'none' : '';
+    this.stats.style.display = g.settings.showFps || g.stats.show ? 'block' : 'none';
+    if (g.settings.showFps || g.stats.show) {
+      const b = g.body;
+      this.stats.textContent = `${g.fps} fps · ${Math.round(g.renderer.scale * 100)}% · x ${Math.floor(b.x)} y ${Math.floor(b.y)} z ${Math.floor(b.z)} · day ${g.day}`;
+    }
+    const s = Math.max(0.7, Math.min(1.4, g.settings.controlSize));
+    this.touchBtns.style.setProperty('--b', `${Math.round(64 * s)}px`);
+    this.loading.style.display = g.loadedOnce ? 'none' : 'flex';
+    if (!g.loadedOnce) (this.loading.querySelector('b') as HTMLElement).style.width = `${Math.round(g.loadProgress() * 100)}%`;
+  }
+}
+
+function row(v: number, full: string, half: string, empty: string, rtl = false, onlyFull = false) {
+  const out: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const x = v - i * 2;
+    const src = x >= 2 ? full : x === 1 ? half : empty;
+    if (onlyFull && x <= 0) continue;
+    out.push(src ? `<img src="${src}">` : '');
+  }
+  if (rtl) out.reverse();
+  return out.join('');
+}

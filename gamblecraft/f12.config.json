@@ -1,0 +1,15 @@
+{
+  "slug": "gamblecraft",
+  "title": "GambleCraft",
+  "shortName": "GambleCraft",
+  "description": "Build anything! A block world to explore, mine, craft and build in, with Survival and Creative modes. Play together with a room code.",
+  "about": "Dig, chop and build in a world made of blocks. In Survival, gather wood and stone, craft tools at your workbench, smelt ore in a furnace and stay safe at night. In Creative, fly around with every block there is.\n\nPlay on a computer with mouse and keyboard, or on a phone or tablet with touch. Invite up to 3 friends with a room code.",
+  "themeColor": "#3a9a4a",
+  "background": "#1d2a3a",
+  "orientation": "any",
+  "icons": { "192": "f12/icon-192.png", "512": "f12/icon-512.png" },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": { "world": { "sticky": ["me", "pos", "state"] } },
+  "lazy": [],
+  "audience": "kids"
+}
