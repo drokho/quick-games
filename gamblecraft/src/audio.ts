@@ -73,6 +73,7 @@ export const sfx = {
   pop() { tone(520, 0.08, 0.18, 'sine', 500); },
   hurt() { tone(330, 0.16, 0.25, 'square', -160); },
   mobHurt(hi: boolean) { tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); },
+  crunch() { noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
   eat() { for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
   click() { tone(880, 0.04, 0.12, 'triangle'); },
   craft() { tone(660, 0.07, 0.15, 'triangle'); tone(990, 0.1, 0.15, 'triangle', 0, 0.07); },

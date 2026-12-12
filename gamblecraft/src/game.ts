@@ -51,7 +51,13 @@ export class Game {
   private mining: { x: number; y: number; z: number; id: number; t: number; need: number; snd: number } | null = null;
   private mineCd = 0; private attackCd = 0; private useCd = 0;
   private stepDist = 0;
+  /** Swing animation: 1 at the start of a swing, counts down to 0. */
   private swing = 0;
+  /** Seconds spent eating the food in your hand (hold to eat). */
+  private eating = 0;
+  private crunchT = 0;
+  /** Starts a swing; while digging this keeps the arm or tool chopping. */
+  private swingAgain() { if (this.swing <= 0) this.swing = 1; }
   private handKey = -1;
   private handMats: THREE.Material[] = [];
   private raycaster = new THREE.Raycaster();
@@ -478,15 +484,24 @@ export class Game {
         this.handMats = mats;
       }
     }
-    this.swing = Math.max(0, this.swing - dt * 4);
-    const s = Math.sin(this.swing * Math.PI);
+    this.swing = Math.max(0, this.swing - dt * 3.4);
+    // a chop: up and back, then down and forward
+    const ph = this.swing > 0 ? 1 - this.swing : 0;
+    const s = Math.sin(ph * Math.PI), back = Math.sin(ph * Math.PI * 2) * (ph < 0.5 ? 1 : 0.3);
     // keep the hand on screen when the screen is tall and narrow
     const cam3 = this.renderer.camera as THREE.PerspectiveCamera;
     const hx = Math.min(0.36, 0.6 * Math.tan((cam3.fov * Math.PI) / 360) * cam3.aspect * 0.72);
     const hy = cam3.aspect < 1 ? -0.2 : -0.3;
     this.renderer.hand.scale.setScalar(cam3.aspect < 1 ? Math.max(0.55, cam3.aspect) : 1);
-    this.renderer.hand.position.set(hx - s * 0.1, hy - s * 0.08 + bob * 0.5, -0.6 - s * 0.1);
-    this.renderer.hand.rotation.set(-s * 0.6, 0, 0);
+    if (this.eating > 0) {
+      // bring the food up to your mouth and munch
+      const k = Math.min(1, this.eating / 0.25), munch = Math.sin(this.eating * 24) * 0.025;
+      this.renderer.hand.position.set(hx * (1 - 0.7 * k), hy + 0.12 * k + munch, -0.6 + 0.12 * k);
+      this.renderer.hand.rotation.set(0.25 * k, 0.4 * k, 0);
+    } else {
+      this.renderer.hand.position.set(hx - s * 0.16, hy + back * 0.06 - s * 0.1 + bob * 0.5, -0.6 - s * 0.18);
+      this.renderer.hand.rotation.set(back * 0.35 - s * 1.1, s * 0.25, s * 0.35);
+    }
     if (this.handMats.length) {
       const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
       const dl = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
@@ -538,13 +553,27 @@ export class Game {
     if (look?.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
     else this.renderer.hideTarget();
 
+    // holding food (touch: tap and hold; mouse: hold right button; controller: hold LT) eats it
+    const food = this.inv.held ? itemDef(this.inv.held.id).food : undefined;
+    const eatHold = !!food && (inp.useHeld || (inp.touch && !!inp.mine));
+    if (eatHold) {
+      if (this.creative) { this.say('No need to eat in Creative!'); this.eating = 0; }
+      else if (this.hunger >= 20 && this.inv.held!.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); this.eating = 0; }
+      else {
+        this.eating += dt;
+        this.crunchT -= dt;
+        if (this.crunchT <= 0) { this.crunchT = 0.24; sfx.crunch(); }
+        if (this.eating >= 1.1) { this.eat(); this.eating = 0.25; }
+      }
+    } else this.eating = 0;
+
     // taps / right clicks
     const uses = inp.uses.splice(0);
-    if (inp.useHeld && this.useCd <= 0 && !uses.length) uses.push({ sx: null, sy: null });
-    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) this.swing = Math.max(this.swing, 1); }
+    if (inp.useHeld && this.useCd <= 0 && !uses.length && !food) uses.push({ sx: null, sy: null });
+    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) this.swing = 1; }
 
     // holding: mine or hit
-    if (inp.mine && look) {
+    if (inp.mine && look && !eatHold) {
       if (look.mob) {
         this.mining = null;
         if (this.attackCd <= 0) this.attack(look.mob);
@@ -607,7 +636,7 @@ export class Game {
       return;
     }
     m.t += dt; m.snd -= dt;
-    this.swing = Math.max(this.swing, 0.6);
+    this.swingAgain();
     if (m.snd <= 0) { m.snd = 0.22; sfx.dig(matOf(m.id)); }
     if (m.t >= m.need) {
       this.breakBlock(h.x, h.y, h.z);
@@ -702,20 +731,31 @@ export class Game {
         return;
       }
     }
-    // eat
+    // food is eaten by holding (see handleActions); a quick tap just gives a hint
     if (def?.food) {
-      if (this.creative) { this.say('No need to eat in Creative!'); return; }
-      if (this.hunger >= 20 && def.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); return; }
-      this.swing = 1;
+      if (this.input.touch && !this.creative) this.say('Tap and hold to eat!');
+      return;
+    }
+    if (!hit || !held || !def) return;
+    this.useBlockOrItem(hit, held, def);
+  }
+
+  /** Finishes eating the food in your hand. */
+  private eat() {
+    const held = this.inv.held, def = held ? itemDef(held.id) : null;
+    if (!def?.food) return;
+    {
       this.hunger = Math.min(20, this.hunger + def.food.hunger);
       if (def.id === I.golden_apple) this.health = Math.min(20, this.health + 8);
       sfx.eat();
       if (def.id === I.mushroom_stew) this.inv.slots[this.inv.sel] = { id: I.bowl, n: 1 };
       else this.takeOne();
       this.ui.hud();
-      return;
     }
-    if (!hit || !held || !def) return;
+  }
+
+  private useBlockOrItem(hit: Hit, held: NonNullable<Inventory['held']>, def: ReturnType<typeof itemDef>) {
+    const w = this.world;
     // tools used on blocks
     if (def.tool?.kind === 'hoe' && (hit.id === B.grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
       w.set(hit.x, hit.y, hit.z, B.farmland); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;

@@ -594,6 +594,7 @@ export function helpContent(): HTMLElement {
     <li><b>Drag</b> anywhere else to look around.</li>
     <li><b>Tap</b> a spot to place a block or use something (doors, chests, beds). Tap a creature to hit it.</li>
     <li><b>Hold</b> on a block to dig or chop it.</li>
+    <li><b>To eat</b>, pick the food in your hotbar, then tap and hold.</li>
     <li><b>▲</b> jumps. In Creative, tap it twice to fly; then use <b>⇧ ⇩</b> to go up and down.</li>
     <li><b>⬇</b> sneaks: you won't fall off edges.</li>
     <li><b>•••</b> opens your bag and crafting.</li>
@@ -602,6 +603,7 @@ export function helpContent(): HTMLElement {
   <ul>
     <li><b>Click</b> the game to control it. <b>W A S D</b> walk, mouse looks, <b>Space</b> jumps (twice to fly in Creative), <b>Shift</b> sneaks, <b>Ctrl</b> runs.</li>
     <li><b>Left click</b> (hold) digs and hits. <b>Right click</b> places and uses. <b>Middle click</b> picks a block.</li>
+    <li><b>To eat</b>, pick the food and hold the right mouse button.</li>
     <li><b>1–9</b> or the mouse wheel choose a hotbar slot. <b>E</b> opens your bag, <b>Q</b> drops an item, <b>Esc</b> pauses.</li>
   </ul>
   <h3>Your first day (Survival)</h3>
