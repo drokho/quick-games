@@ -1368,6 +1368,8 @@ const parR = makeRing('#ffd95a'), exR = makeRing('#d6b4ff', -1), wpR = (() => { 
 let par = 5;
 // has a star been touched this round? Any star showing as got counts, new or a ghost you already own
 const hasStar = () => stars.some(s => s.got);
+// every star of this level, either grabbed this round or already won on an earlier go
+const allStars = () => stars.length > 0 && bits(ghostMask | runGot) >= stars.length;
 // a ring only counts once the tower has stayed above it for HOLD seconds; while you're holding, its label counts down
 const HOLD = 3;
 let parHold = 0, exHold = 0, ringKey = '', parWarned = false;
@@ -3019,8 +3021,10 @@ function step() {
     parHold = inPar && !tipped ? parHold + dt : 0;
     exHold = inEx && !tipped ? exHold + dt : 0;
     if (!madePar && parHold >= HOLD) { madePar = true; $('bar').classList.add('made'); toast('Bank it, or go for ×2!'); sfx('ring'); }
-    // holding the top ring banks a level straight away, stars and all, at double. On the Daily Island you can keep climbing for a better score
-    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); sfx('ring2'); if (mode === 'level') { bankTop = Math.max(bankTop, top); gameOver(true); } else toast('Double stars! Bank it, or keep climbing'); }
+    // holding the top ring makes it double stars. A level only finishes by itself once it has the top ring AND every star
+    // (this round's or ones already won before); until then it's Bank / I'm done as usual. The Daily Island just keeps climbing
+    if (!madeEx && exHold >= HOLD) { madeEx = true; $('bar').classList.add('ex'); sfx('ring2'); if (!(mode === 'level' && allStars())) toast(mode === 'level' ? 'Double stars! Grab every ★ to finish, or bank it' : 'Double stars! Bank it, or keep climbing'); }
+    if (madeEx && mode === 'level' && !tipped && (state === 'aim' || state === 'fall') && allStars()) { bankTop = Math.max(bankTop, top); gameOver(true); }
     updateBankUi(why);
     // Sky's the Limit: stars ahead of the tower, and the next save point ring to hold
     if (mode === 'tower') {
@@ -3180,4 +3184,7 @@ Promise.all([loadSave(), syncTime()]).finally(() => {
   // sounds download once the game is up, so they never slow the start
   setTimeout(SND.fetchAll, 300);
 });
+// dev: poke the end-of-level rule (top ring + every star)
+if (import.meta.env.DEV) window.__ist.endRule = {get state() { return state; }, get madeEx() { return madeEx; }, set madeEx(v) { madeEx = madePar = v; }, set got(m) { runGot = m; }, get ghost() { return ghostMask; }, set ghost(m) { ghostMask = m; }, get nStars() { return stars.length; }, get all() { return allStars(); }};
+
 }
