@@ -195,3 +195,4 @@ button.mode:disabled{opacity:.6;box-shadow:none;transform:translateY(3px)}
 #snd.off .x{display:inline}
 #snd.off{background:#e9e4da;color:#5a6178}
 #snd.lv{top:calc(10px + var(--st) + 120px + 10px);right:calc(10px + var(--sr) + 37px)}
+#oops{z-index:9}

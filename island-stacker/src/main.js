@@ -1695,7 +1695,8 @@ const thumbs = {};
     tc.position.set(c.x + s * .9, c.y + s * .7, c.z + s * 1.5); tc.lookAt(c);
     tr.render(ts, tc); thumbs[k] = tr.domElement.toDataURL(); ts.remove(g);
   }
-  tr.dispose();
+  // done with it: give its WebGL context back now rather than whenever it's garbage collected, as phones only allow a few
+  tr.dispose(); tr.forceContextLoss();
 }
 
 function setLevel(id) {
@@ -2489,12 +2490,21 @@ function watchQuality(raw) {
 setQuality(qi);
 
 // ---------- loop ----------
+// redraw: something (a new size, a new level, the GPU coming back) wants a picture even while the game is paused
+let seenW = -1, seenH = -1, redraw = true;
 function resize() {
   const vh = $('vend').classList.contains('hidden') ? 0 : $('vend').offsetHeight;
   document.documentElement.style.setProperty('--vend', vh + 'px');
-  const w = innerWidth, h = innerHeight - vh; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  seenW = innerWidth; seenH = innerHeight; redraw = true;
+  const w = innerWidth, h = innerHeight - vh;
+  // a webview that's still hidden or being laid out can report no size at all: keep the last good size (a 0 x 0 view
+  // would make the camera's aspect NaN for good) and try again once it has one; the frame loop checks every frame
+  if (w < 1 || h < 1) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+try { visualViewport.addEventListener('resize', resize); } catch (e) {}
+try { new ResizeObserver(() => resize()).observe(canvas); } catch (e) {}
 // the machine's height changes when the font and thumbnails load, so keep the layout in step with it
 try { new ResizeObserver(() => resize()).observe($('vend')); } catch (e) {}
 const e3 = new CANNON.Vec3(), clock = new THREE.Clock();
@@ -2616,8 +2626,13 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 addEventListener('pagehide', () => sessionEnd('pagehide'));
 try {
   RundotGameAPI.lifecycles.onPause(() => { paused = true; SND.hold(true); persist(); });
-  RundotGameAPI.lifecycles.onResume(() => { paused = false; SND.hold(false); claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); });
+  RundotGameAPI.lifecycles.onResume(unpause);
 } catch (e) {}
+function unpause() { paused = false; redraw = true; SND.hold(false); claimStars(); clock.getDelta(); syncTime().then(() => { if (state === 'menu') renderMenu(); }); }
+// RUN pauses the game while it covers it and should resume it after, but a resume that never arrived left the game frozen
+// (and blank once a new level wiped the canvas). A touch on the game itself means it's in front again, so it resumes
+addEventListener('pointerdown', () => { if (paused && !document.hidden) unpause(); }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { redraw = true; clock.getDelta(); } });
 // ---------- hazards: BBQ, moon and ice each have their own (HZ, above), gentle on a first visit and stronger each time you come back ----------
 let hz = null, hazT = 7, hazN = 0, shots = [];
 // the first 12 levels are calm; from level 13 each world's hazard arrives, gentle at first, stronger every lap of the worlds
@@ -2772,11 +2787,52 @@ function stepTip(dt) {
 }
 // dev: ?fixdt steps the game a phone's 1/60 s per frame whatever the real frame time, so effects build up as they would on a phone
 const FIXDT = import.meta.env.DEV && /[?&]fixdt/.test(location.search);
+// ---------- keeping the picture up ----------
+// Paused (RUN covering the game, or the app in the background), the game stands still, but it still draws: a new level,
+// a new size or the GPU coming back all wipe the canvas, and a paused game that never drew again showed only the sky
+let lastTilt = 0, stillT = 0;
+function still() {
+  const now = performance.now();
+  if (!redraw && now - stillT < 500) return;
+  redraw = false; stillT = now;
+  if (state !== 'menu') { drawMap(lastTilt, L.tilt); camera.position.set(camDistS * .26, camY, camDistS * .97); camera.lookAt(0, lookY, 0); }
+  renderer.render(scene, camera);
+}
+// the GPU can take the canvas away (memory runs short on a phone, too many apps using it). three.js asks for it back; if
+// it isn't back after a few seconds on screen, a card offers a reload instead of leaving an empty sky
+let glLost = false, glLostFor = 0, oopsUp = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; glLostFor = 0; }, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  // three.js has rebuilt what it needs; just draw again
+  glLost = false; redraw = true;
+  if (oopsUp) { oopsUp = false; $('oops').classList.add('hidden'); }
+}, false);
+function oops() {
+  if (oopsUp) return; oopsUp = true;
+  $('oops').classList.remove('hidden');
+}
+$('oopsBtn').addEventListener('click', () => { try { persist(); } catch (e) {} setTimeout(() => location.reload(), 150); });
+// one bad frame shouldn't stop the game for good: the error is noted once and the next frame tries again; if every frame
+// keeps failing (about 2 s of them) the reload card comes up
+let badFrames = 0, badNoted = false;
 function frame() {
+  requestAnimationFrame(frame);
+  if (innerWidth !== seenW || innerHeight !== seenH) resize();
+  try {
+    step();
+    badFrames = 0;
+  } catch (e) {
+    if (!badNoted) { badNoted = true; console.error('frame error', e); track('client_error', {message:String(e && e.message || e).slice(0, 200), where:'frame'}); }
+    try { renderer.render(scene, camera); } catch (e2) {}
+    if (++badFrames >= 120) oops();
+  }
+}
+function step() {
   const raw = clock.getDelta();
   let dt = Math.min(raw, 1 / 20);
   if (FIXDT) dt = 1 / 60;
-  if (paused) { requestAnimationFrame(frame); return; }
+  if (glLost && !document.hidden && (glLostFor += raw) > 4) oops();
+  if (paused) { still(); return; }
   watchQuality(QSTUB ? QSTUB / 1000 : raw);
   if (SLOW) { const e = performance.now() + SLOW; while (performance.now() < e); }
   t += dt; lock -= dt;
@@ -2993,6 +3049,8 @@ function frame() {
     lookY += ((over ? Math.min(want, (L.floor + 1) * .45) : want) - lookY) * Math.min(1, dt * (over ? 1.2 : 2));
     camY += (lookY + camUp * camDistS / 12.5 - camY) * Math.min(1, dt * 2);
   }
+  // never leave the camera at NaN (one bad number would stick, as each frame eases from the last): back to a plain view
+  if (!Number.isFinite(camDistS) || !Number.isFinite(lookY) || !Number.isFinite(camY)) { camDistS = 14; lookY = 1; camY = 4; }
   const dist = camDist = camDistS;
   const lk = labelK(dist);
   for (const r of [parR, exR]) { r.label.scale.set(2.5 * lk, .5 * lk, 1); r.label.position.y = r.ring.position.y + .1 + .25 * lk; }
@@ -3008,8 +3066,8 @@ function frame() {
   sun.position.set(6, lookY + 13, 5); sun.target.position.set(0, lookY - 1, 0);
 
   if (state !== 'menu') drawMap(tilt, T);
+  lastTilt = tilt; redraw = false;
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 // dev builds only: hooks for automated playtests
 if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
