@@ -23,10 +23,10 @@ addEventListener('pointerdown', () => step(3, 'first_tap', 'boot', 0), {once:tru
 // tower can't pile up dozens of clatters
 const SND = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale'];
+  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale', 'ooh1', 'ooh2', 'ooh3', 'ohno', 'phew'];
   // per-sound loudness trim, shortest gap between two of the same sound, and random pitch spread for the ones that repeat a lot
-  const VOL = {tap:.55, drop:.5, thud:.85, squish:.85, clink:.7, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85};
-  const GAP = {tap:.05, drop:.08, thud:.07, squish:.07, clink:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1};
+  const VOL = {tap:.55, drop:.5, thud:.85, squish:.85, clink:.7, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85, ohno:.95, phew:.6};
+  const GAP = {tap:.05, drop:.08, thud:.07, squish:.07, clink:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1, ohno:2, phew:3};
   const VARY = {tap:.06, drop:.08, thud:.12, squish:.12, clink:.12, stick:.1, splat:.12, star:.04, meteor:.1, fireball:.1, crash:.05};
   const MAXV = 8, MAXSAME = 3, MUSIC_VOL = .55;
   const url = n => `./audio/${n}.mp3`;
@@ -79,7 +79,7 @@ const SND = (() => {
     const now = ctx.currentTime;
     if (now - (last[n] ?? -9) < (GAP[n] ?? .3)) { rec.why = 'gap'; return false; }
     voices = voices.filter(v => v.end > now);
-    if (voices.length >= MAXV || voices.filter(v => v.n === n).length >= MAXSAME) { rec.why = 'busy'; return false; }
+    if (!o.force && (voices.length >= MAXV || voices.filter(v => v.n === n).length >= MAXSAME)) { rec.why = 'busy'; return false; }
     const v = VARY[n] || 0, rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * v);
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = bufs[n]; s.playbackRate.value = rate;
@@ -115,6 +115,63 @@ const SND = (() => {
     s.start(); me.s = s; me.g = g;
   }
   function music(n) { musWant = n; syncMusic(); }
+  // the crowd: three looping 'ooh' layers (mild, tense, gasping) that run while the tower leans too far, on their own
+  // gains (outside the voice cap). crowd(x) sets how worked up they are, 0 to 1, and crossfades between the layers;
+  // crowd(0) fades them out, crowd(0, true) cuts them quickly. Called every frame, it only touches the gains when the
+  // target moves, and the loops are started once and kept running until the crowd has gone quiet
+  const CROWD_VOL = .75;
+  let crowdL = null, crowdX = 0, crowdOn = false, crowdOffT = 0, crowdQuick = false, crowdTgt = [0, 0, 0], crowdRate = 1;
+  // an mp3 decodes with a little silence padded on at each end; the loop runs between them so it never gaps (the loop
+  // point itself is a crossfade baked into the file)
+  const spans = new WeakMap();
+  function loopSpan(buf) {
+    if (spans.has(buf)) return spans.get(buf);
+    const d = buf.getChannelData(0), q = 1e-4;
+    let i = 0, j = d.length - 1;
+    while (i < j && Math.abs(d[i]) < q) i++;
+    while (j > i && Math.abs(d[j]) < q) j--;
+    const r = j - i > buf.sampleRate * .5 ? [i / buf.sampleRate, (j + 1) / buf.sampleRate] : [0, buf.duration];
+    spans.set(buf, r); return r;
+  }
+  function crowdStop() {
+    if (!crowdL) return;
+    const l = crowdL; crowdL = null;
+    for (const c of l) { try { c.s.stop(); } catch (e) {} try { c.g.disconnect(); } catch (e) {} }
+  }
+  function crowd(x, fast = false) {
+    x = Math.max(0, Math.min(1, x || 0));
+    const on = x > 0;
+    if (!ctx || !live()) { if (fast || !on) crowdStop(); crowdOn = false; crowdX = 0; return; }
+    const now = ctx.currentTime;
+    if (on && !crowdL) {
+      if (!bufs.ooh1 || !bufs.ooh2 || !bufs.ooh3) return;
+      // each loop starts at its own random point so the layers never line up the same way twice
+      crowdL = ['ooh1', 'ooh2', 'ooh3'].map(n => {
+        const s = ctx.createBufferSource(), g = ctx.createGain();
+        const [a, b] = loopSpan(bufs[n]);
+        s.buffer = bufs[n]; s.loop = true; s.loopStart = a; s.loopEnd = b; g.gain.value = 0; s.connect(g); g.connect(sfxBus);
+        s.start(now, a + Math.random() * (b - a)); return {n, s, g};
+      });
+      crowdTgt = [-1, -1, -1];
+    }
+    if (!crowdL) { crowdOn = false; crowdX = 0; return; }
+    // equal-power crossfade: ooh1 at x=0, ooh2 at .5, ooh3 at 1, and the whole crowd louder as it climbs
+    const tri = c => Math.max(0, 1 - Math.abs(x - c) * 2);
+    const lvl = on ? CROWD_VOL * (.5 + .5 * x) : 0;
+    const tgt = [Math.sqrt(x < .5 ? tri(0) : 0), Math.sqrt(tri(.5)), Math.sqrt(x > .5 ? tri(1) : 0)].map(v => v * lvl);
+    const tau = on ? .12 : fast ? .05 : .2;
+    for (let i = 0; i < 3; i++) if (Math.abs(tgt[i] - crowdTgt[i]) > .008 || (!on && (crowdOn || fast))) {
+      const g = crowdL[i].g.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(tgt[i], now, tau); crowdTgt[i] = tgt[i];
+    }
+    const rate = 1 + .06 * x;
+    if (on && Math.abs(rate - crowdRate) > .004) { crowdRate = rate; for (const c of crowdL) c.s.playbackRate.setTargetAtTime(rate, now, .2); }
+    if (fast) crowdQuick = true;
+    if (on) { crowdOffT = 0; crowdQuick = false; }
+    else if (!crowdOffT) crowdOffT = now;
+    // silent for a while: let the loops go
+    else if (now - crowdOffT > (crowdQuick ? .4 : 1.2)) { crowdStop(); crowdOffT = 0; crowdQuick = false; crowdTgt = [0, 0, 0]; crowdRate = 1; }
+    crowdOn = on; crowdX = x;
+  }
   function setMuted(m) {
     muted = !!m;
     if (!ctx) return;
@@ -123,9 +180,10 @@ const SND = (() => {
   // the page hidden or the RUN app paused: everything goes quiet until it's back
   document.addEventListener('visibilitychange', () => { away = document.visibilityState === 'hidden'; if (away) sleep(); else wake(); });
   const hold = on => { held = on; if (on) sleep(); else wake(); };
-  return {sfx, music, setMuted, fetchAll, hold, get muted() { return muted; },
+  return {sfx, music, crowd, setMuted, fetchAll, hold, get muted() { return muted; },
     debug:{log, get state() { return ctx ? ctx.state : 'none'; }, get voices() { return ctx ? voices.filter(v => v.end > ctx.currentTime).length : 0; }, get peak() { return peak; }, resetPeak() { peak = 0; },
-      get music() { return musCur && musCur.g ? musCur.n : null; }, get musicWant() { return musWant; }, get loaded() { return Object.keys(bufs); }}};
+      get music() { return musCur && musCur.g ? musCur.n : null; }, get musicWant() { return musWant; }, get loaded() { return Object.keys(bufs); },
+      get crowd() { return {on:crowdOn, x:+crowdX.toFixed(3), playing:!!crowdL, rate:+crowdRate.toFixed(3), gains:crowdL ? crowdL.map(c => +c.g.gain.value.toFixed(3)) : [0, 0, 0], target:crowdTgt.map(v => +Math.max(0, v).toFixed(3))}; }}};
 })();
 const sfx = SND.sfx;
 {
@@ -1929,7 +1987,7 @@ function resumePlay() {
   if (mode === 'tower') parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('vend').classList.remove('busy'); $('hint').style.opacity = 1; bankLbl = ''; calmT = 0;
   state = 'aim'; cur = null; choose(sel); updateHud(); resize();
-  crashed = false; creakT = -9; sndUi();
+  crashed = false; creakT = -9; crowdStop(); sndUi();
 }
 function clearAll() {
   for (const g of glues) world.removeConstraint(g); glues = []; glueChanged(); wx = wz = 0; pending = []; pairs.clear(); pieceOf.clear();
@@ -2001,11 +2059,30 @@ function begin() {
   $('vend').classList.remove('busy');
   $('hint').style.opacity = 1;
   resize(); state = 'aim'; choose(0); updateHud();
-  SND.music('game'); sndUi(); crashed = false; creakT = -9;
+  SND.music('game'); sndUi(); crashed = false; creakT = -9; crowdStop();
 }
 // ---------- sound hooks shared by the round: one crash per fall, a creak at most every few seconds ----------
 let crashed = false, creakT = -9, muteTouched = false;
-const crashSnd = () => { if (crashed) return; crashed = true; sfx('crash'); };
+// the fall also gets the crowd's 'ohhh nooo': the gasping stops at once and they groan along with the crash
+const crashSnd = () => { if (crashed) return; crashed = true; crowdStop(); sfx('crash'); setTimeout(() => sfx('ohno', {force:true}), 250); };
+// the crowd watching: it starts gasping when the tower leans into the warning zone (the map's island dot turns red at 70%
+// of the tilt limit) and gets louder and more worked up the closer it gets to tipping. It settles below 55% (so it doesn't
+// flicker on and off right at the line), and stays on for at least a moment once started
+let crowdOn = false, crowdT = 0;
+const CROWD_IN = .7, CROWD_OUT = .55;
+// dev: __ist.leanStub = 0..1 makes the crowd hear that lean whatever the island is really doing (null: back to the real one)
+let LEANSTUB = null;
+function crowdStop() { crowdOn = false; crowdT = 0; SND.crowd(0, true); }
+function crowdStep(lean, tipK, dt) {
+  const live = !tipped && (state === 'aim' || state === 'fall');
+  if (!live) { crowdOn = false; SND.crowd(0); return; }
+  crowdT += dt;
+  if (!crowdOn && lean >= CROWD_IN) { crowdOn = true; crowdT = 0; }
+  else if (crowdOn && lean < CROWD_OUT && crowdT > .8) { crowdOn = false; if (tipT <= 0) setTimeout(() => { if (!crowdOn && state !== 'over' && state !== 'menu') sfx('phew'); }, 150); }
+  // how worked up: from mild at the warning line to gasping at the limit, and right over the top once it's sitting on the limit
+  const x = crowdOn ? Math.min(1, Math.max(.05, (lean - CROWD_OUT) / (.95 - CROWD_OUT)) * .8 + tipK * .45) : 0;
+  SND.crowd(x);
+}
 // the speaker button: top-right on the home screen, under the map in a round, hidden on the loading screen
 function sndUi() {
   const b = $('snd'), m = !!save.mute, inRound = state !== 'menu';
@@ -2026,12 +2103,12 @@ function menu() {
   ['over', 'hud', 'hint', 'rot', 'vend', 'map', 'menuBtn', 'done', 'board', 'store', 'start', 'social', 'more', 'finish', 'tpick'].forEach(id => $(id).classList.add('hidden'));
   parR.ring.visible = parR.label.visible = exR.ring.visible = exR.label.visible = false;
   $('home').classList.remove('hidden'); resize();
-  SND.music('home'); sndUi();
+  SND.music('home'); sndUi(); crowdStop();
 }
 const showLevels = () => { renderMenu(); $('start').classList.remove('hidden'); };
 // the round ends when a piece is lost, or when the player banks a beaten level with Finish
 function gameOver(finished = false) {
-  state = 'over'; ring.visible = line.visible = false;
+  state = 'over'; ring.visible = line.visible = false; crowdStop();
   if (cur && !pieces.includes(cur)) { scene.remove(cur.g); cur = null; }
   ['hint', 'rot', 'done', 'finish', 'menuBtn'].forEach(id => $(id).classList.add('hidden'));
   $('vend').classList.add('busy');
@@ -2045,7 +2122,8 @@ function gameOver(finished = false) {
   const won = finished && (mode === 'tower' ? bankTop > 0 : madePar), best = roundRec.best || roundRec.ever || roundRec.wk || roundRec.lvBest;
   if (won) setTimeout(() => { if (state === 'over') sfx('win'); }, 350);
   else crashSnd();
-  if (best) setTimeout(() => { if (state === 'over') sfx('buy', {vol:.8}); }, won ? 1900 : 2400);
+  // the new-best cha-ching only for a banked round (a lost round's 'best' still came down)
+  if (best && won) setTimeout(() => { if (state === 'over') sfx('buy', {vol:.8}); }, 1900);
   // a lost round leaves in some silly way first; the results come up once it's gone
   if (!finished) setTimeout(() => { if (state === 'over') mapExit(); }, 500);
   setTimeout(() => { if (state === 'over') $('over').classList.remove('hidden'); }, finished ? 600 : 2400);
@@ -2832,7 +2910,7 @@ function step() {
   let dt = Math.min(raw, 1 / 20);
   if (FIXDT) dt = 1 / 60;
   if (glLost && !document.hidden && (glLostFor += raw) > 4) oops();
-  if (paused) { still(); return; }
+  if (paused) { if (crowdOn) crowdStop(); still(); return; }
   watchQuality(QSTUB ? QSTUB / 1000 : raw);
   if (SLOW) { const e = performance.now() + SLOW; while (performance.now() < e); }
   t += dt; lock -= dt;
@@ -2897,6 +2975,7 @@ function step() {
   if (state !== 'aim' && state !== 'fall') $('heat').style.opacity = 0;
   else $('heat').style.opacity = Math.min(.9, Math.max(0, (tilt - T.lim * .25) / (T.lim * .75)) * .6 + tipT * .35 * (1 + Math.sin(t * 18) * .3));
 
+  crowdStep(LEANSTUB != null ? LEANSTUB : tilt / T.lim, Math.min(1, tipT / 1.1), dt);
   tiltFloat(dt);
 
   world.step(1 / 60, dt, 4);
@@ -3090,7 +3169,7 @@ if (import.meta.env.DEV) window.__ist = {get goal() { return {dist:goalRes && go
 // dev builds only: what the renderer drew last frame (draw calls, triangles, points), what it holds, and live particles
 if (import.meta.env.DEV) window.__ist.dbg = {set qstub(v) { QSTUB = v; }, get quality() { return {qi, qTop, levels:QL.length, ...QL[qi], pr:renderer.getPixelRatio(), shadowMap:sun.shadow.mapSize.x, fx}; }, setQuality, scene, renderer, sun, groups, flames, embers, coalFire, smoke, island, camera};
 // dev: which sounds were asked for (ok, or why not), voices playing, the most at once, and the music
-if (import.meta.env.DEV) window.__ist.audio = SND.debug;
+if (import.meta.env.DEV) { window.__ist.audio = SND.debug; Object.defineProperty(window.__ist, 'leanStub', {set(v) { LEANSTUB = v; }, get() { return LEANSTUB; }}); Object.defineProperty(window.__ist, 'crowdOn', {get() { return crowdOn; }}); }
 if (import.meta.env.DEV) window.__ist.rinfo = () => { const live = s => s.parts.reduce((n, p) => n + (p.life > 0), 0); return {...renderer.info.render, ...renderer.info.memory, pr:renderer.getPixelRatio(), particles:live(flames) + live(embers) + live(coalFire) + live(smoke), spritePx:spritePx()}; };
 // dev: screen area (device px) of every particle sprite the GPU rasterizes (dead ones too, if they're still in view): the fill cost of the effects
 const spritePx = () => { const v = new THREE.Vector3(), H = renderer.domElement.height; let a = 0; for (const pts of scene.children.filter(o => o.isPoints && o.visible)) { const pa = pts.geometry.attributes.position, n = Math.min(pa.count, pts.geometry.drawRange.count); for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(camera.matrixWorldInverse); if (v.z > -.1) continue; const d = pts.material.size * H / 2 / -v.z; v.applyMatrix4(camera.projectionMatrix); if (Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue; a += Math.min(d, 1024) ** 2; } } return Math.round(a); };
