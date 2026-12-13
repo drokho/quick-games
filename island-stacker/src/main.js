@@ -23,7 +23,7 @@ addEventListener('pointerdown', () => step(3, 'first_tap', 'boot', 0), {once:tru
 // tower can't pile up dozens of clatters
 const SND = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale', 'ooh1', 'ooh2', 'ooh3', 'ohno', 'phew'];
+  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale', 'ohno', 'phew', 'oh1a', 'oh1b', 'oh2a', 'oh2b', 'oh3a', 'oh3b'];
   // per-sound loudness trim, shortest gap between two of the same sound, and random pitch spread for the ones that repeat a lot
   const VOL = {tap:.55, drop:.5, thud:.85, squish:.85, clink:.7, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85, ohno:.95, phew:.6};
   const GAP = {tap:.05, drop:.08, thud:.07, squish:.07, clink:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1, ohno:2, phew:3};
@@ -82,10 +82,8 @@ const SND = (() => {
     if (!o.force && (voices.length >= MAXV || voices.filter(v => v.n === n).length >= MAXSAME)) { rec.why = 'busy'; return false; }
     const v = VARY[n] || 0, rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * v);
     const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = bufs[n]; s.playbackRate.value = rate;
-    // o.bend: the pitch slides to rate * bend over the clip (the 'oh no' sags further as it goes)
-    let dur = bufs[n].duration / rate;
-    if (o.bend) { const r1 = rate * o.bend; dur = bufs[n].duration * 2 / (rate + r1); s.playbackRate.setValueAtTime(rate, now); s.playbackRate.linearRampToValueAtTime(r1, now + dur); }
+    s.buffer = bufs[n]; s.playbackRate.value = rate; rec.rate = +rate.toFixed(3);
+    const dur = bufs[n].duration / rate;
     g.gain.value = Math.max(0, Math.min(1.5, (o.vol ?? 1) * (VOL[n] ?? 1)));
     s.connect(g); g.connect(sfxBus); s.start();
     s.onended = () => { try { g.disconnect(); } catch (e) {} };
@@ -118,68 +116,49 @@ const SND = (() => {
     s.start(); me.s = s; me.g = g;
   }
   function music(n) { musWant = n; syncMusic(); }
-  // the crowd: three looping 'ooh' layers (mild, tense, gasping) that run while the tower leans too far, on their own
-  // gains (outside the voice cap). crowd(x) sets how worked up they are, 0 to 1, and crossfades between the layers;
-  // crowd(0) fades them out, crowd(0, true) cuts them quickly. Called every frame, it only touches the gains when the
-  // target moves, and the loops are started once and kept running until the crowd has gone quiet
-  const CROWD_VOL = .75;
-  // pitch: the crowd is a warning, so it climbs. The whole layer plays faster (higher) the further the tower tips, from
-  // as recorded at the warning line (x about .3) to +20% at the limit (x .9 and up), and on top of that it creeps up another ~45
-  // cents for as long as the warning goes on, so a long tense lean keeps rising rather than sitting on one note
-  const CROWD_X0 = .3, CROWD_X1 = .9, CROWD_UP = .2, CROWD_CREEP = 45, CROWD_CREEP_TAU = 2.2;
-  let crowdL = null, crowdX = 0, crowdOn = false, crowdOffT = 0, crowdQuick = false, crowdTgt = [0, 0, 0], crowdRate = 1;
-  // an mp3 decodes with a little silence padded on at each end; the loop runs between them so it never gaps (the loop
-  // point itself is a crossfade baked into the file)
-  const spans = new WeakMap();
-  function loopSpan(buf) {
-    if (spans.has(buf)) return spans.get(buf);
-    const d = buf.getChannelData(0), q = 1e-4;
-    let i = 0, j = d.length - 1;
-    while (i < j && Math.abs(d[i]) < q) i++;
-    while (j > i && Math.abs(d[j]) < q) j--;
-    const r = j - i > buf.sampleRate * .5 ? [i / buf.sampleRate, (j + 1) / buf.sampleRate] : [0, buf.duration];
-    spans.set(buf, r); return r;
+  // the crowd: while the tower leans too far they go "oh?", a short worried question, every so often. Each "oh?" is a
+  // one-shot on its own gain, outside the voice cap and the per-sound throttle, always at its recorded pitch (rate 1, no
+  // random spread). crowd(x) is called every frame with how worked up they are, 0 to 1: the first "oh?" comes as soon as
+  // x goes above 0, and then they come quicker (about 2.2 s apart when mild, 0.9 s at the limit, with a little jitter),
+  // louder, and from a bigger, more alarmed crowd as x climbs. crowd(0) lets the last one fade out; crowd(0, true) cuts it
+  const OH = [['oh1a', 'oh1b'], ['oh2a', 'oh2b'], ['oh3a', 'oh3b']];
+  // x is about .3 at the warning line and .9 at the tilt limit (1 once it's tipping): k maps that onto 0..1 for the spacing
+  // and the volume, and the takes go mild below .5, medium to .75, strong above
+  const CROWD_VOL = .8, OH_GAP0 = 2.2, OH_GAP1 = .9, OH_JIT = .12, OH_X0 = .3, OH_X1 = .9;
+  let crowdX = 0, crowdOn = false, ohLast = -9, ohJit = 1, ohPrev = null, ohs = [];
+  const ohLog = [];
+  const ohK = x => Math.max(0, Math.min(1, (x - OH_X0) / (OH_X1 - OH_X0)));
+  const ohTier = x => x < .5 ? 0 : x < .75 ? 1 : 2;
+  const ohGap = x => (OH_GAP0 + (OH_GAP1 - OH_GAP0) * ohK(x)) * ohJit;
+  function ohPlay(x) {
+    const tier = ohTier(x), have = OH[tier].filter(n => bufs[n]);
+    if (!have.length) return false;
+    // a random take, never the same one twice running
+    const pick = have.length > 1 ? have.filter(n => n !== ohPrev) : have;
+    const n = pick[Math.floor(Math.random() * pick.length)];
+    const now = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(), vol = CROWD_VOL * (.55 + .45 * ohK(x));
+    s.buffer = bufs[n]; s.playbackRate.value = 1; g.gain.value = vol;
+    s.connect(g); g.connect(sfxBus); s.start();
+    const o = {s, g}; ohs.push(o);
+    s.onended = () => { ohs = ohs.filter(v => v !== o); try { g.disconnect(); } catch (e) {} };
+    ohPrev = n; ohLast = now; ohJit = 1 + (Math.random() * 2 - 1) * OH_JIT;
+    if (import.meta.env.DEV) { ohLog.push({n, tier, x:+x.toFixed(3), vol:+vol.toFixed(3), rate:s.playbackRate.value, detune:s.detune.value, t:+now.toFixed(3)}); if (ohLog.length > 200) ohLog.shift(); }
+    return true;
   }
-  function crowdStop() {
-    if (!crowdL) return;
-    const l = crowdL; crowdL = null;
-    for (const c of l) { try { c.s.stop(); } catch (e) {} try { c.g.disconnect(); } catch (e) {} }
+  function ohStop(fast) {
+    if (!ohs.length) return;
+    if (fast || !live()) { for (const o of ohs) { try { o.s.stop(); } catch (e) {} try { o.g.disconnect(); } catch (e) {} } ohs = []; return; }
+    const now = ctx.currentTime;
+    for (const o of ohs) { const g = o.g.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, .12); }
   }
   function crowd(x, fast = false) {
     x = Math.max(0, Math.min(1, x || 0));
-    const on = x > 0;
-    if (!ctx || !live()) { if (fast || !on) crowdStop(); crowdOn = false; crowdX = 0; return; }
+    const on = x > 0 && !muted && ctx && live();
+    if (!on) { if (crowdOn || fast || ohs.length) ohStop(fast || muted); crowdOn = false; crowdX = 0; ohLast = -9; return; }
     const now = ctx.currentTime;
-    if (on && !crowdL) {
-      if (!bufs.ooh1 || !bufs.ooh2 || !bufs.ooh3) return;
-      // each loop starts at its own random point so the layers never line up the same way twice
-      crowdL = ['ooh1', 'ooh2', 'ooh3'].map(n => {
-        const s = ctx.createBufferSource(), g = ctx.createGain();
-        const [a, b] = loopSpan(bufs[n]);
-        s.buffer = bufs[n]; s.loop = true; s.loopStart = a; s.loopEnd = b; g.gain.value = 0; s.connect(g); g.connect(sfxBus);
-        s.start(now, a + Math.random() * (b - a)); return {n, s, g};
-      });
-      crowdTgt = [-1, -1, -1]; crowdRate = 1;
-      // the creep: detune eases from 0 up to CROWD_CREEP cents while the loops run
-      for (const c of crowdL) { c.s.detune.setValueAtTime(0, now); c.s.detune.setTargetAtTime(CROWD_CREEP, now, CROWD_CREEP_TAU); }
-    }
-    if (!crowdL) { crowdOn = false; crowdX = 0; return; }
-    // equal-power crossfade: ooh1 at x=0, ooh2 at .5, ooh3 at 1, and the whole crowd louder as it climbs
-    const tri = c => Math.max(0, 1 - Math.abs(x - c) * 2);
-    const lvl = on ? CROWD_VOL * (.5 + .5 * x) : 0;
-    const tgt = [Math.sqrt(x < .5 ? tri(0) : 0), Math.sqrt(tri(.5)), Math.sqrt(x > .5 ? tri(1) : 0)].map(v => v * lvl);
-    const tau = on ? .12 : fast ? .05 : .2;
-    for (let i = 0; i < 3; i++) if (Math.abs(tgt[i] - crowdTgt[i]) > .008 || (!on && (crowdOn || fast))) {
-      const g = crowdL[i].g.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(tgt[i], now, tau); crowdTgt[i] = tgt[i];
-    }
-    const k = Math.max(0, Math.min(1, (x - CROWD_X0) / (CROWD_X1 - CROWD_X0))), rate = 1 + CROWD_UP * k * (1.5 - .5 * k);   // eases out a little toward the top
-    if (on && Math.abs(rate - crowdRate) > .003) { crowdRate = rate; for (const c of crowdL) { const r = c.s.playbackRate; r.cancelScheduledValues(now); r.setValueAtTime(r.value, now); r.setTargetAtTime(rate, now, .25); } }
-    if (fast) crowdQuick = true;
-    if (on) { crowdOffT = 0; crowdQuick = false; }
-    else if (!crowdOffT) crowdOffT = now;
-    // silent for a while: let the loops go
-    else if (now - crowdOffT > (crowdQuick ? .4 : 1.2)) { crowdStop(); crowdOffT = 0; crowdQuick = false; crowdTgt = [0, 0, 0]; crowdRate = 1; }
-    crowdOn = on; crowdX = x;
+    // the first one straight away, then the next once the gap for the current lean has passed (if it's still loading, try next frame)
+    if ((!crowdOn || now - ohLast >= ohGap(x)) && !ohPlay(x) && !crowdOn) return;
+    crowdOn = true; crowdX = x;
   }
   function setMuted(m) {
     muted = !!m;
@@ -192,7 +171,7 @@ const SND = (() => {
   return {sfx, music, crowd, setMuted, fetchAll, hold, get muted() { return muted; },
     debug:{log, get state() { return ctx ? ctx.state : 'none'; }, get voices() { return ctx ? voices.filter(v => v.end > ctx.currentTime).length : 0; }, get peak() { return peak; }, resetPeak() { peak = 0; },
       get music() { return musCur && musCur.g ? musCur.n : null; }, get musicWant() { return musWant; }, get loaded() { return Object.keys(bufs); },
-      get crowd() { return {on:crowdOn, x:+crowdX.toFixed(3), playing:!!crowdL, rate:+crowdRate.toFixed(3), rateNow:crowdL ? +crowdL[0].s.playbackRate.value.toFixed(3) : 1, detune:crowdL ? +crowdL[0].s.detune.value.toFixed(1) : 0, gains:crowdL ? crowdL.map(c => +c.g.gain.value.toFixed(3)) : [0, 0, 0], target:crowdTgt.map(v => +Math.max(0, v).toFixed(3))}; }}};
+      get crowd() { return {on:crowdOn, x:+crowdX.toFixed(3), playing:ohs.length, rates:ohs.map(o => o.s.playbackRate.value), log:ohLog}; }}};
 })();
 const sfx = SND.sfx;
 {
@@ -2072,24 +2051,25 @@ function begin() {
 }
 // ---------- sound hooks shared by the round: one crash per fall, a creak at most every few seconds ----------
 let crashed = false, creakT = -9, muteTouched = false;
-// the fall also gets the crowd's 'ohhh nooo': the gasping stops at once and they groan along with the crash. It's the
-// opposite of the rising warning: falling in pitch, and bent down a further ~7% over its length
-const crashSnd = () => { if (crashed) return; crashed = true; crowdStop(); sfx('crash'); setTimeout(() => sfx('ohno', {force:true, bend:.93}), 250); };
-// the crowd watching: it starts gasping when the tower leans into the warning zone (the map's island dot turns red at 70%
-// of the tilt limit) and gets louder and more worked up the closer it gets to tipping. It settles below 55% (so it doesn't
+// the fall also gets the crowd's 'ohhh nooo' (as recorded): the "oh?"s stop at once and they groan along with the crash
+const crashSnd = () => { if (crashed) return; crashed = true; crowdStop(); sfx('crash'); setTimeout(() => sfx('ohno', {force:true}), 250); };
+// the crowd watching: it starts asking "oh?" when the tower leans into the warning zone (the map's island dot turns red at
+// 70% of the tilt limit), more often, louder and more alarmed the closer it gets to tipping. It settles below 55% (so it doesn't
 // flicker on and off right at the line), and stays on for at least a moment once started
-let crowdOn = false, crowdT = 0;
+let crowdOn = false, crowdT = 0, crowdHush = 0;
 const CROWD_IN = .7, CROWD_OUT = .55;
 // dev: __ist.leanStub = 0..1 makes the crowd hear that lean whatever the island is really doing (null: back to the real one)
 let LEANSTUB = null;
-function crowdStop() { crowdOn = false; crowdT = 0; SND.crowd(0, true); }
+function crowdStop() { crowdOn = false; crowdT = 0; crowdHush = 0; SND.crowd(0, true); }
 function crowdStep(lean, tipK, dt) {
   const live = !tipped && (state === 'aim' || state === 'fall');
-  if (!live) { crowdOn = false; SND.crowd(0); return; }
+  // just after a bank they hold their breath for a moment (the bank's own chime gets the stage)
+  if (crowdHush > 0) crowdHush -= dt;
+  if (!live || crowdHush > 0) { crowdOn = false; SND.crowd(0); return; }
   crowdT += dt;
   if (!crowdOn && lean >= CROWD_IN) { crowdOn = true; crowdT = 0; }
   else if (crowdOn && lean < CROWD_OUT && crowdT > .8) { crowdOn = false; if (tipT <= 0) setTimeout(() => { if (!crowdOn && state !== 'over' && state !== 'menu') sfx('phew'); }, 150); }
-  // how worked up: from mild at the warning line to gasping at the limit, and right over the top once it's sitting on the limit
+  // how worked up: from mild at the warning line to alarmed at the limit, and right over the top once it's sitting on the limit
   const x = crowdOn ? Math.min(1, Math.max(.05, (lean - CROWD_OUT) / (.95 - CROWD_OUT)) * .8 + tipK * .45) : 0;
   SND.crowd(x);
 }
@@ -2189,7 +2169,7 @@ function secure() {
 function bankNow() {
   bankTop = Math.max(bankTop, top); banked = true; snap = takeSnap(); secure(); bankLbl = '';
   track('bank', {mode, level, height:Math.round(bankTop * 10) / 10, stars:starCount});
-  buzz(HapticFeedbackStyle.Success); sfx('bank');
+  buzz(HapticFeedbackStyle.Success); sfx('bank'); crowdStop(); crowdHush = 1.5;
   say(mode === 'level' ? 'Banked! Go for ×2, or tap I\'m done' : `Banked ${bankTop.toFixed(1)} cm! Keep climbing, or tap I'm done`);
 }
 // Sky's the Limit save point: held above a blue ring, the tower is kept for next time and the height is banked
