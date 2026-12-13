@@ -83,10 +83,13 @@ const SND = (() => {
     const v = VARY[n] || 0, rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * v);
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = bufs[n]; s.playbackRate.value = rate;
+    // o.bend: the pitch slides to rate * bend over the clip (the 'oh no' sags further as it goes)
+    let dur = bufs[n].duration / rate;
+    if (o.bend) { const r1 = rate * o.bend; dur = bufs[n].duration * 2 / (rate + r1); s.playbackRate.setValueAtTime(rate, now); s.playbackRate.linearRampToValueAtTime(r1, now + dur); }
     g.gain.value = Math.max(0, Math.min(1.5, (o.vol ?? 1) * (VOL[n] ?? 1)));
     s.connect(g); g.connect(sfxBus); s.start();
     s.onended = () => { try { g.disconnect(); } catch (e) {} };
-    voices.push({n, end:now + bufs[n].duration / rate}); last[n] = now; peak = Math.max(peak, voices.length);
+    voices.push({n, end:now + dur}); last[n] = now; peak = Math.max(peak, voices.length);
     rec.ok = true; return true;
   }
   // music: one looping track at a time, crossfading when it changes. Only the playing track stays decoded
@@ -120,6 +123,10 @@ const SND = (() => {
   // crowd(0) fades them out, crowd(0, true) cuts them quickly. Called every frame, it only touches the gains when the
   // target moves, and the loops are started once and kept running until the crowd has gone quiet
   const CROWD_VOL = .75;
+  // pitch: the crowd is a warning, so it climbs. The whole layer plays faster (higher) the further the tower tips, from
+  // as recorded at the warning line (x about .3) to +20% at the limit (x .9 and up), and on top of that it creeps up another ~45
+  // cents for as long as the warning goes on, so a long tense lean keeps rising rather than sitting on one note
+  const CROWD_X0 = .3, CROWD_X1 = .9, CROWD_UP = .2, CROWD_CREEP = 45, CROWD_CREEP_TAU = 2.2;
   let crowdL = null, crowdX = 0, crowdOn = false, crowdOffT = 0, crowdQuick = false, crowdTgt = [0, 0, 0], crowdRate = 1;
   // an mp3 decodes with a little silence padded on at each end; the loop runs between them so it never gaps (the loop
   // point itself is a crossfade baked into the file)
@@ -152,7 +159,9 @@ const SND = (() => {
         s.buffer = bufs[n]; s.loop = true; s.loopStart = a; s.loopEnd = b; g.gain.value = 0; s.connect(g); g.connect(sfxBus);
         s.start(now, a + Math.random() * (b - a)); return {n, s, g};
       });
-      crowdTgt = [-1, -1, -1];
+      crowdTgt = [-1, -1, -1]; crowdRate = 1;
+      // the creep: detune eases from 0 up to CROWD_CREEP cents while the loops run
+      for (const c of crowdL) { c.s.detune.setValueAtTime(0, now); c.s.detune.setTargetAtTime(CROWD_CREEP, now, CROWD_CREEP_TAU); }
     }
     if (!crowdL) { crowdOn = false; crowdX = 0; return; }
     // equal-power crossfade: ooh1 at x=0, ooh2 at .5, ooh3 at 1, and the whole crowd louder as it climbs
@@ -163,8 +172,8 @@ const SND = (() => {
     for (let i = 0; i < 3; i++) if (Math.abs(tgt[i] - crowdTgt[i]) > .008 || (!on && (crowdOn || fast))) {
       const g = crowdL[i].g.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(tgt[i], now, tau); crowdTgt[i] = tgt[i];
     }
-    const rate = 1 + .06 * x;
-    if (on && Math.abs(rate - crowdRate) > .004) { crowdRate = rate; for (const c of crowdL) c.s.playbackRate.setTargetAtTime(rate, now, .2); }
+    const k = Math.max(0, Math.min(1, (x - CROWD_X0) / (CROWD_X1 - CROWD_X0))), rate = 1 + CROWD_UP * k * (1.5 - .5 * k);   // eases out a little toward the top
+    if (on && Math.abs(rate - crowdRate) > .003) { crowdRate = rate; for (const c of crowdL) { const r = c.s.playbackRate; r.cancelScheduledValues(now); r.setValueAtTime(r.value, now); r.setTargetAtTime(rate, now, .25); } }
     if (fast) crowdQuick = true;
     if (on) { crowdOffT = 0; crowdQuick = false; }
     else if (!crowdOffT) crowdOffT = now;
@@ -183,7 +192,7 @@ const SND = (() => {
   return {sfx, music, crowd, setMuted, fetchAll, hold, get muted() { return muted; },
     debug:{log, get state() { return ctx ? ctx.state : 'none'; }, get voices() { return ctx ? voices.filter(v => v.end > ctx.currentTime).length : 0; }, get peak() { return peak; }, resetPeak() { peak = 0; },
       get music() { return musCur && musCur.g ? musCur.n : null; }, get musicWant() { return musWant; }, get loaded() { return Object.keys(bufs); },
-      get crowd() { return {on:crowdOn, x:+crowdX.toFixed(3), playing:!!crowdL, rate:+crowdRate.toFixed(3), gains:crowdL ? crowdL.map(c => +c.g.gain.value.toFixed(3)) : [0, 0, 0], target:crowdTgt.map(v => +Math.max(0, v).toFixed(3))}; }}};
+      get crowd() { return {on:crowdOn, x:+crowdX.toFixed(3), playing:!!crowdL, rate:+crowdRate.toFixed(3), rateNow:crowdL ? +crowdL[0].s.playbackRate.value.toFixed(3) : 1, detune:crowdL ? +crowdL[0].s.detune.value.toFixed(1) : 0, gains:crowdL ? crowdL.map(c => +c.g.gain.value.toFixed(3)) : [0, 0, 0], target:crowdTgt.map(v => +Math.max(0, v).toFixed(3))}; }}};
 })();
 const sfx = SND.sfx;
 {
@@ -2063,8 +2072,9 @@ function begin() {
 }
 // ---------- sound hooks shared by the round: one crash per fall, a creak at most every few seconds ----------
 let crashed = false, creakT = -9, muteTouched = false;
-// the fall also gets the crowd's 'ohhh nooo': the gasping stops at once and they groan along with the crash
-const crashSnd = () => { if (crashed) return; crashed = true; crowdStop(); sfx('crash'); setTimeout(() => sfx('ohno', {force:true}), 250); };
+// the fall also gets the crowd's 'ohhh nooo': the gasping stops at once and they groan along with the crash. It's the
+// opposite of the rising warning: falling in pitch, and bent down a further ~7% over its length
+const crashSnd = () => { if (crashed) return; crashed = true; crowdStop(); sfx('crash'); setTimeout(() => sfx('ohno', {force:true, bend:.93}), 250); };
 // the crowd watching: it starts gasping when the tower leans into the warning zone (the map's island dot turns red at 70%
 // of the tilt limit) and gets louder and more worked up the closer it gets to tipping. It settles below 55% (so it doesn't
 // flicker on and off right at the line), and stays on for at least a moment once started
