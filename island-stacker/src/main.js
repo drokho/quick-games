@@ -119,12 +119,13 @@ const SND = (() => {
   // the crowd: while the tower leans too far they go "oh?", a short worried question, every so often. Each "oh?" is a
   // one-shot on its own gain, outside the voice cap and the per-sound throttle, always at its recorded pitch (rate 1, no
   // random spread). crowd(x) is called every frame with how worked up they are, 0 to 1: the first "oh?" comes as soon as
-  // x goes above 0, and then they come quicker (about 2.2 s apart when mild, 0.9 s at the limit, with a little jitter),
-  // louder, and from a bigger, more alarmed crowd as x climbs. crowd(0) lets the last one fade out; crowd(0, true) cuts it
+  // x goes above 0, and then they keep coming, overlapping, until the tower settles or falls (a new one every ~0.65 s
+  // when mild, ~0.3 s at the limit, with a little jitter, so 2 to 4 are going at once), louder, and from a bigger, more
+  // alarmed crowd as x climbs. Each one is a bit quieter than a lone clip so the overlap doesn't get harsh. crowd(0) lets the last one fade out; crowd(0, true) cuts it
   const OH = [['oh1a', 'oh1b'], ['oh2a', 'oh2b'], ['oh3a', 'oh3b']];
   // x is about .3 at the warning line and .9 at the tilt limit (1 once it's tipping): k maps that onto 0..1 for the spacing
   // and the volume, and the takes go mild below .5, medium to .75, strong above
-  const CROWD_VOL = .8, OH_GAP0 = 2.2, OH_GAP1 = .9, OH_JIT = .12, OH_X0 = .3, OH_X1 = .9;
+  const CROWD_VOL = .55, OH_MAX = 5, OH_GAP0 = .65, OH_GAP1 = .3, OH_JIT = .2, OH_X0 = .3, OH_X1 = .9;
   let crowdX = 0, crowdOn = false, ohLast = -9, ohJit = 1, ohPrev = null, ohs = [];
   const ohLog = [];
   const ohK = x => Math.max(0, Math.min(1, (x - OH_X0) / (OH_X1 - OH_X0)));
@@ -133,6 +134,7 @@ const SND = (() => {
   function ohPlay(x) {
     const tier = ohTier(x), have = OH[tier].filter(n => bufs[n]);
     if (!have.length) return false;
+    if (ohs.length >= OH_MAX) return true;
     // a random take, never the same one twice running
     const pick = have.length > 1 ? have.filter(n => n !== ohPrev) : have;
     const n = pick[Math.floor(Math.random() * pick.length)];
