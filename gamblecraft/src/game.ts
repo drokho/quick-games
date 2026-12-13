@@ -2,7 +2,7 @@
 // world around you a few chunks at a time so slower tablets stay smooth.
 
 import * as THREE from 'three';
-import { B, block, BLOCKS, isSolid } from './blocks';
+import { B, block, BLOCKS, isSolid, torchMetaFor } from './blocks';
 import { I, isBlockItem, itemDef, ITEMS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
@@ -779,7 +779,12 @@ export class Game {
     const pd = block(place);
     // don't build inside yourself (or a creature)
     if (pd.solid && this.overlapsBody(px, py, pz)) return;
-    if (pd.needsFloor && place !== B.lily) {
+    // torches go on the floor, or on the side of the block you tapped
+    let torchMeta = 0;
+    if (place === B.torch && py === hit.y && (px !== hit.x || pz !== hit.z) && isSolid[hit.id]) {
+      torchMeta = Math.max(0, torchMetaFor(hit.x - px, hit.z - pz));
+    } else if (place === B.torch && py === hit.y - 1) { this.say('Torches go on the floor or on a wall.'); return; }
+    if (pd.needsFloor && place !== B.lily && !torchMeta) {
       const below = w.get(px, py - 1, pz);
       if (place === B.cactus ? below !== B.sand && below !== B.cactus : !isSolid[below] && below !== B.farmland) { this.ui.toast(`${pd.name} needs ground under it.`); return; }
       if (place === B.oak_sapling || place === B.birch_sapling || place === B.pine_sapling) {
@@ -787,7 +792,7 @@ export class Game {
       }
     }
     if (place === B.lily && w.get(px, py - 1, pz) !== B.water) return;
-    let meta = 0;
+    let meta = torchMeta;
     if (pd.facing) meta = [0, 3, 2, 1][((Math.round(this.yaw / (Math.PI / 2)) % 4) + 4) % 4];
     if (place === B.door) {
       if (!block(w.get(px, py + 1, pz)).replaceable || this.overlapsBody(px, py + 1, pz)) return;

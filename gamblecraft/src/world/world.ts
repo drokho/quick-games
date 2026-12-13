@@ -1,7 +1,7 @@
 // The live world: loaded chunks, the player's edits, chests and furnaces, and things that change
 // over time (falling sand, flowing water, growing crops and saplings).
 
-import { B, block, isOpaque, isSolid } from '../blocks';
+import { B, block, isOpaque, isSolid, TORCH_WALL } from '../blocks';
 import { CS, Generator, H, idx } from './gen';
 import { hash3 } from '../noise';
 import { I, fuelOf, maxStack } from '../items';
@@ -152,6 +152,11 @@ export class World {
     if (id === B.water) this.later(x, y, z, 'flow', 0.35);
     // plants need something under them
     if (!isSolid[id] && up && block(up).needsFloor && up !== B.lily) this.later(x, y + 1, z, 'fall', 0.01);
+    // wall torches need their wall
+    if (!isSolid[id]) for (let k = 1; k <= 4; k++) {
+      const [dx, dz] = TORCH_WALL[k];
+      if (this.get(x - dx, y, z - dz) === B.torch && this.getMeta(x - dx, y, z - dz) === k) this.later(x - dx, y, z - dz, 'fall', 0.01);
+    }
     return true;
   }
 
@@ -228,6 +233,11 @@ export class World {
   private doFall(x: number, y: number, z: number) {
     const id = this.get(x, y, z);
     const d = block(id);
+    if (id === B.torch && this.getMeta(x, y, z) > 0) {
+      const [dx, dz] = TORCH_WALL[this.getMeta(x, y, z)] ?? [0, 0];
+      if (!isSolid[this.get(x + dx, y, z + dz)]) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
+      return;
+    }
     if (d.needsFloor && id !== B.lily) {
       const below = this.get(x, y - 1, z);
       const ok = id === B.cactus ? below === B.cactus || below === B.sand : isSolid[below] || below === B.farmland;

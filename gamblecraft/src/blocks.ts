@@ -157,6 +157,10 @@ for (let i = 0; i < 256; i++) {
 export const block = (id: number) => BLOCKS[id] ?? BLOCKS[0];
 
 /** Collision boxes of a block in its own 0..1 space ([minX,minY,minZ,maxX,maxY,maxZ]). */
+/** Torch meta: 0 stands on the floor; 1-4 hang on a wall, which is in this direction (dx, dz). */
+export const TORCH_WALL: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+export const torchMetaFor = (dx: number, dz: number) => TORCH_WALL.findIndex(([a, b], i) => i > 0 && a === dx && b === dz);
+
 export function boxesOf(id: number, meta: number): number[][] {
   const d = BLOCKS[id];
   if (!d || !d.solid) return [];

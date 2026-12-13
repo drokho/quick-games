@@ -1,7 +1,7 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, block, isOpaque, lightOf } from '../blocks';
+import { B, BLOCKS, block, isOpaque, lightOf, TORCH_WALL } from '../blocks';
 import { faceTiles, tileUV } from '../textures';
 import { CS, H } from './gen';
 import { ck, World } from './world';
@@ -247,14 +247,16 @@ function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number
 
 /** A face of a smaller box inside the block, lit evenly from the block's own cell. */
 function box(b: Buf, f: number, y: number, wx: number, wz: number,
-  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile: string, li: number, uvo?: [number, number, number, number]) {
+  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile: string, li: number, uvo?: [number, number, number, number],
+  xf?: (x: number, y: number, z: number) => [number, number, number]) {
   const [u0, v0, u1, v1] = uvo ?? tileUV(tile);
   const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), sh = Math.round(255 * SHADE[f]);
   for (let k = 0; k < 4; k++) {
     const c = CORNERS[f][k];
     const px = c[0] ? x1 : x0, py = c[1] ? y1 : y0, pz = c[2] ? z1 : z0;
     const [fu, fv] = faceUV(f, px, py, pz);
-    b.vert(wx + px, y + py, wz + pz, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, sk, bl, sh);
+    const [qx, qy, qz] = xf ? xf(px, py, pz) : [px, py, pz];
+    b.vert(wx + qx, y + qy, wz + qz, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, sk, bl, sh);
   }
   b.quad(false);
 }
@@ -296,10 +298,16 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
       return;
     }
     case 'torch': {
+      // on a wall: the stick starts low against the wall and leans out into the room
+      const [dx, dz] = TORCH_WALL[m] ?? [0, 0];
+      const xf = m > 0 ? (px: number, py: number, pz: number): [number, number, number] => {
+        const lean = 0.42 - py * 0.42;
+        return [px + dx * lean, 0.2 + py * 0.85, pz + dz * lean];
+      } : undefined;
       for (let f = 0; f < 6; f++) {
-        if (f === 3) continue;
-        if (f === 2) { const [u0, v0, u1, v1] = tileUV('torch'); box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i, [u0 + (u1 - u0) * 7 / 16, v0 + (v1 - v0) * 12 / 16, u0 + (u1 - u0) * 9 / 16, v0 + (v1 - v0) * 13 / 16]); continue; }
-        box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i);
+        if (f === 3 && !m) continue;
+        if (f === 2) { const [u0, v0, u1, v1] = tileUV('torch'); box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i, [u0 + (u1 - u0) * 7 / 16, v0 + (v1 - v0) * 12 / 16, u0 + (u1 - u0) * 9 / 16, v0 + (v1 - v0) * 13 / 16], xf); continue; }
+        box(b, f, y, wx, wz, 7 / 16, 0, 7 / 16, 9 / 16, 14 / 16, 9 / 16, 'torch', i, undefined, xf);
       }
       return;
     }
