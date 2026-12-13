@@ -23,15 +23,18 @@ addEventListener('pointerdown', () => step(3, 'first_tap', 'boot', 0), {once:tru
 // tower can't pile up dozens of clatters
 const SND = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const NAMES = ['tap', 'drop', 'thud', 'squish', 'clink', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale', 'ohno', 'phew', 'oh1a', 'oh1b', 'oh2a', 'oh2b', 'oh3a', 'oh3b'];
+  // sounds with takes: sfx('drop') is a soft whoosh and sfx('land') a padded whomp, a random take each time, never the
+  // same take twice running. The cooldown, voice count, loudness and pitch spread go by the group name
+  const TAKES = {drop:['woosh1', 'woosh2'], land:['whomp1', 'whomp2']};
+  const NAMES = ['tap', ...TAKES.drop, ...TAKES.land, 'squish', 'stick', 'star', 'ring', 'ring2', 'float', 'save', 'bank', 'creak', 'crash', 'splat', 'win', 'buy', 'fireball', 'meteor', 'whale', 'ohno', 'phew', 'oh1a', 'oh1b', 'oh2a', 'oh2b', 'oh3a', 'oh3b'];
   // per-sound loudness trim, shortest gap between two of the same sound, and random pitch spread for the ones that repeat a lot
-  const VOL = {tap:.55, drop:.5, thud:.85, squish:.85, clink:.7, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85, ohno:.95, phew:.6};
-  const GAP = {tap:.05, drop:.08, thud:.07, squish:.07, clink:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1, ohno:2, phew:3};
-  const VARY = {tap:.06, drop:.08, thud:.12, squish:.12, clink:.12, stick:.1, splat:.12, star:.04, meteor:.1, fireball:.1, crash:.05};
+  const VOL = {tap:.55, drop:.8, land:.85, squish:.85, stick:.45, creak:.8, crash:.85, splat:.7, fireball:.7, meteor:.8, whale:.85, ohno:.95, phew:.6};
+  const GAP = {tap:.05, drop:.08, land:.07, squish:.07, stick:.07, splat:.1, star:.15, creak:1.5, crash:1.5, win:1, ring:.8, ring2:.8, float:1, save:.8, bank:.8, buy:.5, meteor:.12, fireball:.15, whale:1, ohno:2, phew:3};
+  const VARY = {tap:.06, drop:.04, land:.04, squish:.12, stick:.1, splat:.12, star:.04, meteor:.1, fireball:.1, crash:.05};
   const MAXV = 8, MAXSAME = 3, MUSIC_VOL = .55;
   const url = n => `./audio/${n}.mp3`;
   let ctx = null, master = null, sfxBus = null, musBus = null, muted = false, away = false, held = false;
-  const bytes = {}, bufs = {}, last = {}, musBytes = {}, musBuf = {};
+  const bytes = {}, bufs = {}, last = {}, prevTake = {}, musBytes = {}, musBuf = {};
   let voices = [], musWant = null, musCur = null, fetched = false, peak = 0;
   const log = [];
   const live = () => ctx && ctx.state === 'running';
@@ -75,15 +78,18 @@ const SND = (() => {
   function sfx(n, o = {}) {
     const rec = {n, t:+performance.now().toFixed(0), ok:false};
     if (import.meta.env.DEV) { log.push(rec); if (log.length > 400) log.shift(); }
-    if (muted || !live() || !bufs[n]) { rec.why = muted ? 'muted' : !live() ? 'asleep' : 'loading'; return false; }
+    const have = TAKES[n] ? TAKES[n].filter(k => bufs[k]) : bufs[n] ? [n] : [];
+    if (muted || !live() || !have.length) { rec.why = muted ? 'muted' : !live() ? 'asleep' : 'loading'; return false; }
     const now = ctx.currentTime;
     if (now - (last[n] ?? -9) < (GAP[n] ?? .3)) { rec.why = 'gap'; return false; }
     voices = voices.filter(v => v.end > now);
     if (!o.force && (voices.length >= MAXV || voices.filter(v => v.n === n).length >= MAXSAME)) { rec.why = 'busy'; return false; }
+    const pick = have.length > 1 ? have.filter(k => k !== prevTake[n]) : have, take = pick[Math.floor(Math.random() * pick.length)], buf = bufs[take];
+    if (TAKES[n]) prevTake[n] = rec.take = take;
     const v = VARY[n] || 0, rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * v);
     const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = bufs[n]; s.playbackRate.value = rate; rec.rate = +rate.toFixed(3);
-    const dur = bufs[n].duration / rate;
+    s.buffer = buf; s.playbackRate.value = rate; rec.rate = +rate.toFixed(3);
+    const dur = buf.duration / rate;
     g.gain.value = Math.max(0, Math.min(1.5, (o.vol ?? 1) * (VOL[n] ?? 1)));
     s.connect(g); g.connect(sfxBus); s.start();
     s.onended = () => { try { g.disconnect(); } catch (e) {} };
@@ -1834,8 +1840,8 @@ function makePiece(key) {
     // everything is sticky: whatever a piece first lands on, it locks to. Lean the island too far for too long and it tips over
     if (p.hitT === null) {
       p.hitT = t;
-      // the dropped piece touching down: a squish for jelly, a clink for small hard things, a soft wooden thud for the rest
-      if (p === cur && state === 'fall' && !p.hazard) { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); sfx(def.jelly ? 'squish' : HARD.has(key) ? 'clink' : 'thud', {vol:Math.min(1, .45 + v / 7)}); }
+      // the dropped piece touching down: a squish for jelly, a soft padded whomp for everything else, louder the harder it lands
+      if (p === cur && state === 'fall' && !p.hazard) { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); sfx(def.jelly ? 'squish' : 'land', {vol:Math.min(1, .45 + v / 7)}); }
     }
     if (p.hitT === t && !tipped) pending.push([p, e.body]);
     // a moment after landing, a touch that crosses between the two islands may still swap which one it's glued to
@@ -1843,8 +1849,6 @@ function makePiece(key) {
   });
   return p;
 }
-// pieces that land with a light clink instead of a thud: metal, glass, ice and other small hard things
-const HARD = new Set(['paperclip', 'tack', 'coin', 'die', 'sugar', 'button', 'satellite', 'pod', 'rocket', 'radar', 'solar', 'crystal', 'iceblock', 'icicle', 'saucejar', 'vane', 'disco', 'toilet', 'goldloo', 'lighthouse']);
 // the three pieces to choose from, as cards along the bottom
 function renderMachine() {
   $('cols').innerHTML = cols.map((col, c) => `<button class="card${c === sel ? ' sel' : ''}" data-c="${c}" aria-label="Choose ${DEFS[col[0]].name}" aria-pressed="${c === sel}"><img src="${thumbs[col[0]]}" alt=""><span>${DEFS[col[0]].name}</span></button>`).join('');
