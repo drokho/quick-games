@@ -7,7 +7,7 @@ import { sfx, setVolume, unlockAudio } from '../audio';
 import { el } from './hud';
 import { settingsPanel } from './settingsPanel';
 import { helpContent, identityPicker } from './menus';
-import { CODE_CHARS } from '../net';
+import { CODE_CHARS, NearbyRoom, nearbyWorlds, randomPlayerName } from '../net';
 
 const ADJ = ['Sunny', 'Wobbly', 'Sparkly', 'Snowy', 'Giggly', 'Mossy', 'Golden', 'Sleepy', 'Windy', 'Jolly', 'Misty', 'Bouncy', 'Cozy', 'Mighty', 'Secret', 'Rainbow'];
 const NOUN = ['Meadow', 'Mountain', 'Island', 'Valley', 'Forest', 'Kingdom', 'Hills', 'Canyon', 'Village', 'Lagoon', 'Castle', 'Prairie', 'Jungle', 'Cove', 'Peaks', 'Hollow'];
@@ -16,7 +16,7 @@ export const randomName = () => `${ADJ[Math.floor(Math.random() * ADJ.length)]} 
 export interface TitleActions {
   play(info: WorldInfo, isNew: boolean): void;
   /** Join a friend's world by its code; rejects with a message to show. */
-  join?(code: string): Promise<void>;
+  join?(code: string, nearby?: boolean): Promise<void>;
 }
 
 /** A blocky landscape painted behind the title. */
@@ -88,6 +88,45 @@ export class Title {
     if (this.actions.join) this.button(col, '🎮 Join a friend', 'big', () => this.joinScreen());
     this.button(col, 'Settings', '', () => this.settingsScreen());
     this.button(col, 'How to play', '', () => this.help());
+    if (this.actions.join) this.nearbyList(c, col);
+  }
+
+  /** "Worlds on your Wi-Fi": friends' open worlds on the same internet connection, one tap to join. Checks every few seconds. */
+  private nearbyList(parent: HTMLElement, before?: Element | null) {
+    const box = el('div', 'nearby', parent);
+    if (before) parent.insertBefore(box, before);
+    box.style.display = 'none';
+    let last = '';
+    const check = async () => {
+      if (!this.box.contains(box)) return;
+      const rooms = await nearbyWorlds();
+      if (!this.box.contains(box)) return;
+      if (rooms === null) return; // this platform or server can't look; stop checking
+      const key = JSON.stringify(rooms);
+      if (key !== last) { last = key; this.drawNearby(box, rooms); }
+      setTimeout(() => void check(), 3500);
+    };
+    void check();
+  }
+  private drawNearby(box: HTMLElement, rooms: NearbyRoom[]) {
+    box.innerHTML = '';
+    box.style.display = rooms.length ? '' : 'none';
+    if (!rooms.length) return;
+    el('div', 'nhead', box, '📡 Worlds on your Wi-Fi');
+    for (const r of rooms) {
+      const full = r.players >= r.maxPlayers;
+      const row = el('div', 'nrow', box);
+      el('div', 'nname', row, `<b>${escapeHTML(r.host)}</b>'s world <small>${r.players}/${r.maxPlayers}</small>`);
+      const b = this.button(row, full ? 'Full' : 'Join', full ? '' : 'green', () => void this.joinNearby(r));
+      b.disabled = full;
+    }
+  }
+  private async joinNearby(r: NearbyRoom) {
+    if (!this.settings.name) { this.settings.name = randomPlayerName(); void saveSettings(this.settings); }
+    const c = this.screen('Joining…', () => this.home());
+    el('p', 'center', c, `Asking <b>${escapeHTML(r.host)}</b> to let you in…<br><small>They need to tap ✓ on their screen.</small>`);
+    try { await this.actions.join!(r.code, true); }
+    catch (e) { if (this.box.contains(c)) this.message('Couldn\'t join', (e as Error).message || 'Couldn\'t join.', () => this.home()); }
   }
 
   async worlds() {
@@ -181,6 +220,7 @@ export class Title {
     const go = this.button(c, 'Join!', 'green big', () => void send());
     const msg = el('p', 'center warn', c, err ? escapeHTML(err) : '');
     const keys = el('div', 'keypad', wrap);
+    this.nearbyList(c, c.firstElementChild);
     const draw = () => {
       boxes.innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="${i === code.length ? 'cur' : ''}">${code[i] ?? ''}</span>`).join('');
       go.disabled = code.length < 6;

@@ -197,6 +197,11 @@ class F12Room {
     // Rooms lock themselves when full; nothing to do here
   }
 
+  /** F12 only (no RUN equivalent): show this room to devices on the same internet connection, or hide it. */
+  async announce(on: boolean, host?: string) {
+    await call({ action: 'announce', code: this.roomCode, playerId: this.playerId, token: this.token, on, host });
+  }
+
   leave() {
     if (this.connectionState === 'disconnected') return;
     this.stop();
@@ -317,6 +322,11 @@ const realtime = {
   },
   async joinRoomByCode(code: string) {
     return new F12Room(await call<Joined>({ action: 'join', code: code.trim().toUpperCase(), name: username() }));
+  },
+  /** F12 only (no RUN equivalent): rooms of this game announced from the same internet connection. */
+  async nearbyRooms() {
+    const j = await call<{ rooms: { code: string; host: string; players: number; maxPlayers: number }[] }>({ action: 'nearby' });
+    return j.rooms;
   },
 };
 

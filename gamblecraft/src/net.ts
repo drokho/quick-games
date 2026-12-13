@@ -22,8 +22,21 @@ interface RoomEvents {
 interface Room {
   roomCode: string; playerId: string; isCreator: boolean; players: RoomPlayer[];
   on(e: RoomEvents): void; send(m: unknown): void; leave(): void;
+  /** F12 only: list (or unlist) this room for devices on the same internet connection. */
+  announce?(on: boolean, host?: string): Promise<void>;
 }
-const realtime = () => (RundotGameAPI as unknown as { realtime: { createRoom(t: string, o?: { createOptions?: { maxPlayers?: number } }): Promise<Room>; joinRoomByCode(c: string): Promise<Room> } }).realtime;
+export interface NearbyRoom { code: string; host: string; players: number; maxPlayers: number }
+const realtime = () => (RundotGameAPI as unknown as { realtime: { createRoom(t: string, o?: { createOptions?: { maxPlayers?: number } }): Promise<Room>; joinRoomByCode(c: string): Promise<Room>; nearbyRooms?(): Promise<NearbyRoom[]> } }).realtime;
+
+/** Worlds open on this Wi-Fi (same internet connection). null when this platform or server can't tell. */
+export async function nearbyWorlds(): Promise<NearbyRoom[] | null> {
+  const rt = realtime();
+  if (!rt?.nearbyRooms) return null;
+  try {
+    const r = await rt.nearbyRooms();
+    return Array.isArray(r) ? r.filter(x => x && typeof x.code === 'string').map(x => ({ code: x.code, host: cleanName(x.host), players: Number(x.players) || 0, maxPlayers: Number(x.maxPlayers) || 4 })) : [];
+  } catch (e) { return /unknown action/i.test(String((e as Error)?.message)) ? null : []; }
+}
 
 export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const PHRASES = ['Hi! 👋', 'Follow me!', 'Look at this!', 'Help!', 'Nice! ⭐', 'Come here!', 'Wait for me!', 'Bye! 👋'];
@@ -87,6 +100,16 @@ export class Net {
   private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number]; you: PlayerSave | null; total: number } | null = null;
   private worldDone: ((s: { save: WorldSave; edits: Record<string, string> } | null) => void) | null = null;
   ended = false;
+  /** Host: shown in other players' "Worlds on your Wi-Fi" list. */
+  shown = false;
+  /** Host: false when this platform or the relay can't list worlds on the Wi-Fi. */
+  canShow = true;
+  /** Host: players we've let in (sent the world to). Anyone else's messages are ignored. */
+  private welcomed = new Set<string>();
+  /** Host: players from the Wi-Fi list waiting for a yes. */
+  asking = new Map<string, Me>();
+  onAsk: ((id: string, name: string) => void) | null = null;
+  private denied = false;
 
   private constructor(room: Room, me: Me) {
     this.room = room;
@@ -107,18 +130,30 @@ export class Net {
     const room = await realtime().createRoom('world', { createOptions: { maxPlayers: 4 } });
     const n = new Net(room, me);
     n.attach(game);
+    await n.show(true);
     return n;
   }
+  /** Host: list or unlist this world for players on the same Wi-Fi. */
+  async show(on: boolean) {
+    if (this.isGuest || !this.room.announce) { this.shown = false; this.canShow = false; return; }
+    try { await this.room.announce(on, this.me.name); this.shown = on; }
+    catch (e) { this.shown = false; if (/unknown action/i.test(String((e as Error)?.message))) this.canShow = false; }
+  }
   /** Join a friend's world: resolves when the host has sent it (or null if it didn't come). */
-  static async join(code: string, me: Me): Promise<{ net: Net; save: WorldSave; edits: Record<string, string> }> {
+  static async join(code: string, me: Me, nearby = false): Promise<{ net: Net; save: WorldSave; edits: Record<string, string> }> {
     const room = await realtime().joinRoomByCode(code);
     const n = new Net(room, me);
     const got = await new Promise<{ save: WorldSave; edits: Record<string, string> } | null>(res => {
       n.worldDone = res;
-      n.send('hello', { name: me.name, color: me.color });
-      setTimeout(() => res(null), 25000);
+      n.send('hello', { name: me.name, color: me.color, via: nearby ? 'nearby' : 'code' });
+      // a join from the Wi-Fi list waits for the host to say yes
+      setTimeout(() => res(null), nearby ? 60000 : 25000);
     });
-    if (!got) { n.room.leave(); throw new Error('The world didn\'t arrive. Check the code and that your friend\'s game is open.'); }
+    if (!got) {
+      n.room.leave();
+      if (n.denied) throw new Error('Your friend said not right now.');
+      throw new Error(nearby ? 'Your friend didn\'t answer. Ask them to tap ✓ to let you in.' : 'The world didn\'t arrive. Check the code and that your friend\'s game is open.');
+    }
     return { net: n, ...got };
   }
   attach(game: Game) {
@@ -172,7 +207,10 @@ export class Net {
     const m = asMsg(raw);
     if (!m) return;
     const g = this.game;
+    if (m.kind === 'deny') { if (this.isGuest && !g) { this.denied = true; this.end('denied'); } return; }
     if (!g && !['world', 'me', 'time'].includes(m.kind)) { if (this.early.length < 5000) this.early.push(m); return; }
+    // the host only listens to players it has let in
+    if (!this.isGuest && m.kind !== 'hello' && m.kind !== 'me' && !this.welcomed.has(m.from)) return;
     const d = m.data;
     switch (m.kind) {
       case 'me': {
@@ -186,7 +224,16 @@ export class Net {
       case 'hello':
         // someone new: tell them who we are and where we stand
         this.lastPos = ''; this.send('me', { name: this.me.name, color: this.me.color });
-        if (!this.isGuest && g) { this.names.set(m.from, { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, 7) ?? 0 }); this.sendWorld(m.from); g.ui.toast(`${this.nameOf(m.from)} joined your world!`); sfx.levelUp(); }
+        if (!this.isGuest && g) {
+          const who: Me = { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, 7) ?? 0 };
+          this.names.set(m.from, who);
+          // from the Wi-Fi list: anyone on the same internet could see it, so the host says yes first
+          if ((d as { via?: string })?.via === 'nearby' && !this.welcomed.has(m.from)) {
+            if (!this.asking.has(m.from)) { this.asking.set(m.from, who); this.onAsk?.(m.from, who.name); sfx.pop(); }
+            break;
+          }
+          this.letIn(m.from);
+        }
         break;
       case 'world': this.gotWorld(m.from, d); break;
       case 'pos': this.gotPos(m.from, d); break;
@@ -252,10 +299,30 @@ export class Net {
     }
   }
 
+  /** Host: send the world to a player and start listening to them. */
+  letIn(id: string) {
+    const g = this.game;
+    if (this.isGuest || !g || this.ended) return;
+    this.asking.delete(id);
+    const first = !this.welcomed.has(id);
+    this.welcomed.add(id);
+    this.sendWorld(id);
+    if (first) { g.ui.toast(`${this.nameOf(id)} joined your world!`); sfx.levelUp(); }
+    this.onStatus?.();
+  }
+  /** Host: say no to a player from the Wi-Fi list. */
+  refuse(id: string) {
+    this.asking.delete(id);
+    this.send('deny', 1, id);
+    this.onStatus?.();
+  }
+
   nameOf(id: string) { return this.names.get(id)?.name ?? 'Friend'; }
 
   private gone(id: string) {
     const g = this.game;
+    this.welcomed.delete(id);
+    if (this.asking.delete(id)) this.onAsk?.(id, '');
     const o = g?.others.get(id);
     if (o && g) { g.renderer.scene.remove(o.group); o.label.remove(); g.others.delete(id); g.ui.toast(`${this.nameOf(id)} left.`); }
     if (this.isGuest && id === this.hostId) this.end('host');
@@ -268,7 +335,7 @@ export class Net {
     this.worldDone?.(null);
   }
   leave() {
-    if (!this.ended) { this.ended = true; this.room.leave(); }
+    if (!this.ended) { if (this.shown) void this.show(false); this.ended = true; this.room.leave(); }
     const g = this.game;
     if (g) {
       for (const o of g.others.values()) { g.renderer.scene.remove(o.group); o.label.remove(); }

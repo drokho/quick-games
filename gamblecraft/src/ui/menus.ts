@@ -62,7 +62,7 @@ export class Menus implements GameUI {
       if (e.code === 'Escape' || (e.code === 'KeyE' && this.open.dataset.kind !== 'death')) { e.preventDefault(); this.closeMenu(); }
     }
   };
-  destroy() { removeEventListener('keydown', this.onKey); this.closeMenu(true); this.layer.remove(); this.h.root.remove(); }
+  destroy() { document.querySelector('.asks')?.remove(); removeEventListener('keydown', this.onKey); this.closeMenu(true); this.layer.remove(); this.h.root.remove(); }
 
   // ---------------------------------------------------------------- GameUI
   hud(): void { this.h.update(); }
@@ -501,6 +501,19 @@ export class Menus implements GameUI {
     draw();
     net.onStatus = () => { if (this.open?.dataset.kind === 'friends') draw(); this.hud(); };
     this.tick = window.setInterval(draw, 2000);
+    if (!net.isGuest && net.canShow) {
+      const row = el('div', 'setrow', body);
+      el('div', 'setlabel', row, 'Show my world on this Wi-Fi<small>Friends on the same Wi-Fi see it on their title screen. You say yes before anyone gets in.</small>');
+      const seg = el('div', 'seg', row);
+      const drawSeg = () => {
+        seg.innerHTML = '';
+        for (const [v, n] of [[true, 'Show'], [false, 'Hide']] as [boolean, string][]) {
+          const b = el('button', 'segb' + (net.shown === v ? ' on' : ''), seg, n);
+          b.onclick = async () => { sfx.click(); await net.show(v); drawSeg(); };
+        }
+      };
+      drawSeg();
+    }
     if (!net.isGuest) {
       const stop = el('button', 'btn red', body, 'Close my world to friends');
       stop.onclick = () => { sfx.click(); net.leave(); this.hud(); this.openPause(); };
@@ -511,6 +524,7 @@ export class Menus implements GameUI {
   /** Things to do when a world opens to friends. */
   wireNet(n: Net) {
     n.onStatus = () => this.hud();
+    n.onAsk = (id, name) => this.ask(n, id, name);
     n.onEnd = why => {
       if (n.isGuest) { this.endGuest(why === 'host' ? 'Your friend closed their world.' : 'Lost the connection to your friend\'s world.'); return; }
       this.toast('Friends were disconnected.');
@@ -520,6 +534,32 @@ export class Menus implements GameUI {
     this.hud();
   }
   endGuest: (why: string) => void = () => undefined;
+  /** Someone from the Wi-Fi list wants in: a small card with ✓ / ✗ that doesn't stop the game. */
+  private ask(n: Net, id: string, name: string) {
+    let stack = document.querySelector<HTMLDivElement>('.asks');
+    if (!stack) stack = el('div', 'asks', document.body);
+    stack.querySelector(`[data-id="${CSS.escape(id)}"]`)?.remove();
+    if (!name || n.ended) return; // they left, or the world closed
+    const card = el('div', 'askcard', stack);
+    card.dataset.id = id;
+    el('div', 'asktext', card, `<b>${name}</b> wants to join!`);
+    const keys = !this.game.input.touch;
+    const yes = el('button', 'btn green', card, keys ? '✓ <small>Y</small>' : '✓');
+    const no = el('button', 'btn red', card, keys ? '✗ <small>N</small>' : '✗');
+    const done = () => { card.remove(); removeEventListener('keydown', onKey, true); };
+    yes.onclick = () => { sfx.click(); done(); n.letIn(id); };
+    no.onclick = () => { sfx.click(); done(); n.refuse(id); };
+    // with the mouse locked to the game, Y / N answer the oldest card
+    const onKey = (e: KeyboardEvent) => {
+      if (!card.isConnected) { removeEventListener('keydown', onKey, true); return; }
+      if (stack!.firstElementChild !== card || e.repeat) return;
+      if (e.code === 'KeyY') { e.stopImmediatePropagation(); yes.click(); }
+      else if (e.code === 'KeyN') { e.stopImmediatePropagation(); no.click(); }
+    };
+    addEventListener('keydown', onKey, true);
+    // no answer in a minute: the joiner gives up, so does the card
+    setTimeout(() => { if (card.isConnected) { done(); n.asking.delete(id); } }, 58000);
+  }
   openEmotes() {
     const net = this.game.net as Net | null;
     if (!net) return;

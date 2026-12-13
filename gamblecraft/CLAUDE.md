@@ -19,7 +19,11 @@ Minecraft names, textures, mobs or exact recipes.
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is
-  `PHRASES` only (kids' platform rules).
+  `PHRASES` only (kids' platform rules). **Worlds on your Wi-Fi:** an open world is announced to the
+  relay (`room.announce`, F12-only shim call) and the title screen polls `realtime.nearbyRooms()`; the
+  relay matches devices by a hashed public IP (same internet connection). Joins from that list need
+  the host's ✓ (`Net.onAsk`, `letIn`/`refuse`; Y/N keys on PC), and the host ignores messages from
+  anyone it hasn't let in. When the relay lacks the `nearby` action, the list and toggle just hide.
 - **ui/**: `hud.ts`, `menus.ts` (bag + recipe book, chests, furnace, pause, friends, emotes),
   `title.ts` (worlds, new world, join keypad), `settingsPanel.ts`.
 

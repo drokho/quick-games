@@ -34,15 +34,16 @@ async function boot() {
 }
 
 function showTitle() {
-  title = new Title(app, settings, { play: (info, isNew) => void startWorld(info, isNew), join: code => joinWorld(code) });
+  title = new Title(app, settings, { play: (info, isNew) => void startWorld(info, isNew), join: (code, nearby) => joinWorld(code, nearby) });
 }
 
-async function joinWorld(code: string) {
+async function joinWorld(code: string, nearby = false) {
   unlockAudio();
   let got: Awaited<ReturnType<typeof Net.join>>;
-  try { got = await Net.join(code, { name: settings.name, color: settings.color }); }
+  try { got = await Net.join(code, { name: settings.name, color: settings.color }, nearby); }
   catch (e) {
     const m = String((e as Error)?.message ?? e);
+    if (/said not right now|didn't answer/.test(m)) throw e;
     if (/not.?found|no such|unknown|full|closed/i.test(m)) throw new Error(/full/i.test(m) ? 'That world is full (4 players).' : 'No world has that code. Check the letters with your friend.');
     if (/fetch|network|failed|offline/i.test(m)) throw new Error('Can\'t reach the internet right now.');
     throw new Error(m);

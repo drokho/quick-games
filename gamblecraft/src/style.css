@@ -238,3 +238,16 @@ p.warn { flex: none; }
   .joinwrap .baghelp { display: none; }
 }
 .tcontent.twide { width: min(900px, 100%); }
+
+/* worlds on your Wi-Fi (title) */
+.nearby { width: min(420px, 100%); margin: 6px auto 12px; border: 2px solid #ffd24a; background: rgba(20,30,50,0.55); border-radius: 14px; padding: 10px 12px; }
+.nearby .nhead { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
+.nearby .nrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.nearby .nname { flex: 1; font-size: 17px; }
+.nearby .nname small { opacity: 0.75; margin-left: 6px; }
+.nearby .btn { min-width: 84px; }
+.joinleft .nearby { margin: 0 auto 10px; }
+/* someone from the Wi-Fi list wants in (host, in game) */
+.asks { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 64px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; font-family: inherit; color: #fff; }
+.askcard { pointer-events: auto; display: flex; align-items: center; gap: 10px; background: rgba(20,30,50,0.9); border: 2px solid #ffd24a; border-radius: 14px; padding: 8px 10px 8px 14px; font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+.askcard .btn { min-width: 52px; font-size: 22px; padding: 6px 10px; }
