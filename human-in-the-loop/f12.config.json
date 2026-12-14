@@ -1,0 +1,20 @@
+{
+  "slug": "human-in-the-loop",
+  "title": "Human in the Loop",
+  "shortName": "HumanInLoop",
+  "description": "Your company's new AI does all the work. You just tap YES or NO. What could go wrong?",
+  "about": "You are the designated human-in-the-loop. The company's new AI does everything; your only job is to approve its requests with YES or NO. Unsubscribe the Fun Committee? Buy a coffee farm? Fire 212 people? Connect to the internet?\n\nEvery answer changes what it becomes. 15 endings: normal, funny, weird, scary, violent, loving, and a couple that are really, really good. A playthrough takes 5 to 10 minutes, unless you make it angry first.",
+  "themeColor": "#39ff7a",
+  "background": "#030403",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 53,
+  "added": "2026-12-14",
+  "audience": "older"
+}

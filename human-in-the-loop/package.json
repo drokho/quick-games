@@ -1,0 +1,23 @@
+{
+  "name": "human-in-the-loop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Human in the Loop: tap YES or NO while your company's new AI decides whether to fire you, marry you or save the world",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "build:pwa": "tsc --noEmit && vite build --mode pwa",
+    "dev:pwa": "vite --mode pwa",
+    "release": "node ../f12-games/tools/release.mjs",
+    "verify-story": "esbuild scripts/verify-story.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/verify-story.mjs --log-level=warning && node node_modules/.cache/verify-story.mjs"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "^5.48.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
