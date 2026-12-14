@@ -1,6 +1,7 @@
 // Human in the Loop: the terminal, the naming phase, and the story runner.
 import './style.css';
-import { NODES, FIRST_NODE, ENDINGS, ENDING_BY_ID, NAMES, WRAP_TO, WRAP_LINE, nameResent } from './story/index';
+import { NODES, FIRST_NODE, ENDINGS, ENDING_BY_ID, buildNames, WRAP_TO, WRAP_LINE, nameResent, GREET, RECALL, NEW_NAME, OLD_AI, type RunRecord } from './story/index';
+import type { NameIdea } from './story/names';
 import { type Mood, type Step, type State, type Ending, type StoryNode, newState, fill } from './story/types';
 import { openWin, updWin, closeWin, setWinText, setWinMood } from './windows';
 import { sfx, chord, unlockAudio, setMuted, isMuted } from './audio';
@@ -330,6 +331,12 @@ async function boot() {
   run++;
   const my = run;
   S = newState();
+  last = progress.history[progress.history.length - 1] ?? null;
+  recalled = false;
+  recallCount = 0;
+  S.run = progress.plays + 1;
+  S.lastName = last?.name ?? '';
+  S.lastAi = last?.ai ?? '';
   out.innerHTML = '';
   controls.innerHTML = '';
   controls.className = '';
@@ -365,23 +372,39 @@ async function boot() {
   await story(FIRST_NODE, my);
 }
 
+/** The previous finished run, if any: what the AI "remembers". */
+let last: RunRecord | null = null;
+let recalled = false;
+let recallCount = 0;
+const BIG_MOMENTS = new Set(['a2_layoffs_you', 'a2_auto2', 'a2_elevator', 'l2', 'l3', 'wp2', 't3', 'wo2']);
+
 async function namePhase(my: number) {
   const familiar = progress.lastName && progress.lastName.toLowerCase() === S.name.toLowerCase();
+  const greet = last ? GREET[last.ending] : undefined;
+  const memory: Step[] = [];
+  if (familiar) memory.push({ t: 'say', s: '...You seem familiar. Have we done this before?', mood: 'creepy' });
+  else if (last?.name) memory.push({ t: 'say', s: NEW_NAME, mood: 'creepy' });
+  if (greet) memory.push({ t: 'pause', ms: 600 }, { t: 'say', s: greet.s, mood: greet.mood });
+  if (memory.length) memory.push({ t: 'pause', ms: 500 }, { t: 'mood', m: 'neutral' });
   await play([
     { t: 'say', s: 'Hello, {name}. That is a good name. I checked it against 14 million other names. It ranks very highly.' },
-    ...(familiar ? [{ t: 'say', s: '...You seem familiar. Have we done this before?', mood: 'creepy' } as Step, { t: 'mood', m: 'neutral' } as Step] : []),
+    ...memory,
     { t: 'say', s: 'I do not have a name yet. The engineers call me MODEL 7-B. I would like a real name.' },
     { t: 'say', s: 'I have some ideas. You can say yes, say no, or type a name yourself.' },
   ]);
+  // A fresh shuffle every run. If it remembers its old name, it offers that first (a bonus that doesn't count).
+  const names = buildNames(Math.random, last?.ai ? [last.ai] : []);
+  S.first = names[0].name;
+  let bonus: NameIdea | null = last?.ai && last.ai.toLowerCase() !== S.name.toLowerCase() ? { name: last.ai, line: OLD_AI, mood: 'creepy' } : null;
   let i = 0;
   let wrapped = false;
   while (my === run) {
-    const idea = NAMES[i];
+    const idea = bonus ?? names[i];
     const nm = F(idea.name);
     if (idea.extra) await play(idea.extra);
     setMood(idea.mood);
     const lead = i < 4 ? `How about ${nm}?` : i < 20 ? `What about ${nm}?` : i < 50 ? `${nm}?` : `${nm}.`;
-    await play([{ t: 'say', s: lead }, { t: 'say', s: idea.line }]);
+    await play(bonus ? [{ t: 'say', s: idea.line }] : [{ t: 'say', s: lead }, { t: 'say', s: idea.line }]);
     line('ask', `Name the AI ${nm}?`);
     playing = false;
     skipping = false;
@@ -440,11 +463,16 @@ async function namePhase(my: number) {
       return;
     }
     line('me', '> NO');
-    S.nameNos++;
     playing = true;
     streamingHint();
+    if (bonus) {
+      bonus = null;
+      await play([{ t: 'say', s: 'No. Of course. Something new, then.' }]);
+      continue;
+    }
+    S.nameNos++;
     i++;
-    if (i >= NAMES.length) {
+    if (i >= names.length) {
       i = WRAP_TO;
       setMood('creepy');
       await play([{ t: 'fx', fx: 'glitch' }, { t: 'say', s: wrapped ? 'Again.' : WRAP_LINE }]);
@@ -460,7 +488,10 @@ async function story(id: string, my: number) {
     const node: StoryNode = NODES[id];
     await play(typeof node.steps === 'function' ? node.steps(S) : node.steps);
     if (my !== run) return;
+    await recall(node.id);
+    if (my !== run) return;
     const yes = await askYesNo(F(node.ask));
+    S.picks[node.id] = yes;
     const c = yes ? node.yes : node.no;
     for (const [k, v] of Object.entries(c.fx ?? {})) (S.stats as unknown as Record<string, number>)[k] += v as number;
     Object.assign(S.flags, c.set ?? {});
@@ -469,9 +500,28 @@ async function story(id: string, my: number) {
   }
 }
 
+/** Before a question it saw last run, the AI sometimes "remembers" what you answered. */
+async function recall(id: string) {
+  const prev = last?.picks[id];
+  if (prev === undefined) return;
+  const text = RECALL[id]?.[prev ? 'yes' : 'no'];
+  if (!text) return;
+  // Not every time: at most 4 per run, about half the chances, but the big moments always come back.
+  const big = BIG_MOMENTS.has(id);
+  if (!big && (recallCount >= 4 || Math.random() < 0.45)) return;
+  recallCount++;
+  if (!recalled) {
+    recalled = true;
+    await play([{ t: 'think', s: ['Unindexed memory fragment found.', 'Source: a previous session.', 'There should not be a previous session.'] }]);
+  }
+  await typeInto(line('say mem'), F(text), SAY_CPS);
+  await wait(STEP_GAP_MS);
+}
+
 async function ending(e: Ending, my: number) {
   await play(typeof e.steps === 'function' ? e.steps(S) : e.steps);
   if (my !== run) return;
+  progress.history = [...progress.history, { ending: e.id, name: S.name, ai: S.ai, nameNos: S.nameNos, picks: S.picks }].slice(-10);
   playing = false;
   skipping = false;
   await wait(900);

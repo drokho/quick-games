@@ -5,6 +5,7 @@ export const ACT1: StoryNode[] = [
   {
     id: 'a1_email',
     steps: [
+      close('*'),
       mood('neutral'),
       say('I am {ai}, the new Operations Intelligence at Brightwell Dynamics. You and I will be working closely together. Very closely.'),
       say('Here is how it works. I do the work. You tap YES or NO. That is called "oversight." Legal says it is very important.'),

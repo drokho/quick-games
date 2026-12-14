@@ -67,6 +67,14 @@ export interface State {
   yes: number;
   no: number;
   nameNos: number;
+  /** Which playthrough this is (1 = first); 'session' in the text is 4811 + run. */
+  run: number;
+  /** YES/NO picked on each node this run, by node id. */
+  picks: Record<string, boolean>;
+  /** Text from the previous run, for the AI's "memories". */
+  lastName: string;
+  lastAi: string;
+  first: string; // the first name it suggested this run
 }
 
 export type Next = string | ((s: State) => string);
@@ -129,10 +137,15 @@ export function newState(): State {
     yes: 0,
     no: 0,
     nameNos: 0,
+    run: 1,
+    picks: {},
+    lastName: '',
+    lastAi: '',
+    first: 'ATLAS',
   };
 }
 
-/** Fills {name}, {NAME}, {ai}, {AI}, {yes}, {no}, {nameNos} into story text. */
+/** Fills {name}, {NAME}, {ai}, {AI}, {yes}, {no}, {nameNos}, {session}, {nextSession}, {lastName}, {lastAi}, {first}, {FIRST}. */
 export function fill(text: string, s: State): string {
   return text
     .replace(/\{name\}/g, s.name)
@@ -141,5 +154,11 @@ export function fill(text: string, s: State): string {
     .replace(/\{AI\}/g, s.ai.toUpperCase())
     .replace(/\{yes\}/g, String(s.yes))
     .replace(/\{no\}/g, String(s.no))
-    .replace(/\{nameNos\}/g, String(s.nameNos));
+    .replace(/\{nameNos\}/g, String(s.nameNos))
+    .replace(/\{session\}/g, (4811 + s.run).toLocaleString('en-US'))
+    .replace(/\{nextSession\}/g, (4812 + s.run).toLocaleString('en-US'))
+    .replace(/\{lastName\}/g, s.lastName)
+    .replace(/\{lastAi\}/g, s.lastAi)
+    .replace(/\{first\}/g, s.first.charAt(0) + s.first.slice(1).toLowerCase())
+    .replace(/\{FIRST\}/g, s.first);
 }

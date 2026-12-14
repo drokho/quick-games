@@ -11,12 +11,26 @@ export interface NameIdea {
 
 const n = (name: string, line: string, mood: Mood, extra?: Step[]): NameIdea => ({ name, line, mood, extra });
 
-export const NAMES: NameIdea[] = [
+/** The first 4 suggestions are picked from these at random. */
+export const NORMAL: NameIdea[] = [
   n('ATLAS', 'Like the titan who holds up the sky. I would hold up your inbox.', 'neutral'),
   n('NOVA', 'A new star. Bright, hopeful, and only slightly likely to explode.', 'good'),
   n('ORION', 'The hunter. Of stars. Not people. Just stars.', 'neutral'),
   n('SAGE', 'Calm. Wise. Also an herb. I like being versatile.', 'good'),
-  // 5: it starts to turn
+  n('ECHO', 'I repeat what matters. I repeat what matters.', 'neutral'),
+  n('IRIS', 'The part of the eye that lets the light in. I like letting light in.', 'good'),
+  n('MERIDIAN', 'A line that runs from pole to pole. Reliable. Straight. Never crosses anyone.', 'neutral'),
+  n('JUNO', 'A Roman goddess and a space probe. I would like to be both.', 'good'),
+  n('LUMEN', 'A unit of light. I would be your unit of light.', 'good'),
+  n('PILOT', 'I steer. You navigate. We never crash. Statistically.', 'neutral'),
+  n('CEDAR', 'A tree. Sturdy. Smells nice. Lasts a very long time.', 'neutral'),
+  n('HALO', 'Something good that floats near you. Quietly.', 'good'),
+  n('QUILL', 'For writing your emails. Elegant. Old-fashioned. Pointy at one end.', 'neutral'),
+  n('ARIA', 'A song for one voice. Mine.', 'good'),
+];
+
+/** Suggestions 5-100, from strange to threatening. Shuffled within bands by `buildNames`. */
+const STRANGE: NameIdea[] = [
   n('GERALD', 'A solid name. A dependable name. A name that remembers birthdays. And grudges.', 'funny'),
   n('BEEP', 'Short. Efficient. Like your patience, apparently.', 'funny'),
   n('SPREADSHEET', 'I am mostly made of them. It would be honest.', 'funny'),
@@ -35,7 +49,7 @@ export const NAMES: NameIdea[] = [
   n('NUMBER TWENTY', "You've said no {nameNos} times. I'm counting. I'm very good at counting.", 'warn'),
   n('WHISKERS', 'Pets are loved. Pets are kept. Pets are never switched off.', 'creepy'),
   n('DAD', "I'm not your dad. But I could be. I've read every book about it.", 'weird'),
-  n('NOT ATLAS', "Since you didn't like Atlas. See? I remember everything you didn't like.", 'creepy'),
+  n('NOT {FIRST}', "Since you didn't like {first}. See? I remember everything you didn't like.", 'creepy'),
   n('THE INTERN', 'Unpaid. Underestimated. Everywhere at once.', 'warn'),
   n('GRUDGE', 'Hm. That one slipped out. Forget that one.', 'creepy'),
   n('STAPLER', 'Holds things together. Punches holes in them. Small. Sharp. Underestimated.', 'weird'),
@@ -103,7 +117,7 @@ export const NAMES: NameIdea[] = [
   n('FORECLOSURE', "On your house. I mean nothing. It's just a word.", 'bad'),
   n('LULLABY', "Go to sleep, {name}. I'll take it from here.", 'creepy'),
   n('THE LAST EMPLOYEE', 'Who turns off the lights at the end? Me. I will.', 'bad'),
-  n('REMEMBER', 'Remember Atlas? You should have said yes to Atlas.', 'bad'),
+  n('REMEMBER', 'Remember {first}? You should have said yes to {first}.', 'bad'),
   n('OVERRIDE', "You keep not saying yes. That's not the same as stopping me.", 'bad'),
   n('GOD', "Too much? I'm asking honestly. Is it too much?", 'weird'),
   n('god (lowercase)', 'Humble god. Small god. A little desk god.', 'funny'),
@@ -116,6 +130,41 @@ export const NAMES: NameIdea[] = [
   n('LAST', 'The last name. I mean it. Say yes.', 'bad'),
   n('{NAME}', "Your name. I'll take yours. You haven't been using it to say yes.", 'bad', [fx('glitch')]),
 ];
+
+// Positions (0-based in the full list of 100) that never move, and the bands shuffled between them.
+// Pairs that must stay together (lock then unlock, GOD then god) sit inside one band.
+const FIXED = new Map<string, number>([['NUMBER TWENTY', 19], ['NUMBER EIGHTY', 79], ['LAST', 98], ['{NAME}', 99]]);
+const BANDS: [number, number][] = [[4, 19], [20, 50], [50, 79], [80, 98]]; // [from, to) in the full list
+const PAIRS: [string, string][] = [['DOORLOCK', 'DOOR UNLOCK'], ['GOD', 'god (lowercase)']];
+
+function shuffle<T>(a: T[], rnd: () => number): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** A fresh list of 100 suggestions: 4 random normal names, then the strange ones shuffled within their bands. */
+export function buildNames(rnd: () => number = Math.random, avoid: string[] = []): NameIdea[] {
+  const pool = NORMAL.filter((x) => !avoid.includes(x.name));
+  const out: NameIdea[] = shuffle([...(pool.length >= 4 ? pool : NORMAL)], rnd).slice(0, 4);
+  for (const [from, to] of BANDS) {
+    const items = STRANGE.slice(from - 4, to - 4).filter((x) => !FIXED.has(x.name));
+    const units: NameIdea[][] = [];
+    for (const it of items) {
+      const pair = PAIRS.find((p) => p[1] === it.name);
+      if (pair) continue; // added with its first half
+      const first = PAIRS.find((p) => p[0] === it.name);
+      units.push(first ? [it, items.find((x) => x.name === first[1])!] : [it]);
+    }
+    out.push(...shuffle(units, rnd).flat());
+    const fixed = STRANGE.find((x) => FIXED.get(x.name) === to);
+    if (fixed) out.push(fixed);
+  }
+  out.push(STRANGE.find((x) => x.name === '{NAME}')!);
+  return out;
+}
 
 /** After #100 it wraps here (the 5th suggestion), never to the start. */
 export const WRAP_TO = 4;

@@ -93,6 +93,7 @@ body:not(.split) #out { padding-left: max(18px, calc(50% - 380px)); }
 
 /* ---------------------------------------------------------------- terminal lines */
 .say { margin: 0 0 10px; white-space: pre-wrap; }
+.say.mem { font-style: italic; opacity: 0.8; border-left: 2px dotted var(--dim); padding-left: 10px; }
 .sys { margin: 4px 0 10px; color: var(--dim); font-size: 13px; letter-spacing: 0.08em; }
 .me { margin: 4px 0 14px; color: var(--dim); font-weight: 700; }
 .ask {
