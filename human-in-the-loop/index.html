@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#050805" />
+    <title>Human in the Loop</title>
+  </head>
+  <body data-mood="neutral">
+    <div id="screen">
+      <div id="desk"></div>
+      <main id="term">
+        <div id="out" aria-live="polite"></div>
+        <div id="controls"></div>
+      </main>
+    </div>
+
+    <div id="corner">
+      <button id="endBtn">[endings 0/15]</button>
+      <button id="sndBtn">[sound on]</button>
+    </div>
+
+    <div id="fx"></div>
+    <div class="crt"></div>
+
+    <div id="gallery" hidden>
+      <div class="gbox">
+        <div class="gtitle">ENDINGS</div>
+        <div class="glist"></div>
+        <div class="grow">
+          <button class="btn gclose">CLOSE</button>
+          <button class="btn" id="restartBtn">REBOOT</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
