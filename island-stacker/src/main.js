@@ -788,7 +788,14 @@ function stepSmoke(dt) {
   });
   smoke.geo.attributes.position.needsUpdate = smoke.geo.attributes.color.needsUpdate = true; smoke.busy = live > 0;
 }
-function emit(sys, x, y, z, vx, vy, vz, life) { const p = sys.parts.find(q => q.life <= 0); if (p) { Object.assign(p, {x, y, z, vx, vy, vz, life, max:life}); sys.busy = true; } }
+// finds a spent particle starting where the last search stopped (scanning from the start every time added up in a big crash)
+function emit(sys, x, y, z, vx, vy, vz, life) {
+  const ps = sys.parts, n = ps.length;
+  for (let k = 0, i = sys.next || 0; k < n; k++, i = i + 1 === n ? 0 : i + 1) {
+    const p = ps[i]; if (p.life > 0) continue;
+    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = p.max = life; sys.busy = true; sys.next = i + 1 === n ? 0 : i + 1; return;
+  }
+}
 function stepFire(sys, dt) {
   if (!sys.busy) return;
   const pos = sys.geo.attributes.position.array, col = sys.geo.attributes.color.array; let live = 0;
@@ -2135,6 +2142,8 @@ function startDaily() {
   say(`${TWISTS[twist].name}: ${TWISTS[twist].blurb}`);
 }
 // Sky's the Limit: this week's world, no rings and no stars. Build as high as you dare and bank it; the hazards grow as the tower does
+// dev: __ist.perf.tower(n, world) forces Sky's the Limit onto one world
+let DEVTW = null, PERF = null;
 function startTower(cont) {
   const ts = towerState(), saved = ts.snap && ts.snap.pieces && ts.snap.pieces.length;
   // a saved tower from this week: carry on building it, or clear it and start again
@@ -2145,7 +2154,7 @@ function startTower(cont) {
   }
   $('tpick').classList.add('hidden');
   if (cont === false && ts.snap) { ts.snap = null; persist(); track('tower_restart'); }
-  mode = 'tower'; twist = null; seedN = 1; level = 7; EX = Math.max(8, Math.ceil(ts.best / 100) + 1); setLevel(towerWorld(ts.week)); ghostMask = 0;
+  mode = 'tower'; twist = null; seedN = 1; level = 7; EX = Math.max(8, Math.ceil(ts.best / 100) + 1); setLevel((import.meta.env.DEV && DEVTW) || towerWorld(ts.week)); ghostMask = 0;
   begin();
   if (cont && saved) { restoreSnap(ts.snap); snap = ts.snap; banked = true; bankTop = ts.snap.h; resumePlay(); }
   else towerStarsTo(6);
@@ -2392,41 +2401,59 @@ async function showBoard(k = boardTab) {
   } catch (e) { if (boardTab === k) $('blist').innerHTML = '<li class="muted">The leaderboard isn\'t available right now.</li>'; }
 }
 
+const splashMat = M(0xffffff, {roughness:.3});
+// puddles share one disc and one see-through copy of each piece's material
+const puddleGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), puddleMats = new WeakMap();
 // what happens to a piece that falls: it splashes, sizzles or bursts depending on the level
+// A big crash loses dozens of pieces within a second or two: crashK counts recent losses (it fades by itself), and the sparks,
+// smoke and splashes of each one shrink as it climbs, so one to five pieces look as before and a whole tower stays smooth
+let crashK = 0;
+const crashFx = () => Math.min(1, 4 / Math.max(1, crashK));
+// a burnt piece shares one charred copy of each material (cloning per piece made new materials for every lost piece)
+const burntMats = new WeakMap(), charC = new THREE.Color(0x2a1a14);
+function burnt(m) {
+  let b = burntMats.get(m);
+  if (!b) { b = m.clone(); b.color.lerp(charC, .75); b.emissive = new THREE.Color(0xff4000); b.emissiveIntensity = .15; burntMats.set(m, b); }
+  return b;
+}
 function kill(p) {
-  p.dead = true; unglue(p.b);
+  p.dead = true; if (glues.length) unglue(p.b);
+  crashK += 1; const k = crashFx(), n = c => Math.round(c * k);
   const {x, y, z} = p.b.position;
   if (L.die === 'burst') {
     const mat = p.g.children[0].material;
-    spray(x, SF + 1, z, mat, 50, 6, SF + .9, false);
+    spray(x, SF + 1, z, mat, Math.max(6, n(50)), 6, SF + .9, false);
     // puddles are see-through and never write depth, so where two overlap their colours mix instead of flickering through each other
-    const pm = mat.clone(); pm.transparent = true; pm.opacity = .62; pm.depthWrite = false; pm.polygonOffset = true; pm.polygonOffsetFactor = pm.polygonOffsetUnits = -2;
-    const s = new THREE.Mesh(new THREE.CircleGeometry(rnd(.9, 1.3), 24).rotateX(-Math.PI / 2), pm); s.position.set(x, SF + .95 + splats.length * .004, z); s.renderOrder = 2; scene.add(s); splats.push(s);
+    let pm = puddleMats.get(mat);
+    if (!pm) { pm = mat.clone(); pm.transparent = true; pm.opacity = .62; pm.depthWrite = false; pm.polygonOffset = true; pm.polygonOffsetFactor = pm.polygonOffsetUnits = -2; puddleMats.set(mat, pm); }
+    const s = new THREE.Mesh(puddleGeo, pm); s.scale.setScalar(rnd(.9, 1.3)); s.position.set(x, SF + .95 + splats.length * .004, z); s.renderOrder = 2; scene.add(s); splats.push(s);
     world.removeBody(p.b); p.g.visible = false; sfx('splat', {vol:.8});
   } else if (L.die === 'drift') {
     // no air, no floor: it just tumbles away into space
     const d = Math.hypot(x, z) || 1;
-    for (let i = 0; i < 30; i++) emit(embers, x, y, z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(.8, 1.8));
+    for (let i = 0, m = n(30); i < m; i++) emit(embers, x, y, z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(.8, 1.8));
     // it keeps whatever speed it had, gets a nudge outward and floats off with nothing pulling it down
     p.float = true; p.drift = 0; p.b.collisionFilterMask = 0; p.b.linearDamping = 0; p.b.angularDamping = 0;
     p.b.velocity.set(p.b.velocity.x * .5 + x / d * 1.1, p.b.velocity.y * .3 + rnd(.1, .5), p.b.velocity.z * .5 + z / d * 1.1);
     p.b.angularVelocity.set(rnd(-1.2, 1.2), rnd(-1.2, 1.2), rnd(-1.2, 1.2));
   } else if (L.die === 'burn') {
     // lands on the hot grate with a sizzle: a burst of sparks, a puff of smoke, and it goes black and keeps smoking
-    for (let i = 0; i < 24; i++) { const a = rnd(0, 6.28), sp = rnd(1, 3); emit(flames, x, L.floor + .2, z, Math.cos(a) * sp, rnd(1, 3), Math.sin(a) * sp, rnd(.2, .5)); }
-    for (let i = 0; i < 40; i++) emit(embers, x, L.floor + .3, z, rnd(-2.5, 2.5), rnd(2, 6), rnd(-2.5, 2.5), rnd(.6, 1.5));
-    for (let i = 0; i < 6; i++) emit(smoke, x + rnd(-.5, .5), L.floor + .4, z + rnd(-.5, .5), rnd(-.4, .4), rnd(1, 2.2), rnd(-.4, .4), rnd(2.5, 4));
-    p.g.traverse(o => { if (o.material && !o.userData.hull) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(0x2a1a14), .75); o.material.emissive = new THREE.Color(0xff4000); o.material.emissiveIntensity = .15; } });
-    // it settles onto the bars (nothing lands on it after) and sizzles for a while
-    p.sizzle = 5; p.b.type = CANNON.Body.KINEMATIC; p.b.collisionResponse = false; p.b.velocity.set(0, -.6, 0); p.b.angularVelocity.scale(.2, p.b.angularVelocity);
+    for (let i = 0, m = Math.max(4, n(24)); i < m; i++) { const a = rnd(0, 6.28), sp = rnd(1, 3); emit(flames, x, L.floor + .2, z, Math.cos(a) * sp, rnd(1, 3), Math.sin(a) * sp, rnd(.2, .5)); }
+    for (let i = 0, m = Math.max(6, n(40)); i < m; i++) emit(embers, x, L.floor + .3, z, rnd(-2.5, 2.5), rnd(2, 6), rnd(-2.5, 2.5), rnd(.6, 1.5));
+    for (let i = 0, m = Math.max(1, n(6)); i < m; i++) emit(smoke, x + rnd(-.5, .5), L.floor + .4, z + rnd(-.5, .5), rnd(-.4, .4), rnd(1, 2.2), rnd(-.4, .4), rnd(2.5, 4));
+    p.g.traverse(o => { if (o.material && !o.userData.hull) o.material = burnt(o.material); });
+    // it settles onto the bars (nothing lands on it after) and sizzles for a while. It touches nothing on the way: a pile of
+    // burnt pieces sinking through each other was a full collision test between every overlapping pair, every physics step
+    p.sizzle = 5; p.b.type = CANNON.Body.KINEMATIC; p.b.collisionResponse = false; p.b.collisionFilterGroup = p.b.collisionFilterMask = 0;
+    p.b.velocity.set(0, -.6, 0); p.b.angularVelocity.scale(.2, p.b.angularVelocity);
   } else if (L.die === 'poof') {
     // nothing below but sky: it keeps falling, tumbling, until it's gone
     p.fall = true; p.b.collisionFilterMask = 0; p.b.linearDamping = .02;
   } else {
-    spray(x, L.floor, z, M(0xffffff, {roughness:.3}), 26, 4, L.floor - .1, true);
+    spray(x, L.floor, z, splashMat, Math.max(4, n(26)), 4, L.floor - .1, true);
     const r = new THREE.Mesh(new THREE.RingGeometry(.3, .45, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true}));
     r.position.set(x, L.floor + .08, z); r.userData.ring = 0; scene.add(r); splats.push(r);
-    p.b.type = CANNON.Body.KINEMATIC; p.b.velocity.set(0, -.5, 0); p.b.angularVelocity.scale(.3, p.b.angularVelocity);
+    p.b.type = CANNON.Body.KINEMATIC; p.b.collisionFilterGroup = p.b.collisionFilterMask = 0; p.b.velocity.set(0, -.5, 0); p.b.angularVelocity.scale(.3, p.b.angularVelocity);
   }
   shake = Math.min(1, shake + .6);
   buzz(HapticFeedbackStyle.Heavy);
@@ -3031,6 +3058,7 @@ function step() {
   if (paused) { if (crowdOn) crowdStop(); still(); return; }
   watchQuality(QSTUB ? QSTUB / 1000 : raw);
   if (SLOW) { const e = performance.now() + SLOW; while (performance.now() < e); }
+  if (import.meta.env.DEV && PERF) PERF.t0 = performance.now();
   t += dt; lock -= dt;
 
   // the island is a see-saw on its pivot: off-centre weight pushes it over, a spring pulls it back, and it wobbles.
@@ -3107,6 +3135,8 @@ function step() {
   }
   island.position.set(islandBody.position.x, islandBody.position.y, islandBody.position.z);
   island.quaternion.set(islandBody.quaternion.x, islandBody.quaternion.y, islandBody.quaternion.z, islandBody.quaternion.w);
+  crashK *= Math.exp(-dt * .7);
+  let nSizzle = 0; for (const p of pieces) if (p.sizzle > 0) nSizzle++;
   for (const p of pieces) {
     p.g.position.copy(p.b.position); p.g.quaternion.set(p.b.quaternion.x, p.b.quaternion.y, p.b.quaternion.z, p.b.quaternion.w);
     if (p.def.jelly) { const s = Math.sin(t * 28) * p.jig * .2; p.g.scale.set(1 + s * .5, 1 - s, 1 + s * .5); p.jig *= Math.exp(-dt * 4); }
@@ -3115,8 +3145,10 @@ function step() {
     if (p.dead && !p.fall && p.b.world && p.b.position.y < L.floor - 3) { world.removeBody(p.b); p.g.visible = false; }
     if (p.sizzle > 0) {
       p.sizzle -= dt;
-      if (p.b.position.y < L.floor + .25) { p.b.velocity.set(0, 0, 0); p.b.angularVelocity.set(0, 0, 0); }
-      if (Math.random() < dt * 6) emit(smoke, p.b.position.x + rnd(-.3, .3), L.floor + .5, p.b.position.z + rnd(-.3, .3), rnd(-.2, .2), rnd(1, 2), rnd(-.2, .2), rnd(2, 3.5));
+      // on the bars it stays put: out of the physics world, so it costs nothing from here on
+      if (p.b.world && p.b.position.y < L.floor + .25) { p.b.velocity.set(0, 0, 0); p.b.angularVelocity.set(0, 0, 0); world.removeBody(p.b); }
+      // only a handful of smoking pieces make smoke at full rate; a whole burnt tower shares that much between them
+      if (Math.random() < dt * 6 * Math.min(1, 6 / nSizzle)) emit(smoke, p.b.position.x + rnd(-.3, .3), L.floor + .5, p.b.position.z + rnd(-.3, .3), rnd(-.2, .2), rnd(1, 2), rnd(-.2, .2), rnd(2, 3.5));
     }
   }
 
@@ -3268,7 +3300,7 @@ function step() {
 
   if (state !== 'menu') drawMap(tilt, T);
   lastTilt = tilt; redraw = false;
-  renderer.render(scene, camera);
+  if (import.meta.env.DEV) { const t1 = performance.now(); renderer.render(scene, camera); if (PERF) PERF.push([t1 - PERF.t0, performance.now() - t1]); } else renderer.render(scene, camera);
 }
 // dev builds only: hooks for automated playtests
 if (import.meta.env.DEV) window.__probe = () => Object.keys(DEFS).map(k => {
@@ -3310,5 +3342,21 @@ Promise.all([loadSave(), syncTime()]).finally(() => {
 if (import.meta.env.DEV) window.__ist.endRule = {get state() { return state; }, get madeEx() { return madeEx; }, set madeEx(v) { madeEx = madePar = v; }, set got(m) { runGot = m; }, get ghost() { return ghostMask; }, set ghost(m) { ghostMask = m; }, get nStars() { return stars.length; }, get all() { return allStars(); }};
 // dev: the floating island tipping over, and always-sticky glue
 if (import.meta.env.DEV) window.__ist.ftipState = {get s() { return {ftT:+ftT.toFixed(3), fTipped, fFree, fLanded, fGone, ang:+fTipAng.toFixed(3), side:F.active ? sideOf(floatBody) : '', fy:+floatBody.position.y.toFixed(2), type:floatBody.type, mass:floatBody.mass, glues:glues.length, crashed, heat:+$('heat').style.opacity || 0, lean:wob.lean}; }, glueBetween(i, j) { const A = pieces[i].b, B = pieces[j].b; return glues.some(g => (g.bodyA === A && g.bodyB === B) || (g.bodyA === B && g.bodyB === A)); }, get pcs() { return pieces; }, setFT(k, v) { FT[k] = v; }, get FT() { return {...FT}; }, place(k, x, y, z) { const p = makePiece(k); p.b.position.set(x, y, z); p.g.position.copy(p.b.position); world.addBody(p.b); scene.add(p.g); pieces.push(p); pieceOf.set(p.b, p); return pieces.length - 1; }, get islandBody() { return islandBody; }, get glueT() { return {ms:glueMs, n:glueN, contacts:world.contacts.length}; }, resetGlueT() { glueMs = glueN = 0; }, unglue(i) { unglue(pieces[i].b); pieces[i].joints = 0; }, push(i, x, y, z) { pieces[i].b.wakeUp(); pieces[i].b.velocity.set(x, y, z); }, get nGlues() { return glues.length; }};
-
+// dev: a ready-built tall tower for frame-time tests: __ist.perf.tower(100, 'lava') builds 100 pieces two to a layer, glued
+if (import.meta.env.DEV) window.__ist.perf = {tower(n, w = 'lava', keys) {
+  DEVTW = w; startTower(false); DEVTW = null;
+  const ks = keys || (w === 'lava' ? ['burger', 'tomato', 'saucejar', 'kebab'] : w === 'spikes' ? ['jburger', 'jtomato', 'jsaucejar', 'jkebab'] : null) || Object.keys(DEFS).filter(k => DEFS[k].set === w && DEFS[k].w <= 1.3).slice(0, 4);
+  const s = {pieces:[], glue:[], h:0, got:0, cnt:0, maxTop:0, madePar:false, madeEx:false, starsGot:[], world:lvId, float:false, fg:1}; let y = 0;
+  for (let i = 0; i < n; i += 2) {
+    let hMax = 0;
+    for (let j = 0; j < 2 && i + j < n; j++) {
+      const k = ks[(i + j) % ks.length], p = makePiece(DEFS[k] ? k : ks[0]); p.b.position.set(0, 0, 0); p.b.updateAABB();
+      const lo = p.b.aabb.lowerBound.y, h = p.b.aabb.upperBound.y - lo; hMax = Math.max(hMax, h);
+      s.pieces.push({k:p.key, p:[j ? .72 : -.72, -L.piv + y - lo + .005, 0], q:[0, 0, 0, 1]});
+      const me = i + j; s.glue.push([me, i >= 2 ? me - 2 : -1]); if (j) s.glue.push([me, me - 1]);
+    }
+    y += hMax + .01;
+  }
+  s.h = s.maxTop = y; restoreSnap(s); snap = null; resumePlay(); return {h:y, n:pieces.length, glues:glues.length};
+}, rec() { PERF = []; }, get ft() { return PERF; }, get counts() { return {pieces:pieces.length, dead:pieces.filter(p => p.dead).length, inWorld:world.bodies.length, contacts:world.contacts.length, glues:glues.length, sizzle:pieces.filter(p => p.sizzle > 0).length}; }};
 }
