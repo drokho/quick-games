@@ -56,7 +56,10 @@ h2 { font-weight: 500; letter-spacing: -.01em; }
 /* the owl's speech, under the HUD (main.js places it) */
 #say { position: fixed; left: 12px; right: 70px; top: calc(var(--top) + 186px); margin: 0 auto; max-width: 380px; border-radius: 20px; padding: 10px 14px 10px 54px; font-size: 15.5px; line-height: 1.35; animation: pop .35s cubic-bezier(.2, 1.5, .4, 1); pointer-events: none; }
 #say::before { content: ""; position: absolute; inset: -1px; border-radius: 20px; padding: 1.5px; background: var(--aurora-line); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-#say .av { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 30px; filter: drop-shadow(0 0 8px rgba(255, 255, 255, .5)); }
+#say .av { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 38px; height: 40px; filter: drop-shadow(0 0 8px rgba(255, 255, 255, .4)); }
+#say .av img, .round img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#helpBtn span { width: 34px; height: 36px; }
+.orb img { width: 40px; height: 42px; object-fit: contain; }
 #say .ico { vertical-align: -3px; }
 
 #cta { position: fixed; left: 50%; bottom: calc(var(--bot) + 28px); transform: translateX(-50%); background: var(--aurora); color: #fff; font-weight: 500; font-size: 19px; padding: 15px 28px; border-radius: 99px; box-shadow: 0 0 28px rgba(255, 111, 160, .6), inset 0 1px 0 rgba(255, 255, 255, .5); animation: bounce 1s ease-in-out infinite; white-space: nowrap; text-shadow: 0 1px 2px rgba(60, 0, 60, .3); }

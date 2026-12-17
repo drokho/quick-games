@@ -107,8 +107,10 @@ const drawGlow = (color, x, y, r, a = 1) => { cx.globalAlpha = a; cx.drawImage(g
 const COL = {S: '#9fd8ff', G: '#c7a6ff', E: '#ffa45c', B: '#ffe066'};
 // painted sprites (public/sprites); until one has loaded, the drawn-in-code version stands in
 const SPR = {};
-for (const n of ['sun-sleep', 'forge']) { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = `./sprites/${n}.webp`; }
+for (const n of ['sun-sleep', 'sun-wake', 'sun-awake', 'owl', 'shard', 'well', 'lens', 'forge', 'prism']) { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = `./sprites/${n}.webp`; }
 const drawSpr = (n, x, y, w) => { const im = SPR[n], h = w * im.height / im.width; cx.drawImage(im, x - w / 2, y - h / 2, w, h); };
+// a sprite standing on (x, bottom)
+const standSpr = (n, x, bottom, w) => { const im = SPR[n], h = w * im.height / im.width; cx.drawImage(im, x - w / 2, bottom - h, w, h); };
 
 // the far hills and the snowy hill only change on resize, so they're baked into one picture
 let hillCv = null;
@@ -117,18 +119,29 @@ function bake() {
   const g = hillCv.getContext('2d'); g.setTransform(DPR * K, 0, 0, DPR * K, DPR * OX, DPR * OY);
   const L = -OX / K - 10, R = (W - OX) / K + 10, B = (H + 600 - OY) / K + 10;
   // far hills (the sun hides behind these)
-  g.fillStyle = '#141a3f'; g.beginPath(); g.moveTo(L, HORIZON + 30);
+  const fh = g.createLinearGradient(0, HORIZON, 0, HORIZON + 80); fh.addColorStop(0, '#2c3576'); fh.addColorStop(1, '#1a2054');
+  g.fillStyle = fh; g.beginPath(); g.moveTo(L, HORIZON + 30);
   for (let x = L; x <= R; x += 20) g.lineTo(x, HORIZON + 8 + Math.sin(x * .021) * 12 + Math.sin(x * .007 + 1) * 14);
   g.lineTo(R, B); g.lineTo(L, B); g.fill();
   // the snowy hill
-  const hg = g.createLinearGradient(0, HORIZON + 20, 0, SH); hg.addColorStop(0, '#2a3470'); hg.addColorStop(1, '#151b45');
+  const hg = g.createLinearGradient(0, HORIZON + 20, 0, SH); hg.addColorStop(0, '#5262b8'); hg.addColorStop(.35, '#3a4795'); hg.addColorStop(1, '#1c2260');
   g.fillStyle = hg; g.beginPath(); g.moveTo(L, 440);
   g.bezierCurveTo(60, 380, 150, 330, 260, 330); g.bezierCurveTo(330, 330, 380, 350, R, 380); g.lineTo(R, B); g.lineTo(L, B); g.fill();
   // snow sheen on the ridge
-  g.strokeStyle = 'rgba(200,220,255,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(L, 440); g.bezierCurveTo(60, 380, 150, 330, 260, 330); g.bezierCurveTo(330, 330, 380, 350, R, 380); g.stroke();
+  g.strokeStyle = 'rgba(225,235,255,.55)'; g.lineWidth = 4; g.shadowColor = 'rgba(200,220,255,.8)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(L, 440); g.bezierCurveTo(60, 380, 150, 330, 260, 330); g.bezierCurveTo(330, 330, 380, 350, R, 380); g.stroke();
   // pines
-  const pine = (x, y, s) => { g.fillStyle = '#0c1030'; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x, y - s * (1.6 - k * .45)); g.lineTo(x - s * (.45 + k * .12), y - s * (.7 - k * .42)); g.lineTo(x + s * (.45 + k * .12), y - s * (.7 - k * .42)); g.fill(); }
-    g.fillStyle = 'rgba(220,235,255,.5)'; g.beginPath(); g.moveTo(x, y - s * 1.6); g.lineTo(x - s * .18, y - s * 1.25); g.lineTo(x + s * .18, y - s * 1.25); g.fill(); g.fillRect(x - 3, y - s * .3, 6, s * .3); };
+  g.shadowBlur = 0;
+  // soft rounded pines with snow on each tier
+  const pine = (x, y, s) => {
+    g.fillStyle = 'rgba(10,14,50,.35)'; g.beginPath(); g.ellipse(x, y, s * .5, s * .1, 0, 0, 7); g.fill();
+    g.fillStyle = '#5a3d34'; g.fillRect(x - s * .06, y - s * .3, s * .12, s * .3);
+    for (let k = 0; k < 3; k++) {
+      const top = y - s * (1.7 - k * .45), bot = y - s * (.72 - k * .42), hw = s * (.36 + k * .13);
+      const tg = g.createLinearGradient(x - hw, 0, x + hw, 0); tg.addColorStop(0, '#2f6a78'); tg.addColorStop(1, '#173a52');
+      g.fillStyle = tg; g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x - hw * .35, bot - s * .2, x - hw, bot); g.quadraticCurveTo(x, bot + s * .1, x + hw, bot); g.quadraticCurveTo(x + hw * .35, bot - s * .2, x, top); g.fill();
+      g.fillStyle = '#eef3ff'; g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x - hw * .3, top + s * .2, x - hw * .62, top + s * .34); g.quadraticCurveTo(x - hw * .2, top + s * .26, x, top + s * .32); g.quadraticCurveTo(x + hw * .25, top + s * .26, x + hw * .55, top + s * .3); g.quadraticCurveTo(x + hw * .3, top + s * .18, x, top); g.fill();
+    }
+  };
   pine(TREE.x, TREE.y + 40, 70); pine(360, 400, 40); pine(30, 600, 50); pine(380, 560, 46);
 }
 
@@ -190,10 +203,11 @@ function draw() {
 function drawSun(p) {
   const y = lerp(SUN.rest, SUN.up, Math.min(1, p)), x = SUN.x, r = 46, wake = sunWake;
   drawGlow('#ffcf6b', x, y, r * (2.6 + p * 1.6), .35 + p * .5);
-  if (SPR['sun-sleep'] && !(p > .9 || wake > 0)) {
-    // the painted sleepy sun, breathing slowly
-    const b = 1 + Math.sin(time * 1.3) * .018;
-    cx.save(); cx.translate(x, y + 6); cx.scale(b, 2 - b); drawSpr('sun-sleep', 0, 0, 150); cx.restore();
+  const face = p > .9 || wake > 0 ? 'sun-awake' : p > .7 ? 'sun-wake' : 'sun-sleep';
+  if (SPR[face]) {
+    // the painted sun: breathing slowly while asleep, bouncing once it's awake
+    const awake = face === 'sun-awake', b = awake ? 1 + Math.abs(Math.sin(time * 3)) * .04 : 1 + Math.sin(time * 1.3) * .018;
+    cx.save(); cx.translate(x, y + 6); cx.rotate(awake ? Math.sin(time * 2) * .05 : 0); cx.scale(b, 2 - b); drawSpr(face, 0, 0, 150); cx.restore();
     zzz(p, wake, x, y, r); return;
   }
   const g = cx.createRadialGradient(x - 10, y - 12, 4, x, y, r); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, p < .3 ? '#e8a24a' : '#ffb93b');
@@ -231,6 +245,7 @@ function drawPath() {
 function drawShard() {
   const {x, y} = SHARD, s = 1 + shardPop * .25 + Math.sin(time * 2.4) * .03;
   drawGlow('#9fd8ff', x, y, 70 * s, .8);
+  if (SPR.shard) { cx.save(); cx.translate(x, y + 34); cx.scale(s, s); cx.rotate(Math.sin(time * .8) * .04); standSpr('shard', 0, 0, 100); cx.restore(); drawGlow('#ffffff', x + 2, y - 8, 22 * s, .35 + shardPop * .5); return; }
   cx.save(); cx.translate(x, y); cx.scale(s, s); cx.rotate(Math.sin(time * .8) * .06);
   const g = cx.createLinearGradient(-20, -34, 20, 34); g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#bfe6ff'); g.addColorStop(1, '#6fb6ff');
   cx.fillStyle = g; cx.beginPath(); cx.moveTo(0, -38); cx.lineTo(18, -6); cx.lineTo(10, 30); cx.lineTo(-12, 28); cx.lineTo(-20, -4); cx.closePath(); cx.fill();
@@ -256,7 +271,17 @@ function drawSlot(m) {
   cx.save(); cx.translate(x, y); cx.scale(sc, sc);
   const f = m.id === 'well' ? 1 : (flow[m.id] || 0);
   cx.fillStyle = 'rgba(0,0,20,.35)'; cx.beginPath(); cx.ellipse(0, 22, 30, 8, 0, 0, 7); cx.fill();
-  if (m.id === 'well') {
+  const sp = {well: 62, lens: 52, forge: 74, prism: 46}[m.id];
+  if (SPR[m.id]) {
+    // painted machine standing on its spot, with light that follows how hard it's working
+    const gl = {well: ['#9fd8ff', 0, -4, 46, .45 + .2 * Math.sin(time * 3)], lens: ['#c7a6ff', 0, -30, 34 * (.6 + f * .7), .3 + f * .6], forge: ['#ffa45c', -8, 4, 26 + f * 16 + Math.sin(time * 9) * 2, .35 + f * .55], prism: ['#ffe066', 0, -24, 38 * (.5 + f * .8), .3 + f * .6]}[m.id];
+    drawGlow(gl[0], gl[1], gl[2], gl[3], gl[4]);
+    standSpr(m.id, 0, 24, sp);
+    if (m.id === 'forge') drawGlow('#ffd27a', -9, 9, 10 + f * 10, f * .8);
+    if (m.id === 'lens') { const a = time * (1 + f * 3); cx.strokeStyle = 'rgba(255,255,255,.7)'; cx.lineWidth = 2.5; cx.lineCap = 'round'; cx.beginPath(); cx.arc(0, -31, 11, a, a + .8); cx.stroke(); }
+    if (m.id === 'prism') drawGlow('#fff3b0', 1, -44, 8 + f * 12, .4 + f * .6);
+    if (m.id === 'well') drawGlow('#e8f6ff', 0, -8, 14, .5 + .3 * Math.sin(time * 4));
+  } else if (m.id === 'well') {
     drawGlow('#9fd8ff', 0, -8, 46, .55 + .2 * Math.sin(time * 3));
     cx.fillStyle = '#4a5590'; cx.fillRect(-24, -6, 48, 26); cx.fillStyle = '#5c69a8'; for (let k = 0; k < 3; k++) cx.fillRect(-24 + k * 17, 2 + (k % 2) * 8, 14, 6);
     cx.fillStyle = '#6e7cc2'; cx.beginPath(); cx.ellipse(0, -6, 24, 8, 0, 0, 7); cx.fill();
@@ -269,10 +294,6 @@ function drawSlot(m) {
     cx.fillStyle = 'rgba(190,220,255,.55)'; cx.beginPath(); cx.arc(0, -10, 18, 0, 7); cx.fill();
     cx.strokeStyle = '#f0c25a'; cx.lineWidth = 5; cx.beginPath(); cx.arc(0, -10, 19, 0, 7); cx.stroke();
     const a = time * (1 + f * 3); cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, -10, 12, a, a + .9); cx.stroke();
-  } else if (m.id === 'forge' && SPR.forge) {
-    drawGlow('#ffa45c', -8, 6, 26 + f * 16 + Math.sin(time * 9) * 2, .35 + f * .55);
-    drawSpr('forge', 0, -4, 74);
-    drawGlow('#ffd27a', -9, 9, 10 + f * 10, f * .8);
   } else if (m.id === 'forge') {
     cx.fillStyle = '#7a3f3a'; cx.beginPath(); cx.moveTo(-26, 20); cx.lineTo(-26, -4); cx.quadraticCurveTo(0, -36, 26, -4); cx.lineTo(26, 20); cx.closePath(); cx.fill();
     cx.fillStyle = '#93504a'; for (let k = 0; k < 4; k++) cx.fillRect(-22 + k * 12, -2 + (k % 2) * 9, 9, 5);
@@ -322,9 +343,16 @@ function drawHelpers() {
 let owlPos = {x: TREE.x, y: TREE.y - 76}, owlShown = false;
 function drawOwl() {
   if (!owlShown) return;
-  const tgt = S.help.owl ? {x: SLOT[S.owlOn].x - 2, y: SLOT[S.owlOn].y - 58} : {x: TREE.x, y: TREE.y - 76};
+  // stand on the snow just left of the machine it's helping
+  const tgt = S.help.owl ? {x: SLOT[S.owlOn].x - (SPR.owl ? 40 : 2), y: SLOT[S.owlOn].y + (SPR.owl ? 6 : -58)} : {x: TREE.x, y: TREE.y - 76};
   owlPos.x = lerp(owlPos.x, tgt.x, .06); owlPos.y = lerp(owlPos.y, tgt.y, .06);
   const {x, y} = owlPos, flying = Math.hypot(tgt.x - x, tgt.y - y) > 4, blink = (time % 4) < .12;
+  if (SPR.owl) {
+    cx.save(); cx.translate(x, y + (flying ? Math.sin(time * 14) * 3 : 0)); cx.rotate(flying ? Math.sin(time * 7) * .12 : Math.sin(time * .9) * .03);
+    if (S.help.owl) drawGlow('#ffffff', 0, 0, 34, .3);
+    if (flying) { const w = Math.sin(time * 20) * 12; cx.fillStyle = '#eef2fc'; cx.beginPath(); cx.ellipse(-20, -2 + w * .3, 13, 6, -.4 + w * .03, 0, 7); cx.ellipse(20, -2 + w * .3, 13, 6, .4 - w * .03, 0, 7); cx.fill(); }
+    standSpr('owl', 0, 20, 44); cx.restore(); return;
+  }
   cx.save(); cx.translate(x, y);
   if (S.help.owl) drawGlow('#ffffff', 0, 0, 30, .25);
   if (flying) { const w = Math.sin(time * 20) * 14; cx.fillStyle = '#e9eefc'; cx.beginPath(); cx.ellipse(-16, -4 + w * .3, 14, 6, -.4 + w * .03, 0, 7); cx.ellipse(16, -4 + w * .3, 14, 6, .4 - w * .03, 0, 7); cx.fill(); }
@@ -397,6 +425,8 @@ function spawnDots(dt) {
 const sayEl = document.getElementById('say');
 let sayT = 0, sayQueue = [], storyT = 0;
 const sayTxt = document.getElementById('sayTxt');
+const OWL_IMG = '<img src="./sprites/owl.webp" alt="">';
+document.querySelector('#say .av').innerHTML = OWL_IMG; document.querySelector('#helpBtn span').innerHTML = OWL_IMG;
 // the owl's bubble sits just under the HUD, whatever is showing in it
 const placeSay = () => { sayEl.style.top = Math.round(document.getElementById('top').getBoundingClientRect().bottom + 12) + 'px'; };
 function say(txt, secs = 5) { if (sayTxt.textContent === txt && !sayEl.classList.contains('hidden')) return; sayTxt.textContent = txt; placeSay(); sayEl.classList.remove('hidden'); sayEl.style.animation = 'none'; void sayEl.offsetWidth; sayEl.style.animation = ''; sayT = secs; SND.play('owl'); }
@@ -466,7 +496,7 @@ const lower = k => k === 'B' ? 'sunbeams' : G.RES_NAME[k].toLowerCase();
 function renderSheet() {
   let html = '', title = '', blurb = '', orb = '', orbK = 'H', lvl = '';
   if (sel === 'help') {
-    title = 'Helpers'; blurb = 'Friends who work the night shift.'; orb = '🦉';
+    title = 'Helpers'; blurb = 'Friends who work the night shift.'; orb = OWL_IMG;
     html = '<div class="ups">' + G.HELPERS.map(h => {
       const open = G.helpOpen(S, h.id), lv = S.help[h.id], max = lv >= h.max, can = G.canHelp(S, h.id), cost = G.helpCost(S, h.id);
       return `<button class="up ${can ? 'ok' : ''} ${max ? 'done' : ''} ${open ? '' : 'locked'}" data-help="${h.id}" ${can ? '' : 'aria-disabled="true"'}>
