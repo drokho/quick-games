@@ -105,6 +105,10 @@ function glow(color) {
 }
 const drawGlow = (color, x, y, r, a = 1) => { cx.globalAlpha = a; cx.drawImage(glow(color), x - r, y - r, r * 2, r * 2); cx.globalAlpha = 1; };
 const COL = {S: '#9fd8ff', G: '#c7a6ff', E: '#ffa45c', B: '#ffe066'};
+// painted sprites (public/sprites); until one has loaded, the drawn-in-code version stands in
+const SPR = {};
+for (const n of ['sun-sleep', 'forge']) { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = `./sprites/${n}.webp`; }
+const drawSpr = (n, x, y, w) => { const im = SPR[n], h = w * im.height / im.width; cx.drawImage(im, x - w / 2, y - h / 2, w, h); };
 
 // the far hills and the snowy hill only change on resize, so they're baked into one picture
 let hillCv = null;
@@ -186,6 +190,12 @@ function draw() {
 function drawSun(p) {
   const y = lerp(SUN.rest, SUN.up, Math.min(1, p)), x = SUN.x, r = 46, wake = sunWake;
   drawGlow('#ffcf6b', x, y, r * (2.6 + p * 1.6), .35 + p * .5);
+  if (SPR['sun-sleep'] && !(p > .9 || wake > 0)) {
+    // the painted sleepy sun, breathing slowly
+    const b = 1 + Math.sin(time * 1.3) * .018;
+    cx.save(); cx.translate(x, y + 6); cx.scale(b, 2 - b); drawSpr('sun-sleep', 0, 0, 150); cx.restore();
+    zzz(p, wake, x, y, r); return;
+  }
   const g = cx.createRadialGradient(x - 10, y - 12, 4, x, y, r); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, p < .3 ? '#e8a24a' : '#ffb93b');
   cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
   // nightcap until it's nearly up
@@ -199,7 +209,9 @@ function drawSun(p) {
   if (p > .9 || wake > 0) cx.arc(x, y + 8, 12, .15, Math.PI - .15); else if (p > .7) { cx.arc(x, y + 14, 6, 0, 7); } else { cx.moveTo(x - 6, y + 14); cx.lineTo(x + 6, y + 14); }
   cx.stroke();
   cx.fillStyle = 'rgba(255,110,90,.35)'; cx.beginPath(); cx.arc(x - 27, y + 8, 7, 0, 7); cx.arc(x + 27, y + 8, 7, 0, 7); cx.fill();
-  // Zzz
+  zzz(p, wake, x, y, r);
+}
+function zzz(p, wake, x, y, r) {
   if (p < .7 && !wake) { cx.fillStyle = 'rgba(255,248,236,.8)'; cx.font = '600 16px Lexend, system-ui'; for (let k = 0; k < 3; k++) { const t = (time * .4 + k / 3) % 1; cx.globalAlpha = Math.sin(t * Math.PI); cx.fillText('z', x + r + 6 + t * 26, y - r * .3 - t * 50); } cx.globalAlpha = 1; }
 }
 
@@ -257,6 +269,10 @@ function drawSlot(m) {
     cx.fillStyle = 'rgba(190,220,255,.55)'; cx.beginPath(); cx.arc(0, -10, 18, 0, 7); cx.fill();
     cx.strokeStyle = '#f0c25a'; cx.lineWidth = 5; cx.beginPath(); cx.arc(0, -10, 19, 0, 7); cx.stroke();
     const a = time * (1 + f * 3); cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, -10, 12, a, a + .9); cx.stroke();
+  } else if (m.id === 'forge' && SPR.forge) {
+    drawGlow('#ffa45c', -8, 6, 26 + f * 16 + Math.sin(time * 9) * 2, .35 + f * .55);
+    drawSpr('forge', 0, -4, 74);
+    drawGlow('#ffd27a', -9, 9, 10 + f * 10, f * .8);
   } else if (m.id === 'forge') {
     cx.fillStyle = '#7a3f3a'; cx.beginPath(); cx.moveTo(-26, 20); cx.lineTo(-26, -4); cx.quadraticCurveTo(0, -36, 26, -4); cx.lineTo(26, 20); cx.closePath(); cx.fill();
     cx.fillStyle = '#93504a'; for (let k = 0; k < 4; k++) cx.fillRect(-22 + k * 12, -2 + (k % 2) * 9, 9, 5);
