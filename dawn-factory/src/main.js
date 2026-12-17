@@ -107,7 +107,8 @@ const drawGlow = (color, x, y, r, a = 1) => { cx.globalAlpha = a; cx.drawImage(g
 const COL = {S: '#9fd8ff', G: '#c7a6ff', E: '#ffa45c', B: '#ffe066'};
 // painted sprites (public/sprites); until one has loaded, the drawn-in-code version stands in
 const SPR = {};
-for (const n of ['sun-sleep', 'sun-wake', 'sun-awake', 'owl', 'shard', 'well', 'lens', 'forge', 'prism']) { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = `./sprites/${n}.webp`; }
+const BAKED = ['snow', 'pine-big', 'pine-small'];
+for (const n of ['sky-night', 'sky-dawn', 'sun-sleep', 'sun-wake', 'sun-awake', 'owl', 'shard', 'well', 'lens', 'forge', 'prism', ...BAKED]) { const im = new Image(); im.onload = () => { SPR[n] = im; if (BAKED.includes(n) && W) bake(); }; im.src = `./sprites/${n}.webp`; }
 const drawSpr = (n, x, y, w) => { const im = SPR[n], h = w * im.height / im.width; cx.drawImage(im, x - w / 2, y - h / 2, w, h); };
 // a sprite standing on (x, bottom)
 const standSpr = (n, x, bottom, w) => { const im = SPR[n], h = w * im.height / im.width; cx.drawImage(im, x - w / 2, bottom - h, w, h); };
@@ -123,10 +124,19 @@ function bake() {
   g.fillStyle = fh; g.beginPath(); g.moveTo(L, HORIZON + 30);
   for (let x = L; x <= R; x += 20) g.lineTo(x, HORIZON + 8 + Math.sin(x * .021) * 12 + Math.sin(x * .007 + 1) * 14);
   g.lineTo(R, B); g.lineTo(L, B); g.fill();
+  // painted snow, tinted to moonlight: the far hills darker, the near hill brighter at the top and darker toward you
+  const snowPat = SPR.snow && g.createPattern(SPR.snow, 'repeat');
+  if (snowPat) { snowPat.setTransform(new DOMMatrix().scale(.62)); g.save(); g.clip(); g.fillStyle = snowPat; g.fillRect(L, HORIZON - 40, R - L, B); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#3d4596'; g.fillRect(L, HORIZON - 40, R - L, B); g.restore(); }
   // the snowy hill
   const hg = g.createLinearGradient(0, HORIZON + 20, 0, SH); hg.addColorStop(0, '#5262b8'); hg.addColorStop(.35, '#3a4795'); hg.addColorStop(1, '#1c2260');
   g.fillStyle = hg; g.beginPath(); g.moveTo(L, 440);
   g.bezierCurveTo(60, 380, 150, 330, 260, 330); g.bezierCurveTo(330, 330, 380, 350, R, 380); g.lineTo(R, B); g.lineTo(L, B); g.fill();
+  if (snowPat) {
+    g.save(); g.clip(); g.fillStyle = snowPat; g.fillRect(L, 300, R - L, B);
+    g.globalCompositeOperation = 'multiply';
+    const tint = g.createLinearGradient(0, 330, 0, SH); tint.addColorStop(0, '#8f99ea'); tint.addColorStop(.4, '#5f68be'); tint.addColorStop(1, '#2c3380');
+    g.fillStyle = tint; g.fillRect(L, 300, R - L, B); g.restore();
+  }
   // snow sheen on the ridge
   g.strokeStyle = 'rgba(225,235,255,.55)'; g.lineWidth = 4; g.shadowColor = 'rgba(200,220,255,.8)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(L, 440); g.bezierCurveTo(60, 380, 150, 330, 260, 330); g.bezierCurveTo(330, 330, 380, 350, R, 380); g.stroke();
   // pines
@@ -142,7 +152,15 @@ function bake() {
       g.fillStyle = '#eef3ff'; g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x - hw * .3, top + s * .2, x - hw * .62, top + s * .34); g.quadraticCurveTo(x - hw * .2, top + s * .26, x, top + s * .32); g.quadraticCurveTo(x + hw * .25, top + s * .26, x + hw * .55, top + s * .3); g.quadraticCurveTo(x + hw * .3, top + s * .18, x, top); g.fill();
     }
   };
-  pine(TREE.x, TREE.y + 40, 70); pine(360, 400, 40); pine(30, 600, 50); pine(380, 560, 46);
+  const TREES = [[TREE.x, TREE.y + 40, 70, 'big'], [360, 400, 40, 'small'], [30, 600, 50, 'big'], [380, 560, 46, 'small'], [338, 352, 26, 'small']];
+  for (const [x, y, sz, kind] of TREES) {
+    const im = SPR['pine-' + kind];
+    if (!im) { if (kind === 'big' || sz > 30) pine(x, y, sz); continue; }
+    // painted pines, a little moonlit-dim so the machines stay the brightest things on the hill
+    const h = sz * (kind === 'big' ? 1.9 : 1.5), w = h * im.width / im.height;
+    g.fillStyle = 'rgba(10,14,50,.35)'; g.beginPath(); g.ellipse(x, y, w * .42, sz * .1, 0, 0, 7); g.fill();
+    g.filter = 'brightness(.82) saturate(.9)'; g.drawImage(im, x - w / 2, y - h + sz * .04, w, h); g.filter = 'none';
+  }
 }
 
 // ---------- scene life ----------
@@ -167,8 +185,16 @@ function draw() {
   const sg = cx.createLinearGradient(0, 0, 0, OY + HORIZON * K + 20);
   sg.addColorStop(0, ramp(SKY_TOP, sky)); sg.addColorStop(1, ramp(SKY_LOW, sky));
   cx.fillStyle = sg; cx.fillRect(0, 0, W, H);
+  // the painted night sky, cross-fading into the painted dawn sky as the meter fills
+  if (SPR['sky-night']) {
+    const hy = OY + (HORIZON + 40) * K, cover = (im, a) => { if (!im || a <= 0) return; const sc = Math.max(W / im.width, hy / im.height), w = im.width * sc, h = im.height * sc; cx.globalAlpha = a; cx.drawImage(im, (W - w) / 2, hy - h, w, h); cx.globalAlpha = 1; };
+    const d = Math.max(0, Math.min(1, (sky - .2) / .7)), dd = d * d * (3 - 2 * d);
+    cover(SPR['sky-night'], 1); cover(SPR['sky-dawn'], dd);
+    // a touch darker in the deepest night
+    if (sky < .25) { cx.fillStyle = `rgba(3,5,20,${(.25 - sky) * 2})`; cx.fillRect(0, 0, W, hy); }
+  }
   // stars fade as the dawn comes
-  const sa = Math.max(0, 1 - sky * 1.4);
+  const sa = Math.max(0, 1 - sky * 1.4) * (SPR['sky-night'] ? .6 : 1);
   if (sa > 0) for (const s of stars) { cx.globalAlpha = sa * (.5 + .5 * Math.sin(time * 1.5 + s.p)); cx.fillStyle = '#fff'; cx.fillRect(s.x * W, s.y * (OY + HORIZON * K), s.r, s.r); }
   cx.globalAlpha = 1;
 
