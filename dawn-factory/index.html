@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Dawn Factory</title>
+<meta name="description" content="The sun overslept! Tap a star shard, build a factory that turns starlight into sunrise, and wake the sun.">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- top: what you have, and how close the dawn is -->
+<div id="top">
+  <div id="chips">
+    <div class="chip hidden" id="chipS"><i class="dot s"></i><b id="vS">0</b><small id="rS"></small></div>
+    <div class="chip hidden" id="chipG"><i class="dot g"></i><b id="vG">0</b><small id="rG"></small></div>
+    <div class="chip hidden" id="chipE"><i class="dot e"></i><b id="vE">0</b><small id="rE"></small></div>
+    <div class="chip hidden feather" id="chipF" title="Rooster Feathers"><i class="dot f"></i><b id="vF">0</b></div>
+  </div>
+  <div id="dawnWrap" class="hidden">
+    <div id="dawnLbl"><span id="nightName">First Night</span><span id="dawnPct">0%</span></div>
+    <div id="dawnBar"><i id="dawnFill"></i></div>
+  </div>
+</div>
+<div id="corner">
+  <button id="helpBtn" class="round hidden" aria-label="Helpers"><span aria-hidden="true">🦉</span><b class="pip hidden" id="helpPip"></b></button>
+  <button id="snd" class="round" aria-label="Sound on. Turn sound off" aria-pressed="false"><span aria-hidden="true" id="sndIco">🔊</span></button>
+</div>
+
+<div id="say" class="hidden" role="status" aria-live="polite"></div>
+<button id="cta" class="hidden"></button>
+
+<!-- bottom sheet: one machine, or the helpers -->
+<div id="sheet" class="hidden" role="dialog" aria-labelledby="shTitle">
+  <button id="shClose" class="x" aria-label="Close">✕</button>
+  <h2 id="shTitle"></h2>
+  <p id="shBlurb" class="sub"></p>
+  <div id="shBody"></div>
+</div>
+
+<!-- welcome back / sunrise -->
+<div id="pop" class="hidden" role="dialog" aria-labelledby="popTitle">
+  <div class="card">
+    <h2 id="popTitle"></h2>
+    <div id="popBody"></div>
+    <button id="popBtn" class="big"></button>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

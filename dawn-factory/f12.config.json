@@ -1,0 +1,16 @@
+{
+  "slug": "dawn-factory",
+  "title": "Dawn Factory",
+  "shortName": "Dawn Factory",
+  "description": "The sun overslept! Build a factory that turns starlight into sunrise.",
+  "about": "Tap the star shard to gather starlight, then build along the glowing path: Star Wells pump starlight, Glow Lenses focus it into glow, Ember Forges bake embers, and Sun Prisms turn them into sunbeams that fill the dawn.\n\nFill the dawn to wake the sleepy sun and earn Rooster Feathers that make everything faster forever. Each night is longer than the last, all the way to The Longest Night.\n\nHire fireflies to tap for you, a snow owl to speed up a machine and a moth crew to hurry the whole path along. Your factory keeps working while you're away.",
+  "themeColor": "#ffb347",
+  "background": "#0a0f2e",
+  "orientation": "portrait",
+  "icons": { "192": "f12/icon-192.png", "512": "f12/icon-512.png" },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 50,
+  "added": "2026-12-17"
+}
