@@ -2,6 +2,7 @@ import './style.css';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
 import * as G from './sim.js';
+import { svg, drawIcon } from './icons.js';
 
 // ---------- SDK helpers: every call can reject, none of them may crash the game ----------
 const track = (name, params) => { if (import.meta.env.DEV) (window.__ev = window.__ev || []).push([name, params]); try { RundotGameAPI.analytics.recordCustomEvent(name, params); } catch (e) {} };
@@ -277,7 +278,15 @@ function drawSlot(m) {
   // something to buy here: a sparkle
   if (G.canBuy(S, m.id) || [0, 1, 2].some(k => G.canUp(S, m.id, k))) { const t = time * 3; drawGlow('#ffe066', x - 24, y - 30, 10 + Math.sin(t) * 3, .9); }
   // starved: input running dry (needs more of the machine before it)
-  if (m.id !== 'well' && f < .5 && S.nightT > 2) { cx.fillStyle = 'rgba(255,190,120,.9)'; cx.font = '800 13px ui-rounded, system-ui'; cx.textAlign = 'center'; cx.fillText('zz', x - 26, y - 26 + Math.sin(time * 2) * 2); }
+  // sleepy: a thought bubble showing what it needs more of
+  if (m.id !== 'well' && f < .5 && S.nightT > 2) {
+    const bx = x - 30, by = y - 40 + Math.sin(time * 2) * 2, pulse = 1 + Math.sin(time * 5) * .06;
+    cx.fillStyle = 'rgba(255,250,240,.95)';
+    cx.beginPath(); cx.arc(x - 16, y - 22, 3, 0, 7); cx.arc(x - 21, y - 28, 4, 0, 7); cx.fill();
+    cx.beginPath(); cx.arc(bx, by, 14 * pulse, 0, 7); cx.fill();
+    drawIcon(cx, m.inp, bx, by, 18 * pulse);
+    cx.fillStyle = 'rgba(255,250,240,.9)'; cx.font = '800 11px ui-rounded, system-ui'; cx.textAlign = 'center'; cx.fillText('z', bx + 16, by - 12 + Math.sin(time * 3) * 2);
+  }
 }
 
 function drawBeam(p) {
@@ -388,7 +397,7 @@ function story(dt) {
   if (S.lv.lens && !S.lv.forge && S.res.G >= G.costOf(S, 'forge') * .6) tell('forge', 'The lens makes glow! Spend glow on an Ember Forge, up the path.');
   if (S.lv.forge && !S.lv.prism && S.res.E >= G.costOf(S, 'prism') * .6) tell('prism', 'Embers! A Sun Prism turns them into sunbeams for the dawn.');
   if (S.lv.prism && storyT > 4) tell('beams', 'Sunbeams! See the sky? Build more of everything to wake the sun faster.', 6);
-  if (S.lv.lens && (flow.lens || 0) < .5 && S.nightT > 20) tell('starved', 'A sleepy machine (zz) needs more of what comes before it on the path.', 6);
+  if (S.lv.lens && (flow.lens || 0) < .5 && S.nightT > 20) tell('starved', 'A sleepy machine shows a bubble of what it needs. Build more of the machine that makes it!', 6);
   if (G.helpOpen(S, 'ff') && G.canHelp(S, 'ff') && S.lv.lens) tell('help', 'Psst! Tap me, up in the corner, to hire helpers.', 5);
   if (S.dawn / G.target(S) > .5) tell('half', 'Halfway there! The sun is stirring…', 4);
   if (S.night === G.LONGEST) tell('longest', 'This is it: The Longest Night. The sun is extra sleepy. Hoo!', 6);
@@ -426,7 +435,8 @@ function ui() {
   if (sel) renderSheet();
 }
 
-const resDot = r => `<i class="dot ${r.toLowerCase()}"></i>`;
+const resDot = r => svg(r, 18);
+document.querySelectorAll('#chips .dot').forEach(el => { el.outerHTML = svg(el.classList[1].toUpperCase(), 20); });
 let sheetSig = '';
 function renderSheet() {
   let html = '', title = '', blurb = '';
@@ -445,7 +455,7 @@ function renderSheet() {
     if (lv) {
       const rate = G.capRate(S, sel), f = sel === 'well' ? 1 : flow[sel] || 0;
       const out = m.out === 'B' ? 'sunbeams' : G.RES_NAME[m.out].toLowerCase();
-      html += `<div class="stat"><span>Makes up to ${G.fmt(rate)} ${out}/s</span>${m.inp ? `<span>${G.ratioOf(S, sel)} ${G.RES_NAME[m.inp].toLowerCase()} → 1</span>` : ''}${sel !== 'well' && f < .5 ? `<span class="warn">Sleepy: needs more ${G.RES_NAME[m.inp].toLowerCase()}</span>` : ''}${S.help.owl && S.owlOn === sel ? '<span>🦉 ×' + G.owlMul(S, sel) + '</span>' : ''}</div>`;
+      html += `<div class="stat"><span>Makes up to ${G.fmt(rate)} ${out}/s</span>${m.inp ? `<span>${G.ratioOf(S, sel)} ${G.RES_NAME[m.inp].toLowerCase()} → 1</span>` : ''}${sel !== 'well' && f < .5 ? `<span class="warn">Sleepy: needs more ${svg(m.inp, 16)} ${G.RES_NAME[m.inp].toLowerCase()}</span>` : ''}${S.help.owl && S.owlOn === sel ? '<span>🦉 ×' + G.owlMul(S, sel) + '</span>' : ''}</div>`;
     }
     html += `<button class="buy" id="buyBtn" ${can ? '' : 'disabled'}><span>${lv ? 'Add one' : 'Build'}<small>${lv ? '+' + G.fmt(m.rate * G.capRate(S, sel) / Math.max(1e-9, m.rate * lv)) + '/s' : m.blurb}</small></span><span class="cost">${resDot(cr)} ${G.fmt(cost)}</span></button>`;
     if (lv) html += '<div class="ups">' + m.ups.map((u, k) => {
