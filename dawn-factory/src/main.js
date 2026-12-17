@@ -172,7 +172,7 @@ function draw() {
   for (const d of dots) { const pt = hopAt(d.hop, d.t); drawGlow(COL[d.c], pt.x, pt.y, 9 * d.s); }
   for (const s of sparks) drawGlow(s.c, s.x, s.y, s.r * (s.life / s.max), Math.min(1, s.life / s.max * 2));
   drawOwl();
-  cx.textAlign = 'center'; cx.font = '800 17px ui-rounded, system-ui, sans-serif';
+  cx.textAlign = 'center'; cx.font = '600 17px Lexend, system-ui, sans-serif';
   for (const f of floats) { cx.globalAlpha = Math.min(1, f.life * 2); cx.fillStyle = f.c; cx.fillText(f.txt, f.x, f.y); }
   cx.globalAlpha = 1;
   if (!S.taps || (S.taps < 4 && !S.lv.well)) drawHand(SHARD.x + 22, SHARD.y + 26);
@@ -200,7 +200,7 @@ function drawSun(p) {
   cx.stroke();
   cx.fillStyle = 'rgba(255,110,90,.35)'; cx.beginPath(); cx.arc(x - 27, y + 8, 7, 0, 7); cx.arc(x + 27, y + 8, 7, 0, 7); cx.fill();
   // Zzz
-  if (p < .7 && !wake) { cx.fillStyle = 'rgba(255,248,236,.8)'; cx.font = '800 16px ui-rounded, system-ui'; for (let k = 0; k < 3; k++) { const t = (time * .4 + k / 3) % 1; cx.globalAlpha = Math.sin(t * Math.PI); cx.fillText('z', x + r + 6 + t * 26, y - r * .3 - t * 50); } cx.globalAlpha = 1; }
+  if (p < .7 && !wake) { cx.fillStyle = 'rgba(255,248,236,.8)'; cx.font = '600 16px Lexend, system-ui'; for (let k = 0; k < 3; k++) { const t = (time * .4 + k / 3) % 1; cx.globalAlpha = Math.sin(t * Math.PI); cx.fillText('z', x + r + 6 + t * 26, y - r * .3 - t * 50); } cx.globalAlpha = 1; }
 }
 
 function drawPath() {
@@ -238,7 +238,7 @@ function drawSlot(m) {
     drawGlow(COL[m.out === 'B' ? 'B' : m.out], x, y, 44 + pulse * 6, can ? .5 + pulse * .3 : .18);
     cx.strokeStyle = can ? '#fff' : 'rgba(255,255,255,.35)'; cx.lineWidth = 3; cx.setLineDash([7, 6]); cx.lineDashOffset = -time * 12;
     cx.beginPath(); cx.arc(x, y, 26, 0, 7); cx.stroke(); cx.setLineDash([]);
-    cx.fillStyle = can ? '#fff' : 'rgba(255,255,255,.4)'; cx.font = '900 30px ui-rounded, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('+', x, y + 1); cx.textBaseline = 'alphabetic';
+    cx.fillStyle = can ? '#fff' : 'rgba(255,255,255,.4)'; cx.font = '500 30px Lexend, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('+', x, y + 1); cx.textBaseline = 'alphabetic';
     return;
   }
   cx.save(); cx.translate(x, y); cx.scale(sc, sc);
@@ -274,7 +274,7 @@ function drawSlot(m) {
   cx.restore();
   // level badge
   cx.fillStyle = 'rgba(10,12,40,.8)'; cx.beginPath(); cx.arc(x + 26, y + 18, 11, 0, 7); cx.fill();
-  cx.fillStyle = '#fff'; cx.font = '800 12px ui-rounded, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(lv, x + 26, y + 18.5); cx.textBaseline = 'alphabetic';
+  cx.fillStyle = '#fff'; cx.font = '600 12px Lexend, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(lv, x + 26, y + 18.5); cx.textBaseline = 'alphabetic';
   // something to buy here: a sparkle
   if (G.canBuy(S, m.id) || [0, 1, 2].some(k => G.canUp(S, m.id, k))) { const t = time * 3; drawGlow('#ffe066', x - 24, y - 30, 10 + Math.sin(t) * 3, .9); }
   // starved: input running dry (needs more of the machine before it)
@@ -285,7 +285,7 @@ function drawSlot(m) {
     cx.beginPath(); cx.arc(x - 16, y - 22, 3, 0, 7); cx.arc(x - 21, y - 28, 4, 0, 7); cx.fill();
     cx.beginPath(); cx.arc(bx, by, 14 * pulse, 0, 7); cx.fill();
     drawIcon(cx, m.inp, bx, by, 18 * pulse);
-    cx.fillStyle = 'rgba(255,250,240,.9)'; cx.font = '800 11px ui-rounded, system-ui'; cx.textAlign = 'center'; cx.fillText('z', bx + 16, by - 12 + Math.sin(time * 3) * 2);
+    cx.fillStyle = 'rgba(255,250,240,.9)'; cx.font = '600 11px Lexend, system-ui'; cx.textAlign = 'center'; cx.fillText('z', bx + 16, by - 12 + Math.sin(time * 3) * 2);
   }
 }
 
@@ -380,7 +380,10 @@ function spawnDots(dt) {
 // ---------- the owl's story: short lines, one at a time ----------
 const sayEl = document.getElementById('say');
 let sayT = 0, sayQueue = [], storyT = 0;
-function say(txt, secs = 5) { if (sayEl.textContent === txt && !sayEl.classList.contains('hidden')) return; sayEl.textContent = txt; sayEl.classList.remove('hidden'); sayEl.style.animation = 'none'; void sayEl.offsetWidth; sayEl.style.animation = ''; sayT = secs; SND.play('owl'); }
+const sayTxt = document.getElementById('sayTxt');
+// the owl's bubble sits just under the HUD, whatever is showing in it
+const placeSay = () => { sayEl.style.top = Math.round(document.getElementById('top').getBoundingClientRect().bottom + 12) + 'px'; };
+function say(txt, secs = 5) { if (sayTxt.textContent === txt && !sayEl.classList.contains('hidden')) return; sayTxt.textContent = txt; placeSay(); sayEl.classList.remove('hidden'); sayEl.style.animation = 'none'; void sayEl.offsetWidth; sayEl.style.animation = ''; sayT = secs; SND.play('owl'); }
 const told = new Set();
 function tell(key, txt, secs) { if (told.has(key)) return; told.add(key); say(txt, secs); }
 function story(dt) {
@@ -420,8 +423,8 @@ function ui() {
   $('chipF').classList.toggle('hidden', !S.feathers); $('vF').textContent = S.feathers;
   $('dawnWrap').classList.toggle('hidden', !S.seenOwl);
   const p = Math.min(1, S.dawn / G.target(S));
-  $('dawnFill').style.width = (p * 100).toFixed(1) + '%';
-  $('dawnPct').textContent = Math.floor(p * 100) + '%';
+  const arc = `${(p * RING).toFixed(1)} ${RING}`; $('dawnArc').setAttribute('stroke-dasharray', arc); $('dawnArc2').setAttribute('stroke-dasharray', arc);
+  $('dawnPct').textContent = Math.floor(p * 100) + '%'; $('dawnWrap').setAttribute('aria-valuenow', Math.floor(p * 100));
   $('nightName').textContent = G.nightName(S.night);
   const helpOn = G.helpOpen(S, 'ff') && S.seenOwl;
   $('helpBtn').classList.toggle('hidden', !helpOn);
@@ -433,40 +436,48 @@ function ui() {
   handSlot = null;
   if (!sel && !dawnAnim) for (const id of ['lens', 'forge', 'prism']) if (!S.lv[id] && G.canBuy(S, id) && S.night === 1) { handSlot = id; break; }
   if (sel) renderSheet();
+  if (!sayEl.classList.contains('hidden')) placeSay();
 }
 
 const resDot = r => svg(r, 18);
-document.querySelectorAll('#chips .dot').forEach(el => { el.outerHTML = svg(el.classList[1].toUpperCase(), 20); });
+const RING = 2 * Math.PI * 45;
+document.querySelectorAll('#top .dot').forEach(el => { el.outerHTML = svg(el.classList[1].toUpperCase(), 20); });
 let sheetSig = '';
+const ORB = {S: ['#ffffff', '#9fd8ff', '#2f4fa8'], G: ['#ffffff', '#c7a6ff', '#5a2fa8'], E: ['#ffe2bd', '#ff8c3a', '#a8401a'], B: ['#fff6c2', '#ffd84d', '#b8781a'], H: ['#ffffff', '#b9c8ff', '#3b3f9a']};
+const HELP_ICON = {ff: '✨', owl: '🦉', moth: '🦋'};
+const plural = n => n.endsWith('s') ? n + 'es' : n + 's';
+const lower = k => k === 'B' ? 'sunbeams' : G.RES_NAME[k].toLowerCase();
 function renderSheet() {
-  let html = '', title = '', blurb = '';
+  let html = '', title = '', blurb = '', orb = '', orbK = 'H', lvl = '';
   if (sel === 'help') {
-    title = 'Helpers'; blurb = 'Friends who work the night shift.';
+    title = 'Helpers'; blurb = 'Friends who work the night shift.'; orb = '🦉';
     html = '<div class="ups">' + G.HELPERS.map(h => {
       const open = G.helpOpen(S, h.id), lv = S.help[h.id], max = lv >= h.max, can = G.canHelp(S, h.id), cost = G.helpCost(S, h.id);
-      const need = G.M[h.need].name;
       return `<button class="up ${can ? 'ok' : ''} ${max ? 'done' : ''} ${open ? '' : 'locked'}" data-help="${h.id}" ${can ? '' : 'aria-disabled="true"'}>
-        <span><b>${h.name} ${lv ? `· ${lv}/${h.max}` : ''}</b><small>${open ? h.blurb : `Build a ${need} first`}</small></span>
-        <span class="cost">${max ? '✓ max' : open ? `${resDot(h.res)} ${G.fmt(cost)}` : '🔒'}</span></button>`;
+        <span class="n">${HELP_ICON[h.id]}</span><span><b>${h.name}${lv ? ` · ${lv}/${h.max}` : ''}</b><small>${open ? h.blurb : `Build a ${G.M[h.need].name} first`}</small></span>
+        <span class="cost">${max ? 'max' : open ? `${svg(h.res, 16)} ${G.fmt(cost)}` : '🔒'}</span></button>`;
     }).join('') + '</div>';
   } else {
     const m = G.M[sel], lv = S.lv[sel], cost = G.costOf(S, sel), can = G.canBuy(S, sel), cr = m.cost.res;
-    title = m.name + (lv ? ` · level ${lv}` : ''); blurb = m.blurb;
+    title = m.name; blurb = m.blurb; orbK = m.out; orb = svg(m.out, 30); lvl = lv ? `level<b>${lv}</b>` : 'new';
     if (lv) {
-      const rate = G.capRate(S, sel), f = sel === 'well' ? 1 : flow[sel] || 0;
-      const out = m.out === 'B' ? 'sunbeams' : G.RES_NAME[m.out].toLowerCase();
-      html += `<div class="stat"><span>Makes up to ${G.fmt(rate)} ${out}/s</span>${m.inp ? `<span>${G.ratioOf(S, sel)} ${G.RES_NAME[m.inp].toLowerCase()} → 1</span>` : ''}${sel !== 'well' && f < .5 ? `<span class="warn">Sleepy: needs more ${svg(m.inp, 16)} ${G.RES_NAME[m.inp].toLowerCase()}</span>` : ''}${S.help.owl && S.owlOn === sel ? '<span>🦉 ×' + G.owlMul(S, sel) + '</span>' : ''}</div>`;
+      const rate = G.capRate(S, sel), f = sel === 'well' ? 1 : flow[sel] || 0, sleepy = sel !== 'well' && f < .5;
+      if (m.inp) html += `<div class="flow" style="--fa:${COL[m.inp]};--fb:${COL[m.out]}">${svg(m.inp, 20)}<b>${G.ratioOf(S, sel)}</b><span class="arrow ${sleepy ? 'idle' : ''}"><i></i><i></i></span>${svg(m.out, 20)}<b>1</b><span class="rate">up to ${G.fmt(rate)}/s</span></div>`;
+      else html += `<div class="flow">${svg('S', 20)}<span>up to <b>${G.fmt(rate)}</b> starlight/s</span></div>`;
+      if (sleepy) html += `<div class="note warn"><span>💤</span><span>Sleepy: needs more ${svg(m.inp, 16)} ${lower(m.inp)}. Build more ${plural(G.MACHINES[m.i - 1].name)}.</span></div>`;
+      if (S.help.owl && S.owlOn === sel) html += `<div class="note"><span>🦉</span><span>The owl is helping here: ×${G.owlMul(S, sel)}</span></div>`;
     }
-    html += `<button class="buy" id="buyBtn" ${can ? '' : 'disabled'}><span>${lv ? 'Add one' : 'Build'}<small>${lv ? '+' + G.fmt(m.rate * G.capRate(S, sel) / Math.max(1e-9, m.rate * lv)) + '/s' : m.blurb}</small></span><span class="cost">${resDot(cr)} ${G.fmt(cost)}</span></button>`;
+    html += `<button class="buy" id="buyBtn" ${can ? '' : 'disabled'}><span>${lv ? 'Add one' : 'Build'}<small>${lv ? '+' + G.fmt(G.capRate(S, sel) / lv) + ' ' + lower(m.out) + '/s' : m.blurb}</small></span><span class="cost">${svg(cr, 18)} ${G.fmt(cost)}</span></button>`;
     if (lv) html += '<div class="ups">' + m.ups.map((u, k) => {
       const done = S.up[sel][k], open = k === 0 || S.up[sel][k - 1], ok = G.canUp(S, sel, k);
-      return `<button class="up ${ok ? 'ok' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}" data-up="${k}" ${ok ? '' : 'aria-disabled="true"'}><span><b>${u.name}</b><small>${u.blurb}</small></span><span class="cost">${done ? '✓' : open ? `${resDot(cr)} ${G.fmt(G.upCost(sel, k))}` : '🔒'}</span></button>`;
+      return `<button class="up ${ok ? 'ok' : ''} ${done ? 'done' : ''} ${open ? '' : 'locked'}" data-up="${k}" ${ok ? '' : 'aria-disabled="true"'}><span class="n">${done ? '✓' : k + 1}</span><span><b>${u.name}</b><small>${u.blurb}</small></span><span class="cost">${done ? '' : open ? `${svg(cr, 16)} ${G.fmt(G.upCost(sel, k))}` : '🔒'}</span></button>`;
     }).join('') + '</div>';
     if (lv && S.help.owl && S.owlOn !== sel) html += `<button class="ghost" id="owlHere">🦉 Ask the owl to sit here</button>`;
   }
-  const sig = title + html;
+  const sig = title + lvl + html;
   if (sig === sheetSig) return; sheetSig = sig;
-  $('shTitle').textContent = title; $('shBlurb').textContent = blurb; $('shBody').innerHTML = html;
+  $('shTitle').textContent = title; $('shBlurb').textContent = blurb; $('shBody').innerHTML = html; $('shLv').innerHTML = lvl;
+  const o = $('shOrb'), c = ORB[orbK]; o.innerHTML = orb; o.style.setProperty('--o1', c[0]); o.style.setProperty('--o2', c[1]); o.style.setProperty('--o3', c[2]);
   requestAnimationFrame(aim);
 }
 function openSheet(id) { sel = id; sheetSig = ''; sheetEl.classList.remove('hidden'); renderSheet(); ui(); aim(); }
