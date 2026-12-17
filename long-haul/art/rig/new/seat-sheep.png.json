@@ -1,0 +1,13 @@
+{
+  "generationId": "5f48cf28-ffc4-4f6a-a15a-156112e89614",
+  "prompt": "A semi truck driver seat completely covered with a thick fluffy cream-colored sheepskin wool cover, soft puffy curly wool texture drawn with simple scalloped shapes, covering the headrest, backrest and cushion. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 2093649792,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/348a02ae-9890-4d72-856d-92d552813c51.png",
+  "requestPrompt": "A semi truck driver seat completely covered with a thick fluffy cream-colored sheepskin wool cover, soft puffy curly wool texture drawn with simple scalloped shapes, covering the headrest, backrest and cushion. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/seat-sheep.png",
+  "status": "saved",
+  "sha256": "27d021dbaddaf552a0af976c0cd014cd944ec06f2dda47aaa80c221416f83962"
+}

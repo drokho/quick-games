@@ -1,0 +1,13 @@
+{
+  "generationId": "cce0d575-e8cf-49c4-9ffa-9f5f7f1bf225",
+  "prompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a sunny Southwest desert: tall layered red and orange sandstone mesas and buttes, green saguaro cacti and small desert bushes, a bright blue sky with a few puffy white clouds and a warm sun, a dusty dirt road winding through the sand into the distance. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1960112425,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/56c0b7de-3293-4b52-a253-e891f481e3a7.png",
+  "requestPrompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a sunny Southwest desert: tall layered red and orange sandstone mesas and buttes, green saguaro cacti and small desert bushes, a bright blue sky with a few puffy white clouds and a warm sun, a dusty dirt road winding through the sand into the distance. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/mural-desert.png",
+  "status": "saved",
+  "sha256": "c2ffb154d698fb420f4b62fb9edf20f9b600ba127d3a93ca877de0a1a7f5d898"
+}

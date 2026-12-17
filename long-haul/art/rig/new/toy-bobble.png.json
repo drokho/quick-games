@@ -1,0 +1,13 @@
+{
+  "generationId": "76ef34f4-1bc4-4d00-8d09-84309e1f2d2a",
+  "prompt": "A bobblehead figure of a smiling trucker with a big head on a spring neck, wearing a red trucker cap, a plaid flannel shirt and blue jeans, waving. Front-facing, a tiny dashboard toy sitting on its own small flat base, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1096639843,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/72c179af-dc47-4786-b5a8-06bf9a210a0a.png",
+  "requestPrompt": "A bobblehead figure of a smiling trucker with a big head on a spring neck, wearing a red trucker cap, a plaid flannel shirt and blue jeans, waving. Front-facing, a tiny dashboard toy sitting on its own small flat base, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/toy-bobble.png",
+  "status": "saved",
+  "sha256": "d91e5004456141d85e6649dbf15e566178efdaad2ee27c726cc317f8ca53fa74"
+}

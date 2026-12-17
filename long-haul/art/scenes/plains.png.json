@@ -1,0 +1,13 @@
+{
+  "generationId": "a023f0d6-d630-4c0c-9eb4-22406d1957aa",
+  "prompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Midwest farm country: flat golden wheat and green corn fields, a red barn, white farmhouse, tall grain silos and a water tower far away, a few round hay bales. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 38031393,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a11946f0-55f8-49af-b07e-52be9cbcdb75.png",
+  "requestPrompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Midwest farm country: flat golden wheat and green corn fields, a red barn, white farmhouse, tall grain silos and a water tower far away, a few round hay bales. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/plains.png",
+  "status": "saved",
+  "sha256": "155d00a39d63ff2b9701be0989311998cba09c7a6de3a0890524d43e430d83e1"
+}

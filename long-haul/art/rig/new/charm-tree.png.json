@@ -1,0 +1,13 @@
+{
+  "generationId": "a4e683d7-c75b-46c0-b7f7-5f9710b1c5d8",
+  "prompt": "A green pine tree shaped cardboard car air freshener, flat tree silhouette with three tiers, plain green with lighter green highlights, no writing, hanging straight down on a short thin string that starts at the very top edge of the object area, front-facing, cute, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no mirror, no hand, centered on a plain flat pure white background with generous padding on the sides and bottom, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1400005067,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/664372b5-3ff5-46d9-b303-f1fb22357138.png",
+  "requestPrompt": "A green pine tree shaped cardboard car air freshener, flat tree silhouette with three tiers, plain green with lighter green highlights, no writing, hanging straight down on a short thin string that starts at the very top edge of the object area, front-facing, cute, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no mirror, no hand, centered on a plain flat pure white background with generous padding on the sides and bottom, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/charm-tree.png",
+  "status": "saved",
+  "sha256": "a00478a48cb29e252bd493bc398413fbee339c910da9c3c7afe4e41dd07485d6"
+}

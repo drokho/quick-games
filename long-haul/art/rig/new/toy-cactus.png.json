@@ -1,0 +1,13 @@
+{
+  "generationId": "41c19dd5-5c4b-428b-b17d-97106a5de3b3",
+  "prompt": "A tiny potted cactus: a round green saguaro-style cactus with two little arms and a pink flower on top, in a small terracotta clay pot. Front-facing, a tiny dashboard toy, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1253085984,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/82159052-3dce-457f-b8b6-a7c68eea172c.png",
+  "requestPrompt": "A tiny potted cactus: a round green saguaro-style cactus with two little arms and a pink flower on top, in a small terracotta clay pot. Front-facing, a tiny dashboard toy, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/toy-cactus.png",
+  "status": "saved",
+  "sha256": "7a7c3bba5bbd6b092116084b159430ab73f38d0295db248089038a1367d1a133"
+}

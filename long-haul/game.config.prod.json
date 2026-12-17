@@ -1,0 +1,9 @@
+{
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "relativePathToDistFolder": "dist",
+  "usesPreloader": false,
+  "fullscreenEnabled": true,
+  "maxDpr": 1.5,
+  "orientation": "both",
+  "kitId": null
+}

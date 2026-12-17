@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truck recolor test</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@700;900&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #2a2e33; font-family: Overpass, system-ui, sans-serif; color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 14px; }
+.card { background: #3a3f45; border-radius: 12px; padding: 8px; }
+.card canvas { width: 100%; display: block; background: #4a5058; border-radius: 8px; }
+.card b { display: block; margin: 6px 4px 2px; }
+h2 { margin: 14px 14px 0; }
+</style>
+</head>
+<body>
+<h2>One generated truck, recolored in code</h2>
+<div class="grid" id="grid"></div>
+<script>
+const LOOKS = [
+  ['Fire red', '#d62828'], ['Company blue', '#1f4fa8'], ['Racing green', '#1b7a3e'], ['Bus yellow', '#fcbf49'],
+  ['Pearl white', '#f2f2f2'], ['Midnight', '#202227'], ['Sunset orange', '#f77f00'], ['Teal', '#0f8b8d'],
+  ['Midnight with flames', '#202227', 'flames'], ['Cream with stripes', '#efe1c6', 'stripes', '#7f5539'], ['Navy with bolt', '#1d3557', 'bolt', '#00e0ff'], ['Bubblegum with stars', '#ff70a6', 'stars', '#6a4c93'],
+];
+const rgb2hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; };
+const hsl2rgb = (h, s, l) => { if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = (t) => { t = (t + 1) % 1; return 255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p); }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; };
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+
+const img = new Image(); img.src = '../art/rig/truck-key.png';
+img.onload = () => {
+  const W = img.width, H = img.height, base = document.createElement('canvas'); base.width = W; base.height = H;
+  const bc = base.getContext('2d'); bc.drawImage(img, 0, 0);
+  const src = bc.getImageData(0, 0, W, H), d = src.data, N = W * H;
+  // 1) background: flood-fill the near-white area connected to the edges and make it transparent
+  const bg = new Uint8Array(N), q = [];
+  const white = (i) => d[i * 4] > 232 && d[i * 4 + 1] > 232 && d[i * 4 + 2] > 232;
+  for (let x = 0; x < W; x++) { q.push(x, (H - 1) * W + x); } for (let y = 0; y < H; y++) { q.push(y * W, y * W + W - 1); }
+  while (q.length) { const i = q.pop(); if (bg[i] || !white(i)) continue; bg[i] = 1; const x = i % W, y = (i / W) | 0; if (x > 0) q.push(i - 1); if (x < W - 1) q.push(i + 1); if (y > 0) q.push(i - W); if (y < H - 1) q.push(i + W); }
+  // 2) paint mask: magenta pixels; remember their lightness and the typical paint lightness
+  const mask = new Float32Array(N), L = new Float32Array(N), S = new Float32Array(N), ls = [];
+  for (let i = 0; i < N; i++) {
+    if (bg[i]) { d[i * 4 + 3] = 0; continue; }
+    const [h, s, l] = rgb2hsl(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    const hd = Math.min(Math.abs(h - 0.88), 1 - Math.abs(h - 0.88)); // magenta is near 0.88
+    if (hd < 0.07 && s > 0.18 && l > 0.08) { mask[i] = Math.min(1, (s - 0.18) / 0.25); L[i] = l; S[i] = s; if (s > 0.5) ls.push(l); }
+  }
+  ls.sort((a, b) => a - b); const Lb = ls[ls.length >> 1];
+  bc.putImageData(src, 0, 0);
+  const keyed = bc.getImageData(0, 0, W, H);
+
+  function variant(paint, decal, dcol) {
+    const out = document.createElement('canvas'); out.width = W; out.height = H; const oc = out.getContext('2d');
+    // decals are drawn in code on their own layer, then only kept where there's paint
+    const dl = document.createElement('canvas'); dl.width = W; dl.height = H; const dc = dl.getContext('2d');
+    if (decal) DECALS[decal](dc, dcol);
+    const dd = dc.getImageData(0, 0, W, H).data;
+    const o = new ImageData(new Uint8ClampedArray(keyed.data), W, H), od = o.data;
+    for (let i = 0; i < N; i++) {
+      if (!mask[i]) continue;
+      const useD = dd[i * 4 + 3] > 127, tc = useD ? [dd[i * 4], dd[i * 4 + 1], dd[i * 4 + 2]] : hex(paint);
+      const [th, ts, tl] = rgb2hsl(...tc);
+      // keep the picture's shading: shift lightness by how far this pixel is from the usual paint lightness
+      const k = tl > .85 ? .7 : tl < .2 ? .8 : 1;
+      const nl = Math.max(0, Math.min(1, tl + (L[i] - Lb) * k * (tl < .2 ? 1.4 : 1)));
+      const [r, g, b] = hsl2rgb(th, ts, nl), m = mask[i];
+      od[i * 4] = od[i * 4] * (1 - m) + r * m; od[i * 4 + 1] = od[i * 4 + 1] * (1 - m) + g * m; od[i * 4 + 2] = od[i * 4 + 2] * (1 - m) + b * m;
+    }
+    oc.putImageData(o, 0, 0);
+    return out;
+  }
+  const grid = document.getElementById('grid');
+  for (const [name, paint, decal, dcol] of LOOKS) {
+    const card = document.createElement('div'); card.className = 'card';
+    const cv = document.createElement('canvas'); cv.width = 760; cv.height = 430; card.appendChild(cv);
+    const b = document.createElement('b'); b.textContent = name; card.appendChild(b); grid.appendChild(card);
+    const v = variant(paint, decal, dcol), c = cv.getContext('2d');
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(380, 395, 320, 10, 0, 0, 7); c.fill();
+    c.save(); c.translate(760, 0); c.scale(-1, 1); c.drawImage(v, 0, 0, W, H, 0, 0, 760, 760 * H / W); c.restore(); // mirrored so it faces right like the game
+  }
+};
+// decals in picture coordinates (the picture faces left; it's mirrored when shown)
+function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
+function flame(c, k, col) {
+  c.fillStyle = col; c.beginPath(); c.moveTo(90, 400 + k * 14);
+  const tips = [[560, 410], [470, 450], [600, 480], [450, 520], [540, 560]]; let py = 400 + k * 14;
+  for (const [tx, ty] of tips) { const x = tx - k * 70, y = ty + k * 2; c.quadraticCurveTo(x - 120, py - 6, x, y); py = y + 10; c.quadraticCurveTo(x - 90, y + 6, x - 150 - k * 20, y + 18); }
+  c.lineTo(90, 600); c.closePath(); c.fill();
+}
+const DECALS = {
+  flames: (c) => { flame(c, 0, '#d62828'); flame(c, 1, '#f77f00'); flame(c, 2, '#ffd166'); },
+  stripes: (c, col) => { c.lineCap = 'butt'; [[col, 22, 0], ['#1d1d1d', 7, 30], [col, 12, 50]].forEach(([cl, w, o]) => { c.strokeStyle = cl; c.lineWidth = w; c.beginPath(); c.moveTo(60, 470 + o); c.bezierCurveTo(400, 460 + o, 700, 330 + o, 1100, 300 + o); c.stroke(); }); },
+  bolt: (c, col) => { c.fillStyle = col; c.beginPath(); [[90, 440], [330, 425], [300, 405], [640, 395], [600, 372], [1000, 355], [560, 425], [600, 445], [250, 480]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke(); },
+  stars: (c, col) => { c.fillStyle = col; [[880, 230, 34], [820, 330, 20], [640, 420, 26], [380, 450, 34], [250, 520, 18], [900, 440, 18]].forEach(([x, y, r]) => star(c, x, y, r)); },
+};
+</script>
+</body>
+</html>

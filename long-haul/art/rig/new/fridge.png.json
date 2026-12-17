@@ -1,0 +1,13 @@
+{
+  "generationId": "f5afc660-1b99-482f-95ff-0e99d35a6d1e",
+  "prompt": "A compact mini fridge for a semi truck sleeper cab, glossy white body with a brushed silver door and silver handle, a small green power light, seen from the front and slightly to the side so a little of its side shows. Every part has a bold dark outline and clear gray cel shading on the white side so it stands out from the background. Cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture. Single object only, closed door, no writing, centered on a plain flat light gray background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 787701213,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/eecf6d83-60d1-4788-bad6-71bcb4bf114c.png",
+  "requestPrompt": "A compact mini fridge for a semi truck sleeper cab, glossy white body with a brushed silver door and silver handle, a small green power light, seen from the front and slightly to the side so a little of its side shows. Every part has a bold dark outline and clear gray cel shading on the white side so it stands out from the background. Cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture. Single object only, closed door, no writing, centered on a plain flat light gray background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/fridge.png",
+  "status": "saved",
+  "sha256": "a05e014a710396b87ee4112445041747316a94caa30063a2ff7a7e317221ab62"
+}

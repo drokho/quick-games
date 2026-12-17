@@ -1,0 +1,13 @@
+{
+  "generationId": "91f208f8-21d0-4cd1-95c1-c635fa33b414",
+  "prompt": "The exact same truck cab interior as the first reference picture (same camera, same layout, same dashboard, steering wheel and sleeper, same empty floor spot in the middle with no seat), but at NIGHT with lighting like the second reference picture: dashboard screens and gauges glowing, a small dome light, soft glows on nearby surfaces, everything else in dark blue shadow. Clearly nighttime and cozy. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. No glow on the magenta glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 118815213,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/0281ed0c-9c43-4a71-b8b6-26c5d8ecdef2.png",
+  "requestPrompt": "The exact same truck cab interior as the first reference picture (same camera, same layout, same dashboard, steering wheel and sleeper, same empty floor spot in the middle with no seat), but at NIGHT with lighting like the second reference picture: dashboard screens and gauges glowing, a small dome light, soft glows on nearby surfaces, everything else in dark blue shadow. Clearly nighttime and cozy. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. No glow on the magenta glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cabs/titan-night.png",
+  "status": "saved",
+  "sha256": "11ea253c8f291645c865b55b55106fd4a34069f7ffbaedf4518e412af132c7f3"
+}

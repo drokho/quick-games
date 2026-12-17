@@ -1,0 +1,13 @@
+{
+  "generationId": "312e3cc1-73ca-408a-bfdc-221e5b983150",
+  "prompt": "The exact same highway view as the reference picture, same camera and same road layout, but at NIGHT: dark blue starry sky with a bright moon, the fields and hills in dark blue silhouette, the white highway lane lines glowing bright in headlight light near the bottom, red tail lights of a distant car ahead, a soft glowing truck stop sign far away by the road with no readable writing, a few warm town lights twinkling on the horizon. No truck parts, no dashboard, no frame, just the landscape filling the whole picture. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1299268253,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a6a99787-6c67-4088-9b53-e5a6f81a31ba.png",
+  "requestPrompt": "The exact same highway view as the reference picture, same camera and same road layout, but at NIGHT: dark blue starry sky with a bright moon, the fields and hills in dark blue silhouette, the white highway lane lines glowing bright in headlight light near the bottom, red tail lights of a distant car ahead, a soft glowing truck stop sign far away by the road with no readable writing, a few warm town lights twinkling on the horizon. No truck parts, no dashboard, no frame, just the landscape filling the whole picture. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/view-night.png",
+  "status": "saved",
+  "sha256": "8f4e0393a01a018a82c7a693c9688dc7eea882bbebeedd9bfa62b33f8855328c"
+}

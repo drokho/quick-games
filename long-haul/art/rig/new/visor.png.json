@@ -1,0 +1,13 @@
+{
+  "generationId": "71216b38-02a8-4109-8d4e-3169b4559ef9",
+  "prompt": "Perfectly flat orthographic side profile, like a blueprint or a 2D side-scrolling game sprite, zero perspective, of a semi truck drop sun visor that sits on top of the windshield, as seen from the truck\u0027s left side with the truck facing right: a long thin wedge-shaped strip, about seven times longer than it is tall, its top edge nearly horizontal and its front (right) end angled down to a point; painted one solid bright magenta color with a thin polished chrome trim strip along the bottom edge and two small chrome mounting brackets on top. We do NOT see the top surface of the visor, only its thin side edge. Single object only, same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading), centered on a plain flat pure white background with generous padding, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1013995821,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/5c85b374-6391-4a16-a693-215f546134b0.png",
+  "requestPrompt": "Perfectly flat orthographic side profile, like a blueprint or a 2D side-scrolling game sprite, zero perspective, of a semi truck drop sun visor that sits on top of the windshield, as seen from the truck\u0027s left side with the truck facing right: a long thin wedge-shaped strip, about seven times longer than it is tall, its top edge nearly horizontal and its front (right) end angled down to a point; painted one solid bright magenta color with a thin polished chrome trim strip along the bottom edge and two small chrome mounting brackets on top. We do NOT see the top surface of the visor, only its thin side edge. Single object only, same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading), centered on a plain flat pure white background with generous padding, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/visor.png",
+  "status": "saved",
+  "sha256": "e9533024dfc9d604af83e18f0c6e7edad5edffa1d1b6cbc99e9f977bda2750f2"
+}

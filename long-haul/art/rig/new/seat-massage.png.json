@@ -1,0 +1,13 @@
+{
+  "generationId": "3c22abff-8db5-4e34-8c2e-df199afaa0b1",
+  "prompt": "A high-tech black massage driver seat for a semi truck: black upholstery with rows of visible round massage nodes on the backrest and cushion glowing soft blue, and a small handheld remote control pad with colored round buttons (no writing) hanging on a coiled cord from the side. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1771400477,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/7dd297d8-fdcf-4ec3-848c-e28f57e2d9e6.png",
+  "requestPrompt": "A high-tech black massage driver seat for a semi truck: black upholstery with rows of visible round massage nodes on the backrest and cushion glowing soft blue, and a small handheld remote control pad with colored round buttons (no writing) hanging on a coiled cord from the side. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/seat-massage.png",
+  "status": "saved",
+  "sha256": "b03d2668625404ace81ef397cee4787425c06c63855f94afa69fa92fe2c90897"
+}

@@ -1,0 +1,21 @@
+{
+  "items": [
+    { "itemId": "road_stars_5", "name": "A few Road Stars", "description": "5 Road Stars", "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_099" },
+      "entitlements": [{ "entitlementId": "road_stars", "quantity": 5, "consumable": true }],
+      "unique": false, "active": true, "regions": [], "tags": ["stars"], "sortOrder": 1, "refundEligible": false, "refundWindowHours": 0, "releasedAt": null, "expiresAt": null },
+    { "itemId": "road_stars_30", "name": "Glovebox of Road Stars", "description": "30 Road Stars", "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_499" },
+      "entitlements": [{ "entitlementId": "road_stars", "quantity": 30, "consumable": true }],
+      "unique": false, "active": true, "regions": [], "tags": ["stars"], "sortOrder": 2, "refundEligible": false, "refundWindowHours": 0, "releasedAt": null, "expiresAt": null },
+    { "itemId": "road_stars_65", "name": "Trailer of Road Stars", "description": "65 Road Stars", "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_999" },
+      "entitlements": [{ "entitlementId": "road_stars", "quantity": 65, "consumable": true }],
+      "unique": false, "active": true, "regions": [], "tags": ["stars"], "sortOrder": 3, "refundEligible": false, "refundWindowHours": 0, "releasedAt": null, "expiresAt": null },
+    { "itemId": "road_stars_140", "name": "Convoy of Road Stars", "description": "140 Road Stars", "category": "consumable",
+      "price": { "type": "direct_purchase", "value": "tier_1999" },
+      "entitlements": [{ "entitlementId": "road_stars", "quantity": 140, "consumable": true }],
+      "unique": false, "active": true, "regions": [], "tags": ["stars"], "sortOrder": 4, "refundEligible": false, "refundWindowHours": 0, "releasedAt": null, "expiresAt": null }
+  ],
+  "sales": []
+}

@@ -1,0 +1,13 @@
+{
+  "generationId": "a2547a37-11b5-4eba-885f-d99c29e33350",
+  "prompt": "Side view of a semi truck tractor with a sleeper cab, no trailer, facing right, seen exactly from the side, matching the reference image exactly in framing, size, camera, ground line and wheel positions: the same three wheels in the same places, the same black frame and rear deck. The whole body (hood, fenders, cab, sleeper, fairings) is painted one solid bright magenta color with simple cel shading: lighter magenta highlights on top edges and darker magenta on lower panels. Light blue windows, black tires, silver steel wheels, black frame, plain flat pure white background, no shadow on the ground, no exhaust stacks, no decals, no stripes. This is a different, fancier model: a big custom show truck with an extra long square hood, a huge tall polished chrome grille and chrome bumper, chrome fuel tanks, a tall stand-up sleeper with chrome trim and small round porthole windows on the sleeper, chrome air cleaners on the sides of the hood. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 276954184,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/5f082f88-a8f6-4965-ab28-2c87b6868b8c.png",
+  "requestPrompt": "Side view of a semi truck tractor with a sleeper cab, no trailer, facing right, seen exactly from the side, matching the reference image exactly in framing, size, camera, ground line and wheel positions: the same three wheels in the same places, the same black frame and rear deck. The whole body (hood, fenders, cab, sleeper, fairings) is painted one solid bright magenta color with simple cel shading: lighter magenta highlights on top edges and darker magenta on lower panels. Light blue windows, black tires, silver steel wheels, black frame, plain flat pure white background, no shadow on the ground, no exhaust stacks, no decals, no stripes. This is a different, fancier model: a big custom show truck with an extra long square hood, a huge tall polished chrome grille and chrome bumper, chrome fuel tanks, a tall stand-up sleeper with chrome trim and small round porthole windows on the sleeper, chrome air cleaners on the sides of the hood. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/trucks/star-2.png",
+  "status": "saved",
+  "sha256": "d6e9ff77bc729553f9d869635cee0a910433cd6b99a1f93f966af833e3b70e0e"
+}

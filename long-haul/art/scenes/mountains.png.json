@@ -1,0 +1,13 @@
+{
+  "generationId": "a7e8cf76-8de2-445b-8f7d-655c18d90508",
+  "prompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Rocky Mountains: snowy jagged peaks far away, dark green pine forest on the slopes, a few aspen trees, grassy meadow in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 103570873,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/aca322ba-272a-43a1-af76-725f8580ad39.png",
+  "requestPrompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Rocky Mountains: snowy jagged peaks far away, dark green pine forest on the slopes, a few aspen trees, grassy meadow in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/mountains.png",
+  "status": "saved",
+  "sha256": "d9ea4a1bec888fae5813b4bb7dfcc117c96a61c9bad2f2977ee0e7bb82b83a60"
+}

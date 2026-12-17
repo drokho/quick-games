@@ -1,0 +1,13 @@
+{
+  "generationId": "efee3048-c3e7-49b7-8963-bd07cbfc2ca1",
+  "prompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Eastern forest: rolling green tree covered hills, leafy oak and maple trees, a little white church steeple far away, green grass in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 147593754,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/e2a66c0a-fdba-41e3-82c3-e6dbd09d1e38.png",
+  "requestPrompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Eastern forest: rolling green tree covered hills, leafy oak and maple trees, a little white church steeple far away, green grass in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/forest.png",
+  "status": "saved",
+  "sha256": "d5d971466ad83001ef7ee71f6d3b0f3378a8f261a33db1195de8ddabccca3445"
+}

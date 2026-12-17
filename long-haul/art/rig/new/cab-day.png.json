@@ -1,0 +1,13 @@
+{
+  "generationId": "c9fe0f7b-e0c6-4ae7-b544-ad8adda1cd41",
+  "prompt": "The exact same truck cab interior as the reference picture, same layout, same camera, same colors: side cutaway view of the inside of an American semi truck cab, as if the driver door was removed, seen straight from the side. Right side: a big slanted windshield, a dashboard with round gauges and a steering wheel. Left side: a standard small sleeper area with a cozy bunk and a curtain. The middle of the cab floor is empty with no seat, room for a seat to be added. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glare, nothing visible through the glass; nothing outside the truck is visible at all. Cozy, clean, warm daytime lighting. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 324996589,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/d826e9fb-1f0f-41af-8fde-6165d1b7e36f.png",
+  "requestPrompt": "The exact same truck cab interior as the reference picture, same layout, same camera, same colors: side cutaway view of the inside of an American semi truck cab, as if the driver door was removed, seen straight from the side. Right side: a big slanted windshield, a dashboard with round gauges and a steering wheel. Left side: a standard small sleeper area with a cozy bunk and a curtain. The middle of the cab floor is empty with no seat, room for a seat to be added. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glare, nothing visible through the glass; nothing outside the truck is visible at all. Cozy, clean, warm daytime lighting. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/cab-day.png",
+  "status": "saved",
+  "sha256": "fa65c8d18a41229f7932f2dc6d1c61ba75109fca91127f6b865fac6dcdf44fc6"
+}

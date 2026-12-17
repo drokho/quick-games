@@ -1,0 +1,13 @@
+{
+  "generationId": "d2d76b6f-af1b-4677-8c4c-afb0743e1d77",
+  "prompt": "The same truck cab interior picture as the reference, same camera, same framing, same window shapes and positions, same open sleeper area on the left with a simple single bunk, same empty floor spot in the middle with the seat rails and NO seat. Restyle it as a futuristic flagship truck cab: sleek white and dark graphite surfaces, two large glowing touch screens across the dashboard, a futuristic yoke shaped steering wheel, soft glowing blue light strips along the dashboard and walls, white and graphite and blue tones. Cozy, clean, daytime lighting. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 933489861,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/c3b47c9f-0c95-4862-a299-449bfe545b39.png",
+  "requestPrompt": "The same truck cab interior picture as the reference, same camera, same framing, same window shapes and positions, same open sleeper area on the left with a simple single bunk, same empty floor spot in the middle with the seat rails and NO seat. Restyle it as a futuristic flagship truck cab: sleek white and dark graphite surfaces, two large glowing touch screens across the dashboard, a futuristic yoke shaped steering wheel, soft glowing blue light strips along the dashboard and walls, white and graphite and blue tones. Cozy, clean, daytime lighting. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cabs/titan-day.png",
+  "status": "saved",
+  "sha256": "65c6f0faf7687ffaf47c818caef57e28b87523f2c689ae5f1061775fadfad3b2"
+}

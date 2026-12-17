@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side-view truck recolor</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@700;900&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #2a2e33; font-family: Overpass, system-ui, sans-serif; color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 14px; }
+.card { background: #3a3f45; border-radius: 12px; padding: 8px; }
+.card canvas { width: 100%; display: block; background: #4a5058; border-radius: 8px; }
+.card b { display: block; margin: 6px 4px 2px; }
+h2 { margin: 14px 14px 0; }
+</style>
+</head>
+<body>
+<h2>Side-view truck 2, recolored, with chrome add-ons</h2>
+<div class="grid" id="g2"></div>
+<h2>Side-view truck 1, recolored</h2>
+<div class="grid" id="g1"></div>
+<script>
+const rgb2hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; };
+const hsl2rgb = (h, s, l) => { if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = (t) => { t = (t + 1) % 1; return 255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p); }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; };
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const RR = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
+const P = (pts) => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); return p; };
+function chrome(c, path, y0, y1) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(.38, '#dfe6ec'); g.addColorStop(.42, '#56616c'); g.addColorStop(.5, '#b9c3cc'); g.addColorStop(1, '#8794a0'); c.fillStyle = g; c.fill(path); }
+function chromeV(c, path, x0, x1) { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#8794a0'); g.addColorStop(.25, '#ffffff'); g.addColorStop(.45, '#dfe6ec'); g.addColorStop(.55, '#6b7681'); g.addColorStop(1, '#b9c3cc'); c.fillStyle = g; c.fill(path); }
+const INK = '#1a1a1a';
+
+// load a magenta-key truck: remove the white background and find the paint
+function prep(img) {
+  const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+  const id = c.getImageData(0, 0, W, H), d = id.data, N = W * H, bg = new Uint8Array(N), q = [];
+  const white = (i) => d[i * 4] > 232 && d[i * 4 + 1] > 232 && d[i * 4 + 2] > 232;
+  for (let x = 0; x < W; x++) q.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) q.push(y * W, y * W + W - 1);
+  while (q.length) { const i = q.pop(); if (bg[i] || !white(i)) continue; bg[i] = 1; const x = i % W, y = (i / W) | 0; if (x > 0) q.push(i - 1); if (x < W - 1) q.push(i + 1); if (y > 0) q.push(i - W); if (y < H - 1) q.push(i + W); }
+  const mask = new Float32Array(N), L = new Float32Array(N), ls = [];
+  for (let i = 0; i < N; i++) {
+    if (bg[i]) { d[i * 4 + 3] = 0; continue; }
+    const [h, s, l] = rgb2hsl(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), hd = Math.min(Math.abs(h - 0.88), 1 - Math.abs(h - 0.88));
+    if (hd < 0.08 && s > 0.18 && l > 0.08) { mask[i] = Math.min(1, (s - 0.18) / 0.25); L[i] = l; if (s > 0.5) ls.push(l); }
+  }
+  ls.sort((a, b) => a - b);
+  return { W, H, id, mask, L, Lb: ls[ls.length >> 1] };
+}
+function paintTruck(T, paint, decal, dcol) {
+  const { W, H, id, mask, L, Lb } = T, N = W * H;
+  const dl = document.createElement('canvas'); dl.width = W; dl.height = H; const dc = dl.getContext('2d');
+  if (decal) DECALS[decal](dc, dcol);
+  const dd = dc.getImageData(0, 0, W, H).data, o = new ImageData(new Uint8ClampedArray(id.data), W, H), od = o.data;
+  for (let i = 0; i < N; i++) {
+    const m = mask[i]; if (!m) continue;
+    const tc = dd[i * 4 + 3] > 127 ? [dd[i * 4], dd[i * 4 + 1], dd[i * 4 + 2]] : hex(paint), [th, ts, tl] = rgb2hsl(...tc);
+    const k = tl > .85 ? .7 : 1, nl = Math.max(0, Math.min(1, tl + (L[i] - Lb) * k * (tl < .2 ? 1.4 : 1))), [r, g, b] = hsl2rgb(th, ts, nl);
+    od[i * 4] = od[i * 4] * (1 - m) + r * m; od[i * 4 + 1] = od[i * 4 + 1] * (1 - m) + g * m; od[i * 4 + 2] = od[i * 4 + 2] * (1 - m) + b * m;
+  }
+  const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').putImageData(o, 0, 0);
+  return out;
+}
+// ---- decals for truck 2 (picture coordinates)
+function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
+function flame(c, k, col) {
+  const fx = 1240; c.fillStyle = col; c.beginPath(); c.moveTo(fx, 392 + k * 14);
+  const tips = [[930, 400], [1000, 432], [900, 462], [1010, 492], [940, 520]]; let py = 392 + k * 14;
+  for (const [tx, ty] of tips) { const x = tx + k * 80, y = ty + k * 2; c.quadraticCurveTo(x + 120, py - 6, x, y); py = y + 10; c.quadraticCurveTo(x + 90, y + 6, x + 150 + k * 20, y + 18); }
+  c.lineTo(fx, 600); c.closePath(); c.fill();
+}
+const DECALS = {
+  flames: (c) => { flame(c, 0, '#d62828'); flame(c, 1, '#f77f00'); flame(c, 2, '#ffd166'); },
+  stripes: (c, col) => { c.lineCap = 'butt'; [[col, 20, 0], ['#1d1d1d', 7, 28], [col, 11, 46]].forEach(([cl, w, o]) => { c.strokeStyle = cl; c.lineWidth = w; c.beginPath(); c.moveTo(1240, 440 + o); c.bezierCurveTo(1000, 436 + o, 820, 330 + o, 520, 320 + o); c.stroke(); }); },
+  bolt: (c, col) => { c.fillStyle = col; c.beginPath(); [[1235, 430], [1050, 418], [1080, 400], [820, 388], [850, 366], [530, 350], [880, 420], [850, 440], [1110, 462]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#1d1d1d'; c.lineWidth = 5; c.stroke(); },
+  stars: (c, col) => { c.fillStyle = col; [[600, 240, 30], [700, 330, 18], [880, 420, 22], [1080, 440, 30], [1180, 490, 16], [640, 440, 16]].forEach(([x, y, r]) => star(c, x, y, r)); },
+};
+// ---- chrome add-ons drawn over truck 2 (picture coordinates)
+function addOns(c, o) {
+  if (o.stacks) for (const x of o.stacks === 'twin' ? [776, 516] : [776]) {
+    const top = 70, p = RR(x, top, 22, 470 - top, 6); chromeV(c, p, x, x + 22); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(p);
+    const cap = P([x - 2, top + 4, x + 24, top - 16, x + 26, top - 4, x, top + 14]); chromeV(c, cap, x, x + 26); c.stroke(cap);
+    const sh = RR(x - 4, 300, 30, 120, 8); chromeV(c, sh, x - 4, x + 26); c.stroke(sh); c.fillStyle = '#3a3f45'; for (let y = 316; y < 412; y += 14) c.fillRect(x + 2, y, 18, 5);
+  }
+  if (o.visor) { const v = P([940, 252, 1000, 262, 1004, 276, 944, 270]); c.fillStyle = o.visorCol || '#2b2e33'; c.fill(v); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(v); }
+  if (o.lights) for (let i = 0; i < 5; i++) { const x = 830 + i * 24; c.fillStyle = '#f39c12'; c.beginPath(); c.arc(x, 246, 6, 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
+  if (o.horns) for (const [x, y, len] of [[850, 226, 70], [856, 236, 50]]) { const h = P([x, y, x + len, y - 10, x + len, y + 12, x, y + 6]); chrome(c, h, y - 10, y + 12); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(h); }
+}
+const LOOK2 = [
+  ['Fire red', '#d62828'], ['Company blue', '#1f4fa8'], ['Bus yellow', '#fcbf49'], ['Pearl white', '#f2f2f2'], ['Racing green', '#1b7a3e'], ['Teal', '#0f8b8d'],
+  ['Hot rod: flames, tall stacks, visor', '#202227', 'flames', null, { stacks: 'tall', visor: true, horns: true }],
+  ['Cruiser: stripes, twin stacks', '#efe1c6', 'stripes', '#7f5539', { stacks: 'twin', visor: true, visorCol: '#7f5539', lights: true }],
+  ['Night owl: bolt, roof lights', '#1d3557', 'bolt', '#00e0ff', { stacks: 'tall', lights: true, visor: true }],
+];
+const LOOK1 = [['Fire red', '#d62828'], ['Company blue', '#1f4fa8'], ['Midnight', '#202227'], ['Sunset orange', '#f77f00']];
+function show(gridId, T, list) {
+  const g = document.getElementById(gridId);
+  for (const [name, paint, decal, dcol, add] of list) {
+    const card = document.createElement('div'); card.className = 'card';
+    const cv = document.createElement('canvas'); cv.width = 760; cv.height = 430; card.appendChild(cv);
+    const b = document.createElement('b'); b.textContent = name; card.appendChild(b); g.appendChild(card);
+    const v = paintTruck(T, paint, decal, dcol), c = cv.getContext('2d'), s = 760 / T.W;
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(380, 372, 320, 9, 0, 0, 7); c.fill();
+    c.save(); c.scale(s, s); c.drawImage(v, 0, 0); if (add) addOns(c, add); c.restore();
+  }
+}
+const i2 = new Image(), i1 = new Image(); i2.src = '../art/rig/truck-side-2.png'; i1.src = '../art/rig/truck-side-1.png';
+i2.onload = () => show('g2', prep(i2), LOOK2);
+i1.onload = () => show('g1', prep(i1), LOOK1);
+</script>
+</body>
+</html>

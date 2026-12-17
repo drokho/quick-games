@@ -1,0 +1,13 @@
+{
+  "generationId": "bc0cb886-14f6-4d20-846b-6b19e07c6513",
+  "prompt": "Perfectly flat side elevation of a long 53-foot dry van semi trailer, no truck attached, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same silver wheels and black tires). Orthographic profile at exactly 90 degrees, zero perspective. The front of the trailer faces right; the rear doors are at the left end. Two rear axles with dual wheels near the LEFT (rear) end, with black mud flaps behind them and red tail lights on the rear corner. Fold-down landing gear legs near the RIGHT (front) end, raised a little off the ground. The big flat side panel of the box is painted one solid bright magenta color with only a subtle lighter strip along the top edge; thin silver top and bottom rails, a row of small amber marker lights along the top rail, red and white reflective tape along the bottom rail, a black under-frame. The whole trailer is visible, centered, on a plain flat pure white background. No text, no logos, no pictures on the side, no ground shadow.",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1159297963,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/f6c32a58-94bd-449a-8c6b-4c758648177f.png",
+  "requestPrompt": "Perfectly flat side elevation of a long 53-foot dry van semi trailer, no truck attached, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same silver wheels and black tires). Orthographic profile at exactly 90 degrees, zero perspective. The front of the trailer faces right; the rear doors are at the left end. Two rear axles with dual wheels near the LEFT (rear) end, with black mud flaps behind them and red tail lights on the rear corner. Fold-down landing gear legs near the RIGHT (front) end, raised a little off the ground. The big flat side panel of the box is painted one solid bright magenta color with only a subtle lighter strip along the top edge; thin silver top and bottom rails, a row of small amber marker lights along the top rail, red and white reflective tape along the bottom rail, a black under-frame. The whole trailer is visible, centered, on a plain flat pure white background. No text, no logos, no pictures on the side, no ground shadow.",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/trailer-side.png",
+  "status": "saved",
+  "sha256": "e3e4628afa1b3acb1732257e0ef7e017118228308d5786e2e26603b2fbfda72a"
+}

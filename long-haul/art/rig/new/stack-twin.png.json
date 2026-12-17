@@ -1,0 +1,13 @@
+{
+  "generationId": "5e89d140-e883-4956-8e17-a0e9212da53b",
+  "prompt": "A matched pair of two tall shiny polished chrome semi truck exhaust stacks seen from the side, one standing in front of the other and slightly offset to the side and a little lower, both perfectly straight and vertical with slanted cut tips and chrome heat shields, bright chrome cel shading with white highlights. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1085086330,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/9872c13d-405d-4975-91e4-a0d9f67a1706.png",
+  "requestPrompt": "A matched pair of two tall shiny polished chrome semi truck exhaust stacks seen from the side, one standing in front of the other and slightly offset to the side and a little lower, both perfectly straight and vertical with slanted cut tips and chrome heat shields, bright chrome cel shading with white highlights. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/stack-twin.png",
+  "status": "saved",
+  "sha256": "ca7d2619cc2e20623640aede58b5198f41799d60b24738382dcaddab2eb282fc"
+}

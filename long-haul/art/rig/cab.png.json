@@ -1,0 +1,13 @@
+{
+  "generationId": "367705f6-344f-4dc1-b736-4ce7d874dde2",
+  "prompt": "Side cutaway view of the inside of an American semi truck cab, as if the driver door was removed, seen straight from the side. Right side: a big slanted windshield showing a sunny highway and green fields, a dashboard with round gauges and a steering wheel. Left side: the sleeper area with a cozy bunk and a closed curtain. The middle of the cab floor is empty with no seat, room for a seat to be added. Cozy, clean, warm lighting. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1797939053,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/820577db-6727-4e44-959e-7607a9027afe.png",
+  "requestPrompt": "Side cutaway view of the inside of an American semi truck cab, as if the driver door was removed, seen straight from the side. Right side: a big slanted windshield showing a sunny highway and green fields, a dashboard with round gauges and a steering wheel. Left side: the sleeper area with a cozy bunk and a closed curtain. The middle of the cab floor is empty with no seat, room for a seat to be added. Cozy, clean, warm lighting. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cab.png",
+  "status": "saved",
+  "sha256": "9df17e9fdbb1af5bf249ad863316da8688485107090c4a881734afe35c6ae8d3"
+}

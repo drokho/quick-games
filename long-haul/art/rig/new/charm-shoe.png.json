@@ -1,0 +1,13 @@
+{
+  "generationId": "1a90173c-2a96-467e-9445-3ec9ff0325cb",
+  "prompt": "A shiny lucky golden horseshoe with its open end pointing up and its round bottom down, little nail holes. A short tan string comes straight down from the very top edge of the picture and splits into two ends that are tied to the two top tips of the horseshoe, with a small red ribbon bow on one tip, so the horseshoe clearly hangs from the string. front-facing, cute, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no mirror, no hand, centered on a plain flat pure white background with generous padding on the sides and bottom, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 20681791,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/c90da7dc-d5b6-42f3-8765-f91ae318e427.png",
+  "requestPrompt": "A shiny lucky golden horseshoe with its open end pointing up and its round bottom down, little nail holes. A short tan string comes straight down from the very top edge of the picture and splits into two ends that are tied to the two top tips of the horseshoe, with a small red ribbon bow on one tip, so the horseshoe clearly hangs from the string. front-facing, cute, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no mirror, no hand, centered on a plain flat pure white background with generous padding on the sides and bottom, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/charm-shoe.png",
+  "status": "saved",
+  "sha256": "9ced2fc44d669172c26ee3c93bd50361b36d2d763567de786b9cf295707e9f3c"
+}

@@ -1,0 +1,13 @@
+{
+  "generationId": "d2c5e21e-247a-457e-91e7-846ccde4a039",
+  "prompt": "Side view of a semi truck tractor with a sleeper cab, no trailer, facing right, seen exactly from the side, matching the reference image exactly in framing, size, camera, ground line and wheel positions: the same three wheels in the same places, the same black frame and rear deck. The whole body (hood, fenders, cab, sleeper, fairings) is painted one solid bright magenta color with simple cel shading: lighter magenta highlights on top edges and darker magenta on lower panels. Light blue windows, black tires, silver steel wheels, black frame, plain flat pure white background, no shadow on the ground, no exhaust stacks, no decals, no stripes. This is a different, fancier model: a futuristic flagship sleeper truck, very sleek and aerodynamic with a steep wraparound windshield, a smooth sloped nose, a long low roof fairing, full length side skirts covering the frame and fuel tank between the wheels, and a thin glowing light strip along the bottom edge. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1565117435,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a6b29bd9-a001-4aac-b31c-59715815ecc7.png",
+  "requestPrompt": "Side view of a semi truck tractor with a sleeper cab, no trailer, facing right, seen exactly from the side, matching the reference image exactly in framing, size, camera, ground line and wheel positions: the same three wheels in the same places, the same black frame and rear deck. The whole body (hood, fenders, cab, sleeper, fairings) is painted one solid bright magenta color with simple cel shading: lighter magenta highlights on top edges and darker magenta on lower panels. Light blue windows, black tires, silver steel wheels, black frame, plain flat pure white background, no shadow on the ground, no exhaust stacks, no decals, no stripes. This is a different, fancier model: a futuristic flagship sleeper truck, very sleek and aerodynamic with a steep wraparound windshield, a smooth sloped nose, a long low roof fairing, full length side skirts covering the frame and fuel tank between the wheels, and a thin glowing light strip along the bottom edge. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/trucks/titan-1.png",
+  "status": "saved",
+  "sha256": "014fbf8171742646597b319ca1ef49d706bffaf6a38238336ab61aaf4afbf92c"
+}

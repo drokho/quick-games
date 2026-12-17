@@ -1,0 +1,13 @@
+{
+  "generationId": "f39dec4b-6bf0-40b3-aa91-fdc3daeeb1df",
+  "prompt": "The exact same deluxe truck cab interior as the first reference picture (same camera, same bed, cabinets, TV, shelf, dashboard and steering wheel, same empty floor spot in the middle with no seat), but at NIGHT with lighting like the second reference picture: LED strips glowing, the TV glowing soft blue, a warm reading lamp over the bed, dashboard screens and gauges glowing, everything else in dark blue shadow. Clearly nighttime and cozy. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. No glow on the magenta glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 797081102,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/cb470adc-654f-48bb-8027-3e8916f73f20.png",
+  "requestPrompt": "The exact same deluxe truck cab interior as the first reference picture (same camera, same bed, cabinets, TV, shelf, dashboard and steering wheel, same empty floor spot in the middle with no seat), but at NIGHT with lighting like the second reference picture: LED strips glowing, the TV glowing soft blue, a warm reading lamp over the bed, dashboard screens and gauges glowing, everything else in dark blue shadow. Clearly nighttime and cozy. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. No glow on the magenta glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cabs/cruiser-deluxe-night.png",
+  "status": "saved",
+  "sha256": "2253592957c447af7ab2b12b1bf963fbbfe0c75424252bfc28413908f06ac4a0"
+}

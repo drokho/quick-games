@@ -1,0 +1,13 @@
+{
+  "generationId": "259c6f01-4f5b-47bd-b0d5-109d3fd4bcc5",
+  "prompt": "The exact same futuristic truck cab interior as the reference picture: same camera, same white and dark graphite surfaces, same white curtains, same simple bunk with gray and white bedding, same glowing touch screens and yoke steering wheel, same empty floor spot in the middle with seat rails and no seat. Keep every color and material of the reference, NO wood anywhere. Only change the lighting to NIGHT: the room in deep dark blue shadow, the dashboard touch screens glowing bright cyan, thin blue light strips glowing along the dashboard and walls, a small blue-white dome light, soft blue glows on nearby surfaces. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) stays filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glow on it. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading, crisp edges, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1789141824,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/6f42e97b-ffb9-481c-8a84-544f19971994.png",
+  "requestPrompt": "The exact same futuristic truck cab interior as the reference picture: same camera, same white and dark graphite surfaces, same white curtains, same simple bunk with gray and white bedding, same glowing touch screens and yoke steering wheel, same empty floor spot in the middle with seat rails and no seat. Keep every color and material of the reference, NO wood anywhere. Only change the lighting to NIGHT: the room in deep dark blue shadow, the dashboard touch screens glowing bright cyan, thin blue light strips glowing along the dashboard and walls, a small blue-white dome light, soft blue glows on nearby surfaces. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) stays filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glow on it. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading, crisp edges, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cabs/titan-night.png",
+  "status": "saved",
+  "sha256": "db2e6afbbaad7486b1748d3c04c0ddbc04e40f460b89c740b38cfae856c6fda8"
+}

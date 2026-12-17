@@ -1,0 +1,13 @@
+{
+  "generationId": "08b93a91-2c09-45ab-baee-21b746786ed9",
+  "prompt": "A semi truck driver seat upholstered in rich glossy brown leather with tufted stitched panels and piping. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1071636672,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/425c7cad-237f-453d-9f3c-1e0aa1925a9c.png",
+  "requestPrompt": "A semi truck driver seat upholstered in rich glossy brown leather with tufted stitched panels and piping. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/seat-leather.png",
+  "status": "saved",
+  "sha256": "2b2d35fe9dba6f457f304c4e1ad1df41779e41e967a07266ac76a4e0424ef7f1"
+}

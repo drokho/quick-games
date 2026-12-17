@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Long Haul</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="map"></canvas>
+      <canvas id="cam" class="gone"></canvas>
+      <div id="hud" class="gone"></div>
+      <div id="gauges" class="gone"></div>
+      <div id="trailer" class="gone"></div>
+      <div id="mapside" class="gone"></div>
+      <div id="pad" class="gone">
+        <button id="b-menu" class="ctl">MENU</button>
+        <button id="b-pause" class="ctl">❚❚</button>
+        <button id="b-speed" class="ctl">1×</button>
+        <button id="b-stop" class="ctl">STOP<br>NEXT TOWN</button>
+        <button id="b-route" class="ctl">CHANGE<br>ROUTE</button>
+        <button id="b-center" class="ctl">◎</button>
+        <button id="b-zin" class="ctl">＋</button>
+        <button id="b-zout" class="ctl">－</button>
+        <button id="b-map" class="ctl"><i class="ti">🗺️</i>MAP</button>
+        <button id="b-cam" class="ctl">🎥</button>
+      </div>
+      <div id="panel" class="gone"></div>
+      <div id="modal" class="gone"></div>
+      <div id="toast" class="gone"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

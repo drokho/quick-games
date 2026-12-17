@@ -1,0 +1,13 @@
+{
+  "generationId": "13543c76-d1f8-45bc-994c-eccd937dcc1f",
+  "prompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a row of cool stylized skulls in black and dark charcoal gray, biker and tattoo flash style, smooth glossy skulls with dark gray shading and subtle silver highlights, wrapped in swirling dark gray smoke and flame-shaped tribal swooshes, one bigger skull in the middle with crossed wrenches behind it, on a deep black background with faint dark gray pinstripe curls. strictly monochrome black, charcoal and gray, no red, no blood, not scary, cool and friendly, flat vector game illustration, bold clean shapes, simple cel shading, crisp edges, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1428685327,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/791d6cc9-ffbe-4f43-a29e-1c4f83685200.png",
+  "requestPrompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a row of cool stylized skulls in black and dark charcoal gray, biker and tattoo flash style, smooth glossy skulls with dark gray shading and subtle silver highlights, wrapped in swirling dark gray smoke and flame-shaped tribal swooshes, one bigger skull in the middle with crossed wrenches behind it, on a deep black background with faint dark gray pinstripe curls. strictly monochrome black, charcoal and gray, no red, no blood, not scary, cool and friendly, flat vector game illustration, bold clean shapes, simple cel shading, crisp edges, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/mural-skulls-2.png",
+  "status": "saved",
+  "sha256": "407c357e6ffe183f310c1b9bd88e16c953e2d6fd0c3b7de5d6fdef22da53aa43"
+}

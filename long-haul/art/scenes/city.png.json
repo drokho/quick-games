@@ -1,0 +1,13 @@
+{
+  "generationId": "76b2151c-4abc-4d24-b77a-6d2fafbc513b",
+  "prompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. City outskirts: a big downtown skyline of skyscrapers in the distance, a few warehouses, billboards without words, power line poles, patchy grass in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 640284441,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/b0978145-019a-44f6-b077-4c87072db38e.png",
+  "requestPrompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. City outskirts: a big downtown skyline of skyscrapers in the distance, a few warehouses, billboards without words, power line poles, patchy grass in front. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/city.png",
+  "status": "saved",
+  "sha256": "8323d404b37dc7fbc09107abd2b8f72bc311b8c6709fed81fc07357451d9bab9"
+}

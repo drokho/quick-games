@@ -1,0 +1,76 @@
+=== tap take 1 (0.5s)
+=== tap take 2 (0.5s)
+=== cash take 1 (1.5s)
+[38;5;2mSound effect saved to art/sound/cash-1.mp3[0m
+Used 5 credits ú 453,499 remaining
+=== cash take 2 (1.5s)
+[38;5;2mSound effect saved to art/sound/cash-2.mp3[0m
+Used 5 credits ú 453,494 remaining
+=== horn take 1 (1.5s)
+[38;5;2mSound effect saved to art/sound/horn-1.mp3[0m
+Used 5 credits ú 453,489 remaining
+=== horn take 2 (1.5s)
+[38;5;2mSound effect saved to art/sound/horn-2.mp3[0m
+Used 5 credits ú 453,484 remaining
+=== horn-train take 1 (2s)
+[38;5;2mSound effect saved to art/sound/horn-train-1.mp3[0m
+Used 6 credits ú 453,478 remaining
+=== horn-train take 2 (2s)
+[38;5;2mSound effect saved to art/sound/horn-train-2.mp3[0m
+Used 6 credits ú 453,472 remaining
+=== brake take 1 (2s)
+[38;5;2mSound effect saved to art/sound/brake-1.mp3[0m
+Used 6 credits ú 453,466 remaining
+=== brake take 2 (2s)
+[38;5;2mSound effect saved to art/sound/brake-2.mp3[0m
+Used 6 credits ú 453,460 remaining
+=== unload take 1 (2s)
+[38;5;2mSound effect saved to art/sound/unload-1.mp3[0m
+Used 6 credits ú 453,454 remaining
+=== unload take 2 (2s)
+[38;5;2mSound effect saved to art/sound/unload-2.mp3[0m
+Used 6 credits ú 453,448 remaining
+=== start take 1 (2s)
+[38;5;2mSound effect saved to art/sound/start-1.mp3[0m
+Used 6 credits ú 453,442 remaining
+=== start take 2 (2s)
+[38;5;2mSound effect saved to art/sound/start-2.mp3[0m
+Used 6 credits ú 453,436 remaining
+=== engine take 1 (10s)
+[38;5;2mSound effect saved to art/sound/engine-1.mp3[0m
+Used 30 credits ú 453,406 remaining
+=== engine take 2 (10s)
+[38;5;2mSound effect saved to art/sound/engine-2.mp3[0m
+Used 30 credits ú 453,376 remaining
+=== event take 1 (1s)
+[38;5;2mSound effect saved to art/sound/event-1.mp3[0m
+Used 3 credits ú 453,373 remaining
+=== event take 2 (1s)
+[38;5;2mSound effect saved to art/sound/event-2.mp3[0m
+Used 3 credits ú 453,370 remaining
+=== bad take 1 (1s)
+[38;5;2mSound effect saved to art/sound/bad-1.mp3[0m
+Used 3 credits ú 453,367 remaining
+=== bad take 2 (1s)
+Failed to execute 'generate sfx'.
+VenusServerApiException: Rate limited; retry in 55 seconds.
+[38;5;2mSound effect saved to art/sound/bad-2.mp3[0m
+Used 3 credits ú 453,361 remaining
+=== fanfare take 1 (3s)
+[38;5;2mSound effect saved to art/sound/fanfare-1.mp3[0m
+Used 9 credits ú 453,352 remaining
+=== fanfare take 2 (3s)
+[38;5;2mSound effect saved to art/sound/fanfare-2.mp3[0m
+Used 9 credits ú 453,343 remaining
+=== trophy take 1 (3s)
+[38;5;2mSound effect saved to art/sound/trophy-1.mp3[0m
+Used 9 credits ú 453,334 remaining
+=== trophy take 2 (3s)
+[38;5;2mSound effect saved to art/sound/trophy-2.mp3[0m
+Used 9 credits ú 453,325 remaining
+=== drive music (90s)
+[38;5;2mMusic saved to art/sound/drive.mp3[0m
+Used 338 credits ú 452,987 remaining
+=== title music (60s)
+[38;5;2mMusic saved to art/sound/title.mp3[0m
+Used 225 credits ú 452,762 remaining

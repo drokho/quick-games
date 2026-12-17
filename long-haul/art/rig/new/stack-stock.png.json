@@ -1,0 +1,13 @@
+{
+  "generationId": "241ca5d0-982d-4c4c-aaa7-0cdc6cfeecb0",
+  "prompt": "A tall plain black semi truck exhaust stack pipe with a hinged rain cap flap on top, perfectly straight and vertical, matte black with simple cel shading, a small mounting bracket. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1153664049,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/e5376770-9944-4dcf-87dd-a57a5af7a770.png",
+  "requestPrompt": "A tall plain black semi truck exhaust stack pipe with a hinged rain cap flap on top, perfectly straight and vertical, matte black with simple cel shading, a small mounting bracket. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "9:16",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/stack-stock.png",
+  "status": "saved",
+  "sha256": "c81cc536db6ec7f5db28e87750730a7af29fc7cec9ae562d46dba834c178b4cd"
+}

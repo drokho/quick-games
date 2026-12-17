@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rig Shop mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root { --asphalt:#3a3f45; --asphalt-d:#2a2e33; --sign:#00704a; --sign-d:#005a3b; --yellow:#ffcc00; --yellow-d:#d9a900; --ink:#1d1d1d; --red:#c8102e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #1e2125; font-family: Overpass, system-ui, sans-serif; color: #fff; }
+.wrap { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 16px; }
+.phone { width: 100%; max-width: 440px; background: var(--asphalt); border-radius: 18px; border-top: 4px solid var(--yellow); padding: 0 12px 16px; }
+.ph { margin: 12px 0 10px; padding: 4px; background: var(--sign); border-radius: 12px; }
+.ph > div { border: 2px solid #fff; border-radius: 9px; padding: 8px 12px; }
+.ph h2 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+.ph small { display: block; opacity: .9; font-weight: 600; }
+.stage { position: relative; border-radius: 12px; overflow: hidden; border: 3px solid #fff; background: #2a2e33; }
+.stage canvas { display: block; width: 100%; height: auto; }
+.stagebtns { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.chip { background: #000a; color: #fff; border: 2px solid #fff; border-radius: 8px; padding: 4px 9px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.chip.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+.money { display: flex; justify-content: space-between; margin: 10px 2px; font-weight: 800; }
+.money b { color: var(--yellow); }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+.tabs button { background: var(--asphalt-d); color: #fff; border: 2px solid #fff6; border-radius: 9px; padding: 8px 0; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+.tabs button.on { background: #fff; color: var(--sign-d); border-color: #fff; font-weight: 900; }
+.lbl { font-size: 12px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #c9ced4; margin: 12px 2px 6px; }
+.sw { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.sw button { aspect-ratio: 1; border-radius: 8px; border: 2px solid #0006; cursor: pointer; padding: 0; }
+.sw button.on { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.item { background: var(--sign); color: #fff; border: 2px solid #fff; border-radius: 10px; padding: 8px 10px; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-height: 64px; }
+.item b { font-size: 14px; font-weight: 900; }
+.item small { font-size: 11px; opacity: .9; font-weight: 600; }
+.item .pr { margin-top: auto; align-self: flex-start; background: var(--yellow); color: var(--ink); border-radius: 5px; padding: 0 6px; font-weight: 900; font-size: 13px; }
+.item .pr.own { background: #fff; color: var(--sign-d); }
+.item .pr.lock { background: #0005; color: #fff; }
+.item.on { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
+.item.locked { background: #4a5058; }
+.perk { color: var(--yellow); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg button { background: var(--asphalt-d); color: #fff; border: 2px solid #fff; border-radius: 10px; padding: 6px; font: inherit; font-weight: 800; cursor: pointer; }
+.seg button.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+.btns { display: flex; gap: 8px; margin-top: 14px; }
+.btns button { flex: 1; background: var(--asphalt-d); color: #fff; border: 2px solid #fff; border-radius: 10px; font: inherit; font-weight: 800; padding: 10px; cursor: pointer; }
+.btns button.primary { background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); font-weight: 900; font-size: 17px; text-transform: uppercase; box-shadow: 0 4px 0 var(--yellow-d); }
+.side { width: 100%; max-width: 520px; }
+.side h3 { margin: 6px 0 10px; font-weight: 900; letter-spacing: .5px; }
+.gal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { background: var(--asphalt); border: 2px solid #fff3; border-radius: 12px; padding: 6px; cursor: pointer; }
+.card:hover { border-color: var(--yellow); }
+.card canvas { width: 100%; display: block; border-radius: 8px; }
+.card b { display: block; margin: 6px 4px 0; }
+.card small { display: block; margin: 0 4px 4px; color: #c9ced4; font-weight: 600; }
+.mapbox { background: #e9dfc4; border-radius: 12px; border: 3px solid #fff; margin-top: 10px; }
+.mapbox canvas { width: 100%; display: block; }
+.note { color: #c9ced4; font-size: 13px; font-weight: 600; margin: 8px 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone">
+    <div class="ph"><div><h2>RIG SHOP</h2><small>Atlanta, GA · Big Rig service center</small></div></div>
+    <div class="stage"><canvas id="rig" width="1000" height="360"></canvas>
+      <div class="stagebtns"><button class="chip" id="b-zoom">Close-up</button><button class="chip" id="b-night">Night</button><button class="chip" id="b-in">Inside cab</button></div>
+    </div>
+    <div class="money"><span>Cash <b id="cash">$12,480</b></span><span>This look <b id="cost">$0</b></span></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="pane"></div>
+    <div class="btns"><button id="b-reset">Put it back</button><button class="primary" id="b-buy">Buy and roll</button></div>
+  </div>
+  <div class="side">
+    <h3>Example looks (tap one)</h3>
+    <div class="gal" id="gal"></div>
+    <h3 style="margin-top:18px">On the map</h3>
+    <div class="mapbox"><canvas id="map" width="1000" height="260"></canvas></div>
+    <div class="note">The little truck on the map uses your paint, trailer art, light bar and underglow, so your look shows the whole time you drive.</div>
+  </div>
+</div>
+<script>
+const PAL = [['Fire red','#d62828'],['Sunset orange','#f77f00'],['Bus yellow','#fcbf49'],['Lime','#8ac926'],['Racing green','#1b7a3e'],['Teal','#0f8b8d'],['Sky blue','#3a86ff'],['Company blue','#1f4fa8'],
+  ['Navy','#1d3557'],['Grape','#6a4c93'],['Bubblegum','#ff70a6'],['Cream','#efe1c6'],['Pearl white','#f4f4f4'],['Silver','#b8bec6'],['Graphite','#4a4e57'],['Midnight','#16181c']];
+const STOCK = { cab: '#1f4fa8', trailer: '#f4f4f4', accent: '#fcbf49', finish: 'gloss', decal: 'none', mural: 'none', rims: 'steel', stacks: 'stock', visor: false, lightbar: false, horns: false, flaps: 'black', glow: 'none', aircl: false,
+  seat: 'cloth', dash: 'none', hang: 'none', curtain: '#7f5539', fridge: false, cb: false };
+let L = { ...STOCK }, owned = { ...STOCK }, night = false, inside = false, tab = 'paint', zoom = true;
+const W = 1000, H = 360, GY = 318;
+
+// ---------- small helpers
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (c) => Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k); return `rgb(${f(r)},${f(g)},${f(b)})`; };
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function poly(c, pts) { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); }
+const CHROME = '#d9dee4', CHROME_D = '#9aa3ad', GLASS = '#8fc9f0', INK = '#1d1d1d';
+
+// ---------- trailer murals (drawn inside the trailer box)
+const TR = { x: 20, y: 60, w: 580, h: 190 };
+const MURALS = {
+  none: null,
+  logo: (c, L) => {
+    c.fillStyle = L.trailer; c.fillRect(TR.x, TR.y, TR.w, TR.h);
+    c.fillStyle = L.accent; for (let i = 0; i < 4; i++) c.fillRect(TR.x + 40 + i * 18, 128 + i * 12, 120 - i * 26, 7);
+    c.font = '900 64px Overpass, sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.lineWidth = 10; c.strokeStyle = INK; c.strokeText('LONG HAUL', 205, 140); c.fillStyle = L.accent; c.fillText('LONG HAUL', 205, 140);
+    c.font = '900 22px Overpass, sans-serif'; c.fillStyle = INK; c.fillText('FREIGHT CO.  ·  COAST TO COAST', 210, 190);
+  },
+  sunset: (c) => {
+    const bands = ['#ff6b6b', '#ff8e5e', '#ffb26b', '#ffd56b'];
+    bands.forEach((b, i) => { c.fillStyle = b; c.fillRect(TR.x, TR.y + i * 34, TR.w, 36); });
+    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(410, 178, 58, 0, 7); c.fill();
+    c.fillStyle = '#b5486b'; poly(c, [20, 250, 20, 170, 110, 120, 190, 175, 260, 135, 360, 200, 470, 150, 600, 205, 600, 250]); c.fill();
+    c.fillStyle = '#6d2e5a'; poly(c, [20, 250, 20, 210, 150, 165, 260, 215, 380, 180, 520, 225, 600, 200, 600, 250]); c.fill();
+    c.fillStyle = '#3d2645'; c.fillRect(TR.x, 232, TR.w, 20);
+  },
+  skyline: (c) => {
+    c.fillStyle = '#1d3557'; c.fillRect(TR.x, TR.y, TR.w, TR.h);
+    const r = rnd(7); c.fillStyle = '#fff';
+    for (let i = 0; i < 40; i++) c.fillRect(TR.x + r() * TR.w, TR.y + r() * 80, 2, 2);
+    c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(520, 100, 24, 0, 7); c.fill(); c.fillStyle = '#1d3557'; c.beginPath(); c.arc(530, 94, 22, 0, 7); c.fill();
+    let x = TR.x; const r2 = rnd(42);
+    while (x < TR.x + TR.w) {
+      const w = 34 + r2() * 40, h = 50 + r2() * 110, y = 250 - h;
+      c.fillStyle = r2() > .5 ? '#0b1d33' : '#13294b'; c.fillRect(x, y, w, h);
+      if (h > 120 && r2() > .5) { c.fillRect(x + w / 2 - 2, y - 26, 4, 26); }
+      c.fillStyle = '#ffd166';
+      for (let wy = y + 10; wy < 240; wy += 16) for (let wx = x + 7; wx < x + w - 8; wx += 12) if (r2() > .45) c.fillRect(wx, wy, 6, 8);
+      x += w + 4;
+    }
+  },
+  desert: (c) => {
+    c.fillStyle = '#8ecae6'; c.fillRect(TR.x, TR.y, TR.w, TR.h);
+    c.fillStyle = '#fff8e1'; c.beginPath(); c.arc(120, 105, 26, 0, 7); c.fill();
+    c.fillStyle = '#c76d3a'; poly(c, [250, 250, 270, 150, 400, 150, 420, 250]); c.fill();
+    c.fillStyle = '#a4552c'; poly(c, [430, 250, 445, 175, 520, 175, 535, 250]); c.fill();
+    c.fillStyle = '#e9c46a'; c.fillRect(TR.x, 215, TR.w, 35);
+    const cactus = (x, s) => { c.fillStyle = '#2a7d4f'; rr(c, x, 250 - 90 * s, 18 * s, 90 * s, 9 * s); c.fill(); rr(c, x - 22 * s, 250 - 70 * s, 14 * s, 36 * s, 7 * s); c.fill(); c.fillRect(x - 22 * s, 250 - 42 * s, 26 * s, 12 * s); rr(c, x + 26 * s, 250 - 80 * s, 14 * s, 40 * s, 7 * s); c.fill(); c.fillRect(x + 12 * s, 250 - 50 * s, 26 * s, 12 * s); };
+    cactus(110, 1.1); cactus(560, .8); cactus(200, .55);
+  },
+  ocean: (c) => {
+    c.fillStyle = '#a8dadc'; c.fillRect(TR.x, TR.y, TR.w, TR.h);
+    c.fillStyle = '#ffe8a3'; c.beginPath(); c.arc(470, 110, 30, 0, 7); c.fill();
+    c.fillStyle = '#457b9d'; c.fillRect(TR.x, 160, TR.w, 90);
+    c.strokeStyle = '#f1faee'; c.lineWidth = 5; c.lineCap = 'round';
+    for (let row = 0; row < 4; row++) { c.beginPath(); for (let x = TR.x; x <= TR.x + TR.w; x += 4) c.lineTo(x, 178 + row * 20 + Math.sin((x + row * 30) / 22) * 5); c.stroke(); }
+    c.fillStyle = '#e9c46a'; poly(c, [20, 250, 20, 225, 160, 236, 260, 250]); c.fill();
+    c.strokeStyle = '#6b4423'; c.lineWidth = 8; c.beginPath(); c.moveTo(90, 240); c.quadraticCurveTo(100, 170, 80, 120); c.stroke();
+    c.fillStyle = '#2a9d8f'; for (let a = 0; a < 5; a++) { c.save(); c.translate(80, 120); c.rotate(-2.6 + a * .55); c.beginPath(); c.ellipse(30, 0, 34, 8, 0, 0, 7); c.fill(); c.restore(); }
+  },
+};
+const MURAL_INFO = { none: ['Plain', 'Company paint', 0], logo: ['Big logo', 'Your name, huge', 300], sunset: ['Sunset ridge', 'Mountains at dusk', 600], skyline: ['City lights', 'Skyline at night', 600], desert: ['Desert run', 'Mesas and cactus', 600], ocean: ['Beach day', 'Waves and a palm', 600] };
+
+// ---------- decals on the tractor
+function flames(c, front, k, col) {
+  const tips = [[790, 182], [820, 205], [770, 222], [835, 240], [800, 252]];
+  c.fillStyle = col; c.beginPath(); c.moveTo(front, 168 + k * 10);
+  let y0 = 168 + k * 10;
+  tips.forEach(([tx, ty], i) => { const x = tx + k * 70, y = ty + k * 2; c.quadraticCurveTo(x + 70, y0 - 6, x, y); y0 = y + 6; c.quadraticCurveTo(x + 60, y + 4, x + 85 + k * 20, y + 12); });
+  c.lineTo(front, 262); c.closePath(); c.fill();
+}
+function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } c.closePath(); c.fill(); }
+const DECALS = {
+  none: null,
+  stripes: (c, L) => { c.lineCap = 'round'; [[L.accent, 14, 0], [INK, 5, 20], [L.accent, 7, 34]].forEach(([col, w, o]) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(980, 214 + o); c.bezierCurveTo(860, 210 + o, 780, 150 + o, 600, 140 + o); c.stroke(); }); },
+  flames: (c) => { flames(c, 980, 0, '#e63946'); flames(c, 980, 1, '#f77f00'); flames(c, 980, 2, '#ffd166'); },
+  bolt: (c, L) => { c.fillStyle = L.accent; poly(c, [975, 200, 880, 190, 900, 178, 780, 168, 800, 156, 625, 150, 830, 182, 812, 192, 930, 214]); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); },
+  stars: (c, L) => { c.fillStyle = L.accent; [[650, 130, 18], [680, 175, 11], [760, 205, 14], [870, 205, 20], [915, 238, 10], [640, 205, 9]].forEach(([x, y, r]) => star(c, x, y, r)); },
+  checker: (c) => { const s = 12; for (let x = 600; x < 990; x += s) for (let r = 0; r < 2; r++) { c.fillStyle = ((x / s + r) | 0) % 2 ? INK : '#fff'; c.fillRect(x, 206 + r * s, s, s); } },
+};
+const DECAL_INFO = { none: ['None', 'Clean paint', 0], stripes: ['Speed stripes', 'Uses your stripe color', 250], flames: ['Hot rod flames', 'Red, orange, yellow', 450], bolt: ['Lightning bolt', 'Uses your stripe color', 300], stars: ['Star spangle', 'Uses your stripe color', 200], checker: ['Checkered flag', 'Race day band', 250] };
+
+// ---------- the rig (side view, facing right)
+function wheel(c, x, rims) {
+  const y = 286;
+  c.fillStyle = '#151515'; c.beginPath(); c.arc(x, y, 32, 0, 7); c.fill();
+  c.strokeStyle = '#2c2c2c'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 27, 0, 7); c.stroke();
+  const rc = { steel: '#e6e6e6', chrome: CHROME, gold: '#e0b13a', black: '#2e3136', red: '#c8102e' }[rims];
+  c.fillStyle = rc; c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill();
+  if (rims === 'chrome' || rims === 'gold') { c.strokeStyle = '#ffffffaa'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 14, 3.6, 5.2); c.stroke(); }
+  if (rims === 'black') { c.strokeStyle = '#c8102e'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 16, 0, 7); c.stroke(); }
+  c.fillStyle = rims === 'black' ? '#555' : '#8d939a'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill();
+  c.fillStyle = '#555'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.arc(x + Math.cos(a) * 11, y + Math.sin(a) * 11, 1.6, 0, 7); c.fill(); }
+}
+function flap(c, x, kind) {
+  if (kind === 'none') return;
+  c.fillStyle = kind === 'chrome' ? CHROME : kind === 'red' ? '#c8102e' : '#202020';
+  rr(c, x, 276, 13, 40, 2); c.fill();
+  if (kind === 'chrome') { c.fillStyle = INK; c.fillRect(x + 3, 290, 7, 3); c.fillRect(x + 3, 298, 7, 3); }
+  if (kind === 'red') { c.fillStyle = '#fff'; c.fillRect(x + 2, 304, 9, 3); }
+}
+function tractorPath() { const p = new Path2D(); p.roundRect(612, 84, 104, 172, [16, 4, 0, 0]); p.moveTo(712, 76); p.lineTo(788, 72); p.lineTo(814, 146); p.lineTo(814, 256); p.lineTo(712, 256); p.closePath(); p.moveTo(808, 148); p.lineTo(950, 160); p.quadraticCurveTo(970, 163, 972, 178); p.lineTo(972, 256); p.lineTo(808, 256); p.closePath(); return p; }
+function drawRig(c, L, opt = {}) {
+  const nt = opt.night;
+  // floor shadow and underglow
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(500, GY, 480, 12, 0, 0, 7); c.fill();
+  if (L.glow !== 'none') { c.fillStyle = L.glow + (nt ? 'aa' : '44'); c.beginPath(); c.ellipse(560, GY - 2, 430, nt ? 24 : 14, 0, 0, 7); c.fill(); }
+  // trailer
+  rr(c, TR.x, TR.y, TR.w, TR.h, 8); c.fillStyle = L.trailer; c.fill();
+  c.save(); rr(c, TR.x, TR.y, TR.w, TR.h, 8); c.clip();
+  if (MURALS[L.mural]) MURALS[L.mural](c, L);
+  else { c.strokeStyle = '#00000014'; c.lineWidth = 2; for (let x = 70; x < 600; x += 46) { c.beginPath(); c.moveTo(x, 62); c.lineTo(x, 248); c.stroke(); } c.fillStyle = L.accent; c.fillRect(TR.x, 222, TR.w, 10); }
+  c.restore();
+  rr(c, TR.x, TR.y, TR.w, TR.h, 8); c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
+  c.fillStyle = '#ffffff22'; c.fillRect(TR.x + 6, TR.y + 4, TR.w - 12, 5);
+  c.fillStyle = nt ? '#ffb000' : '#f59f00'; for (const x of [40, 200, 360, 520, 588]) { c.beginPath(); c.arc(x, 66, nt ? 5 : 3.5, 0, 7); c.fill(); }
+  c.fillStyle = '#2b2b2b'; c.fillRect(TR.x, 250, TR.w, 12);
+  c.fillStyle = '#555'; c.fillRect(470, 262, 10, 40); c.fillRect(458, 300, 34, 5);
+  flap(c, 36, L.flaps);
+  wheel(c, 90, L.rims); wheel(c, 160, L.rims);
+  // chassis
+  c.fillStyle = '#262626'; c.fillRect(570, 254, 400, 14);
+  // fairing over the sleeper
+  c.fillStyle = shade(L.cab, -.08); poly(c, [612, 92, 612, 64, 690, 62, 742, 70, 742, 86]); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  // tractor body
+  const tp = tractorPath();
+  c.fillStyle = L.cab; c.fill(tp);
+  c.save(); c.clip(tp);
+  c.fillStyle = shade(L.cab, -.18); c.fillRect(600, 238, 380, 20);
+  if (L.decal === 'none' || L.decal === 'stars') { c.fillStyle = L.accent; c.fillRect(600, 196, 380, 10); c.fillStyle = INK; c.fillRect(600, 206, 380, 3); }
+  if (DECALS[L.decal]) DECALS[L.decal](c, L);
+  if (L.finish === 'gloss') { c.fillStyle = '#ffffff30'; c.fillRect(600, 112, 380, 10); c.fillRect(600, 128, 380, 4); }
+  if (L.finish === 'pearl') { const r = rnd(3); c.fillStyle = '#ffffff55'; for (let i = 0; i < 160; i++) c.fillRect(600 + r() * 380, 70 + r() * 190, 2, 2); c.fillStyle = '#ffffff22'; c.fillRect(600, 112, 380, 14); }
+  c.restore();
+  c.strokeStyle = INK; c.lineWidth = 4; c.stroke(tp);
+  // sleeper window, cab window, door
+  c.fillStyle = '#26323d'; rr(c, 632, 108, 26, 44, 7); c.fill();
+  c.fillStyle = GLASS; poly(c, [726, 92, 784, 89, 802, 140, 726, 142]); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#ffffff66'; poly(c, [740, 92, 756, 92, 734, 140, 728, 140, 728, 110]); c.fill();
+  c.strokeStyle = '#0005'; c.lineWidth = 2; rr(c, 720, 86, 88, 160, 6); c.stroke();
+  c.fillStyle = CHROME; c.fillRect(788, 168, 14, 5);
+  // hood details: grille, headlight, wheel well
+  c.fillStyle = CHROME; rr(c, 958, 168, 20, 84, 4); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  c.strokeStyle = CHROME_D; c.lineWidth = 2; for (let y = 176; y < 248; y += 7) { c.beginPath(); c.moveTo(961, y); c.lineTo(975, y); c.stroke(); }
+  c.fillStyle = '#fff7cc'; rr(c, 940, 184, 16, 14, 5); c.fill(); c.strokeStyle = INK; c.stroke();
+  c.fillStyle = '#121212'; c.beginPath(); c.arc(886, 288, 42, Math.PI, 0); c.fill();
+  c.strokeStyle = L.flaps === 'chrome' ? CHROME : '#222'; c.lineWidth = 7; c.lineCap = 'butt'; for (const x of [640, 710]) { c.beginPath(); c.arc(x, 286, 39, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); }
+  // bumper, fuel tank, steps
+  c.fillStyle = CHROME; rr(c, 958, 250, 30, 22, 5); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+  c.fillStyle = CHROME; rr(c, 724, 230, 80, 32, 15); c.fill(); c.stroke();
+  c.fillStyle = CHROME_D; c.fillRect(744, 231, 4, 30); c.fillRect(780, 231, 4, 30);
+  c.fillStyle = '#ffffff99'; c.fillRect(732, 236, 64, 4);
+  // air cleaners
+  if (L.aircl) { c.fillStyle = CHROME; rr(c, 816, 150, 22, 58, 11); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#ffffffaa'; c.fillRect(821, 156, 4, 46); }
+  // exhaust stacks
+  const stTop = L.stacks === 'stock' ? 96 : L.stacks === 'tall' ? 26 : 40;
+  c.fillStyle = L.stacks === 'stock' ? '#3a3a3a' : CHROME; rr(c, 800, stTop, 11, 160 - stTop, 3); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke();
+  if (L.stacks !== 'stock') { c.fillStyle = '#ffffffaa'; c.fillRect(803, stTop + 6, 3, 150 - stTop); }
+  if (L.stacks === 'tall') { c.fillStyle = CHROME; poly(c, [798, stTop, 813, stTop - 10, 815, stTop - 2, 800, stTop + 6]); c.fill(); c.stroke(); }
+  if (L.stacks === 'twin') { c.fillStyle = CHROME; rr(c, 702, 40, 11, 52, 3); c.fill(); c.stroke(); }
+  // roof gear: visor, light bar, horns
+  if (L.visor) { c.fillStyle = shade(L.cab, -.25); poly(c, [776, 66, 822, 72, 822, 80, 780, 78]); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); }
+  if (L.lightbar) { c.fillStyle = '#333'; c.fillRect(722, 64, 66, 7); for (let i = 0; i < 6; i++) { c.fillStyle = nt ? '#ffd23f' : '#ffb000'; c.beginPath(); c.arc(728 + i * 11, 67, nt ? 6 : 3.5, 0, 7); c.fill(); }
+    if (L.visor) for (let i = 0; i < 4; i++) { c.fillStyle = nt ? '#ffd23f' : '#ffb000'; c.beginPath(); c.arc(786 + i * 9, 79, nt ? 5 : 3, 0, 7); c.fill(); } }
+  if (L.horns) { c.fillStyle = CHROME; c.strokeStyle = INK; c.lineWidth = 2; for (const [x, len] of [[738, 34], [746, 26]]) { poly(c, [x, 60 - (x - 738) / 2, x + len, 56 - (x - 738) / 2, x + len, 66 - (x - 738) / 2, x, 64 - (x - 738) / 2]); c.fill(); c.stroke(); } }
+  // mirror
+  c.strokeStyle = '#555'; c.lineWidth = 3; c.beginPath(); c.moveTo(812, 116); c.lineTo(830, 114); c.stroke();
+  c.fillStyle = CHROME; rr(c, 828, 98, 9, 34, 3); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+  flap(c, 598, L.flaps);
+  wheel(c, 640, L.rims); wheel(c, 710, L.rims); wheel(c, 886, L.rims);
+  if (nt) { c.fillStyle = '#fff3b04d'; poly(c, [956, 186, 1000, 150, 1000, 240, 956, 196]); c.fill(); }
+}
+
+// ---------- garage background
+function garage(c, nt) {
+  const X = W + 100;
+  c.fillStyle = nt ? '#151a24' : '#4a5058'; c.fillRect(0, 0, X, H);
+  c.fillStyle = nt ? '#1c2230' : '#555c65'; for (let y = 20; y < 250; y += 46) c.fillRect(0, y, X, 3);
+  if (!nt) { c.fillStyle = '#ffffff10'; c.beginPath(); c.ellipse(700, 0, 420, 150, 0, 0, 7); c.fill(); }
+  else { c.fillStyle = '#ffffff'; const r = rnd(9); for (let i = 0; i < 60; i++) c.fillRect(r() * X, r() * 200, 2, 2); }
+  c.fillStyle = nt ? '#0e1117' : '#2a2e33'; c.fillRect(0, 262, X, H - 262);
+  c.fillStyle = '#ffcc00'; for (let x = 30; x < X; x += 90) c.fillRect(x, 334, 50, 6);
+}
+
+// ---------- inside the cab (side cutaway)
+const SEATS = { cloth: ['Cloth seat', 'Stock', 0, '#6c757d'], leather: ['Leather seat', 'Comfy · mood +', 400, '#7f4f24'], captain: ["Captain's chair", 'Diamond stitch · mood +', 700, '#a4161a'], massage: ['Massage seat', 'Fatigue builds slower', 900, '#22252a'], sheep: ['Sheepskin cover', 'Cozy · mood +', 300, '#f3eee3'] };
+const DASH = { none: ['Nothing', '', 0], bobble: ['Bobblehead', 'Nods on bumps', 60], hula: ['Hula dancer', 'Sways on curves', 60], bear: ['Plush bear', 'Very soft', 80], cactus: ['Tiny cactus', 'Never needs water', 40] };
+const HANG = { none: ['Nothing', '', 0], dice: ['Fuzzy dice', 'A classic', 50], tree: ['Pine freshener', 'Smells like pine', 10], shoe: ['Lucky horseshoe', 'Fewer breakdowns?', 120] };
+function cab(c, L, nt) {
+  c.fillStyle = nt ? '#10141c' : '#3a3f45'; c.fillRect(0, 0, W, H);
+  c.fillStyle = nt ? '#1b2232' : '#8ecae6'; poly(c, [560, 30, 1000, 0, 1000, 220, 640, 210]); c.fill();
+  c.fillStyle = nt ? '#22283a' : '#b7d97a'; poly(c, [600, 150, 1000, 140, 1000, 220, 640, 210]); c.fill();
+  c.fillStyle = '#555'; poly(c, [760, 210, 810, 146, 830, 146, 960, 220]); c.fill();
+  c.fillStyle = '#ffcc00'; poly(c, [812, 160, 818, 160, 822, 175, 814, 175]); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 10; poly(c, [560, 30, 1000, 0, 1000, 220, 640, 210]); c.stroke();
+  // curtain to the sleeper
+  c.fillStyle = L.curtain; c.fillRect(0, 0, 150, 300);
+  c.fillStyle = '#0003'; for (let x = 12; x < 150; x += 26) c.fillRect(x, 0, 9, 300);
+  c.fillStyle = '#c9a227'; c.fillRect(0, 0, 160, 8);
+  if (L.fridge) { c.fillStyle = '#dfe3e8'; rr(c, 30, 220, 90, 80, 6); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = '#888'; c.fillRect(104, 238, 5, 30); }
+  // floor and dash
+  c.fillStyle = '#25282c'; c.fillRect(0, 300, W, 60);
+  c.fillStyle = '#2b2f35'; poly(c, [600, 200, 1000, 196, 1000, 330, 640, 330]); c.fill();
+  c.fillStyle = '#1e2126'; poly(c, [590, 196, 1000, 190, 1000, 206, 596, 212]); c.fill();
+  c.fillStyle = '#0d0f12'; for (const x of [700, 750, 800]) { c.beginPath(); c.arc(x, 250, 18, 0, 7); c.fill(); c.strokeStyle = '#ffcc00'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 250); c.lineTo(x + 10, 240); c.stroke(); }
+  if (L.cb) { c.fillStyle = '#111'; rr(c, 660, 292, 110, 30, 4); c.fill(); c.fillStyle = '#ff4d4d'; c.fillRect(676, 302, 30, 8); c.fillStyle = '#888'; c.beginPath(); c.arc(750, 307, 7, 0, 7); c.fill(); }
+  // steering wheel
+  c.strokeStyle = '#111'; c.lineWidth = 14; c.beginPath(); c.moveTo(530, 178); c.lineTo(640, 236); c.stroke();
+  c.save(); c.translate(522, 172); c.rotate(-.45);
+  c.strokeStyle = '#151515'; c.lineWidth = 16; c.beginPath(); c.ellipse(0, 0, 18, 72, 0, 0, 7); c.stroke();
+  c.strokeStyle = '#3a3f45'; c.lineWidth = 4; c.beginPath(); c.ellipse(-2, 0, 18, 72, 0, 3.6, 5.6); c.stroke();
+  c.fillStyle = '#2b2f35'; c.beginPath(); c.ellipse(0, 0, 9, 20, 0, 0, 7); c.fill(); c.restore();
+  // seat
+  const s = SEATS[L.seat][3];
+  c.fillStyle = '#9aa3ad'; c.fillRect(270, 268, 30, 34); c.fillRect(240, 296, 90, 8);
+  c.fillStyle = s; rr(c, 200, 225, 190, 48, 16); c.fill(); poly(c, [200, 240, 170, 70, 230, 64, 262, 236]); c.fill();
+  rr(c, 168, 28, 64, 46, 14); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 4; rr(c, 200, 225, 190, 48, 16); c.stroke(); poly(c, [200, 240, 170, 70, 230, 64, 262, 236]); c.stroke(); rr(c, 168, 28, 64, 46, 14); c.stroke();
+  if (L.seat === 'leather') { c.strokeStyle = '#00000044'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(186 + i * 4, 100 + i * 34); c.lineTo(240 + i * 4, 96 + i * 34); c.stroke(); } c.beginPath(); c.moveTo(230, 248); c.lineTo(370, 248); c.stroke(); }
+  if (L.seat === 'captain') { c.save(); poly(c, [204, 232, 175, 76, 226, 70, 256, 230]); c.clip(); c.strokeStyle = '#ffffff44'; c.lineWidth = 2; for (let i = -6; i < 8; i++) { c.beginPath(); c.moveTo(170 + i * 18, 70); c.lineTo(250 + i * 18, 236); c.stroke(); c.beginPath(); c.moveTo(250 + i * 18, 70); c.lineTo(170 + i * 18, 236); c.stroke(); } c.restore(); c.fillStyle = '#7a0f12'; rr(c, 230, 200, 120, 18, 8); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); }
+  if (L.seat === 'massage') { c.strokeStyle = '#3fa7ff'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(196 + k * 7, 100 + i * 32 + (k % 2 ? 5 : -5)); c.stroke(); } c.fillStyle = '#111'; rr(c, 380, 230, 16, 30, 4); c.fill(); c.fillStyle = '#3fa7ff'; c.fillRect(384, 236, 8, 4); }
+  if (L.seat === 'sheep') { c.fillStyle = '#ffffff'; const r = rnd(5); for (let i = 0; i < 70; i++) { c.beginPath(); c.arc(185 + r() * 60 + r() * 100 * (i > 40), 70 + r() * 190, 7, 0, 7); c.fill(); } }
+  if (L.seat === 'cloth') { c.fillStyle = '#ffffff18'; for (let y = 80; y < 230; y += 8) c.fillRect(186 + (y - 80) * .2, y, 40, 3); }
+  // dash toy
+  const dx = 700, dy = 196;
+  if (L.dash === 'bobble') { c.strokeStyle = '#aaa'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(dx + (i % 2 ? 4 : -4), dy - 18 - i * 3); c.stroke(); c.fillStyle = '#1f4fa8'; rr(c, dx - 12, dy - 18, 24, 18, 4); c.fill(); c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(dx, dy - 46, 17, 0, 7); c.fill(); c.fillStyle = '#c8102e'; c.beginPath(); c.arc(dx, dy - 50, 17, Math.PI, 0); c.fill(); c.fillRect(dx, dy - 52, 24, 5); c.fillStyle = INK; c.fillRect(dx - 6, dy - 46, 3, 3); c.fillRect(dx + 4, dy - 46, 3, 3); }
+  if (L.dash === 'hula') { c.fillStyle = '#6ab04c'; poly(c, [dx - 16, dy, dx + 16, dy, dx + 8, dy - 22, dx - 8, dy - 22]); c.fill(); c.fillStyle = '#f2b880'; c.fillRect(dx - 5, dy - 40, 10, 20); c.beginPath(); c.arc(dx, dy - 48, 10, 0, 7); c.fill(); c.fillStyle = '#ff70a6'; c.beginPath(); c.arc(dx - 6, dy - 54, 5, 0, 7); c.fill(); c.strokeStyle = '#f2b880'; c.lineWidth = 4; c.beginPath(); c.moveTo(dx - 5, dy - 36); c.lineTo(dx - 20, dy - 46); c.moveTo(dx + 5, dy - 36); c.lineTo(dx + 20, dy - 28); c.stroke(); }
+  if (L.dash === 'bear') { c.fillStyle = '#b07a4f'; c.beginPath(); c.arc(dx, dy - 16, 17, 0, 7); c.arc(dx, dy - 42, 14, 0, 7); c.fill(); c.beginPath(); c.arc(dx - 11, dy - 54, 6, 0, 7); c.arc(dx + 11, dy - 54, 6, 0, 7); c.fill(); c.fillStyle = '#e6c29a'; c.beginPath(); c.arc(dx, dy - 38, 6, 0, 7); c.fill(); c.fillStyle = INK; c.fillRect(dx - 6, dy - 46, 3, 3); c.fillRect(dx + 4, dy - 46, 3, 3); c.fillStyle = '#c8102e'; c.fillRect(dx - 10, dy - 30, 20, 4); }
+  if (L.dash === 'cactus') { c.fillStyle = '#c76d3a'; poly(c, [dx - 12, dy, dx + 12, dy, dx + 15, dy - 16, dx - 15, dy - 16]); c.fill(); c.fillStyle = '#2a7d4f'; rr(c, dx - 6, dy - 48, 12, 34, 6); c.fill(); rr(c, dx + 4, dy - 38, 12, 8, 4); c.fill(); c.fillStyle = '#ff70a6'; c.beginPath(); c.arc(dx, dy - 50, 4, 0, 7); c.fill(); }
+  // rearview mirror and hanging item
+  c.fillStyle = '#222'; c.fillRect(690, 22, 6, 18); rr(c, 660, 36, 66, 18, 5); c.fill();
+  const hx = 693, hy = 56;
+  if (L.hang !== 'none') { c.strokeStyle = '#ddd'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx - 6, hy + 40); c.moveTo(hx, hy); c.lineTo(hx + 8, hy + 34); c.stroke(); }
+  if (L.hang === 'dice') { for (const [x, y, col] of [[hx - 22, hy + 38, '#ff70a6'], [hx - 2, hy + 32, '#fff']]) { c.fillStyle = col; rr(c, x, y, 22, 22, 5); c.fill(); c.fillStyle = INK; for (const [a, b] of [[6, 6], [16, 16], [11, 11]]) { c.beginPath(); c.arc(x + a, y + b, 2.2, 0, 7); c.fill(); } } }
+  if (L.hang === 'tree') { c.fillStyle = '#2a9d4f'; poly(c, [hx - 2, hy + 30, hx - 18, hy + 64, hx + 14, hy + 64]); c.fill(); poly(c, [hx - 2, hy + 44, hx - 22, hy + 82, hx + 18, hy + 82]); c.fill(); }
+  if (L.hang === 'shoe') { c.strokeStyle = '#b8bec6'; c.lineWidth = 8; c.beginPath(); c.arc(hx, hy + 56, 16, 0.2, Math.PI - 0.2, true); c.stroke(); }
+}
+
+// ---------- map icon (top-down), like the game's map truck
+function mapTruck(c, L, x, y, sc, nt) {
+  c.save(); c.translate(x, y); c.scale(sc, sc);
+  if (L.glow !== 'none' && nt) { c.fillStyle = L.glow + '66'; c.beginPath(); c.ellipse(-4, 0, 28, 13, 0, 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(-25, -6, 42, 14);
+  c.fillStyle = L.mural === 'none' || L.mural === 'logo' ? L.trailer : { sunset: '#ff8e5e', skyline: '#1d3557', desert: '#e9c46a', ocean: '#457b9d' }[L.mural];
+  c.strokeStyle = '#333'; c.lineWidth = 1; rr(c, -26, -7, 30, 14, 2); c.fill(); c.stroke();
+  c.fillStyle = L.mural === 'none' ? L.accent : L.mural === 'logo' ? L.accent : '#ffffff88'; c.fillRect(-24, -2, 26, 4);
+  c.fillStyle = L.cab; rr(c, 5, -6.5, 11, 13, 3); c.fill(); c.stroke();
+  if (L.decal !== 'none') { c.fillStyle = L.decal === 'flames' ? '#f77f00' : L.accent; c.fillRect(9, -1.5, 7, 3); }
+  c.fillStyle = '#9fd3ff'; c.fillRect(12.5, -5, 2.5, 10);
+  c.fillStyle = L.stacks === 'stock' ? '#777' : '#eee'; c.fillRect(4.6, -8, 1.5, 3); if (L.stacks !== 'stock') c.fillRect(4.6, 5, 1.5, 3);
+  if (L.lightbar) { c.fillStyle = nt ? '#ffd23f' : '#ffb000'; for (let i = -1; i <= 1; i++) c.fillRect(14.5, i * 3.4 - 0.8, 1.6, 1.6); }
+  if (nt) { c.fillStyle = 'rgba(255,240,170,.55)'; c.beginPath(); c.moveTo(16, -4); c.lineTo(40, -11); c.lineTo(40, 11); c.lineTo(16, 4); c.fill(); }
+  c.restore();
+}
+function drawMap() {
+  const cv = document.getElementById('map'), c = cv.getContext('2d');
+  c.fillStyle = '#efe4c8'; c.fillRect(0, 0, 1000, 260);
+  c.fillStyle = '#e2d6b4'; c.beginPath(); c.ellipse(300, 260, 360, 120, 0, 0, 7); c.fill();
+  c.lineCap = 'round';
+  c.strokeStyle = '#2a2a2a'; c.lineWidth = 16; c.beginPath(); c.moveTo(-10, 170); c.bezierCurveTo(300, 120, 600, 160, 1010, 80); c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 9; c.stroke();
+  c.strokeStyle = '#ff7a1a'; c.lineWidth = 6; c.stroke();
+  c.fillStyle = '#1f4fa8'; c.beginPath(); c.arc(820, 106, 12, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(820, 106, 6, 0, 7); c.fill();
+  c.fillStyle = INK; c.font = '800 24px Overpass, sans-serif'; c.fillText('Atlanta', 780, 150);
+  mapTruck(c, L, 420, 140, 3.4, night);
+}
+
+// ---------- UI
+const TABS = [['paint', 'Paint'], ['decals', 'Decals'], ['chrome', 'Chrome'], ['cab', 'Cab']];
+const PAINT_COST = { cab: 500, trailer: 350, accent: 150 };
+const FIN = { gloss: ['Gloss', 0], matte: ['Matte', 200], pearl: ['Pearl', 400] };
+const CHROME_ITEMS = [
+  ['stacks', 'stock', 'Stock stacks', 'Plain black', 0], ['stacks', 'tall', 'Tall chrome stacks', 'Look sharp', 450], ['stacks', 'twin', 'Twin chrome stacks', 'One by the sleeper too', 600],
+  ['aircl', true, 'Chrome air cleaners', 'Shiny barrels by the hood', 350], ['visor', true, 'Sun visor', 'Over the windshield', 250], ['lightbar', true, 'Roof light bar', 'Glows at night', 400],
+  ['horns', true, 'Train horns', 'Changes your horn sound', 500, 'perk'],
+  ['rims', 'steel', 'Steel wheels', 'Stock', 0], ['rims', 'chrome', 'Chrome wheels', '', 600], ['rims', 'gold', 'Gold wheels', 'Driver of the Week prize', 0, 'lock'], ['rims', 'black', 'Black and red wheels', '', 450], ['rims', 'red', 'Red wheels', '', 300],
+  ['flaps', 'black', 'Black mud flaps', 'Stock', 0], ['flaps', 'chrome', 'Chrome mud flaps', '', 150], ['flaps', 'red', 'Red mud flaps', '', 120],
+  ['glow', 'none', 'No underglow', '', 0], ['glow', '#7b5cff', 'Purple underglow', 'Shows at night', 350], ['glow', '#00e0ff', 'Ice blue underglow', 'Shows at night', 350], ['glow', '#39ff6a', 'Green underglow', 'Shows at night', 350],
+];
+const price = (k, v) => {
+  if (k === 'cab' || k === 'trailer' || k === 'accent') return PAINT_COST[k];
+  if (k === 'finish') return FIN[v][1];
+  if (k === 'decal') return DECAL_INFO[v][2];
+  if (k === 'mural') return MURAL_INFO[v][2];
+  if (k === 'seat') return SEATS[v][2];
+  if (k === 'dash') return DASH[v][2];
+  if (k === 'hang') return HANG[v][2];
+  if (k === 'curtain') return 90; if (k === 'fridge') return 300; if (k === 'cb') return 250;
+  const it = CHROME_ITEMS.find(i => i[0] === k && i[1] === v); return it ? it[4] : 0;
+};
+const total = () => Object.keys(L).reduce((a, k) => a + (L[k] !== owned[k] && L[k] !== false && L[k] !== 'none' ? price(k, L[k]) : 0), 0);
+function swatches(key) { return `<div class="sw">${PAL.map(([n, h]) => `<button title="${n}" style="background:${h}" class="${L[key] === h ? 'on' : ''}" data-k="${key}" data-v="${h}"></button>`).join('')}</div>`; }
+function item(k, v, name, sub, cost, flag) {
+  const on = L[k] === v, own = owned[k] === v, lock = flag === 'lock';
+  return `<button class="item ${on ? 'on' : ''} ${lock ? 'locked' : ''}" data-k="${k}" data-v='${JSON.stringify(v)}' ${lock ? 'data-lock="1"' : ''}><b>${name}</b><small class="${flag === 'perk' ? 'perk' : ''}">${sub || '&nbsp;'}</small><span class="pr ${own ? 'own' : lock ? 'lock' : ''}">${own ? 'Yours' : lock ? 'Win it' : cost ? '$' + cost.toLocaleString() : 'Free'}</span></button>`;
+}
+function pane() {
+  let h = '';
+  if (tab === 'paint') {
+    h += `<div class="lbl">Cab color · $500</div>${swatches('cab')}<div class="lbl">Trailer color · $350</div>${swatches('trailer')}<div class="lbl">Stripe color · $150</div>${swatches('accent')}
+      <div class="lbl">Finish</div><div class="seg">${Object.entries(FIN).map(([k, [n, p]]) => `<button class="${L.finish === k ? 'on' : ''}" data-k="finish" data-v='"${k}"'>${n}${p ? ' $' + p : ''}</button>`).join('')}</div>`;
+  }
+  if (tab === 'decals') {
+    h += `<div class="lbl">On the cab</div><div class="items">${Object.entries(DECAL_INFO).map(([k, [n, s, p]]) => item('decal', k, n, s, p)).join('')}</div>`;
+    h += `<div class="lbl">Trailer art</div><div class="items">${Object.entries(MURAL_INFO).map(([k, [n, s, p]]) => item('mural', k, n, s, p)).join('')}${item('mural', 'friend', 'Friends of Duke', 'Make Duke your friend', 0, 'lock')}</div>`;
+  }
+  if (tab === 'chrome') {
+    const groups = [['Stacks and roof', ['stacks', 'aircl', 'visor', 'lightbar', 'horns']], ['Wheels', ['rims']], ['Mud flaps', ['flaps']], ['Underglow', ['glow']]];
+    for (const [t, ks] of groups) h += `<div class="lbl">${t}</div><div class="items">${CHROME_ITEMS.filter(i => ks.includes(i[0])).map(i => item(...i)).join('')}</div>`;
+  }
+  if (tab === 'cab') {
+    h += `<div class="lbl">Seat</div><div class="items">${Object.entries(SEATS).map(([k, [n, s, p]]) => item('seat', k, n, s, p, k === 'massage' ? 'perk' : '')).join('')}</div>`;
+    h += `<div class="lbl">On the dash</div><div class="items">${Object.entries(DASH).map(([k, [n, s, p]]) => item('dash', k, n, s, p)).join('')}</div>`;
+    h += `<div class="lbl">From the mirror</div><div class="items">${Object.entries(HANG).map(([k, [n, s, p]]) => item('hang', k, n, s, p)).join('')}</div>`;
+    h += `<div class="lbl">Sleeper</div><div class="items">${item('fridge', true, 'Mini fridge', 'Cold drinks · mood +', 300, 'perk')}${item('cb', true, 'Big CB radio', 'Chat with truckers', 250)}</div><div class="lbl">Curtain color · $90</div>${swatches('curtain')}`;
+  }
+  return h;
+}
+function render() {
+  const cv = document.getElementById('rig'), c = cv.getContext('2d');
+  const close = zoom && !inside;
+  if (cv.height !== (close ? 640 : 360)) cv.height = close ? 640 : 360;
+  c.save();
+  if (close) { c.scale(2, 2); c.translate(-548, -6); c.fillStyle = '#2a2e33'; c.fillRect(0, 0, 2000, 2000); }
+  if (inside) cab(c, L, night); else { garage(c, night); drawRig(c, L, { night }); }
+  c.restore();
+  document.getElementById('b-zoom').classList.toggle('on', zoom);
+  document.getElementById('tabs').innerHTML = TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  const p = document.getElementById('pane'), y = window.scrollY; p.innerHTML = pane(); window.scrollTo(0, y);
+  document.getElementById('cost').textContent = '$' + total().toLocaleString();
+  document.getElementById('b-night').classList.toggle('on', night);
+  document.getElementById('b-in').classList.toggle('on', inside);
+  drawMap();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; if (tab === 'cab') inside = true; else if (inside && tab !== 'cab') inside = false; return render(); }
+  const b = e.target.closest('[data-k]'); if (b) { if (b.dataset.lock) return; const k = b.dataset.k; if (k === 'mural' || k === 'trailer') zoom = false; else if (k === 'cab' || k === 'decal' || ['stacks', 'aircl', 'visor', 'lightbar', 'horns', 'rims'].includes(k)) zoom = true; let v = b.dataset.v; try { v = JSON.parse(v); } catch (_) {} L[k] = (typeof v === 'boolean' && L[k] === v) ? false : v; return render(); }
+});
+document.getElementById('b-zoom').onclick = () => { zoom = !zoom; inside = false; render(); };
+document.getElementById('b-night').onclick = () => { night = !night; render(); };
+document.getElementById('b-in').onclick = () => { inside = !inside; render(); };
+document.getElementById('b-reset').onclick = () => { L = { ...owned }; render(); };
+document.getElementById('b-buy').onclick = () => { owned = { ...L }; render(); };
+
+// ---------- example looks
+const LOOKS = [
+  ['Factory stock', 'What you start with', { ...STOCK }],
+  ['Hot rod', 'Flames, chrome, sunset', { ...STOCK, cab: '#16181c', trailer: '#16181c', accent: '#f77f00', decal: 'flames', mural: 'sunset', rims: 'chrome', stacks: 'tall', aircl: true, visor: true, flaps: 'chrome', horns: true }],
+  ['Night owl', 'Lights and city glow', { ...STOCK, cab: '#1d3557', accent: '#00e0ff', decal: 'bolt', mural: 'skyline', rims: 'black', stacks: 'twin', lightbar: true, visor: true, glow: '#00e0ff', finish: 'pearl' }],
+  ['Desert cruiser', 'Cream and copper', { ...STOCK, cab: '#efe1c6', trailer: '#efe1c6', accent: '#7f5539', decal: 'stripes', mural: 'desert', rims: 'gold', stacks: 'tall', flaps: 'red', finish: 'matte' }],
+  ['Bubblegum', 'Stars and a big logo', { ...STOCK, cab: '#ff70a6', trailer: '#f4f4f4', accent: '#6a4c93', decal: 'stars', mural: 'logo', rims: 'chrome', lightbar: true, glow: '#7b5cff' }],
+  ['Beach bum', 'Teal and waves', { ...STOCK, cab: '#0f8b8d', trailer: '#f4f4f4', accent: '#fcbf49', decal: 'checker', mural: 'ocean', rims: 'red', visor: true, flaps: 'chrome' }],
+];
+function gallery() {
+  const g = document.getElementById('gal');
+  g.innerHTML = LOOKS.map(([n, s], i) => `<div class="card" data-look="${i}"><canvas width="1000" height="360"></canvas><b>${n}</b><small>${s}</small></div>`).join('');
+  g.querySelectorAll('.card').forEach((el, i) => { const c = el.querySelector('canvas').getContext('2d'); garage(c, i === 2); drawRig(c, LOOKS[i][2], { night: i === 2 }); el.onclick = () => { L = { ...LOOKS[i][2] }; night = i === 2; inside = false; if (tab === 'cab') tab = 'paint'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+}
+document.fonts.ready.then(() => { render(); gallery(); });
+render(); gallery();
+</script>
+</body>
+</html>

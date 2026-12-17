@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rig Shop v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root { --asphalt:#3a3f45; --asphalt-d:#2a2e33; --asphalt-dd:#202327; --sign:#00704a; --sign-d:#005a3b; --yellow:#ffcc00; --yellow-d:#d9a900; --ink:#1d1d1d; --muted:#aab2bb; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #15171a; font-family: Overpass, system-ui, sans-serif; color: #fff; }
+.page { display: flex; gap: 28px; justify-content: center; align-items: flex-start; padding: 20px; flex-wrap: wrap; }
+.phone { width: 390px; height: 844px; border-radius: 34px; border: 8px solid #000; overflow: hidden; background: var(--asphalt); display: flex; flex-direction: column; position: relative; box-shadow: 0 20px 60px #000a; }
+@media (max-width: 500px) { .page { padding: 0; } .phone { width: 100vw; height: 100dvh; border: 0; border-radius: 0; } .aside { display: none; } }
+/* top: sign + stage, always visible */
+.top { flex: none; background: var(--asphalt-dd); border-bottom: 3px solid var(--yellow); }
+.bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; }
+.sign { background: var(--sign); border: 2px solid #fff; outline: 3px solid var(--sign); border-radius: 7px; padding: 3px 10px 1px; font-weight: 900; letter-spacing: 1.2px; font-size: 17px; }
+.where { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.1; }
+.cash { margin-left: auto; font-weight: 900; color: var(--yellow); font-size: 16px; }
+.stage { position: relative; height: clamp(220px, 36dvh, 340px); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.views { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }
+.views button { background: #000b; color: #fff; border: 2px solid #fff8; border-radius: 99px; padding: 4px 10px 3px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.views button.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+.tag { position: absolute; right: 10px; top: 10px; background: #000b; border-radius: 8px; padding: 4px 9px 2px; font-size: 12px; font-weight: 800; color: var(--yellow); pointer-events: none; transition: opacity .2s; }
+/* tabs */
+.tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--asphalt-d); }
+.tabs button { background: none; color: #cfd5db; border: 0; border-bottom: 4px solid transparent; padding: 10px 0 7px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+.tabs button.on { color: #fff; border-bottom-color: var(--yellow); }
+/* scrolling options */
+.opts { flex: 1; overflow-y: auto; padding: 4px 12px 16px; overscroll-behavior: contain; }
+.sub { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
+.sub button { flex: none; background: var(--asphalt-d); color: #fff; border: 2px solid #ffffff30; border-radius: 99px; padding: 5px 12px 3px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+.sub button.on { background: #fff; color: var(--sign-d); border-color: #fff; }
+.lbl { font-size: 11px; font-weight: 900; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); margin: 12px 2px 6px; display: flex; justify-content: space-between; }
+.lbl b { color: var(--yellow); letter-spacing: 0; }
+.pal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
+.pal button { aspect-ratio: 1; border-radius: 50%; border: 3px solid #0005; cursor: pointer; padding: 0; position: relative; }
+.pal button.on { border-color: #fff; box-shadow: 0 0 0 3px var(--yellow); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.tile, .looks button { min-width: 0; }
+.tile { background: var(--asphalt-d); border: 2px solid #ffffff22; border-radius: 12px; padding: 0 0 7px; text-align: left; font: inherit; color: #fff; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+.tile canvas { width: 100%; height: 78px; display: block; background: #26292e; }
+.tile b { font-size: 13px; font-weight: 900; margin: 6px 8px 0; line-height: 1.15; }
+.tile small { font-size: 11px; font-weight: 700; color: var(--muted); margin: 1px 8px 0; line-height: 1.2; }
+.tile small.perk { color: #7ee2a8; }
+.tile .pr { position: absolute; top: 6px; right: 6px; background: var(--yellow); color: var(--ink); border-radius: 6px; padding: 1px 6px 0; font-weight: 900; font-size: 12px; }
+.tile .pr.own { background: #fff; color: var(--sign-d); }
+.tile .pr.lock { background: #000c; color: #fff; }
+.tile.on { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
+.tile.locked canvas { filter: grayscale(1) brightness(.55); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg button { background: var(--asphalt-d); color: #fff; border: 2px solid #ffffff30; border-radius: 10px; padding: 7px 4px 5px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+.seg button.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+/* bottom bar */
+.foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--asphalt-dd); border-top: 2px solid #ffffff18; }
+.foot .tot { font-size: 12px; font-weight: 800; color: var(--muted); line-height: 1.1; }
+.foot .tot b { display: block; color: #fff; font-size: 18px; }
+.foot button { font: inherit; cursor: pointer; border-radius: 10px; }
+.foot .undo { margin-left: auto; background: none; color: #fff; border: 2px solid #ffffff60; padding: 9px 10px 7px; font-weight: 800; }
+.foot .buy { background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); padding: 9px 14px 7px; font-weight: 900; font-size: 15px; text-transform: uppercase; box-shadow: 0 4px 0 var(--yellow-d); }
+.aside { width: 360px; color: #cfd5db; font-weight: 600; font-size: 14px; line-height: 1.5; }
+.aside h3 { color: #fff; margin: 0 0 8px; }
+.looks { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+.looks button { background: var(--asphalt); border: 2px solid #ffffff22; border-radius: 12px; padding: 0; overflow: hidden; cursor: pointer; text-align: left; color: #fff; font: inherit; }
+.looks button:hover { border-color: var(--yellow); }
+.looks canvas { width: 100%; height: 120px; display: block; }
+.looks b { display: block; padding: 6px 10px 8px; font-weight: 900; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="phone">
+    <div class="top">
+      <div class="bar"><span class="sign">RIG SHOP</span><span class="where">Atlanta, GA<br>Big Rig service center</span><span class="cash" id="cash">$12,480</span></div>
+      <div class="stage" id="stage"><canvas id="rig"></canvas><div class="tag" id="tag"></div>
+        <div class="views"><button data-view="out" class="on">Outside</button><button data-view="in">Inside</button><button data-view="night">Night</button></div></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="opts" id="opts"></div>
+    <div class="foot"><div class="tot">This look<b id="cost">$0</b></div><button class="undo" id="undo">Put it back</button><button class="buy" id="buy">Buy and roll</button></div>
+  </div>
+  <div class="aside">
+    <h3>Example looks</h3>
+    <div>Tap one to try it on. The truck at the top of the shop never scrolls away, and the camera moves to whatever part you're changing.</div>
+    <div class="looks" id="looks"></div>
+  </div>
+</div>
+<script>
+// ======================================================================= data
+const PAL = [['Fire red','#d62828'],['Sunset orange','#f77f00'],['Bus yellow','#fcbf49'],['Lime','#7cbf2a'],['Racing green','#1b7a3e'],['Teal','#0f8b8d'],['Sky blue','#3a86ff'],['Company blue','#1f4fa8'],
+  ['Navy','#1d3557'],['Grape','#6a4c93'],['Bubblegum','#ff70a6'],['Cream','#efe1c6'],['Pearl white','#f4f4f4'],['Silver','#b8bec6'],['Graphite','#4a4e57'],['Midnight','#17191d']];
+const STOCK = { cab: '#1f4fa8', trailer: '#f4f4f4', accent: '#fcbf49', finish: 'gloss', decal: 'none', mural: 'none', rims: 'steel', stacks: 'stock', visor: false, lightbar: false, horns: false, aircl: false, flaps: 'black', glow: 'none',
+  seat: 'cloth', dash: 'none', hang: 'none', curtain: '#7f5539', fridge: false, cb: false };
+const ART = {}; // generated pictures, if present
+for (const k of ['mural-sunset', 'garage', 'cab']) { const i = new Image(); i.onload = () => { ART[k] = i; dirty = true; thumbs(); }; i.src = `../art/rig/${k}.png`; }
+
+// ======================================================================= drawing helpers
+const WW = 1200, WH = 420, GY = 380;
+const mix = (hex, k) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, t = k < 0 ? 0 : 255, a = Math.abs(k); return `rgb(${Math.round(r + (t - r) * a)},${Math.round(g + (t - g) * a)},${Math.round(b + (t - b) * a)})`; };
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+const P = (pts) => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); return p; };
+const RR = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
+// chrome: hard-banded reflection (sky, horizon line, ground) so it reads as polished metal
+function chrome(c, path, y0, y1, gold) {
+  const g = c.createLinearGradient(0, y0, 0, y1), cs = gold ? ['#fff4c9', '#f3d27a', '#7a5a14', '#d9a93a', '#a07a22'] : ['#ffffff', '#dfe6ec', '#56616c', '#b9c3cc', '#8794a0'];
+  g.addColorStop(0, cs[0]); g.addColorStop(.38, cs[1]); g.addColorStop(.42, cs[2]); g.addColorStop(.5, cs[3]); g.addColorStop(1, cs[4]);
+  c.fillStyle = g; c.fill(path);
+}
+function line(c, path, col, w) { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.stroke(path); }
+
+// ======================================================================= trailer art
+const TRL = { x: 22, y: 72, w: 676, h: 222 };
+function cover(c, img, x, y, w, h) { const s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s; c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
+const MURALS = {
+  none: null,
+  logo: (c, L) => {
+    const x = TRL.x, y = TRL.y;
+    c.fillStyle = L.accent; for (let i = 0; i < 4; i++) c.fillRect(x + 50 + i * 22, y + 92 + i * 15, 130 - i * 28, 8);
+    c.font = '900 76px Overpass, sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.lineWidth = 14; c.strokeStyle = '#1d1d1d'; c.strokeText('LONG HAUL', x + 210, y + 100);
+    c.fillStyle = L.accent; c.fillText('LONG HAUL', x + 210, y + 100);
+    c.fillStyle = '#ffffff55'; c.fillRect(x + 214, y + 76, 380, 6);
+    c.font = '900 24px Overpass, sans-serif'; c.fillStyle = '#1d1d1d'; c.fillText('FREIGHT CO.  ·  COAST TO COAST', x + 216, y + 160);
+  },
+  sunset: (c) => {
+    if (ART['mural-sunset']) { const im = ART['mural-sunset'], k = im.width / 1584, sx = 58 * k, sy = 42 * k, sw = 1478 * k, sh = 444 * k, sc = Math.max(TRL.w / sw, TRL.h / sh), w = TRL.w / sc, h = TRL.h / sc; return c.drawImage(im, sx + (sw - w) / 2, sy + (sh - h) / 2, w, h, TRL.x, TRL.y, TRL.w, TRL.h); }
+    const x = TRL.x, y = TRL.y, w = TRL.w;
+    ['#ff6b6b', '#ff8e5e', '#ffb26b', '#ffd56b'].forEach((b, i) => { c.fillStyle = b; c.fillRect(x, y + i * 40, w, 42); });
+    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x + 450, y + 140, 66, 0, 7); c.fill();
+    c.fillStyle = '#b5486b'; c.fill(P([x, y + 222, x, y + 120, x + 110, y + 60, x + 200, y + 125, x + 290, y + 80, x + 400, y + 150, x + 520, y + 95, x + w, y + 150, x + w, y + 222]));
+    c.fillStyle = '#6d2e5a'; c.fill(P([x, y + 222, x, y + 170, x + 160, y + 115, x + 290, y + 175, x + 420, y + 130, x + 560, y + 185, x + w, y + 150, x + w, y + 222]));
+  },
+  skyline: (c) => {
+    const x0 = TRL.x, y0 = TRL.y, w = TRL.w, h = TRL.h, bot = y0 + h;
+    c.fillStyle = '#1d3557'; c.fillRect(x0, y0, w, h); c.fillStyle = '#24406a'; c.fillRect(x0, y0 + 110, w, h - 110);
+    const r = rnd(7); c.fillStyle = '#fff'; for (let i = 0; i < 50; i++) c.fillRect(x0 + r() * w, y0 + r() * 90, 2, 2);
+    c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(x0 + 590, y0 + 48, 26, 0, 7); c.fill(); c.fillStyle = '#1d3557'; c.beginPath(); c.arc(x0 + 601, y0 + 41, 24, 0, 7); c.fill();
+    let x = x0; const r2 = rnd(42);
+    while (x < x0 + w) { const bw = 40 + r2() * 46, bh = 60 + r2() * 130, y = bot - bh;
+      c.fillStyle = r2() > .5 ? '#0b1d33' : '#13294b'; c.fillRect(x, y, bw, bh); c.fillStyle = '#ffffff10'; c.fillRect(x, y, 5, bh);
+      if (bh > 140 && r2() > .4) c.fillRect(x + bw / 2 - 2, y - 30, 4, 30);
+      c.fillStyle = '#ffd166'; for (let wy = y + 12; wy < bot - 10; wy += 18) for (let wx = x + 8; wx < x + bw - 9; wx += 13) if (r2() > .45) c.fillRect(wx, wy, 7, 9);
+      x += bw + 5; }
+  },
+  desert: (c) => {
+    const x = TRL.x, y = TRL.y, w = TRL.w, h = TRL.h;
+    c.fillStyle = '#8ecae6'; c.fillRect(x, y, w, h); c.fillStyle = '#a9d8ec'; c.fillRect(x, y + 90, w, 60);
+    c.fillStyle = '#fff8e1'; c.beginPath(); c.arc(x + 110, y + 55, 30, 0, 7); c.fill();
+    c.fillStyle = '#c76d3a'; c.fill(P([x + 260, y + h, x + 282, y + 95, x + 440, y + 95, x + 462, y + h])); c.fillStyle = '#a4552c'; c.fill(P([x + 360, y + h, x + 380, y + 95, x + 440, y + 95, x + 462, y + h]));
+    c.fillStyle = '#b8612f'; c.fill(P([x + 480, y + h, x + 497, y + 140, x + 580, y + 140, x + 597, y + h]));
+    c.fillStyle = '#e9c46a'; c.fillRect(x, y + 175, w, 47); c.fillStyle = '#d4a94a'; c.fillRect(x, y + 205, w, 17);
+    const cac = (cx, s) => { c.fillStyle = '#2a7d4f'; const b = y + h - 6; c.fill(RR(cx, b - 100 * s, 20 * s, 100 * s, 10 * s)); c.fill(RR(cx - 24 * s, b - 78 * s, 15 * s, 40 * s, 8 * s)); c.fillRect(cx - 24 * s, b - 46 * s, 28 * s, 13 * s); c.fill(RR(cx + 29 * s, b - 88 * s, 15 * s, 44 * s, 8 * s)); c.fillRect(cx + 14 * s, b - 56 * s, 28 * s, 13 * s); c.fillStyle = '#1f6640'; c.fillRect(cx + 12 * s, b - 96 * s, 6 * s, 92 * s); };
+    cac(x + 110, 1.15); cac(x + 620, .8); cac(x + 210, .55);
+  },
+  ocean: (c) => {
+    const x = TRL.x, y = TRL.y, w = TRL.w, h = TRL.h;
+    c.fillStyle = '#a8dadc'; c.fillRect(x, y, w, h); c.fillStyle = '#ffe8a3'; c.beginPath(); c.arc(x + 500, y + 60, 34, 0, 7); c.fill();
+    c.fillStyle = '#457b9d'; c.fillRect(x, y + 105, w, h - 105); c.fillStyle = '#3a6b8a'; c.fillRect(x, y + 170, w, h - 170);
+    c.strokeStyle = '#f1faee'; c.lineWidth = 5; c.lineCap = 'round';
+    for (let row = 0; row < 4; row++) { c.beginPath(); for (let xx = x; xx <= x + w; xx += 4) c.lineTo(xx, y + 125 + row * 24 + Math.sin((xx + row * 30) / 24) * 6); c.stroke(); }
+    c.fillStyle = '#e9c46a'; c.fill(P([x, y + h, x, y + 190, x + 200, y + 205, x + 320, y + h]));
+    c.strokeStyle = '#6b4423'; c.lineWidth = 9; c.beginPath(); c.moveTo(x + 80, y + h - 20); c.quadraticCurveTo(x + 95, y + 110, x + 70, y + 55); c.stroke();
+    c.fillStyle = '#2a9d8f'; for (let a = 0; a < 6; a++) { c.save(); c.translate(x + 70, y + 55); c.rotate(-2.9 + a * .55); c.beginPath(); c.ellipse(36, 0, 40, 9, 0, 0, 7); c.fill(); c.restore(); }
+  },
+};
+const MURAL_INFO = { none: ['Plain', 'Company paint', 0], logo: ['Big logo', 'Long Haul, huge', 300], sunset: ['Sunset ridge', 'Generated art', 600], skyline: ['City lights', 'Skyline at night', 600], desert: ['Desert run', 'Mesas and cactus', 600], ocean: ['Beach day', 'Waves and a palm', 600] };
+
+// ======================================================================= tractor shape (facing right)
+const SLEEPER = RR(712, 92, 130, 228, [22, 6, 0, 0]);
+const CAB = P([840, 108, 930, 108, 964, 192, 964, 320, 840, 320]);
+const HOOD = (() => { const p = new Path2D(); p.moveTo(958, 190); p.lineTo(1118, 200); p.quadraticCurveTo(1138, 202, 1140, 222); p.lineTo(1140, 300); p.lineTo(1104, 300); p.arc(1062, 338, 46, -0.1, Math.PI + 0.1, true); p.lineTo(958, 320); p.closePath(); return p; })();
+const BODY = (() => { const p = new Path2D(); p.addPath(SLEEPER); p.addPath(CAB); p.addPath(HOOD); return p; })();
+const WIN = P([856, 126, 924, 126, 950, 190, 856, 190]);
+function flames(c, k, col, edge) {
+  const p = new Path2D(), fx = 1142, top = 214 + k * 10, bot = 300;
+  p.moveTo(fx, top);
+  const tips = [[920, 222], [970, 246], [890, 262], [985, 282], [935, 298]];
+  let py = top;
+  tips.forEach(([tx, ty], i) => { const x = tx + k * 60, y = ty + k * 1; p.quadraticCurveTo(x + 80, py - 4, x, y); py = y + 7; p.quadraticCurveTo(x + 55, y + 4, x + 100 + k * 18, y + 13); });
+  p.lineTo(fx, bot); p.closePath();
+  c.fillStyle = col; c.fill(p); if (edge) line(c, p, edge, 2.5);
+}
+function star(c, x, y, r) { const p = new Path2D(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; p.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } p.closePath(); c.fill(p); }
+const DECALS = {
+  none: null,
+  stripes: (c, L) => { c.lineCap = 'butt'; [[L.accent, 16, 0], ['#1d1d1d', 5, 22], [L.accent, 8, 36]].forEach(([col, w, o]) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(1150, 250 + o); c.bezierCurveTo(1010, 244 + o, 900, 170 + o, 700, 160 + o); c.stroke(); }); },
+  flames: (c) => { flames(c, 0, '#d62828', '#7a1010'); flames(c, 1, '#f77f00'); flames(c, 2, '#ffd166'); },
+  bolt: (c, L) => { const p = P([1150, 236, 1030, 226, 1056, 212, 900, 200, 926, 186, 712, 178, 950, 214, 924, 226, 1090, 252]); c.fillStyle = L.accent; c.fill(p); line(c, p, '#1d1d1d', 3); },
+  stars: (c, L) => { c.fillStyle = L.accent; [[752, 140, 20], [790, 200, 12], [890, 240, 16], [1010, 248, 22], [1080, 270, 11], [760, 250, 10]].forEach(([x, y, r]) => star(c, x, y, r)); },
+  checker: (c) => { const s = 13; for (let x = 700; x < 1150; x += s) for (let r = 0; r < 2; r++) { c.fillStyle = ((x / s + r) | 0) % 2 ? '#1d1d1d' : '#fff'; c.fillRect(x, 246 + r * s, s, s); } },
+};
+const DECAL_INFO = { none: ['None', 'Clean paint', 0], stripes: ['Speed stripes', 'Your stripe color', 250], flames: ['Hot rod flames', 'Three-color flames', 450], bolt: ['Lightning bolt', 'Your stripe color', 300], stars: ['Star spangle', 'Your stripe color', 200], checker: ['Checkered flag', 'Race day band', 250] };
+
+// ======================================================================= wheels & bits
+function wheel(c, x, rims, t, front) {
+  const y = 342;
+  c.fillStyle = '#151618'; c.beginPath(); c.arc(x, y, 38, 0, 7); c.fill();
+  c.strokeStyle = '#2b2d31'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 31, 0, 7); c.stroke();
+  c.strokeStyle = '#ffffff14'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 35, 3.5, 4.6); c.stroke();
+  const rim = new Path2D(); rim.arc(x, y, 23, 0, 7);
+  if (rims === 'chrome' || rims === 'gold') chrome(c, rim, y - 23, y + 23, rims === 'gold');
+  else { c.fillStyle = { steel: '#e9ecef', black: '#2b2e33', red: '#c8102e' }[rims]; c.fill(rim); c.fillStyle = '#00000022'; c.beginPath(); c.arc(x, y, 23, 0.2, Math.PI - 0.2); c.fill(); }
+  line(c, rim, rims === 'black' ? '#c8102e' : '#00000055', 2);
+  c.fillStyle = rims === 'black' ? '#45494f' : '#9aa3ad'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill();
+  c.fillStyle = rims === 'black' ? '#777' : '#5e6670';
+  for (let i = 0; i < 10; i++) { const a = t + i * Math.PI / 5; c.beginPath(); c.arc(x + Math.cos(a) * 15, y + Math.sin(a) * 15, 2.3, 0, 7); c.fill(); }
+  if (front && rims !== 'black') { const hub = new Path2D(); hub.arc(x, y, 8, 0, 7); chrome(c, hub, y - 8, y + 8, rims === 'gold'); }
+}
+function flap(c, x, kind) {
+  if (kind === 'none') return;
+  const p = RR(x, 330, 14, 46, 3);
+  if (kind === 'chrome') chrome(c, p, 330, 376); else { c.fillStyle = kind === 'red' ? '#c8102e' : '#1c1c1c'; c.fill(p); }
+  if (kind === 'red') { c.fillStyle = '#fff'; c.fillRect(x + 2, 364, 10, 4); }
+  if (kind === 'chrome') { c.fillStyle = '#1d1d1d'; c.fillRect(x + 3, 346, 8, 3); }
+}
+
+// ======================================================================= the whole rig
+function drawRig(c, L, o = {}) {
+  const nt = o.night, t = o.t || 0, bob = o.anim ? Math.sin(t * 2.2) * 1.2 : 0, ink = '#16181b';
+  const cab = L.cab, dk = mix(cab, -0.6), sh = mix(cab, -0.22), hi = mix(cab, lum(cab) > .8 ? -0.06 : 0.3);
+  // ground shadow & underglow
+  if (L.glow !== 'none') { c.fillStyle = L.glow + (nt ? 'b0' : '50'); c.beginPath(); c.ellipse(680, GY - 2, 560, nt ? 30 : 16, 0, 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(600, GY, 580, 11, 0, 0, 7); c.fill();
+
+  // ---- trailer
+  const tp = RR(TRL.x - 4, TRL.y - 6, TRL.w + 8, TRL.h + 14, 6), tb = L.trailer;
+  c.fillStyle = tb; c.fill(tp);
+  c.save(); c.clip(tp);
+  if (MURALS[L.mural]) MURALS[L.mural](c, L);
+  else { for (let x = TRL.x + 34; x < TRL.x + TRL.w; x += 42) { c.fillStyle = mix(tb, -0.07); c.fillRect(x, TRL.y, 5, TRL.h); c.fillStyle = mix(tb, 0.25); c.fillRect(x + 5, TRL.y, 2, TRL.h); } c.fillStyle = L.accent; c.fillRect(TRL.x - 4, 248, TRL.w + 8, 12); c.fillStyle = mix(L.accent, -0.3); c.fillRect(TRL.x - 4, 260, TRL.w + 8, 3); }
+  c.fillStyle = mix(tb, -0.18); c.fillRect(TRL.x - 4, TRL.y - 6, TRL.w + 8, 7); c.fillStyle = '#ffffff60'; c.fillRect(TRL.x - 4, TRL.y + 1, TRL.w + 8, 2);
+  c.fillStyle = '#9aa3ad'; c.fillRect(TRL.x - 4, TRL.y + TRL.h - 4, TRL.w + 8, 12);
+  for (let x = TRL.x; x < TRL.x + TRL.w; x += 36) { c.fillStyle = (x / 36 | 0) % 2 ? '#d62828' : '#ffffff'; c.fillRect(x, TRL.y + TRL.h - 1, 18, 6); }
+  c.restore();
+  line(c, tp, ink, 3.5);
+  c.fillStyle = '#555c64'; for (const y of [96, 180, 262]) c.fillRect(TRL.x - 9, y, 10, 14);
+  c.fillStyle = nt ? '#ffbf1a' : '#f39c12'; for (const x of [50, 240, 430, 620, 690]) { c.beginPath(); c.arc(x, TRL.y + 4, nt ? 6 : 4, 0, 7); c.fill(); }
+  // undercarriage
+  // rear axles sit at the back of the trailer (left), landing gear up front near the tractor
+  c.fillStyle = '#2a2c30'; c.fillRect(70, 306, 200, 14); c.fillStyle = '#4b5057'; c.fillRect(90, 316, 160, 8);
+  c.fillStyle = '#3a3d42'; c.fillRect(22, 306, 22, 26); c.fillStyle = '#d62828'; c.fillRect(24, 310, 18, 6);
+  c.fillStyle = '#5b6168'; c.fillRect(560, 306, 12, 58); c.fillRect(546, 362, 40, 7); c.fillRect(558, 330, 16, 6);
+  flap(c, 52, L.flaps);
+  wheel(c, 120, L.rims, t); wheel(c, 205, L.rims, t + 1);
+
+  // ---- tractor
+  c.save(); c.translate(0, bob);
+  c.fillStyle = '#222428'; c.fillRect(690, 318, 470, 16);
+  chrome(c, RR(706, 306, 96, 10, 3), 306, 316);
+  // exhaust stack behind cab
+  const top = L.stacks === 'stock' ? 112 : L.stacks === 'tall' ? 22 : 40, sp = RR(826, top, 13, 312 - top, 4);
+  if (L.stacks === 'stock') { c.fillStyle = '#3a3d42'; c.fill(sp); c.fillStyle = '#5b6168'; c.fillRect(824, 150, 17, 70); } else chrome(c, sp, top, 300);
+  line(c, sp, ink, 2.5);
+  if (L.stacks !== 'stock') { const cap = P([824, top + 2, 841, top - 10, 843, top - 2, 826, top + 8]); chrome(c, cap, top - 10, top + 8); line(c, cap, ink, 2); }
+  if (L.stacks === 'twin') { const s2 = RR(716, 40, 13, 60, 4); chrome(c, s2, 40, 100); line(c, s2, ink, 2.5); }
+  // body paint
+  c.fillStyle = cab; c.fill(BODY);
+  c.save(); c.clip(BODY);
+  c.fillStyle = sh; c.fillRect(700, 286, 460, 40); c.fillRect(712, 92, 14, 230);
+  c.fillStyle = hi; c.fillRect(712, 100, 130, 4); c.fillRect(840, 113, 90, 4);
+  c.strokeStyle = hi; c.lineWidth = 4; c.beginPath(); c.moveTo(962, 196); c.lineTo(1116, 206); c.stroke();
+  if (L.decal === 'none' || L.decal === 'stars') { c.fillStyle = L.accent; c.fillRect(700, 252, 460, 12); c.fillStyle = mix(L.accent, -0.35); c.fillRect(700, 264, 460, 3); }
+  if (DECALS[L.decal]) DECALS[L.decal](c, L);
+  if (L.finish === 'gloss') { c.fillStyle = '#ffffff26'; c.fillRect(700, 128, 460, 12); c.fillRect(700, 146, 460, 4); c.fillStyle = '#ffffff1a'; c.fill(P([990, 200, 1030, 200, 980, 320, 940, 320])); }
+  if (L.finish === 'pearl') { const r = rnd(3); c.fillStyle = '#ffffff60'; for (let i = 0; i < 220; i++) c.fillRect(700 + r() * 460, 90 + r() * 230, 2, 2); c.fillStyle = '#ffffff22'; c.fillRect(700, 128, 460, 16); }
+  if (L.finish === 'matte') { c.fillStyle = '#00000014'; c.fillRect(700, 90, 460, 240); }
+  // panel lines, hood louvers, sleeper door
+  c.strokeStyle = dk + ''; c.globalAlpha = .45; c.lineWidth = 2;
+  c.strokeRect(732, 238, 92, 66); c.beginPath(); c.moveTo(842, 108); c.lineTo(842, 320); c.moveTo(958, 192); c.lineTo(958, 320); c.stroke();
+  for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(980 + i * 9, 222); c.lineTo(980 + i * 9, 262); c.stroke(); }
+  c.globalAlpha = 1;
+  c.restore();
+  line(c, BODY, dk, 3);
+  // glass
+  c.fillStyle = '#20303f'; c.fill(RR(740, 128, 40, 58, 10)); c.fillStyle = '#ffffff30'; c.fill(P([748, 132, 760, 132, 744, 180, 742, 180]));
+  c.fillStyle = nt ? '#26405a' : '#7fb8e0'; c.fill(WIN);
+  c.fillStyle = nt ? '#ffffff22' : '#ffffff70'; c.fill(P([872, 126, 892, 126, 868, 190, 858, 190, 858, 160])); c.fill(P([900, 126, 908, 126, 884, 190, 876, 190]));
+  c.fillStyle = '#00000025'; c.fillRect(856, 126, 94, 8);
+  line(c, WIN, dk, 3); c.strokeStyle = dk; c.lineWidth = 3; c.beginPath(); c.moveTo(902, 126); c.lineTo(902, 190); c.stroke();
+  chrome(c, RR(918, 214, 22, 6, 3), 214, 220);
+  // cowl vent & west-coast mirror
+  c.strokeStyle = '#5b6168'; c.lineWidth = 3; c.beginPath(); c.moveTo(948, 150); c.lineTo(978, 146); c.moveTo(948, 236); c.lineTo(978, 236); c.stroke();
+  const mir = RR(974, 134, 12, 110, 4); chrome(c, mir, 134, 244); line(c, mir, ink, 2);
+  // grille & bumper & headlight
+  const gr = RR(1134, 204, 30, 100, 5); chrome(c, gr, 204, 304); line(c, gr, ink, 3);
+  c.fillStyle = '#5e6670'; for (let y = 212; y < 298; y += 6) c.fillRect(1139, y, 20, 2);
+  const em = RR(1136, 196, 26, 10, 3); chrome(c, em, 196, 206, true); line(c, em, ink, 1.5);
+  const hl = new Path2D(); hl.arc(1112, 258, 13, 0, 7); chrome(c, hl, 245, 271); line(c, hl, ink, 2.5);
+  c.fillStyle = nt ? '#fffbe0' : '#fff6c4'; c.beginPath(); c.arc(1112, 258, 8, 0, 7); c.fill();
+  const bmp = RR(1140, 300, 34, 34, 6); chrome(c, bmp, 300, 334); line(c, bmp, ink, 3);
+  // fuel tank & steps
+  const tank = RR(852, 296, 108, 40, 18); chrome(c, tank, 296, 336); line(c, tank, ink, 2.5);
+  c.fillStyle = '#3b4047'; c.fillRect(876, 296, 6, 40); c.fillRect(928, 296, 6, 40);
+  c.fillStyle = '#2b2e33'; c.fillRect(846, 322, 10, 30);
+  // air cleaners
+  if (L.aircl) { const a = RR(988, 190, 28, 92, 14); chrome(c, a, 190, 282); line(c, a, ink, 2.5); c.fillStyle = '#5e6670'; c.fillRect(988, 214, 28, 3); c.fillRect(988, 258, 28, 3); }
+  // roof: visor, lights, horns
+  if (L.visor) { const v = P([906, 104, 976, 110, 976, 120, 910, 116]); c.fillStyle = mix(cab, -0.3); c.fill(v); line(c, v, dk, 2.5); }
+  c.fillStyle = nt ? '#ffbf1a' : '#f39c12';
+  if (L.lightbar) { c.fillStyle = '#2b2e33'; c.fillRect(850, 96, 72, 9); for (let i = 0; i < 6; i++) { c.fillStyle = nt ? '#ffd23f' : '#ffb000'; c.beginPath(); c.arc(857 + i * 12, 100, nt ? 7 : 4, 0, 7); c.fill(); } if (L.visor) for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(918 + i * 12, 114 + i * 1.6, nt ? 6 : 3.5, 0, 7); c.fill(); } }
+  else for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(864 + i * 18, 106, nt ? 5 : 3, 0, 7); c.fill(); }
+  if (L.horns) for (const [x, y, len] of [[858, 97, 44], [862, 102, 30]]) { const h = P([x, y, x + len, y - 6, x + len, y + 8, x, y + 4]); chrome(c, h, y - 6, y + 8); line(c, h, ink, 2); }
+  flap(c, 704, L.flaps);
+  // drive axle fenders (quarter fenders)
+  for (const x of [760, 846]) { const f = new Path2D(); f.arc(x, 342, 46, Math.PI * 1.1, Math.PI * 1.9); f.arc(x, 342, 40, Math.PI * 1.9, Math.PI * 1.1, true); f.closePath(); if (L.flaps === 'chrome') chrome(c, f, 296, 316); else { c.fillStyle = '#26292d'; c.fill(f); } }
+  c.restore();
+  wheel(c, 760, L.rims, t + 2); wheel(c, 846, L.rims, t + 3); wheel(c, 1062, L.rims, t + 4, true);
+  if (nt) { c.fillStyle = '#fff3b040'; c.fill(P([1118, 250, 1260, 200, 1260, 330, 1118, 266])); }
+}
+
+// ======================================================================= garage backdrop (code version, used until the generated one loads)
+function garage(c, nt) {
+  if (ART.garage && !nt) { const im = ART.garage, w = 1700, s = w / im.width, h = im.height * s, y0 = GY - 0.82 * h + 10; c.fillStyle = '#8e9096'; c.fillRect(-400, -400, WW + 800, WH + 900); c.drawImage(im, -250, y0, w, h); c.fillStyle = '#0000002a'; c.fillRect(-400, -400, WW + 800, WH + 900); return; }
+  c.fillStyle = nt ? '#121722' : '#565d66'; c.fillRect(-300, -100, WW + 600, WH + 200);
+  c.fillStyle = nt ? '#18202e' : '#606872'; for (let y = 0; y < 320; y += 50) c.fillRect(-300, y, WW + 600, 3);
+  if (nt) { c.fillStyle = '#fff'; const r = rnd(9); for (let i = 0; i < 70; i++) c.fillRect(-300 + r() * (WW + 600), r() * 260, 2, 2); }
+  else { c.fillStyle = '#ffffff12'; for (const x of [250, 650, 1050]) { c.beginPath(); c.moveTo(x - 40, -60); c.lineTo(x + 40, -60); c.lineTo(x + 180, 330); c.lineTo(x - 180, 330); c.fill(); } }
+  c.fillStyle = nt ? '#0d1016' : '#2d3136'; c.fillRect(-300, 326, WW + 600, 200);
+  c.fillStyle = '#ffcc00'; c.fillRect(-300, 396, WW + 600, 6);
+}
+
+// ======================================================================= inside the cab
+const SEATS = { cloth: ['Cloth seat', 'Stock', 0, '#6c757d'], leather: ['Leather seat', 'Mood +', 400, '#7f4f24'], captain: ["Captain's chair", 'Diamond stitch, mood +', 700, '#a4161a'], massage: ['Massage seat', 'Fatigue builds slower', 900, '#24272c'], sheep: ['Sheepskin cover', 'Cozy, mood +', 300, '#f3eee3'] };
+const DASH = { none: ['Nothing', '', 0], bobble: ['Bobblehead', 'Nods on bumps', 60], hula: ['Hula dancer', 'Sways on curves', 60], bear: ['Plush bear', 'Very soft', 80], cactus: ['Tiny cactus', 'Never needs water', 40] };
+const HANG = { none: ['Nothing', '', 0], dice: ['Fuzzy dice', 'A classic', 50], tree: ['Pine freshener', 'Smells like pine', 10], shoe: ['Lucky horseshoe', 'Fewer breakdowns?', 120] };
+// where things sit in the cab picture (world units)
+const CABK = 1200 / 1376, CABY = -125; // the generated cab picture is drawn at x 0..1200, y -125..545
+const CABP = { seat: [660, 452], dash: [905, 200], mirror: [850, 18] };
+function seatDraw(c, L, x, y) {
+  const col = SEATS[L.seat][3], dk = mix(col, -0.5), sh = mix(col, -0.2), hi = mix(col, 0.25);
+  c.fillStyle = '#9aa3ad'; c.fillRect(x - 18, y - 70, 36, 60); c.fillStyle = '#5e6670'; c.fillRect(x - 60, y - 14, 120, 10);
+  const back = P([x - 120, y - 92, x - 150, y - 300, x - 74, y - 306, x - 50, y - 90]), base = RR(x - 120, y - 120, 200, 54, 18), head = RR(x - 158, y - 360, 82, 58, 18);
+  for (const p of [back, base, head]) { c.fillStyle = col; c.fill(p); }
+  c.save(); c.clip(back); c.fillStyle = sh; c.fillRect(x - 160, y - 310, 30, 230); c.fillStyle = hi; c.fillRect(x - 100, y - 310, 10, 230);
+  if (L.seat === 'captain') { c.strokeStyle = '#ffffff40'; c.lineWidth = 2; for (let i = -10; i < 10; i++) { c.beginPath(); c.moveTo(x - 160 + i * 22, y - 310); c.lineTo(x - 60 + i * 22, y - 90); c.stroke(); c.beginPath(); c.moveTo(x - 60 + i * 22, y - 310); c.lineTo(x - 160 + i * 22, y - 90); c.stroke(); } }
+  if (L.seat === 'leather') { c.strokeStyle = '#00000040'; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(x - 160, y - 260 + i * 38); c.lineTo(x - 50, y - 264 + i * 38); c.stroke(); } }
+  if (L.seat === 'massage') { c.strokeStyle = '#3fa7ff'; c.lineWidth = 3; for (let i = 0; i < 5; i++) { c.beginPath(); for (let k = 0; k < 7; k++) c.lineTo(x - 140 + k * 10, y - 260 + i * 36 + (k % 2 ? 6 : -6)); c.stroke(); } }
+  if (L.seat === 'sheep') { c.fillStyle = '#fff'; const r = rnd(5); for (let i = 0; i < 60; i++) { c.beginPath(); c.arc(x - 155 + r() * 110, y - 310 + r() * 225, 9, 0, 7); c.fill(); } }
+  if (L.seat === 'cloth') { c.fillStyle = '#ffffff16'; for (let yy = y - 300; yy < y - 90; yy += 9) c.fillRect(x - 160, yy, 120, 3); }
+  c.restore();
+  c.save(); c.clip(base); c.fillStyle = sh; c.fillRect(x - 130, y - 86, 220, 30); c.fillStyle = hi; c.fillRect(x - 120, y - 118, 200, 6); c.restore();
+  for (const p of [back, base, head]) line(c, p, dk, 3.5);
+  if (L.seat === 'captain') { const arm = RR(x - 70, y - 160, 150, 20, 10); c.fillStyle = '#7a0f12'; c.fill(arm); line(c, arm, dk, 3); }
+  if (L.seat === 'massage') { c.fillStyle = '#111'; c.fill(RR(x + 70, y - 116, 18, 34, 5)); c.fillStyle = '#3fa7ff'; c.fillRect(x + 74, y - 110, 10, 4); }
+}
+function dashToy(c, L, x, y) {
+  const d = L.dash, ink = '#1d1d1d';
+  if (d === 'bobble') { c.strokeStyle = '#aaa'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 7; i++) c.lineTo(x + (i % 2 ? 5 : -5), y - 22 - i * 3); c.stroke(); c.fillStyle = '#1f4fa8'; c.fill(RR(x - 15, y - 22, 30, 22, 5)); c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(x, y - 56, 21, 0, 7); c.fill(); c.fillStyle = '#c8102e'; c.beginPath(); c.arc(x, y - 61, 21, Math.PI, 0); c.fill(); c.fillRect(x, y - 63, 30, 6); c.fillStyle = ink; c.fillRect(x - 8, y - 56, 4, 4); c.fillRect(x + 5, y - 56, 4, 4); c.beginPath(); c.arc(x, y - 47, 6, 0.2, Math.PI - 0.2); c.stroke(); }
+  if (d === 'hula') { c.fillStyle = '#6ab04c'; c.fill(P([x - 20, y, x + 20, y, x + 10, y - 28, x - 10, y - 28])); c.fillStyle = '#f2b880'; c.fillRect(x - 6, y - 50, 12, 24); c.beginPath(); c.arc(x, y - 60, 12, 0, 7); c.fill(); c.fillStyle = '#ff70a6'; c.beginPath(); c.arc(x - 7, y - 67, 6, 0, 7); c.fill(); c.strokeStyle = '#f2b880'; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 6, y - 44); c.lineTo(x - 24, y - 56); c.moveTo(x + 6, y - 44); c.lineTo(x + 24, y - 34); c.stroke(); }
+  if (d === 'bear') { c.fillStyle = '#b07a4f'; c.beginPath(); c.arc(x, y - 20, 21, 0, 7); c.arc(x, y - 52, 17, 0, 7); c.fill(); c.beginPath(); c.arc(x - 13, y - 66, 7, 0, 7); c.arc(x + 13, y - 66, 7, 0, 7); c.fill(); c.fillStyle = '#e6c29a'; c.beginPath(); c.arc(x, y - 47, 7, 0, 7); c.fill(); c.fillStyle = ink; c.fillRect(x - 7, y - 57, 4, 4); c.fillRect(x + 4, y - 57, 4, 4); c.fillStyle = '#c8102e'; c.fillRect(x - 12, y - 37, 24, 5); }
+  if (d === 'cactus') { c.fillStyle = '#c76d3a'; c.fill(P([x - 15, y, x + 15, y, x + 19, y - 20, x - 19, y - 20])); c.fillStyle = '#2a7d4f'; c.fill(RR(x - 8, y - 60, 16, 42, 8)); c.fill(RR(x + 5, y - 48, 15, 10, 5)); c.fillStyle = '#ff70a6'; c.beginPath(); c.arc(x, y - 62, 5, 0, 7); c.fill(); }
+}
+function hangItem(c, L, x, y) {
+  const h = L.hang; if (h === 'none') return;
+  c.strokeStyle = '#ddd'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 8, y + 50); c.moveTo(x, y); c.lineTo(x + 10, y + 42); c.stroke();
+  if (h === 'dice') for (const [dx, dy, col] of [[-28, 48, '#ff70a6'], [-2, 40, '#ffffff']]) { const p = RR(x + dx, y + dy, 28, 28, 7); c.fillStyle = col; c.fill(p); line(c, p, '#00000055', 2); c.fillStyle = '#1d1d1d'; for (const [a, b] of [[8, 8], [20, 20], [14, 14]]) { c.beginPath(); c.arc(x + dx + a, y + dy + b, 2.8, 0, 7); c.fill(); } }
+  if (h === 'tree') { c.fillStyle = '#2a9d4f'; c.fill(P([x - 2, y + 38, x - 22, y + 80, x + 18, y + 80])); c.fill(P([x - 2, y + 56, x - 26, y + 104, x + 22, y + 104])); }
+  if (h === 'shoe') { c.strokeStyle = '#c0c7cf'; c.lineWidth = 10; c.beginPath(); c.arc(x, y + 72, 20, 0.2, Math.PI - 0.2, true); c.stroke(); }
+}
+function cabScene(c, L, nt) {
+  if (ART.cab) { c.drawImage(ART.cab, 0, CABY, 1200, 1200 * ART.cab.height / ART.cab.width); if (nt) { c.fillStyle = '#0a1030a0'; c.fillRect(0, CABY, WW, 700); } }
+  else {
+    c.fillStyle = nt ? '#10141c' : '#3a3f45'; c.fillRect(0, 0, WW, WH);
+    c.fillStyle = nt ? '#1b2232' : '#8ecae6'; c.fill(P([700, 40, 1200, 10, 1200, 250, 790, 240])); c.fillStyle = nt ? '#22283a' : '#9ccc65'; c.fill(P([740, 180, 1200, 170, 1200, 250, 790, 240]));
+    c.fillStyle = '#2b2f35'; c.fill(P([740, 236, 1200, 228, 1200, 420, 790, 420]));
+    c.fillStyle = L.curtain; c.fillRect(0, 0, 180, 420); c.fillStyle = '#00000030'; for (let x = 14; x < 180; x += 30) c.fillRect(x, 0, 11, 420);
+    c.fillStyle = '#25282c'; c.fillRect(0, 380, WW, 40);
+  }
+  if (L.fridge) { const f = RR(470, 330, 84, 84, 8); c.fillStyle = '#e4e8ec'; c.fill(f); line(c, f, '#1d1d1d', 3); c.fillStyle = '#8a929b'; c.fillRect(540, 346, 5, 34); }
+  if (L.cb) { const r = RR(900, 300, 110, 30, 5); c.fillStyle = '#121416'; c.fill(r); c.fillStyle = '#ff4d4d'; c.fillRect(914, 310, 32, 8); c.fillStyle = '#8a929b'; c.beginPath(); c.arc(990, 315, 7, 0, 7); c.fill(); }
+  c.save(); c.translate(CABP.seat[0], CABP.seat[1]); c.scale(.78, .78); seatDraw(c, L, 0, 0); c.restore(); dashToy(c, L, ...CABP.dash); hangItem(c, L, ...CABP.mirror);
+}
+
+// ======================================================================= camera
+const CAMS = { rig: [600, 222, 1240], cab: [930, 214, 600], front: [1040, 256, 440], wheels: [820, 318, 560], roof: [880, 150, 520], trailer: [380, 214, 820], in: [640, 210, 1240] };
+let cam = [...CAMS.cab], camTo = 'cab', view = 'out', night = false;
+function fit(c, w, h, cm) { const s = Math.min(w / cm[2], h / (cm[2] * 0.62)); c.translate(w / 2, h / 2); c.scale(s, s); c.translate(-cm[0], -cm[1]); }
+function scene(c, w, h, L, cm, o) {
+  c.save(); fit(c, w, h, cm);
+  if (o.inside) cabScene(c, L, o.night); else { garage(c, o.night); drawRig(c, L, o); }
+  c.restore();
+}
+
+// ======================================================================= UI state
+let L = { ...STOCK }, owned = { ...STOCK }, tab = 'paint', sub = { paint: 'cab', decals: 'cab', chrome: 'stacks', cab: 'seat' }, dirty = true;
+const TABS = [['paint', 'Paint'], ['decals', 'Decals'], ['chrome', 'Chrome'], ['cab', 'Cab']];
+const CHROME_SUB = [['stacks', 'Stacks'], ['roof', 'Roof'], ['wheels', 'Wheels'], ['flaps', 'Mud flaps'], ['glow', 'Underglow']];
+const CHROME_ITEMS = {
+  stacks: [['stacks', 'stock', 'Stock stacks', 'Plain black', 0], ['stacks', 'tall', 'Tall chrome', 'Look sharp', 450], ['stacks', 'twin', 'Twin chrome', 'One by the sleeper too', 600], ['aircl', true, 'Air cleaners', 'Chrome barrels', 350]],
+  roof: [['visor', true, 'Sun visor', 'Over the windshield', 250], ['lightbar', true, 'Light bar', 'Glows at night', 400], ['horns', true, 'Train horns', 'New horn sound', 500, 'perk']],
+  wheels: [['rims', 'steel', 'Steel', 'Stock', 0], ['rims', 'chrome', 'Chrome', 'Mirror shine', 600], ['rims', 'black', 'Black and red', '', 450], ['rims', 'red', 'Red', '', 300], ['rims', 'gold', 'Gold', 'Driver of the Week', 0, 'lock']],
+  flaps: [['flaps', 'black', 'Black flaps', 'Stock', 0], ['flaps', 'chrome', 'Chrome flaps', 'Chrome fenders too', 150], ['flaps', 'red', 'Red flaps', '', 120]],
+  glow: [['glow', 'none', 'No glow', '', 0], ['glow', '#7b5cff', 'Purple glow', 'Shows at night', 350], ['glow', '#00e0ff', 'Ice blue glow', 'Shows at night', 350], ['glow', '#39ff6a', 'Green glow', 'Shows at night', 350]],
+};
+const CAM_FOR = { cab: 'cab', trailer: 'trailer', accent: 'rig', finish: 'cab', decal: 'cab', mural: 'trailer', stacks: 'roof', aircl: 'front', visor: 'roof', lightbar: 'roof', horns: 'roof', rims: 'wheels', flaps: 'wheels', glow: 'rig' };
+const PAINT_COST = { cab: 500, trailer: 350, accent: 150, curtain: 90 };
+const FIN = { gloss: ['Gloss', 0], matte: ['Matte', 200], pearl: ['Pearl', 400] };
+function priceOf(k, v) {
+  if (PAINT_COST[k]) return PAINT_COST[k];
+  if (k === 'finish') return FIN[v][1]; if (k === 'decal') return DECAL_INFO[v][2]; if (k === 'mural') return MURAL_INFO[v][2];
+  if (k === 'seat') return SEATS[v][2]; if (k === 'dash') return DASH[v][2]; if (k === 'hang') return HANG[v][2];
+  if (k === 'fridge') return 300; if (k === 'cb') return 250;
+  for (const g of Object.values(CHROME_ITEMS)) { const it = g.find(i => i[0] === k && i[1] === v); if (it) return it[4]; }
+  return 0;
+}
+const total = () => Object.keys(L).reduce((a, k) => a + (L[k] !== owned[k] && L[k] !== false && L[k] !== 'none' ? priceOf(k, L[k]) : 0), 0);
+const money = (n) => '$' + n.toLocaleString();
+
+// tiles get a small live preview of the truck wearing that item, framed on the part it changes
+const TCAM = { cab: [960, 220, 420], trailer: [360, 190, 700], wheels: [800, 336, 210], roof: [890, 120, 300], front: [1060, 250, 260], seat: [640, 300, 420], dash: [905, 160, 220], mirror: [850, 90, 240], rig: [600, 222, 1240] };
+function tile(k, v, name, sub, cost, flag, tcam) {
+  const on = JSON.stringify(L[k]) === JSON.stringify(v), own = JSON.stringify(owned[k]) === JSON.stringify(v), lock = flag === 'lock';
+  return `<button class="tile ${on ? 'on' : ''} ${lock ? 'locked' : ''}" data-k="${k}" data-v='${JSON.stringify(v)}' data-cam="${tcam}" ${lock ? 'data-lock="1"' : ''}><canvas></canvas><b>${name}</b><small class="${flag === 'perk' ? 'perk' : ''}">${sub || ' '}</small><span class="pr ${own ? 'own' : lock ? 'lock' : ''}">${own ? 'Yours' : lock ? 'Win it' : cost ? money(cost) : 'Free'}</span></button>`;
+}
+function thumbs() {
+  document.querySelectorAll('.tile').forEach(el => {
+    const cv = el.querySelector('canvas'), r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    if (!r.width) return; cv.width = r.width * d; cv.height = r.height * d;
+    const c = cv.getContext('2d'); c.scale(d, d);
+    let v = el.dataset.v; try { v = JSON.parse(v); } catch (_) {}
+    const look = { ...L, [el.dataset.k]: v }, inside = ['seat', 'dash', 'hang', 'fridge', 'cb'].includes(el.dataset.k);
+    const n = el.dataset.k === 'glow' && v !== 'none';
+    scene(c, r.width, r.height, look, TCAM[el.dataset.cam], { inside, night: n, t: 0 });
+  });
+}
+function palette(k) { return `<div class="pal">${PAL.map(([n, h]) => `<button title="${n}" style="background:${h}" class="${L[k] === h ? 'on' : ''}" data-k="${k}" data-v='"${h}"'></button>`).join('')}</div>`; }
+function subs(list) { return `<div class="sub">${list.map(([k, n]) => `<button class="${sub[tab] === k ? 'on' : ''}" data-sub="${k}">${n}</button>`).join('')}</div>`; }
+function pane() {
+  const s = sub[tab];
+  if (tab === 'paint') {
+    const parts = [['cab', 'Cab'], ['trailer', 'Trailer'], ['accent', 'Stripe']];
+    return subs(parts) + `<div class="lbl">${parts.find(p => p[0] === s)[1]} color <b>${money(PAINT_COST[s])}</b></div>${palette(s)}
+      <div class="lbl">Finish</div><div class="seg">${Object.entries(FIN).map(([k, [n, p]]) => `<button class="${L.finish === k ? 'on' : ''}" data-k="finish" data-v='"${k}"'>${n}${p ? ' ' + money(p) : ''}</button>`).join('')}</div>`;
+  }
+  if (tab === 'decals') {
+    const list = s === 'cab' ? Object.entries(DECAL_INFO).map(([k, [n, d, p]]) => tile('decal', k, n, d, p, '', 'cab'))
+      : [...Object.entries(MURAL_INFO).map(([k, [n, d, p]]) => tile('mural', k, n, d, p, '', 'trailer')), tile('mural', 'friend', 'Friends of Duke', 'Make Duke your friend', 0, 'lock', 'trailer')];
+    return subs([['cab', 'On the cab'], ['trailer', 'Trailer art']]) + `<div class="grid" style="margin-top:8px">${list.join('')}</div>`;
+  }
+  if (tab === 'chrome') {
+    const tc = { stacks: 'roof', roof: 'roof', wheels: 'wheels', flaps: 'wheels', glow: 'rig' }[s];
+    return subs(CHROME_SUB) + `<div class="grid" style="margin-top:8px">${CHROME_ITEMS[s].map(i => tile(i[0], i[1], i[2], i[3], i[4], i[5], i[0] === 'aircl' ? 'front' : tc)).join('')}</div>`;
+  }
+  if (tab === 'cab') {
+    let list = [];
+    if (s === 'seat') list = Object.entries(SEATS).map(([k, [n, d, p]]) => tile('seat', k, n, d, p, k === 'massage' ? 'perk' : '', 'seat'));
+    if (s === 'dash') list = Object.entries(DASH).map(([k, [n, d, p]]) => tile('dash', k, n, d, p, '', 'dash'));
+    if (s === 'hang') list = Object.entries(HANG).map(([k, [n, d, p]]) => tile('hang', k, n, d, p, '', 'mirror'));
+    if (s === 'sleeper') return subs([['seat', 'Seat'], ['dash', 'Dash'], ['hang', 'Mirror'], ['sleeper', 'Sleeper']]) + `<div class="grid" style="margin-top:8px">${tile('fridge', true, 'Mini fridge', 'Cold drinks, mood +', 300, 'perk', 'seat')}${tile('cb', true, 'CB radio', 'Chat with truckers', 250, '', 'dash')}</div>${ART.cab ? '' : `<div class="lbl">Curtain color <b>$90</b></div>${palette('curtain')}`}`;
+    return subs([['seat', 'Seat'], ['dash', 'Dash'], ['hang', 'Mirror'], ['sleeper', 'Sleeper']]) + `<div class="grid" style="margin-top:8px">${list.join('')}</div>`;
+  }
+}
+function setCam(name) { camTo = name; }
+function tagText() {
+  if (view === 'in') return '';
+  return { cab: 'Cab', trailer: 'Trailer', rig: 'Whole rig', wheels: 'Wheels', roof: 'Roof and stacks', front: 'Front' }[camTo] || '';
+}
+function render() {
+  document.getElementById('tabs').innerHTML = TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  const o = document.getElementById('opts'), y = o.scrollTop; o.innerHTML = pane(); o.scrollTop = y;
+  document.getElementById('cost').textContent = money(total());
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === 'night' ? night : b.dataset.view === view));
+  document.getElementById('tag').textContent = tagText();
+  dirty = true; requestAnimationFrame(thumbs);
+}
+document.addEventListener('click', (e) => {
+  const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; view = tab === 'cab' ? 'in' : 'out'; if (tab === 'paint') setCam(sub.paint === 'trailer' ? 'trailer' : 'cab'); if (tab === 'decals') setCam(sub.decals === 'trailer' ? 'trailer' : 'cab'); if (tab === 'chrome') setCam({ stacks: 'roof', roof: 'roof', wheels: 'wheels', flaps: 'wheels', glow: 'rig' }[sub.chrome]); return render(); }
+  const sb = e.target.closest('[data-sub]'); if (sb) { sub[tab] = sb.dataset.sub; const s = sub[tab]; if (tab === 'paint') setCam(s === 'trailer' ? 'trailer' : s === 'accent' ? 'rig' : 'cab'); if (tab === 'decals') setCam(s === 'trailer' ? 'trailer' : 'cab'); if (tab === 'chrome') setCam({ stacks: 'roof', roof: 'roof', wheels: 'wheels', flaps: 'wheels', glow: 'rig' }[s]); if (s === 'glow') night = true; return render(); }
+  const vb = e.target.closest('[data-view]'); if (vb) { const v = vb.dataset.view; if (v === 'night') night = !night; else { view = v; if (v === 'out' && tab === 'cab') tab = 'paint'; if (v === 'in') tab = 'cab'; } return render(); }
+  const b = e.target.closest('[data-k]'); if (b) { if (b.dataset.lock) return; const k = b.dataset.k; let v = b.dataset.v; try { v = JSON.parse(v); } catch (_) {}
+    L[k] = (typeof v === 'boolean' && L[k] === v) ? false : v; if (CAM_FOR[k] && view === 'out') setCam(CAM_FOR[k]); return render(); }
+});
+document.getElementById('undo').onclick = () => { L = { ...owned }; render(); };
+document.getElementById('buy').onclick = () => { owned = { ...L }; render(); };
+
+// ======================================================================= stage loop (camera eases to the part you're editing)
+const cv = document.getElementById('rig'), cx = cv.getContext('2d');
+let last = 0;
+function loop(ts) {
+  const t = ts / 1000, r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * d) || cv.height !== Math.round(r.height * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  const target = view === 'in' ? CAMS.in : CAMS[camTo], k = Math.min(1, (t - last) * 6 || 0.1); last = t;
+  for (let i = 0; i < 3; i++) cam[i] += (target[i] - cam[i]) * k;
+  cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, r.width, r.height);
+  scene(cx, r.width, r.height, L, cam, { inside: view === 'in', night, t: 0, anim: true });
+  requestAnimationFrame(loop);
+}
+// ======================================================================= example looks
+const LOOKS = [
+  ['Hot rod', { ...STOCK, cab: '#17191d', trailer: '#17191d', accent: '#f77f00', decal: 'flames', mural: 'sunset', rims: 'chrome', stacks: 'tall', aircl: true, visor: true, flaps: 'chrome', horns: true }],
+  ['Night owl', { ...STOCK, cab: '#1d3557', accent: '#00e0ff', decal: 'bolt', mural: 'skyline', rims: 'black', stacks: 'twin', lightbar: true, visor: true, glow: '#00e0ff', finish: 'pearl' }, true],
+  ['Desert cruiser', { ...STOCK, cab: '#efe1c6', trailer: '#efe1c6', accent: '#7f5539', decal: 'stripes', mural: 'desert', rims: 'gold', stacks: 'tall', flaps: 'red', finish: 'matte' }],
+  ['Bubblegum', { ...STOCK, cab: '#ff70a6', accent: '#6a4c93', decal: 'stars', mural: 'logo', rims: 'chrome', lightbar: true, glow: '#7b5cff' }],
+  ['Factory stock', { ...STOCK }],
+];
+function looks() {
+  const box = document.getElementById('looks');
+  box.innerHTML = LOOKS.map(([n], i) => `<button data-look="${i}"><canvas></canvas><b>${n}</b></button>`).join('');
+  box.querySelectorAll('button').forEach((b, i) => {
+    const c = b.querySelector('canvas'), r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d;
+    const x = c.getContext('2d'); x.scale(d, d); scene(x, r.width, r.height, LOOKS[i][1], CAMS.rig, { night: LOOKS[i][2] });
+    b.onclick = () => { L = { ...LOOKS[i][1] }; night = !!LOOKS[i][2]; view = 'out'; if (tab === 'cab') tab = 'paint'; setCam('rig'); render(); };
+  });
+}
+document.fonts.ready.then(() => { render(); looks(); });
+render(); looks(); requestAnimationFrame(loop);
+window.addEventListener('resize', () => { thumbs(); looks(); });
+</script>
+</body>
+</html>

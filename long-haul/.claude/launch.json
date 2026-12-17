@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "long-haul", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5191", "--strictPort"], "port": 5191 },
+    { "name": "f12-site", "runtimeExecutable": "node", "runtimeArgs": ["../f12-games/tools/serve.mjs", ".", "--port", "8080"], "port": 8080,
+      "env": { "F12_PHP": "C:/Users/typho/AppData/Local/Temp/claude/C--Users-typho--claude-spares-spare-oE8ff5/06078bad-6587-4cb7-856e-58727cb0f57d/scratchpad/php/bin/php.exe" } }
+  ]
+}

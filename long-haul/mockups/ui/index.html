@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Haul: cleaner screens (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --asphalt: #3a3f45; --asphalt-d: #2a2e33; --asphalt-l: #4a5058;
+    --sign: #00704a; --sign-d: #005a3b; --sign-l: #0b8257;
+    --yellow: #ffcc00; --yellow-d: #d9a900; --red: #c8102e; --blue: #1f4fa8; --brown: #6b4423;
+    --ink: #1d1d1d; --muted: #c9ced4;
+    --font: 'Overpass', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: #20242a; color: #eef1f4; }
+  header.page { max-width: 1100px; margin: 0 auto; padding: 28px 20px 8px; }
+  header.page h1 { font-size: 30px; font-weight: 900; margin: 0 0 6px; }
+  header.page p { margin: 6px 0; color: #c9ced4; max-width: 760px; line-height: 1.45; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 16px 0 4px; }
+  .rule { background: var(--asphalt); border-left: 4px solid var(--yellow); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.35; }
+  .rule b { display: block; font-size: 15px; margin-bottom: 2px; }
+
+  section.screen { max-width: 1100px; margin: 0 auto; padding: 26px 20px 10px; border-top: 1px solid #ffffff14; }
+  section.screen > h2 { font-size: 22px; font-weight: 900; margin: 0 0 14px; }
+  .row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .tag { font-size: 12px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .tag.new { color: var(--yellow); }
+  .before img { width: 300px; border-radius: 22px; border: 6px solid #111; display: block; opacity: .95; }
+  .notes { flex: 1; min-width: 260px; max-width: 360px; }
+  .notes h3 { font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); margin: 4px 0 8px; }
+  .notes ul { margin: 0 0 14px; padding-left: 18px; line-height: 1.45; font-size: 14.5px; }
+  .notes li { margin-bottom: 6px; }
+  .notes .gone li::marker { color: #ff7a7a; }
+  .notes .moved li::marker { color: var(--yellow); }
+
+  /* ---------- phone ---------- */
+  .phone { width: 360px; height: 760px; border-radius: 30px; border: 8px solid #111; overflow: hidden; position: relative; background: #8fb8cf; box-shadow: 0 10px 40px #0008; font-size: 14px; color: #fff; }
+  .map { position: absolute; left: 0; top: 0; width: 344px; height: 744px; background: #8fc3df no-repeat 0 0 / 344px 744px; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map text { font-family: var(--font); font-weight: 800; font-size: 11px; fill: #1d2433; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+
+  /* top status bar, the same on every screen */
+  .status { position: absolute; left: 0; right: 0; top: 0; z-index: 5; background: var(--asphalt-d); border-bottom: 3px solid var(--yellow); padding: 7px 10px 6px; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+  .status .cash { background: var(--sign); border: 2px solid #fff; border-radius: 6px; padding: 1px 7px 0; }
+  .status .time { flex: 1; text-align: center; }
+  .status .pal { display: flex; align-items: center; gap: 4px; }
+  .status .menu { background: var(--ink); border: 2px solid #fff; border-radius: 6px; font-size: 11px; font-weight: 900; padding: 2px 6px 0; letter-spacing: .5px; }
+  .sub2 { position: absolute; left: 0; right: 0; top: 37px; z-index: 5; background: #2a2e33e6; padding: 4px 10px 5px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .shield { display: inline-flex; align-items: center; justify-content: center; background: var(--blue); color: #fff; border: 2px solid #fff; border-radius: 5px 5px 9px 9px; font-size: 11px; font-weight: 900; padding: 1px 5px 0; }
+
+  .mapbtns { position: absolute; right: 10px; z-index: 4; display: flex; flex-direction: column; gap: 8px; }
+  .rb { width: 40px; height: 40px; border-radius: 50%; background: var(--sign); border: 2px solid #fff; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; box-shadow: 0 2px 8px #0005; }
+  .rb.sq { border-radius: 10px; }
+  .rb svg { width: 20px; height: 20px; }
+
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--asphalt); border-top: 4px solid var(--yellow); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 26px #0006; display: flex; flex-direction: column; }
+  .grab { width: 40px; height: 4px; border-radius: 3px; background: #ffffff40; margin: 7px auto 2px; flex: none; }
+  .scroll { overflow: hidden; padding: 4px 12px 0; flex: 1; }
+  .dock { flex: none; padding: 9px 12px 12px; background: var(--asphalt-d); display: flex; gap: 8px; align-items: stretch; }
+
+  .gsign { background: var(--sign); border: 2px solid #fff; outline: 2px solid var(--sign); border-radius: 9px; padding: 7px 10px 6px; display: flex; align-items: center; gap: 8px; }
+  .gsign .t { font-weight: 900; font-size: 21px; line-height: 1; padding-top: 2px; flex: 1; }
+  .pill { font-size: 11px; font-weight: 800; border-radius: 20px; padding: 2px 8px 1px; border: 1.5px solid #ffffffaa; white-space: nowrap; }
+
+  .chips { display: flex; gap: 7px; margin: 9px 0 0; }
+  .chip { flex: 1; border-radius: 9px; padding: 6px 8px 5px; font-weight: 800; font-size: 12.5px; display: flex; align-items: center; gap: 6px; border: 2px solid #ffffffcc; line-height: 1.1; }
+  .chip small { display: block; font-weight: 600; font-size: 11px; opacity: .85; }
+  .chip.blue { background: var(--blue); }
+  .chip.fam { background: #7a2f5a; }
+  .chip svg { width: 18px; height: 18px; flex: none; }
+  .chev { margin-left: auto; opacity: .7; font-weight: 900; }
+
+  .trl { margin: 10px 0 0; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; }
+  .bar { flex: 1; height: 12px; border-radius: 6px; background: #ffffff1f; overflow: hidden; display: flex; gap: 2px; padding: 2px; }
+  .bar i { display: block; border-radius: 3px; }
+
+  .h { font-size: 12px; font-weight: 900; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; display: flex; align-items: center; }
+  .h .r { margin-left: auto; letter-spacing: .3px; text-transform: none; font-weight: 700; color: #aab2bb; }
+  .seg { display: inline-flex; background: #ffffff14; border-radius: 7px; padding: 2px; }
+  .seg span { padding: 2px 7px 1px; border-radius: 5px; font-size: 11px; }
+  .seg span.on { background: #fff; color: var(--ink); }
+
+  .load { background: var(--sign); border: 2px solid #fff; border-radius: 10px; padding: 7px 8px 7px 10px; margin-bottom: 7px; display: flex; align-items: center; gap: 8px; }
+  .load .m { flex: 1; min-width: 0; }
+  .load .city { font-weight: 900; font-size: 15.5px; line-height: 1.1; }
+  .load .what { font-size: 12px; opacity: .9; margin-top: 2px; }
+  .load .when { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 5px; padding: 1px 6px 0; margin-top: 4px; }
+  .when.easy { background: #2fae6b; }
+  .when.clock { background: #ffffff26; }
+  .when.cold { background: #3a7bd5; margin-left: 4px; }
+  .load .pay { text-align: right; }
+  .load .pay b { display: block; background: var(--yellow); color: var(--ink); border-radius: 6px; padding: 2px 6px 0; font-size: 14.5px; font-weight: 900; }
+  .add { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--sign); font-weight: 900; font-size: 22px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .load.on { background: var(--sign-d); border-color: var(--yellow); }
+  .load.on .add { background: var(--yellow); color: var(--ink); font-size: 16px; }
+
+  .btn { border-radius: 10px; font-weight: 900; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 10px 9px; text-transform: uppercase; letter-spacing: .5px; }
+  .btn.primary { flex: 1; background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--yellow-d); }
+  .btn.ghost { background: transparent; border: 2px solid #ffffff99; color: #fff; padding-left: 14px; padding-right: 14px; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* planner */
+  .route { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .stop { background: #fff; color: var(--ink); border-radius: 6px; padding: 3px 8px 1px; font-weight: 800; font-size: 13px; }
+  .stop.drop { background: var(--yellow); }
+  .sep { opacity: .6; font-weight: 900; }
+  .mini { margin-left: auto; display: flex; gap: 6px; }
+  .mini span { border: 1.5px solid #ffffff88; border-radius: 6px; padding: 3px 7px 1px; font-size: 12px; font-weight: 800; }
+  .droprow { display: flex; align-items: center; gap: 8px; background: #ffffff10; border-radius: 8px; padding: 7px 9px 6px; margin-bottom: 5px; font-size: 13px; }
+  .droprow b { font-size: 14px; }
+  .droprow .r { margin-left: auto; text-align: right; font-weight: 800; }
+  .speed { display: flex; background: #ffffff14; border-radius: 9px; padding: 3px; gap: 3px; }
+  .speed span { flex: 1; text-align: center; border-radius: 7px; padding: 6px 0 4px; font-weight: 900; font-size: 14px; }
+  .speed span.on { background: var(--yellow); color: var(--ink); }
+  .cap { text-align: center; font-size: 12px; color: #c9ced4; margin-top: 4px; }
+  .totals { display: flex; margin-top: 10px; border: 2px solid #ffffff2a; border-radius: 10px; }
+  .totals div { flex: 1; text-align: center; padding: 6px 0 4px; font-size: 11px; color: #c9ced4; font-weight: 700; }
+  .totals div + div { border-left: 2px solid #ffffff2a; }
+  .totals b { display: block; color: #fff; font-size: 16px; font-weight: 900; }
+  .totals .pay b { color: var(--yellow); }
+
+  /* driving */
+  .gauges { position: absolute; left: 10px; top: 70px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .g { background: #2a2e33e6; border-radius: 20px; padding: 5px 10px 4px 8px; display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 12.5px; }
+  .g svg { width: 16px; height: 16px; }
+  .g .gb { width: 70px; height: 7px; border-radius: 4px; background: #ffffff2a; overflow: hidden; }
+  .g .gb i { display: block; height: 100%; border-radius: 4px; }
+  .g.warn { background: var(--yellow); color: var(--ink); }
+  .g.ok { color: #9fe3b8; }
+  .ctrl { position: absolute; left: 10px; right: 10px; bottom: 12px; z-index: 5; display: flex; gap: 8px; align-items: flex-end; }
+  .playpill { display: flex; background: var(--sign); border: 2px solid #fff; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 8px #0005; }
+  .playpill span { width: 50px; height: 46px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; }
+  .playpill span + span { border-left: 2px solid #ffffff55; }
+  .playpill svg { width: 18px; height: 18px; }
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px; z-index: 5; background: var(--sign); border: 2px solid #fff; border-radius: 9px; padding: 5px 10px 3px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+
+  /* truck stop modal */
+  .dim { position: absolute; inset: 0; background: #0008; z-index: 6; }
+  .modal { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 7; background: var(--sign); border: 3px solid #fff; outline: 3px solid var(--sign); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+  .modal .top { padding: 10px 12px 6px; }
+  .modal .t { font-weight: 900; font-size: 21px; line-height: 1.05; }
+  .modal .s { font-size: 12.5px; opacity: .85; margin-top: 2px; }
+  .alert { margin: 4px 12px 0; background: #fff; color: var(--red); border-radius: 8px; padding: 6px 9px 4px; font-weight: 800; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+  .alert svg { width: 16px; height: 16px; flex: none; }
+  .stats3 { margin: 8px 12px 0; background: #00000026; border-radius: 10px; padding: 7px 10px 6px; }
+  .st { display: grid; grid-template-columns: 46px 1fr 96px; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; margin: 3px 0; }
+  .st .gb { height: 8px; border-radius: 4px; background: #ffffff26; overflow: hidden; position: relative; }
+  .st .gb i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; }
+  .st .v { text-align: right; }
+  .st .v em { font-style: normal; color: var(--yellow); }
+  .okline { font-size: 11.5px; opacity: .8; margin-top: 4px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 9px 12px 0; }
+  .tile { background: #ffffff14; border: 2px solid #ffffff55; border-radius: 10px; padding: 7px 8px 6px; }
+  .tile.on { background: #fff; color: var(--ink); border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
+  .tile .n { font-weight: 900; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+  .tile .n svg { width: 16px; height: 16px; flex: none; }
+  .tile .e { font-size: 11.5px; opacity: .85; margin-top: 2px; }
+  .tile .p { font-size: 12px; font-weight: 900; margin-top: 3px; display: flex; justify-content: space-between; }
+  .mech { margin: 9px 12px 0; font-size: 12.5px; display: flex; align-items: center; gap: 7px; opacity: .9; }
+  .mech svg { width: 15px; height: 15px; }
+  .mfoot { margin-top: 12px; padding: 9px 12px 11px; background: var(--sign-d); display: flex; gap: 8px; align-items: center; }
+  .mfoot .sum { font-size: 12px; font-weight: 700; line-height: 1.2; }
+  .mfoot .sum b { display: block; font-size: 15px; }
+
+  /* "more" sheet inset */
+  .more { position: absolute; right: 12px; bottom: 66px; z-index: 6; background: var(--asphalt-d); border: 2px solid #ffffff55; border-radius: 12px; padding: 6px; width: 190px; box-shadow: 0 6px 20px #0008; }
+  .more div { display: flex; align-items: center; gap: 9px; padding: 8px 8px 6px; font-weight: 800; font-size: 14px; border-radius: 8px; }
+  .more div + div { border-top: 1px solid #ffffff14; }
+  .more svg { width: 18px; height: 18px; flex: none; }
+  .more small { margin-left: auto; font-weight: 700; font-size: 11px; color: #aab2bb; }
+  .callout { position: absolute; z-index: 9; background: #ff5aa5; color: #fff; font-weight: 900; font-size: 12px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 6px #0007; }
+  .notes .num { display: inline-flex; background: #ff5aa5; color: #fff; font-weight: 900; font-size: 11px; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; margin-right: 4px; vertical-align: 1px; }
+
+  @media (max-width: 720px) {
+    .row { justify-content: center; }
+    .before img { width: 260px; }
+  }
+  @media (max-width: 420px) {
+    body { overflow-x: clip; }
+    header.page, section.screen { padding-left: 12px; padding-right: 12px; }
+    .row { gap: 20px; }
+    .phone { zoom: .9; }
+    .notes { min-width: 0; }
+  }
+  @media (max-width: 370px) { .phone { zoom: .82; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-fuel" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h9a1 1 0 0 1 1 1v8h1.5a2.5 2.5 0 0 1 2.5 2.5V18a1 1 0 0 0 2 0V9.4l-2.7-2.7 1.4-1.4L22 8.6V18a3 3 0 0 1-6 0v-3.5a.5.5 0 0 0-.5-.5H15v6h1v2H3v-2h1V4a1 1 0 0 1 1-1zm1 2v5h7V5H6z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6h2v7h6V8h7a4 4 0 0 1 4 4v7h-2v-3H5v3H3V6zm5 1.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2h2v7a3 3 0 0 1-2 2.8V22H5V11.8A3 3 0 0 1 3 9V2h2v6h.5V2h1v6H7V2zm9 0c2.2 0 4 2.5 4 6v5h-2v9h-2V2z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2s7 7.6 7 13a7 7 0 0 1-14 0c0-5.4 7-13 7-13z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M14.5 2A9 9 0 1 0 22 14.5 7 7 0 0 1 14.5 2z"/></symbol>
+    <symbol id="i-motel" viewBox="0 0 24 24"><path fill="currentColor" d="M4 3h16v19h-6v-4h-4v4H4V3zm3 3v2h3V6H7zm7 0v2h3V6h-3zm-7 5v2h3v-2H7zm7 0v2h3v-2h-3z"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path fill="currentColor" d="M21 6.5a5.5 5.5 0 0 1-7.4 5.2L6.8 18.5a2.1 2.1 0 0 1-3-3l6.8-6.8A5.5 5.5 0 0 1 17.5 1.5l-3.3 3.3.8 3.2 3.2.8L21.5 5.5c-.3.3-.5.6-.5 1z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3l9 8h-3v10h-5v-6h-2v6H6V11H3l9-8z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2h12v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.3 11H7a4 4 0 0 1-4-4V4h3V2zm0 4H5v1a2 2 0 0 0 1 1.7V6zm12 0v2.7A2 2 0 0 0 19 7V6h-1z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l9 4.5v11L12 22l-9-4.5v-11L12 2zm0 2.2L6.2 7 12 9.8 17.8 7 12 4.2zM5 8.6v7.7l6 3V11.6l-6-3zm14 0l-6 3v7.7l6-3V8.6z"/></symbol>
+    <symbol id="i-paint" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm1 5h-2v6l5 3 1-1.7-4-2.3V7z"/></symbol>
+    <symbol id="i-palm" viewBox="0 0 24 24"><path fill="currentColor" d="M13 9c3-3 7-2 8 0-2-.5-4 0-5.5 1.3 2.5.2 4.5 2 4.5 4-1.8-1.6-4-2.3-6-2.2.6 3 .5 6.4-.5 9.9h-2c1-3.4 1.2-6.6.6-9.6-1.7.4-3.6 1.6-5.1 3.6 0-2.5 2.3-4.6 4.7-5.1C10 9.5 7.5 9 5 9.6 6.3 7.4 10 6.4 13 9z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path fill="currentColor" d="M4 5h16v2.5H4V5zm0 5.75h16v2.5H4v-2.5zM4 16.5h16V19H4v-2.5z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l10 5.5-10 5.5L2 7.5 12 2zm-7.6 9.2L12 15.4l7.6-4.2L22 12.5 12 18 2 12.5l2.4-1.3zm0 5L12 20.4l7.6-4.2L22 17.5 12 23 2 17.5l2.4-1.3z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l11 19H1L12 2zm-1 7v6h2V9h-2zm0 8v2h2v-2h-2z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.2l-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4L9 16.2z"/></symbol>
+    <symbol id="i-sleepy" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM7 10.5h3.5V12H7v-1.5zm6.5 0H17V12h-3.5v-1.5zM9 16h6v1.6H9V16z"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7.5 13.5a4.8 4.8 0 0 0 9 0h-9z"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path fill="currentColor" d="M11 2h2v4.3l2.5-1.5 1 1.7L13 8.6v2.7l2.3-1.4V5.8h2v2.9l2.2-1.3 1 1.7-2.2 1.3 2.5 1.4-1 1.7-3.5-2-2.3 1.4 2.3 1.4 3.5-2 1 1.7-2.5 1.4 2.2 1.3-1 1.7-2.2-1.3v2.9h-2v-4.1L13 13.4v2.7l3.5 2.1-1 1.7-2.5-1.5V22h-2v-3.6l-2.5 1.5-1-1.7 3.5-2.1v-2.7l-2.3 1.4v4.1h-2v-2.9l-2.2 1.3-1-1.7 2.2-1.3-2.5-1.4 1-1.7 3.5 2 2.3-1.4-2.3-1.4-3.5 2-1-1.7 2.5-1.4L3.5 9.1l1-1.7 2.2 1.3V5.8h2v4.1L11 11.3V8.6L7.5 6.5l1-1.7L11 6.3V2z"/></symbol>
+  </defs>
+</svg>
+
+<header class="page">
+  <h1>Long Haul: cleaner screens</h1>
+  <p>A mockup only, nothing in the game has changed. On the left is each screen as it is today (phone, portrait). On the right is the calmer version. The game keeps every feature; things you only need sometimes move one tap away instead of being on screen all the time.</p>
+  <div class="rules">
+    <div class="rule"><b>One status bar everywhere</b>Money, clock and pallets sit in the same thin bar at the top of every screen, so they stop repeating inside each panel.</div>
+    <div class="rule"><b>Show it when it matters</b>Stats, warnings and help text appear when something needs your attention, not all the time.</div>
+    <div class="rule"><b>One big button per screen</b>Each screen has one yellow button for the next step. Everything else is smaller or lives under More.</div>
+    <div class="rule"><b>Bigger map</b>Cutting text gives the map more room, which is the fun part.</div>
+  </div>
+</header>
+
+<!-- ======================= CITY ======================= -->
+<section class="screen">
+  <h2>1. In a city (load board)</h2>
+  <div class="row">
+    <div class="col before"><span class="tag">Today</span><img src="before-city.jpg" alt="City screen today"><img src="before-loads.jpg" alt="City screen today, scrolled to loads"></div>
+
+    <div class="col"><span class="tag new">New</span>
+      <div class="phone">
+        <div class="status"><span class="cash">$10,500</span><span class="time">Day 1 · 8:00 AM</span><span class="pal"><svg width="16" height="16"><use href="#i-box"/></svg>6/18</span><span class="menu">MENU</span></div>
+        <div class="map" style="background-image:url(map-us.jpg)"></div>
+        <div class="mapbtns" style="top:150px"><span class="rb sq"><svg><use href="#i-layers"/></svg></span><span class="rb">+</span><span class="rb">&minus;</span></div>
+        <span class="callout" style="right:54px;top:159px">4</span>
+
+        <div class="sheet" style="top:318px">
+          <div class="grab"></div>
+          <div class="scroll">
+            <div class="gsign"><span class="t">Chicago, IL</span><span class="pill">Home</span><span class="pill">Service center</span></div>
+            <div class="chips">
+              <span class="chip blue"><svg><use href="#i-trophy"/></svg><span>1st of 8<small>Week 1 · 7d left</small></span><span class="chev">›</span></span>
+              <span class="chip fam"><svg><use href="#i-heart"/></svg><span>Family 100%<small>+10% pay</small></span><span class="chev">›</span></span>
+            </div>
+            <div class="trl">Trailer <span class="bar"><i style="flex:6;background:var(--yellow)"></i><i style="flex:12;background:transparent"></i></span> 6/18</div>
+            <div class="h">Loads here <span class="r"><span class="seg"><span class="on">Closest</span><span>Best pay</span></span></span></div>
+            <div class="load on"><div class="m"><div class="city">Detroit, MI</div><div class="what">6 pallets dry goods · 291 mi</div><span class="when easy">No clock</span></div><div class="pay"><b>$225</b></div><span class="add"><svg width="16" height="16"><use href="#i-check"/></svg></span></div>
+            <div class="load"><div class="m"><div class="city">Cleveland, OH</div><div class="what">12 pallets dry goods · 367 mi</div><span class="when easy">No clock</span></div><div class="pay"><b>$535</b></div><span class="add">+</span></div>
+            <div class="load"><div class="m"><div class="city">Nashville, TN</div><div class="what">7 pallets frozen food · 496 mi</div><span class="when clock">Bonus if in by 9 PM</span><span class="when cold">Cold</span></div><div class="pay"><b>$650</b></div><span class="add">+</span></div>
+          </div>
+          <div class="dock"><span class="btn primary">Plan route · 1 drop</span><span class="btn ghost"><svg><use href="#i-more"/></svg>More</span></div>
+        </div>
+        <span class="callout" style="left:6px;top:330px">1</span>
+        <span class="callout" style="left:6px;top:378px">2</span>
+        <span class="callout" style="left:118px;top:466px">3</span>
+        <span class="callout" style="right:6px;bottom:52px">5</span>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>What changes</h3>
+      <ul>
+        <li><span class="num">1</span>The city sign shows just the name and small tags (Home, Service center). Money, time and pallets move to the top bar.</li>
+        <li><span class="num">2</span>The weekly board card and family card become two small buttons in one row. Tap one to see the details.</li>
+        <li><span class="num">3</span>Load cards lead with <b>where it goes</b>. One line says what it is and how far. One badge says the time rule in plain words ("No clock", "Bonus if in by 9 PM"). Tap + to load it, and it turns yellow with a check. A small switch sorts the list by closest or best pay.</li>
+        <li><span class="num">4</span>NAMES and SIGNS are merged into one map button that opens both switches.</li>
+        <li><span class="num">5</span>Plan route is the only big button. Family, Garage, Rig Shop, Wait 6h and Day off move under More (see below).</li>
+      </ul>
+      <h3>Removed from the screen</h3>
+      <ul class="gone">
+        <li>The yellow welcome paragraph. It shows once for new players as a tip they can close, and stays in the Menu under "How to play".</li>
+        <li>"Chicago ships steel coils, frozen food..." (still in the Cities tab).</li>
+        <li>The "Loads here / Cities" tabs. Cities moves under More, since you mostly look at loads.</li>
+        <li>"Home: Chicago · Mom: New Orleans" (shown inside the Family button).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:22px">
+    <div class="col"><span class="tag new">New · More open</span>
+      <div class="phone" style="height:420px">
+        <div class="status"><span class="cash">$10,500</span><span class="time">Day 1 · 8:00 AM</span><span class="pal"><svg width="16" height="16"><use href="#i-box"/></svg>6/18</span><span class="menu">MENU</span></div>
+        <div class="sheet" style="top:30px;background:var(--asphalt)">
+          <div class="grab"></div>
+          <div class="scroll" style="opacity:.35">
+            <div class="load"><div class="m"><div class="city">Cleveland, OH</div><div class="what">12 pallets dry goods · 367 mi</div><span class="when easy">No clock</span></div><div class="pay"><b>$535</b></div><span class="add">+</span></div>
+            <div class="load"><div class="m"><div class="city">Nashville, TN</div><div class="what">7 pallets frozen food · 496 mi</div><span class="when clock">Bonus if in by 9 PM</span></div><div class="pay"><b>$650</b></div><span class="add">+</span></div>
+          </div>
+          <div class="dock"><span class="btn primary" style="opacity:.35">Plan route · 1 drop</span><span class="btn ghost" style="background:#ffffff22"><svg><use href="#i-more"/></svg>More</span></div>
+        </div>
+        <div class="more" style="bottom:72px">
+          <div><svg><use href="#i-home"/></svg>Family</div>
+          <div><svg><use href="#i-box"/></svg>Cities &amp; needs</div>
+          <div><svg><use href="#i-wrench"/></svg>Garage</div>
+          <div><svg><use href="#i-paint"/></svg>Rig Shop</div>
+          <div><svg><use href="#i-clock"/></svg>Wait 6h</div>
+          <div><svg><use href="#i-palm"/></svg>Day off</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes" style="padding-top:26px">
+      <h3>The More menu</h3>
+      <ul>
+        <li>Holds everything you don't do on every stop: Family, Cities, Garage, Rig Shop, Wait 6h, Day off.</li>
+        <li>Garage and Rig Shop only show where they're open. The family visit gets a dot when you're at home or at Mom's.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PLANNER ======================= -->
+<section class="screen">
+  <h2>2. Planning a route</h2>
+  <div class="row">
+    <div class="col before"><span class="tag">Today</span><img src="before-planner.jpg" alt="Route planner today"></div>
+
+    <div class="col"><span class="tag new">New</span>
+      <div class="phone">
+        <div class="status"><span class="cash">$10,500</span><span class="time">Day 1 · 8:00 AM</span><span class="pal"><svg width="16" height="16"><use href="#i-box"/></svg>6/18</span><span class="menu">MENU</span></div>
+        <div class="map" style="background-image:url(map-plan.jpg)"></div>
+        <div class="mapbtns" style="top:200px"><span class="rb sq"><svg><use href="#i-layers"/></svg></span><span class="rb">+</span><span class="rb">&minus;</span></div>
+
+        <div class="sheet" style="top:388px">
+          <div class="grab"></div>
+          <div class="scroll">
+            <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:19px;font-weight:900">291 mi</b><span style="font-size:12.5px;color:#c9ced4">fastest order · I-65, I-94</span></div>
+            <div class="route"><span class="stop">Chicago</span><span class="sep">›</span><span class="stop drop">Detroit</span><span class="mini"><span>Undo</span><span>Clear</span></span></div>
+            <div class="h" style="margin-top:10px">Drops</div>
+            <div class="droprow"><span><b>Detroit</b> · 6 pallets</span><span class="r">12:28 PM<br><span style="color:var(--yellow)">$248</span></span></div>
+            <div class="speed" style="margin-top:9px"><span>55</span><span class="on">65 mph</span><span>75</span></div>
+            <div class="cap">Steady. 55 saves fuel, 75 risks tickets.</div>
+            <div class="totals"><div><b>5.2 h</b>drive</div><div><b>$170</b>fuel</div><div class="pay"><b>$248</b>pay</div></div>
+          </div>
+          <div class="dock"><span class="btn ghost">Back</span><span class="btn primary">Hit the road</span></div>
+        </div>
+        <span class="callout" style="left:150px;top:392px">1</span>
+        <span class="callout" style="right:8px;top:428px">2</span>
+        <span class="callout" style="left:6px;top:556px">3</span>
+        <span class="callout" style="left:6px;top:626px">4</span>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>What changes</h3>
+      <ul>
+        <li><span class="num">1</span>The total miles lead, with the roads in small print. The panel is shorter, so the route on the map is easier to see.</li>
+        <li><span class="num">2</span>The route is one row of stops. Undo and Clear are small buttons at the end of that row instead of two large buttons.</li>
+        <li><span class="num">3</span>Speed is one switch (55 / 65 / 75) with one line underneath about the pick.</li>
+        <li><span class="num">4</span>Drive time, fuel and pay sit in one strip instead of three separate lines.</li>
+      </ul>
+      <h3>Removed from the screen</h3>
+      <ul class="gone">
+        <li>The yellow help box. The planner already picks the fastest order, and "tap a stop to cut back" can be a one-time tip.</li>
+        <li>The second label "Your route · tap a stop to cut the route back to it".</li>
+        <li>"Tank 150/150" (it shows up as a warning only if the tank won't reach the next stop).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= DRIVING ======================= -->
+<section class="screen">
+  <h2>3. Driving</h2>
+  <div class="row">
+    <div class="col before"><span class="tag">Today</span><img src="before-drive.jpg" alt="Driving screen today"></div>
+
+    <div class="col"><span class="tag new">New</span>
+      <div class="phone">
+        <div class="status"><span class="cash">$10,500</span><span class="time">Day 1 · 10:16 AM</span><span class="pal"><svg width="16" height="16"><use href="#i-box"/></svg>6/18</span><span class="menu">MENU</span></div>
+        <div class="sub2"><span class="shield">94</span>Detroit in 143 mi · about 2h 10m</div>
+        <div class="map" style="background-image:url(map-drive.jpg)"></div>
+        <div class="gauges">
+          <div class="g"><svg><use href="#i-fuel"/></svg><span class="gb"><i style="width:78%;background:#2fae6b"></i></span>78%</div>
+          <div class="g warn"><svg><use href="#i-moon"/></svg>Getting tired · rest soon</div>
+          <div class="g ok"><svg><use href="#i-check"/></svg>Rig, mood, family OK</div>
+        </div>
+        <div class="mapbtns" style="top:430px"><span class="rb sq"><svg><use href="#i-layers"/></svg></span><span class="rb">+</span><span class="rb">&minus;</span></div>
+        <div class="toast">Onto I-94</div>
+        <div class="ctrl">
+          <span class="playpill"><span><svg><use href="#i-pause"/></svg></span><span>1&times;</span></span>
+          <span style="flex:1"></span>
+          <span class="btn ghost" style="background:#2a2e33e6;font-size:12px;padding:8px 9px 6px;line-height:1.1;text-align:center">Change<br>route</span>
+          <span class="btn primary" style="flex:none;font-size:13px;padding:8px 10px 6px;line-height:1.1;text-align:center">Stop next<br>town</span>
+        </div>
+        <span class="callout" style="left:262px;top:40px">1</span>
+        <span class="callout" style="left:236px;top:110px">2</span>
+        <span class="callout" style="left:6px;bottom:62px">3</span>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>What changes</h3>
+      <ul>
+        <li><span class="num">1</span>The next drop line also says about how long until you get there.</li>
+        <li><span class="num">2</span>Today there are six tiny bars with icons and no words. The new version always shows fuel. Other stats only appear when they need you, with words ("Getting tired", "Tires worn", "Missing home"). When everything is fine, one green line says so. Tap any of them for the full list.</li>
+        <li><span class="num">3</span>Pause and time speed join into one control. Stop next town stays the big button, and Change route is next to it but quieter.</li>
+      </ul>
+      <h3>Removed from the screen</h3>
+      <ul class="gone"><li>The always-on stat row under the top bar (it becomes the small badges on the map).</li></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= TRUCK STOP ======================= -->
+<section class="screen">
+  <h2>4. Truck stop</h2>
+  <div class="row">
+    <div class="col before"><span class="tag">Today</span><img src="before-stop.jpg" alt="Truck stop today"></div>
+
+    <div class="col"><span class="tag new">New</span>
+      <div class="phone">
+        <div class="status"><span class="cash">$10,500</span><span class="time">Day 1 · 11:19 AM</span><span class="pal"><svg width="16" height="16"><use href="#i-box"/></svg>6/18</span><span class="menu">MENU</span></div>
+        <div class="map" style="background-image:url(map-drive.jpg)"></div>
+        <div class="dim"></div>
+        <div class="modal">
+          <div class="top"><div class="t">Ann Arbor, MI</div><div class="s">Truck stop off I-94 · diesel $3.90</div></div>
+          <div class="alert"><svg><use href="#i-warn"/></svg>Fuel won't reach the next truck stop.</div>
+          <div class="stats3">
+            <div class="st"><span>Fuel</span><span class="gb"><i style="width:100%;background:var(--yellow)"></i><i style="width:78%;background:#2fae6b"></i></span><span class="v">78% <em>&rarr; 100%</em></span></div>
+            <div class="st"><span>Tired</span><span class="gb"><i style="width:15%;background:#e0a03a"></i></span><span class="v">15%</span></div>
+            <div class="st"><span>Mood</span><span class="gb"><i style="width:72%;background:#2fae6b"></i></span><span class="v">72%</span></div>
+            <div class="okline">Tires, rig and family are fine.</div>
+          </div>
+          <div class="tiles">
+            <div class="tile on"><div class="n"><svg><use href="#i-fuel"/></svg>Fill up</div><div class="e">32 gal</div><div class="p"><span>$126</span><span>0.4h</span></div></div>
+            <div class="tile"><div class="n"><svg><use href="#i-food"/></svg>Hot meal</div><div class="e">Mood +15, tired -8</div><div class="p"><span>$16</span><span>0.8h</span></div></div>
+            <div class="tile"><div class="n"><svg><use href="#i-drop"/></svg>Shower</div><div class="e">Mood +10</div><div class="p"><span>$14</span><span>0.4h</span></div></div>
+            <div class="tile"><div class="n"><svg><use href="#i-moon"/></svg>Power nap</div><div class="e">Tired -30</div><div class="p"><span>free</span><span>2h</span></div></div>
+            <div class="tile"><div class="n"><svg><use href="#i-bed"/></svg>Sleep in cab</div><div class="e">Rested, a bit cramped</div><div class="p"><span>free</span><span>8h</span></div></div>
+            <div class="tile"><div class="n"><svg><use href="#i-motel"/></svg>Motel</div><div class="e">Fully rested, mood +20</div><div class="p"><span>$65</span><span>8h</span></div></div>
+          </div>
+          <div class="mech"><svg><use href="#i-wrench"/></svg>Roadside mechanic · nothing to fix</div>
+          <div class="mfoot"><div class="sum">This stop<b>-$126 · 0.4h</b></div><span class="btn primary">Back on the road</span></div>
+        </div>
+        <span class="callout" style="left:2px;top:122px">1</span>
+        <span class="callout" style="left:2px;top:162px">2</span>
+        <span class="callout" style="left:2px;top:268px">3</span>
+        <span class="callout" style="left:2px;top:492px">4</span>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>What changes</h3>
+      <ul>
+        <li><span class="num">1</span>Only one warning, in one line.</li>
+        <li><span class="num">2</span>Three stats you can fix here (fuel, tired, mood), each showing what your picks will change. The others become one line, or show as a bar only when low.</li>
+        <li><span class="num">3</span>The six choices are a two-column grid, so they all fit without scrolling. Each one is name, effect, price and time.</li>
+        <li><span class="num">4</span>The mechanic is one line when there's nothing to fix. The "full overhauls only at..." text shows only when your rig needs one.</li>
+      </ul>
+      <h3>Removed from the screen</h3>
+      <ul class="gone">
+        <li>Money and pallets inside the stop (they're in the top bar).</li>
+        <li>"After this stop: no deadline at Detroit" (moved into the top bar's next drop line once you leave).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<header class="page" style="padding-bottom:40px">
+  <p style="color:#9aa3ad;font-size:13px">Landscape and the Fold work the same way: the sheet becomes the left column, as it does today. Weekly board, family visits, events and the Rig Shop keep their current screens for now; they can get the same treatment next.</p>
+</header>
+
+<script>
+  // #only-N shows just one section (used to make preview images)
+  const m = location.hash.match(/only-(\d)/);
+  if (m) document.querySelectorAll('header.page, section.screen').forEach((el, i) => { if (el.tagName === 'HEADER' || i !== +m[1]) el.style.display = 'none'; });
+</script>
+</body>
+</html>

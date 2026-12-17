@@ -1,0 +1,13 @@
+{
+  "generationId": "f2438b72-1642-4146-8110-847d1f61dbc2",
+  "prompt": "The same truck cab interior picture as the reference, same camera, same framing, same window shapes and positions, same open sleeper area on the left with a simple single bunk, same empty floor spot in the middle with the seat rails and NO seat. Restyle it as a custom chrome show truck cab: diamond pleated red and cream leather on the door panel and the sleeper walls, lots of polished chrome trim, chrome ringed round gauges on a glossy burl wood dashboard, a chrome four spoke steering wheel, a chrome shifter knob, red and cream and chrome tones. Cozy, clean, daytime lighting. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1079915469,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/644ba6c9-3ff5-4128-9464-c06db959102c.png",
+  "requestPrompt": "The same truck cab interior picture as the reference, same camera, same framing, same window shapes and positions, same open sleeper area on the left with a simple single bunk, same empty floor spot in the middle with the seat rails and NO seat. Restyle it as a custom chrome show truck cab: diamond pleated red and cream leather on the door panel and the sleeper walls, lots of polished chrome trim, chrome ringed round gauges on a glossy burl wood dashboard, a chrome four spoke steering wheel, a chrome shifter knob, red and cream and chrome tones. Cozy, clean, daytime lighting. IMPORTANT: every window glass area (the windshield, the door window and any sleeper window) is filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, nothing visible through the glass. Absolutely no writing or labels anywhere. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/cabs/star-day.png",
+  "status": "saved",
+  "sha256": "78802b468b2f37c0019b220daa325189cedcc751df4c46bce326ddc2c97d2678"
+}

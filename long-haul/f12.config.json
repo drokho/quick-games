@@ -1,0 +1,18 @@
+{
+  "slug": "long-haul",
+  "title": "Long Haul",
+  "shortName": "Long Haul",
+  "description": "Haul freight across real US interstates: plan your route, survive the road, and get paid.",
+  "about": "Pick a load at the load board, plan your route on real interstates, and choose how fast to drive.\n\nWatch your truck roll across the map, stop for fuel, food and sleep, handle surprises on the road, then get paid and upgrade your rig.",
+  "themeColor": "#ff7a1a",
+  "background": "#8fc3df",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 12
+}

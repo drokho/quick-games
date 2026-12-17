@@ -1,0 +1,13 @@
+{
+  "generationId": "4cd1d86a-c910-44c2-b7dd-10756f284927",
+  "prompt": "A row of five identical small amber cab-roof marker lights evenly spaced on a thin black and chrome mounting bar, each light a rounded amber dome glowing softly with a bright highlight. Single object only, perfectly flat orthographic side view like a 2D side-scrolling game sprite, zero perspective, from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 2143762718,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/0372f85b-c85e-4fd5-b06b-a05fc4f7d3be.png",
+  "requestPrompt": "A row of five identical small amber cab-roof marker lights evenly spaced on a thin black and chrome mounting bar, each light a rounded amber dome glowing softly with a bright highlight. Single object only, perfectly flat orthographic side view like a 2D side-scrolling game sprite, zero perspective, from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/roof-lights.png",
+  "status": "saved",
+  "sha256": "7cdd9bc979cd53641693e5c76b23efd88ff6292a51b8b8398ea2e44a026e65b0"
+}

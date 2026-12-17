@@ -1,0 +1,13 @@
+{
+  "generationId": "eaae5c41-640f-4ea1-9177-fef627080e49",
+  "prompt": "Inside the sleeper bunk of a semi truck at night, seen from the side: a cozy bunk bed with a thick patchwork quilt pulled up over a sleeping body shaped lump, the person is completely hidden under the blanket, only a pillow and the blanket lump are visible, no head, no face, no hands, no feet showing. A small curtained side window with a dark blue night sky and stars, a little reading light glowing warm, small cabinets above the bunk. Cozy, calm, warm and dim. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1926344362,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/0e9e4747-2c91-488b-ab67-3363709e05cc.png",
+  "requestPrompt": "Inside the sleeper bunk of a semi truck at night, seen from the side: a cozy bunk bed with a thick patchwork quilt pulled up over a sleeping body shaped lump, the person is completely hidden under the blanket, only a pillow and the blanket lump are visible, no head, no face, no hands, no feet showing. A small curtained side window with a dark blue night sky and stars, a little reading light glowing warm, small cabinets above the bunk. Cozy, calm, warm and dim. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/bunk.png",
+  "status": "saved",
+  "sha256": "1598872be5df1c705c79a4546337db704159aec4f6749065d6fc62ee9ebc3633"
+}

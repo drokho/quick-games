@@ -1,0 +1,13 @@
+{
+  "generationId": "b4bcdac0-8884-49f4-9cf7-b95d88d55454",
+  "prompt": "Wide panoramic game background, side view of a big American highway truck stop seen from its parking lot: a tall fuel canopy with diesel pumps on the left, a diner with a neon sign shape (no letters) and big windows in the middle, a convenience store, light poles, the bottom fifth is empty flat asphalt parking lot running edge to edge, no vehicles, no people, daytime blue sky. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1271026235,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/1e49ec37-8969-47c0-9e2a-bb260ff3ad01.png",
+  "requestPrompt": "Wide panoramic game background, side view of a big American highway truck stop seen from its parking lot: a tall fuel canopy with diesel pumps on the left, a diner with a neon sign shape (no letters) and big windows in the middle, a convenience store, light poles, the bottom fifth is empty flat asphalt parking lot running edge to edge, no vehicles, no people, daytime blue sky. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/truckstop.png",
+  "status": "saved",
+  "sha256": "0b179057560d1f108b26bc2ccabb352c66e76306b3c3ca4739d3649ed2681062"
+}

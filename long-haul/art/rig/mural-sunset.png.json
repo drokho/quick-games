@@ -1,0 +1,13 @@
+{
+  "generationId": "55eedbfe-c847-4749-9eb1-cb64517418de",
+  "prompt": "Panoramic side mural painted on a long semi trailer: desert mountain ridges at sunset, layered purple and magenta mountain silhouettes, a big glowing sun low on the horizon, bands of orange, pink and gold sky, a winding road in the foreground, a few saguaro cacti. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 106935013,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a3ffba13-6102-41d1-86d2-15ca7a93cbbc.png",
+  "requestPrompt": "Panoramic side mural painted on a long semi trailer: desert mountain ridges at sunset, layered purple and magenta mountain silhouettes, a big glowing sun low on the horizon, bands of orange, pink and gold sky, a winding road in the foreground, a few saguaro cacti. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/mural-sunset.png",
+  "status": "saved",
+  "sha256": "1884ad9b1fe1bc2ab2b61f33f1e39f98d95402e1413a534e1cdd76cda67a5862"
+}

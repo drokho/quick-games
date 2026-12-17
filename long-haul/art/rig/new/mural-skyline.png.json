@@ -1,0 +1,13 @@
+{
+  "generationId": "527ccb56-f8ea-4036-a18c-b4599aed937c",
+  "prompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a big city skyline at night, tall skyscrapers of different heights in deep blue and purple silhouettes with rows of glowing warm yellow lit windows, a few bright neon pink and cyan accents on rooftops, a deep navy sky full of twinkling stars and a big glowing full moon, a lit bridge over the water in the foreground. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1725461384,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/492d1d84-bc43-4861-838b-e27347c8903c.png",
+  "requestPrompt": "Panoramic flat mural artwork for the side panel of a semi trailer, the artwork itself only, filling the entire image edge to edge, no trailer, no wheels, no frame, no border, no photo: a big city skyline at night, tall skyscrapers of different heights in deep blue and purple silhouettes with rows of glowing warm yellow lit windows, a few bright neon pink and cyan accents on rooftops, a deep navy sky full of twinkling stars and a big glowing full moon, a lit bridge over the water in the foreground. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/mural-skyline.png",
+  "status": "saved",
+  "sha256": "63798b255501d4b0c284b19d5beaa056550cf727244d284b0aeca4a2c896622a"
+}

@@ -1,0 +1,13 @@
+{
+  "generationId": "46a5b768-8e1c-4d0e-aba4-b67445b9693f",
+  "prompt": "The exact same truck paint and custom shop as the reference picture, same layout and same camera, but at NIGHT. Wide side view seen straight on like a stage backdrop. Back wall with the pegboard of tools, rolled toolboxes, paint cans on shelves, a checkered racing banner. The big roll-up door is rolled fully OPEN, showing a dark blue night sky with twinkling stars and a crescent moon outside. The hanging work lights glow warm yellow and cast warm pools of light on the wall and floor, a few pink and cyan neon tube accents on the wall glow softly, everything else is in deep dark blue shadow. Clearly nighttime, dark and moody but cozy. The lower third is an empty smooth concrete floor with a yellow painted line, completely empty in the middle so a truck can be placed there. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1914591881,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/681e1351-97ca-4d37-9d9f-62498b8af393.png",
+  "requestPrompt": "The exact same truck paint and custom shop as the reference picture, same layout and same camera, but at NIGHT. Wide side view seen straight on like a stage backdrop. Back wall with the pegboard of tools, rolled toolboxes, paint cans on shelves, a checkered racing banner. The big roll-up door is rolled fully OPEN, showing a dark blue night sky with twinkling stars and a crescent moon outside. The hanging work lights glow warm yellow and cast warm pools of light on the wall and floor, a few pink and cyan neon tube accents on the wall glow softly, everything else is in deep dark blue shadow. Clearly nighttime, dark and moody but cozy. The lower third is an empty smooth concrete floor with a yellow painted line, completely empty in the middle so a truck can be placed there. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/lot-night.png",
+  "status": "saved",
+  "sha256": "ae2e39c15a98374a1324a347716a18d83210f82e89fc73f7847a2d28d0bb4381"
+}

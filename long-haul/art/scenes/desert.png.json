@@ -1,0 +1,13 @@
+{
+  "generationId": "6f55f43c-f400-4a90-9665-c0349f4a9b36",
+  "prompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Southwest desert: red rock mesas and buttes in the distance, tall saguaro cacti, scrub brush, sandy orange ground. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 909795410,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/c1e774cf-77cd-43a7-adcf-d8fe1fae5cde.png",
+  "requestPrompt": "Wide panoramic side-scrolling game background, seen from beside a highway looking sideways, horizon a bit above the middle, the bottom fifth of the image is flat ground running edge to edge, no road, no vehicles, no people, daytime with a clear blue sky and a few soft clouds. Southwest desert: red rock mesas and buttes in the distance, tall saguaro cacti, scrub brush, sandy orange ground. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/desert.png",
+  "status": "saved",
+  "sha256": "e1da0a2fd443fa619d565df266612b550e3a6ffe4b0ab6887415ef4178ef855f"
+}

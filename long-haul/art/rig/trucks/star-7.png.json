@@ -1,0 +1,13 @@
+{
+  "generationId": "a678fd3d-3a23-461d-a923-ab15a830a38c",
+  "prompt": "The same truck tractor as the reference picture, same side view, same framing, same size, same ground line, same three wheels in exactly the same places, same tall raised-roof sleeper with its roof fairing and small window, same cab and door, same chrome fuel tanks, same black frame and rear deck, same solid bright magenta body color with simple cel shading, light blue windows, plain flat pure white background, no shadow, no exhaust stacks, no decals. CHANGE ONLY THE HOOD AND FRONT: make the hood a bit shorter and give its top a clear downward slope toward the front (a set-forward sloped hood, angled about 15 degrees, with a crisp straight line, not rounded like an aero truck), with a big tall chrome grille that is wider and taller than before and leans back slightly to follow the hood angle, large swept-back headlights set into the corners of the front fenders, and a deep wraparound chrome bumper. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1435746631,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/4d27a729-a28b-4b8e-9e1b-5b10b7d2f63e.png",
+  "requestPrompt": "The same truck tractor as the reference picture, same side view, same framing, same size, same ground line, same three wheels in exactly the same places, same tall raised-roof sleeper with its roof fairing and small window, same cab and door, same chrome fuel tanks, same black frame and rear deck, same solid bright magenta body color with simple cel shading, light blue windows, plain flat pure white background, no shadow, no exhaust stacks, no decals. CHANGE ONLY THE HOOD AND FRONT: make the hood a bit shorter and give its top a clear downward slope toward the front (a set-forward sloped hood, angled about 15 degrees, with a crisp straight line, not rounded like an aero truck), with a big tall chrome grille that is wider and taller than before and leans back slightly to follow the hood angle, large swept-back headlights set into the corners of the front fenders, and a deep wraparound chrome bumper. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/trucks/star-7.png",
+  "status": "saved",
+  "sha256": "270faaf1bf51ca9bcefd66f635b9cdc2712a222cf74e1623ca47da400fad36b0"
+}

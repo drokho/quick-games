@@ -1,0 +1,13 @@
+{
+  "generationId": "d3aed22e-7c59-4a30-b315-eb36c227ef8e",
+  "prompt": "Wide panoramic game background, side view of a freight warehouse loading dock: a long concrete warehouse wall with several numbered-free roll-up dock doors and yellow dock bumpers, a few stacked wooden pallets, light poles, the bottom fifth is empty flat asphalt running edge to edge, no vehicles, no people, daytime blue sky. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1292309354,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/d7276465-daac-4ee6-a292-fa9093ad107d.png",
+  "requestPrompt": "Wide panoramic game background, side view of a freight warehouse loading dock: a long concrete warehouse wall with several numbered-free roll-up dock doors and yellow dock bumpers, a few stacked wooden pallets, light poles, the bottom fifth is empty flat asphalt running edge to edge, no vehicles, no people, daytime blue sky. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "21:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/dock.png",
+  "status": "saved",
+  "sha256": "696fb97e9cd69496f01efff87e27e7fb7c8b9fe90487ceb6555f3033a055adc6"
+}

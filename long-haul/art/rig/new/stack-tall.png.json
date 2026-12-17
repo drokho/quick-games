@@ -1,0 +1,13 @@
+{
+  "generationId": "3ef148a0-5a43-4d6b-88a3-7253634c7e9f",
+  "prompt": "A very tall shiny polished chrome semi truck exhaust stack pipe, perfectly straight and vertical, with a perforated chrome heat shield around its lower half and a slanted cut tip at the top, bright chrome cel shading with white highlights. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1233640559,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a191be1e-2ddd-438c-afec-98401acaac9a.png",
+  "requestPrompt": "A very tall shiny polished chrome semi truck exhaust stack pipe, perfectly straight and vertical, with a perforated chrome heat shield around its lower half and a slanted cut tip at the top, bright chrome cel shading with white highlights. Single object only, flat side view from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "9:16",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/stack-tall.png",
+  "status": "saved",
+  "sha256": "df488a7b76f77fff63f7ddbcf912568c1f62d91330ba9c7cde4dec20aa0a684a"
+}

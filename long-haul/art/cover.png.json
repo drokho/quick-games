@@ -1,0 +1,13 @@
+{
+  "generationId": "f48060fe-5188-4281-8e7b-2534d28dfd57",
+  "prompt": "Game cover art for a trucking game called LONG HAUL. A shiny red American semi truck with a long silver trailer roars toward the right along a winding interstate highway at golden sunset, with dramatic red-rock mesas, purple mountains and a big glowing sky behind. A green interstate road sign above reads \u0027LONG HAUL\u0027 in bold white highway lettering. vibrant stylized digital painting, bold saturated colors, cinematic lighting, kid-friendly adventurous mood, clean shapes, game key art",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 153478571,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/c0d1aaff-2f46-4f03-a386-1c4b76b672cf.png",
+  "requestPrompt": "Game cover art for a trucking game called LONG HAUL. A shiny red American semi truck with a long silver trailer roars toward the right along a winding interstate highway at golden sunset, with dramatic red-rock mesas, purple mountains and a big glowing sky behind. A green interstate road sign above reads \u0027LONG HAUL\u0027 in bold white highway lettering. vibrant stylized digital painting, bold saturated colors, cinematic lighting, kid-friendly adventurous mood, clean shapes, game key art",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/cover.png",
+  "status": "saved",
+  "sha256": "96c86e73f74188175563aede7bb9c6035e4937c24f3b916c2891ca089a419e31"
+}

@@ -1,0 +1,13 @@
+{
+  "generationId": "483c6278-d503-4d1b-8b02-957bd162314a",
+  "prompt": "Wide landscape game title-screen background, no text. A red American semi truck with a long silver trailer drives toward the right on an interstate highway across the lower part of the image, through golden plains with red-rock mesas, a river canyon and purple snowy mountains at sunset. A huge dramatic glowing orange, pink and purple sky with soft clouds fills the upper area, left fairly open in the center for a title. vibrant stylized digital painting, bold saturated colors, cinematic lighting, kid-friendly adventurous mood, clean shapes, game key art",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 537046514,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/0662da23-bd44-4d73-acb3-b16b89ec570e.png",
+  "requestPrompt": "Wide landscape game title-screen background, no text. A red American semi truck with a long silver trailer drives toward the right on an interstate highway across the lower part of the image, through golden plains with red-rock mesas, a river canyon and purple snowy mountains at sunset. A huge dramatic glowing orange, pink and purple sky with soft clouds fills the upper area, left fairly open in the center for a title. vibrant stylized digital painting, bold saturated colors, cinematic lighting, kid-friendly adventurous mood, clean shapes, game key art",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/title-wide.png",
+  "status": "saved",
+  "sha256": "a19a50a71a77f28070235ca675cdceeb60b8e1d38f488bc770db2888f7d461e5"
+}

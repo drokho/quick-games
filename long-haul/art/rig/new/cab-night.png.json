@@ -1,0 +1,13 @@
+{
+  "generationId": "8a3560fb-86f9-4d7a-b98e-58dd3bd72da0",
+  "prompt": "The exact same truck cab interior as the reference picture, same layout, same camera, same objects, but at NIGHT: the dashboard gauges glow green and amber, a small blue-white dome light on the ceiling, a warm reading lamp glowing over the sleeper bunk, soft glows on nearby surfaces, everything else in dark blue shadow. Clearly nighttime and cozy. The middle of the cab floor stays empty with no seat. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) stays filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glow on it, nothing visible through the glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 60680778,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/79431df2-3472-49b4-8a4e-aa32ae1022f7.png",
+  "requestPrompt": "The exact same truck cab interior as the reference picture, same layout, same camera, same objects, but at NIGHT: the dashboard gauges glow green and amber, a small blue-white dome light on the ceiling, a warm reading lamp glowing over the sleeper bunk, soft glows on nearby surfaces, everything else in dark blue shadow. Clearly nighttime and cozy. The middle of the cab floor stays empty with no seat. IMPORTANT: every window glass area (the windshield, the door window and the sleeper window) stays filled with solid flat pure bright magenta #FF00FF, one flat color with no shading, no reflections, no glow on it, nothing visible through the glass. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/cab-night.png",
+  "status": "saved",
+  "sha256": "f70d87c422faba166db7450fdee9cbefa5a0c1568934adbc5e9feff2d244bc39"
+}

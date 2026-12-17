@@ -1,0 +1,13 @@
+{
+  "generationId": "720af741-ea8d-4d50-b222-07c7b49a812d",
+  "prompt": "A classic dashboard hula dancer figurine: a smiling hula girl with a green grass skirt, a flower lei and a flower in her hair, arms raised gracefully, on a little round base. Front-facing, a tiny dashboard toy sitting on its own small flat base, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 798638239,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/5823fb4d-0f83-4cf8-9c7b-891b4dbf7436.png",
+  "requestPrompt": "A classic dashboard hula dancer figurine: a smiling hula girl with a green grass skirt, a flower lei and a flower in her hair, arms raised gracefully, on a little round base. Front-facing, a tiny dashboard toy sitting on its own small flat base, cute and chunky, drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading). Single object only, no dashboard, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "1:1",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/toy-hula.png",
+  "status": "saved",
+  "sha256": "07d46615c4a036ed5d96cf1bb09460d7c68c46420a550bd57a7c33fa66d1fae2"
+}

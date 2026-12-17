@@ -1,0 +1,13 @@
+{
+  "generationId": "bbf7af0b-588b-418e-a283-d23b04c6a2ee",
+  "prompt": "A big plush red captain\u0027s chair for a semi truck: thick puffy red upholstery with tufted panels, a tall wide backrest with a headrest, and a padded red armrest on the side, folded down horizontally. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 1539019945,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/8c8c101d-8fd1-4c68-9ca7-afc9e45bbf89.png",
+  "requestPrompt": "A big plush red captain\u0027s chair for a semi truck: thick puffy red upholstery with tufted panels, a tall wide backrest with a headrest, and a padded red armrest on the side, folded down horizontally. Same seat shape, same exact side angle facing RIGHT, same size and same black air-ride pedestal base with scissor/bellows mechanism and floor rails as the first reference picture; flat orthographic side view, same flat vector cartoon style with bold dark outlines and cel shading as the cab in the second reference picture. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/seat-captain.png",
+  "status": "saved",
+  "sha256": "9770476a129f59115790733cbf7e9a47225bf6a663f93e199728c6ef8e04690c"
+}

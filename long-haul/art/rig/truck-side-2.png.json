@@ -1,0 +1,13 @@
+{
+  "generationId": "879a50d2-7df4-4855-85c5-cfc99eb90d98",
+  "prompt": "Perfectly flat side elevation of a classic American long-nose semi truck tractor with a tall flat-roof sleeper, no trailer, facing right. Orthographic profile view exactly at 90 degrees, like a blueprint or a 2D side-scrolling game sprite: zero perspective, no three-quarter angle, the front grille is not visible except as a thin chrome edge at the far right, only one row of wheels is visible, all wheel rims are perfect circles. The whole body (long hood, fenders, cab, sleeper) is painted one solid bright magenta color with simple cel shading: a lighter magenta highlight along top edges and a darker magenta on lower panels. Chrome front bumper edge, chrome fuel tank under the door, chrome mirror, light blue side windows, black tires with silver steel wheels, black frame, one front axle and two rear axles. No exhaust stacks, no sun visor, no air horns, no roof lights. Centered with empty space around it on a plain flat pure white background. Flat vector game illustration, bold clean dark outlines, crisp edges, no text, no logos, no stripes, no decals, no ground shadow.",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 4254,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/b789b70c-1f0d-4b88-85c4-1eab39f0a437.png",
+  "requestPrompt": "Perfectly flat side elevation of a classic American long-nose semi truck tractor with a tall flat-roof sleeper, no trailer, facing right. Orthographic profile view exactly at 90 degrees, like a blueprint or a 2D side-scrolling game sprite: zero perspective, no three-quarter angle, the front grille is not visible except as a thin chrome edge at the far right, only one row of wheels is visible, all wheel rims are perfect circles. The whole body (long hood, fenders, cab, sleeper) is painted one solid bright magenta color with simple cel shading: a lighter magenta highlight along top edges and a darker magenta on lower panels. Chrome front bumper edge, chrome fuel tank under the door, chrome mirror, light blue side windows, black tires with silver steel wheels, black frame, one front axle and two rear axles. No exhaust stacks, no sun visor, no air horns, no roof lights. Centered with empty space around it on a plain flat pure white background. Flat vector game illustration, bold clean dark outlines, crisp edges, no text, no logos, no stripes, no decals, no ground shadow.",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/truck-side-2.png",
+  "status": "saved",
+  "sha256": "0eff51f26dace94ed6ee13cf9e5fdc4835bd0141716d105850bcdba36433e43b"
+}

@@ -1,0 +1,13 @@
+{
+  "generationId": "00ea1103-cdbf-4f0a-ad45-ee7381e3a77d",
+  "prompt": "A stock semi truck driver seat upholstered in plain gray fabric cloth with simple stitched panels, seen exactly from the side in a flat orthographic side view, facing RIGHT (the seat cushion front edge and the driver\u0027s knees would point right, the tall backrest is on the left), with a built-in headrest, sitting on a black air-ride suspension pedestal base with a folded scissor/bellows mechanism and floor rails at the bottom. Drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading), sized to fit the empty seat spot in that cab. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 200077248,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/7fe65b92-17a7-4ad4-9a44-07b00419c94c.png",
+  "requestPrompt": "A stock semi truck driver seat upholstered in plain gray fabric cloth with simple stitched panels, seen exactly from the side in a flat orthographic side view, facing RIGHT (the seat cushion front edge and the driver\u0027s knees would point right, the tall backrest is on the left), with a built-in headrest, sitting on a black air-ride suspension pedestal base with a folded scissor/bellows mechanism and floor rails at the bottom. Drawn in exactly the same flat vector cartoon style as the truck cab interior in the reference picture (same bold dark outlines, same cel shading), sized to fit the empty seat spot in that cab. Single object only, no person, centered on a plain flat pure white background with generous padding, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "2:3",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/seat-cloth.png",
+  "status": "saved",
+  "sha256": "a5c53ca714067a9b014804894f760a25ad1152ddeac1b9a37b60c7fb6b4c8cb7"
+}

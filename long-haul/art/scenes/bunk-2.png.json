@@ -1,0 +1,13 @@
+{
+  "generationId": "2316a10c-369f-43bb-b7e5-c6ae6a197435",
+  "prompt": "Inside the sleeper bunk of a semi truck at night, seen from the side: a cozy bunk bed with a thick patchwork quilt. Someone is asleep completely hidden under the quilt: the quilt is pulled all the way over their head, making one long smooth lumpy mound from the pillow to the foot of the bed. Nothing pokes out from under the quilt at all: no head, no hair, no face, no hands, no feet, no bald spot, only the quilt mound and a plain white pillow peeking out at one end. A small curtained side window with a dark blue night sky and stars, a little reading light glowing warm, wooden cabinets above the bunk. Cozy, calm, warm and dim. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 930441998,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/a79f9d14-9ef2-4410-bb4d-562846d61c94.png",
+  "requestPrompt": "Inside the sleeper bunk of a semi truck at night, seen from the side: a cozy bunk bed with a thick patchwork quilt. Someone is asleep completely hidden under the quilt: the quilt is pulled all the way over their head, making one long smooth lumpy mound from the pillow to the foot of the bed. Nothing pokes out from under the quilt at all: no head, no hair, no face, no hands, no feet, no bald spot, only the quilt mound and a plain white pillow peeking out at one end. A small curtained side window with a dark blue night sky and stars, a little reading light glowing warm, wooden cabinets above the bunk. Cozy, calm, warm and dim. Flat vector game illustration, bold clean dark outlines, crisp edges, simple cel shading, kid-friendly, no text, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/scenes/bunk-2.png",
+  "status": "saved",
+  "sha256": "00273033dde443f5b0156d60b93fb773a6b3945b7600deda018188ae0fe0727a"
+}

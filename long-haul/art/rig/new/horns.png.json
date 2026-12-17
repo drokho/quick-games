@@ -1,0 +1,13 @@
+{
+  "generationId": "dcdbb5be-4609-49dc-a34c-785758dcb708",
+  "prompt": "Chrome train air horns for a semi truck: three shiny chrome trumpet horns of different lengths (short, medium, long) stacked side by side, all pointing forward to the RIGHT with their flared bells on the right, joined at the back on a chrome manifold and mounting bracket, bright chrome cel shading with white highlights. Single object only, perfectly flat orthographic side view like a 2D side-scrolling game sprite, zero perspective, from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "model": "gemini-3.1-flash-image-preview",
+  "seed": 304265530,
+  "imageUrl": "https://storage.googleapis.com/venus-app-a037a.firebasestorage.app/h5-imagegen/kM3ngNoKJkO8qHgfHRkr/Y22EPUV0s7Ywwdk1RGfaRIo80cX2/581e58c6-ee2e-4d27-9476-9f1a5a7e3348.png",
+  "requestPrompt": "Chrome train air horns for a semi truck: three shiny chrome trumpet horns of different lengths (short, medium, long) stacked side by side, all pointing forward to the RIGHT with their flared bells on the right, joined at the back on a chrome manifold and mounting bracket, bright chrome cel shading with white highlights. Single object only, perfectly flat orthographic side view like a 2D side-scrolling game sprite, zero perspective, from the left side of a truck that faces right, in exactly the same flat vector cartoon style as the reference truck picture (same bold dark outlines, same cel shading, same chrome look), centered on a plain flat pure white background with generous empty padding around it, no truck, no ground shadow. flat vector game illustration, bold clean shapes, simple cel shading with two or three tones per color, crisp edges, vibrant but warm colors, kid-friendly, no text, no letters, no logos, no watermark",
+  "aspectRatio": "16:9",
+  "gameId": "kM3ngNoKJkO8qHgfHRkr",
+  "outputPath": "art/rig/new/horns.png",
+  "status": "saved",
+  "sha256": "9a268ae568ee92cd89c8a900e5baffdc255ad059cb1f91e76caa1b125a00f1fc"
+}
