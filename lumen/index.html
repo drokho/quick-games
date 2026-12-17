@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Lumen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Lumen game"></canvas>
+
+<div class="hud" id="hud">
+  <div class="hudBar" id="hudBar">
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <div class="time"><span id="lvl">1-1</span>&nbsp;&nbsp;<span id="time"></span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hudBtns" id="hudBtns">
+    <button class="icon" id="mute" aria-label="Mute sound">♪</button>
+    <button class="icon" id="pauseBtn" aria-label="Pause"><span class="bars" aria-hidden="true"></span></button>
+  </div>
+</div>
+<div class="tip" id="tip" aria-live="polite"><p id="tipText"></p><button class="link" id="skip">Skip tutorial</button></div>
+<button class="pulse" id="pulse" aria-label="Release pulse"><span><b id="charges">1</b>pulse</span></button>
+<button class="shieldBtn" id="shieldBtn" aria-label="Raise shield"><span class="ring" aria-hidden="true"></span><span class="lbl">shield</span><span class="stock" id="shieldStock"></span></button>
+<div class="bounty" id="bounty" aria-live="polite"><div class="gline" id="gline"></div></div>
+<div class="bossbar" id="bossbar"><span id="bossName"></span><div class="hp"><i id="bossHp"></i></div></div>
+<div class="cleared" id="cleared" aria-live="polite"><strong>The door is open</strong><span>Follow the arrow to the edge</span></div>
+<div class="notice" id="notice" aria-live="polite"></div>
+<div class="banner" id="banner"><small id="bnSub"></small><strong id="bnName"></strong></div>
+
+<section class="screen on" id="menu">
+  <div class="menu">
+    <div class="menu-top">
+      <p class="kicker">A spark in the dark</p>
+      <h1>Lumen</h1>
+      <p class="tag">Stay lit. Loop the dark.</p>
+    </div>
+    <div class="menu-bottom">
+      <button class="btn" id="start">Play</button>
+      <button class="storeBtn" id="shopLink"><i class="dot ember" aria-hidden="true"></i><span>Store</span><b class="bal"></b></button>
+      <div class="links">
+        <button class="link" id="how">How to play</button>
+        <button class="link" id="boardLink">Leaderboard</button>
+        <button class="link" id="settingsLink">Settings</button>
+        <button class="link" id="fresh" hidden>Start over</button>
+      </div>
+      <p class="meta" id="menuMeta"></p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="confirm">
+  <div class="card glass">
+    <p class="kicker">A clean game</p>
+    <h2>Start over?</h2>
+    <p class="meta confirmText">This wipes everything: your levels, embers, store upgrades and looks, and the shadows you've met. You'll begin again with the tutorial. Your settings stay. This can't be undone.</p>
+    <div class="btns">
+      <button class="btn ghost" id="freshNo">Keep my game</button>
+      <button class="link danger" id="freshYes">Yes, wipe it and start over</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="pause">
+  <div class="card glass">
+    <p class="kicker">Catch your breath</p>
+    <h2>Paused</h2>
+    <canvas id="trip" class="trip" width="600" height="420" aria-label="Map of the levels you've cleared"></canvas>
+    <p class="tripHint">Pinch or scroll to zoom, drag to look around, double-tap to reset</p>
+    <div class="btns">
+      <button class="btn" id="resume">Resume</button>
+      <div class="tiles">
+        <button class="tile" id="shadowsLink"><span class="ico eyes" aria-hidden="true"></span>Shadows</button>
+        <button class="tile" id="pauseSettings"><span class="ico gear" aria-hidden="true"></span>Settings</button>
+        <button class="tile" id="restart"><span class="ico redo" aria-hidden="true"></span><em>Restart level</em></button>
+        <button class="tile" id="pauseShop"><span class="ico bag" aria-hidden="true"></span>Store</button>
+      </div>
+      <button class="link" id="quit">Main menu</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="shadows">
+  <div class="card shop glass">
+    <div class="shop-head"><h2>Shadows</h2><p class="purse" id="metCount"></p></div>
+    <ul class="dex" id="dex"></ul>
+    <p class="group">Moves</p>
+    <p class="dex-moves">Draw loops back to back for bonus embers: a figure 8 (two loops, opposite ways round) pays 25, a three-leaf clover 100 and a four-leaf clover 250.</p>
+    <button class="btn" id="shadowsDone">Back</button>
+  </div>
+</section>
+
+<section class="screen" id="settings">
+  <div class="card glass">
+    <p class="kicker">Make it yours</p>
+    <h2>Settings</h2>
+    <div class="set">
+      <div>
+        <label>Move hints</label>
+        <div class="tabs" role="radiogroup" aria-label="Move hints"><button class="tab" role="radio" id="hintsOn">Show</button><button class="tab" role="radio" id="hintsOff">Hide</button></div>
+        <p class="set-note">The dashed loops that show the next figure 8 or clover to draw. The tutorial always shows them.</p>
+      </div>
+      <div>
+        <label>Graphics</label>
+        <div class="tabs" role="radiogroup" aria-label="Graphics"><button class="tab" role="radio" id="gfxHigh">High</button><button class="tab" role="radio" id="gfxLow">Low</button></div>
+        <p class="set-note">Low runs smoother on older phones and tablets. Things look a little less sharp.</p>
+      </div>
+      <div>
+        <label>Screen layout</label>
+        <p class="set-note">Move, resize and fade the light bar, goals, buttons and boss bar by dragging them on the screen.</p>
+        <div class="set-row"><button class="btn ghost" id="editLayout">Edit layout</button><button class="link" id="resetLayout">Reset to default</button></div>
+      </div>
+    </div>
+    <button class="btn" id="settingsDone">Done</button>
+  </div>
+</section>
+
+<div class="hud-edit" id="hudEdit" role="dialog" aria-label="Edit layout">
+  <div class="he-head"><b>Edit layout</b><span id="heSel">Tap a control</span><button class="he-flip" id="heFlip" aria-label="Move this panel">⇅</button></div>
+  <label class="he-row"><span>Size</span><input id="heSize" type="range" min="60" max="180" step="5" value="100"><b id="heSizeN">100%</b></label>
+  <label class="he-row"><span>Opacity</span><input id="heAlpha" type="range" min="25" max="100" step="5" value="100"><b id="heAlphaN">100%</b></label>
+  <div class="he-btns"><button class="buy ghost" id="heReset">Reset</button><button class="buy ghost" id="heCancel">Cancel</button><button class="buy" id="heDone">Done</button></div>
+  <p class="he-hint">Drag anything to move it. Pinch it or use the slider to resize.</p>
+</div>
+
+<section class="screen" id="intro">
+  <div class="card glass">
+    <p class="kicker">New shadow</p>
+    <canvas id="introCv" width="320" height="320" aria-hidden="true"></canvas>
+    <h2 id="introName"></h2>
+    <p class="how" id="introText"></p>
+    <button class="btn" id="introOk">Got it</button>
+  </div>
+</section>
+
+<section class="screen" id="over">
+  <div class="card glass">
+    <h2 id="overTitle">Your light went out</h2>
+    <canvas id="map" width="480" height="480" aria-label="Map of the path you lit"></canvas>
+    <p class="best" id="best"></p>
+    <div class="stats">
+      <div><strong id="sTime">0s</strong>survived</div>
+      <div><strong id="sPeak">0</strong>peak glow</div>
+      <div><strong id="sEmbers">0</strong>embers absorbed</div>
+      <div><strong id="sClose">0</strong>close calls</div>
+      <div><strong id="sKills">0</strong>shadows dispelled</div>
+      <div><strong id="sBounty">0</strong>goals completed</div>
+    </div>
+    <div class="btns">
+      <button class="btn" id="next" hidden>Next level</button>
+      <button class="btn" id="revive" hidden>Watch an ad to continue</button>
+      <button class="btn ghost" id="again">Retry level</button>
+      <button class="storeBtn" id="overShop"><i class="dot ember" aria-hidden="true"></i><span>Store</span><b class="bal"></b></button>
+    </div>
+    <p class="meta" id="overMeta"></p>
+  </div>
+</section>
+
+<section class="screen" id="shop">
+  <div class="card shop">
+    <div class="shop-head">
+      <h2>Store</h2>
+      <p class="purse"><i class="dot ember"></i><b id="purse">0</b> embers</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tabUp" role="tab" aria-selected="true">Upgrades</button>
+      <button class="tab" id="tabLooks" role="tab" aria-selected="false">Looks</button>
+    </div>
+    <div class="shop-list" id="shopList"></div>
+    <button class="btn" id="shopDone">Done</button>
+  </div>
+</section>
+
+<section class="screen" id="board">
+  <div class="card shop">
+    <div class="shop-head"><h2>Leaderboard</h2></div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tabLevel" role="tab" aria-selected="true">Highest level</button>
+      <button class="tab" id="tabEmbers" role="tab" aria-selected="false">Most embers</button>
+    </div>
+    <ol class="board-list" id="boardList"></ol>
+    <button class="btn" id="boardDone">Done</button>
+  </div>
+</section>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

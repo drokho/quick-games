@@ -1,0 +1,19 @@
+{
+  "slug": "lumen",
+  "title": "Lumen",
+  "shortName": "Lumen",
+  "description": "You're a spark in the dark: gather embers to stay lit and loop your trail around the shadows.",
+  "about": "Drag anywhere to steer your spark. Gather embers to stay bright, slip past shadows for bonus light, and draw a loop around them to dispel them. Draw a figure 8 or a clover for big ember bonuses.\n\nFinish goals to earn stars across ten glowing worlds, each with its own shadows, boss and music.",
+  "themeColor": "#ffd27a",
+  "background": "#04061a",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 8,
+  "leaderboard": "shared"
+}
