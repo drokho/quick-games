@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lumen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The game world is always night, so both themes share the night palette. */
+:root{
+  --night:#04061a; --ink:#ece7ff; --dim:#9a94c4; --amber:#ffd27a; --ember:#ff9a3c;
+  --violet:#a98bff; --cyan:#62f0ff; --panel:rgba(8,10,34,.78); --track:rgba(255,255,255,.08);
+  color-scheme:dark; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --night:#04061a; --ink:#ece7ff; --dim:#9a94c4; --amber:#ffd27a; --ember:#ff9a3c;
+    --violet:#a98bff; --cyan:#62f0ff; --panel:rgba(8,10,34,.78); --track:rgba(255,255,255,.08);
+  }
+}
+:root[data-theme="dark"]{
+  --night:#04061a; --ink:#ece7ff; --dim:#9a94c4; --amber:#ffd27a; --ember:#ff9a3c;
+  --violet:#a98bff; --cyan:#62f0ff; --panel:rgba(8,10,34,.78); --track:rgba(255,255,255,.08);
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;background:var(--night);color:var(--ink);overflow:hidden;
+  font-family:'Nunito',ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 0;
+  display:flex;align-items:center;gap:14px;pointer-events:none;opacity:0;transition:opacity .4s}
+.hud.on{opacity:1}
+.meter{flex:0 1 220px;height:8px;border-radius:8px;background:var(--track);overflow:hidden}
+.meter i{display:block;height:100%;width:40%;border-radius:8px;background:linear-gradient(90deg,var(--ember),var(--amber));
+  box-shadow:0 0 12px var(--amber)}
+.time{font-weight:700;font-variant-numeric:tabular-nums;color:var(--dim);font-size:15px}
+.spacer{flex:1}
+.icon{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);color:var(--ink);font-size:17px;cursor:pointer;display:grid;place-items:center}
+.icon:focus-visible,.btn:focus-visible,.pulse:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+
+.pulse{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:68px;height:68px;border-radius:50%;
+  border:1.5px solid var(--cyan);background:rgba(98,240,255,.1);color:var(--cyan);font:700 13px/1.1 inherit;
+  box-shadow:0 0 22px rgba(98,240,255,.45),inset 0 0 14px rgba(98,240,255,.25);cursor:pointer;display:none}
+.pulse.on{display:grid;place-items:center}
+.pulse b{display:block;font-size:20px}
+
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px);
+  background:radial-gradient(circle at 50% 50%,rgba(4,6,26,.15) 0,rgba(4,6,26,.82) 60%);overflow-y:auto}
+.screen.on{display:flex}
+.card{max-width:380px;width:100%;text-align:center}
+h1{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-weight:300;font-size:clamp(4rem,22vw,6.5rem);
+  line-height:1;margin:0 0 .3em;letter-spacing:.02em;color:#fff6dc;
+  text-shadow:0 0 18px rgba(255,210,122,.9),0 0 48px rgba(255,154,60,.55),0 0 110px rgba(255,154,60,.35);
+  animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{50%{text-shadow:0 0 10px rgba(255,210,122,.6),0 0 30px rgba(255,154,60,.35),0 0 70px rgba(255,154,60,.2)}}
+h2{font-family:'Fraunces',Georgia,serif;font-weight:300;font-size:2rem;margin:0 0 18px;color:#fff6dc;
+  text-shadow:0 0 20px rgba(255,210,122,.5)}
+.tag{font-family:'Fraunces',Georgia,serif;font-size:1.15rem;line-height:1.5;margin:0 0 22px;color:var(--ink)}
+.how{color:var(--dim);font-size:.95rem;line-height:1.55;margin:0 0 14px}
+.legend{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:0 0 26px;color:var(--dim);font-size:.88rem}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%}
+.btn{border:0;border-radius:999px;padding:15px 42px;font:700 1.05rem inherit;cursor:pointer;color:#2a1700;
+  background:radial-gradient(circle at 50% 30%,#fff2c9,var(--amber) 55%,var(--ember));
+  box-shadow:0 0 26px rgba(255,190,90,.55)}
+.btn:active{transform:scale(.97)}
+.meta{margin:18px 0 0;color:var(--dim);font-size:.9rem;line-height:1.6}
+#map{width:240px;height:240px;border-radius:50%;display:block;margin:0 auto 18px;background:var(--night);
+  box-shadow:0 0 0 1px rgba(255,210,122,.18),0 0 40px rgba(255,190,90,.18)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:0 0 24px;text-align:left}
+.stats div{color:var(--dim);font-size:.85rem}
+.stats strong{display:block;color:var(--ink);font-size:1.3rem;font-variant-numeric:tabular-nums}
+.best{color:var(--amber);font-weight:700;margin:-8px 0 16px;min-height:1.2em}
+.bounty{position:fixed;left:16px;top:calc(env(safe-area-inset-top,0px) + 64px);max-width:min(320px,calc(100vw - 32px));
+  padding:10px 12px 12px;border-radius:14px;background:var(--panel);border:1px solid rgba(255,210,122,.22);
+  pointer-events:none;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s,border-color .3s,box-shadow .3s}
+.bounty.on{opacity:1;transform:none}
+.bounty.win{border-color:var(--amber);box-shadow:0 0 24px rgba(255,210,122,.45)}
+.bounty.fail{border-color:#ff5a7a;box-shadow:0 0 24px rgba(255,90,122,.35)}
+.bounty p{margin:0 0 8px;font-size:.92rem;font-weight:700;line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:6px 12px;margin-bottom:9px;font-size:.82rem;color:var(--dim)}
+.chips span{display:inline-flex;align-items:center;gap:5px}
+.chips .done{color:var(--ink)}
+.tbar{height:4px;border-radius:4px;background:var(--track);overflow:hidden}
+.tbar i{display:block;height:100%;width:100%;background:var(--amber)}
+.kinds{display:grid;grid-template-columns:1fr;gap:6px;text-align:left;margin:0 auto 26px;max-width:300px;color:var(--dim);font-size:.88rem}
+.kinds span{display:flex;align-items:center;gap:9px}
+.eye{width:8px;height:8px;border-radius:50%;flex:none}
+.btns{display:flex;flex-direction:column;align-items:center;gap:12px}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:none;border:1px solid rgba(255,210,122,.4);padding:13px 30px}
+.btn:disabled{opacity:.45;cursor:default}
+#ad{background:rgba(2,3,12,.94)}
+.adtag{color:var(--dim);font-size:.8rem;margin:0 0 6px}
+.adbox{aspect-ratio:16/9;border-radius:14px;border:1px dashed rgba(255,255,255,.25);display:grid;place-items:center;margin:0 0 16px;
+  font-family:'Fraunces',Georgia,serif;font-weight:300;font-size:3rem;color:var(--dim);background:rgba(255,255,255,.03)}
+.banner{position:fixed;left:0;right:0;top:26%;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+.banner.on{opacity:1}
+.banner small{display:block;color:var(--dim);font-size:.95rem;margin-bottom:4px}
+.banner strong{display:block;font-family:'Fraunces',Georgia,serif;font-weight:300;font-size:2.4rem;color:#fff6dc;text-shadow:0 0 20px rgba(255,210,122,.6)}
+.best{letter-spacing:.08em}
+@media (prefers-reduced-motion: reduce){h1{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Lumen game"></canvas>
+
+<div class="hud" id="hud">
+  <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+  <div class="time"><span id="lvl">1-1</span>&nbsp;&nbsp;<span id="time">0.0s</span></div>
+  <div class="spacer"></div>
+  <button class="icon" id="mute" aria-label="Mute sound">♪</button>
+</div>
+<button class="pulse" id="pulse" aria-label="Release pulse"><span><b id="charges">1</b>pulse</span></button>
+<div class="bounty" id="bounty" aria-live="polite"><p id="bText"></p><div class="chips" id="bChips"></div><div class="tbar"><i id="bTime"></i></div></div>
+<div class="banner" id="banner"><small id="bnSub"></small><strong id="bnName"></strong></div>
+
+<section class="screen on" id="menu">
+  <div class="card">
+    <h1>Lumen</h1>
+    <p class="tag">Get brighter to see more. The brighter you are, the more the dark wants you.</p>
+    <p class="how">Touch anywhere and drag to steer, like a joystick, so your thumb can stay low and out of the way. Absorb embers to stay lit. Slip past a shadow without touching it for bonus light. Loop your trail around shadows to snuff them out.</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></i>Pulse</span>
+      <span><i class="dot" style="background:var(--violet);box-shadow:0 0 8px var(--violet)"></i>Magnet</span>
+      <span><i class="dot" style="background:#ffec8c;box-shadow:0 0 8px #ffec8c"></i>Double light</span>
+    </div>
+    <p class="how">Shadows show their kind by eye color. Bounties ask you to snuff specific kinds before time runs out.</p>
+    <div class="kinds">
+      <span><i class="eye" style="background:rgb(201,184,255)"></i>Wisp, the common one</span>
+      <span><i class="eye" style="background:rgb(255,70,105)"></i>Stalker, fast and drawn to bright light</span>
+      <span><i class="eye" style="background:rgb(255,170,60)"></i>Brute, takes two loops and hits hard</span>
+      <span><i class="eye" style="background:rgb(110,255,150)"></i>Leech, drains you up close and hunts dim light</span>
+      <span><i class="eye" style="background:rgb(255,110,220)"></i>Splitter, breaks into two wisps</span>
+    </div>
+    <div class="btns">
+      <button class="btn" id="start">Start</button>
+      <button class="btn ghost" id="fresh" hidden>Start from level 1</button>
+    </div>
+    <p class="meta" id="menuMeta"></p>
+  </div>
+</section>
+
+<section class="screen" id="over">
+  <div class="card">
+    <h2 id="overTitle">Your light went out</h2>
+    <canvas id="map" width="480" height="480" aria-label="Map of the path you lit"></canvas>
+    <p class="best" id="best"></p>
+    <div class="stats">
+      <div><strong id="sTime">0s</strong>survived</div>
+      <div><strong id="sPeak">0</strong>peak glow</div>
+      <div><strong id="sEmbers">0</strong>embers absorbed</div>
+      <div><strong id="sClose">0</strong>close calls</div>
+      <div><strong id="sKills">0</strong>shadows snuffed</div>
+      <div><strong id="sBounty">0</strong>bounties claimed</div>
+    </div>
+    <div class="btns">
+      <button class="btn" id="next" hidden>Next level</button>
+      <button class="btn" id="revive" hidden>Watch an ad to continue</button>
+      <button class="btn ghost" id="again">Retry level</button>
+    </div>
+    <p class="meta" id="overMeta"></p>
+  </div>
+</section>
+
+<section class="screen" id="ad">
+  <div class="card">
+    <p class="adtag">Advertisement</p>
+    <h2 id="adTitle">Ad break</h2>
+    <div class="adbox"><span id="adCount">5</span></div>
+    <p class="how" id="adNote">An ad from your ad network would play here.</p>
+    <button class="btn" id="adDone" disabled>Continue</button>
+  </div>
+</section>
+
+<script>
+(() => {
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lumen:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lumen:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+/* ---------- canvas ---------- */
+const cv = $('game'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+const WORLD = 2400, TS = 0.5;
+const trail = document.createElement('canvas');
+trail.width = trail.height = WORLD * TS;
+const tctx = trail.getContext('2d');
+
+const RGB = { amber: '255,200,110', cyan: '98,240,255', violet: '190,140,255', gold: '255,236,140' };
+function sprite(rgb) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.14, `rgba(${rgb},1)`);
+  g.addColorStop(.38, `rgba(${rgb},.32)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+}
+const SPR = {}; for (const k in RGB) SPR[k] = sprite(RGB[k]);
+
+const KINDS = {
+  wisp:     { eye: '201,184,255', rim: '150,110,255', r: [12, 18], speed: [70, 105],  dmg: 18, label: 'wisp',     plural: 'wisps' },
+  stalker:  { eye: '255,70,105',  rim: '255,70,105',  r: [8, 11],  speed: [125, 145], dmg: 14, label: 'stalker',  plural: 'stalkers' },
+  brute:    { eye: '255,170,60',  rim: '255,150,60',  r: [28, 34], speed: [48, 60],   dmg: 30, hp: 2, label: 'brute', plural: 'brutes' },
+  leech:    { eye: '110,255,150', rim: '110,255,150', r: [9, 12],  speed: [90, 110],  dmg: 10, label: 'leech',    plural: 'leeches' },
+  splitter: { eye: '255,110,220', rim: '255,110,220', r: [17, 21], speed: [70, 90],   dmg: 18, label: 'splitter', plural: 'splitters' }
+};
+// what the dark sends depends on how bright you are
+function rollKind() {
+  const g = S.g, t = S.t + S.diff * 10, w = {
+    wisp: 4,
+    stalker: t > 8 ? .3 + Math.max(0, g - 45) / 8 : 0,
+    brute: t > 25 && S.shadows.filter(s => s.kind === 'brute').length < 3 ? .15 + Math.max(0, g - 60) / 12 : 0,
+    leech: t > 12 ? .3 + Math.max(0, 40 - g) / 7 : 0,
+    splitter: t > 35 ? 1 : 0
+  };
+  let sum = 0; for (const k in w) sum += w[k];
+  let r = Math.random() * sum; for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return 'wisp';
+}
+
+const dust = Array.from({ length: 520 }, () => ({ x: Math.random() * WORLD, y: Math.random() * WORLD, a: .05 + Math.random() * .22, s: Math.random() < .85 ? 1 : 2 }));
+
+/* ---------- audio ---------- */
+const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+const A = {
+  ac: null, master: null, filter: null, muted: store.get('muted', false),
+  init() {
+    if (this.ac) { this.ac.resume && this.ac.resume(); return; }
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const ac = this.ac = new C();
+      this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : .9; this.master.connect(ac.destination);
+      this.filter = ac.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 6000; this.filter.Q.value = 1.5;
+      this.music = ac.createGain(); this.music.gain.value = .5; this.filter.connect(this.music); this.music.connect(this.master);
+      this.lead = ac.createGain(); this.lead.connect(this.filter);
+      this.delay = ac.createDelay(1); this.delay.delayTime.value = 60 / M.tempo * .75;
+      const fb = ac.createGain(), wet = ac.createGain(); fb.gain.value = .33; wet.gain.value = .3;
+      this.lead.connect(this.delay); this.delay.connect(fb); fb.connect(this.delay); this.delay.connect(wet); wet.connect(this.filter);
+      const len = ac.sampleRate; this.noise = ac.createBuffer(1, len, len);
+      const nd = this.noise.getChannelData(0); for (let i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
+      musicStart();
+    } catch (e) { this.ac = null; }
+  },
+  tone(f, dur, type = 'sine', vol = .12, slide) {
+    if (!this.ac) return;
+    const t = this.ac.currentTime, o = this.ac.createOscillator(), g = this.ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + .05);
+  },
+  glow(g) { if (this.filter) this.filter.frequency.setTargetAtTime(400 + g * 120, this.ac.currentTime, .25); },
+  toggle() {
+    this.muted = !this.muted; store.set('muted', this.muted);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : .9, this.ac.currentTime, .05);
+    paintMute();
+  }
+};
+function paintMute() { $('mute').textContent = A.muted ? '×' : '♪'; $('mute').setAttribute('aria-label', A.muted ? 'Unmute sound' : 'Mute sound'); }
+paintMute();
+
+/* ---------- music: A minor synthwave, Am F C G, 118 bpm ---------- */
+const M = { on: false, step: 0, next: 0, tempo: 118, world: 0, mode: 'menu', low: false, danger: 0, timer: 0 };
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const CH = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
+const ROOT = [45, 41, 48, 43];
+// 16 bars of eighth notes: a hook, the hook answered, then a punchy B section
+const MEL = (() => {
+  const src = ('76 _ 74 76 _ 72 69 _  72 _ 74 _ 76 _ 77 76  79 _ 76 _ 72 _ 74 76  74 _ 71 _ 67 _ _ _ ' +
+               '76 _ 74 76 _ 72 69 _  72 _ 74 _ 76 _ 77 81  79 _ 76 79 _ 84 _ 83  79 _ _ _ 81 _ 83 _ ' +
+               '81 . 81 . 79 . 76 .  77 . 77 . 76 . 72 .  79 . 79 . 76 . 79 81  79 _ _ _ 74 _ _ _ ' +
+               '81 . 81 . 79 . 76 .  77 . 77 . 81 . 84 .  83 _ 79 _ 76 _ 79 _  74 _ 79 _ 83 _ 86 _').trim().split(/\s+/);
+  return src.map((tk, i) => {
+    if (tk === '_' || tk === '.') return null;
+    let len = 1; while (src[i + len] === '_') len++;
+    return { n: +tk, len, stac: src[i + 1] === '.' };
+  });
+})();
+function parseMel(str) {
+  const src = str.trim().split(/\s+/);
+  return src.map((tk, i) => {
+    if (tk === '_' || tk === '.') return null;
+    let len = 1; while (src[i + len] === '_') len++;
+    return { n: +tk, len, stac: src[i + 1] === '.' };
+  });
+}
+// each world: its own night tint, floor pattern and soundtrack
+const WORLDS = [
+  { name: 'Violet Hollow', bg: '4,6,26', dust: '190,180,255', decor: 'stars',
+    music: { tempo: 118, ch: CH, root: ROOT, mel: MEL, drums: 'drive', lead: ['square', 'sawtooth', .05, .03] } },
+  { name: 'Tidewater', bg: '2,15,22', dust: '110,225,225', decor: 'waves',
+    music: { tempo: 100, ch: [[57, 62, 65], [58, 62, 65], [57, 60, 65], [55, 60, 64]], root: [50, 46, 41, 48],
+      mel: parseMel('81 _ _ 77 _ 74 _ 76  77 _ _ 74 _ 70 _ 72  74 _ 72 _ 69 _ 72 _  76 _ _ _ 72 _ _ _  81 _ _ 77 _ 74 _ 76  77 _ _ 79 _ 82 _ 81  79 _ 77 _ 76 _ 72 _  74 _ _ _ _ _ _ _'),
+      drums: 'half', lead: ['triangle', 'sine', .1, .06] } },
+  { name: 'Emberfall', bg: '22,6,4', dust: '255,120,60', decor: 'cracks',
+    music: { tempo: 132, ch: [[59, 64, 67], [55, 60, 64], [57, 62, 66], [59, 63, 66]], root: [52, 48, 50, 47],
+      mel: parseMel('76 . 76 . 79 _ 76 _  84 _ 83 _ 79 _ 76 _  78 . 78 . 81 _ 78 _  83 _ _ _ 75 _ 78 _  76 . 76 . 79 _ 76 _  84 _ 83 _ 79 _ 84 _  86 _ 84 _ 83 _ 81 _  83 _ _ _ _ _ 71 _'),
+      drums: 'rush', lead: ['sawtooth', 'square', .04, .03] } },
+  { name: 'Verdant Deep', bg: '3,16,9', dust: '120,230,150', decor: 'vines',
+    music: { tempo: 112, ch: [[57, 60, 65], [55, 59, 62], [55, 59, 64], [57, 60, 64]], root: [41, 43, 40, 45],
+      mel: parseMel('72 _ 74 _ 76 _ 79 _  79 _ 77 _ 76 _ 74 _  76 _ 79 _ 83 _ 79 _  81 _ _ _ 76 _ _ _  72 _ 74 _ 76 _ 79 _  79 _ 81 _ 83 _ 84 _  83 _ 79 _ 76 _ 79 _  81 _ _ _ _ _ _ _'),
+      drums: 'bounce', lead: ['square', 'triangle', .05, .05] } }
+];
+function voice(type, f, t, dur, vol, dest, o = {}) {
+  const ac = A.ac, os = ac.createOscillator(), g = ac.createGain();
+  os.type = type; os.frequency.setValueAtTime(f, t); if (o.det) os.detune.value = o.det;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (o.a || .006));
+  g.gain.setTargetAtTime(.0001, t + dur * (o.hold || .6), dur * (o.rel || .25) + .01);
+  os.connect(g); g.connect(dest); os.start(t); os.stop(t + dur + .6);
+}
+function lead(f, t, dur) {
+  const L = WORLDS[M.world].music.lead;
+  voice(L[0], f, t, dur, L[2], A.lead, { det: -7, hold: .75, rel: .15 });
+  voice(L[1], f, t, dur, L[3], A.lead, { det: 7, hold: .75, rel: .15 });
+}
+function noiseHit(t, type, freq, vol, dec) {
+  const ac = A.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = A.noise; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dec);
+  s.connect(f); f.connect(g); g.connect(A.music); s.start(t, Math.random() * .5); s.stop(t + dec + .05);
+}
+function kick(t) {
+  const ac = A.ac, o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+  g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+  o.connect(g); g.connect(A.music); o.start(t); o.stop(t + .3);
+}
+function snare(t, v) { noiseHit(t, 'bandpass', 1900, v, .14); voice('triangle', 185, t, .08, v * .5, A.music, { hold: .2, rel: .2 }); }
+function hat(t, v) { noiseHit(t, 'highpass', 7500, v, .035); }
+function playStep(step, t, s16) {
+  const cur = WORLDS[M.world].music;
+  const bar = Math.floor(step / 16), pos = step % 16, ci = bar % 4, chord = cur.ch[ci], root = cur.root[ci];
+  const play = M.mode === 'play', low = play && M.low, dest = A.filter;
+  if (pos === 0) chord.forEach(n => voice('sawtooth', mtof(n), t, s16 * 16, .016, dest, { a: .25, hold: .7, rel: .3 }));
+  if (pos % 2 === 0) voice('sawtooth', mtof(root + ((pos / 2) % 2 ? 12 : 0)), t, s16 * 1.7, play ? .09 : .05, dest, { hold: .45, rel: .2 });
+  if (!low) {
+    const tones = [chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 24];
+    voice('square', mtof(tones[[0, 1, 2, 3, 2, 1, 0, 1][pos % 8]]), t, s16 * .9, play ? .02 : .016, dest, { hold: .3, rel: .15 });
+  }
+  if (((play && !low) || M.mode === 'menu') && pos % 2 === 0) {
+    const ev = cur.mel[(bar % (cur.mel.length / 8)) * 8 + pos / 2];
+    if (ev) lead(mtof(ev.n), t, s16 * 2 * ev.len * (ev.stac ? .5 : .92));
+  }
+  if (!play) return;
+  const ds = cur.drums;
+  const kickOn = ds === 'half' ? (pos === 0 || pos === 10) : ds === 'bounce' ? (pos === 0 || pos === 6 || pos === 8 || pos === 14)
+    : ds === 'rush' ? (pos % 4 === 0 || pos === 14) : pos % 4 === 0;
+  if (kickOn) kick(t);
+  if (low) return;
+  if (ds === 'half' ? pos === 8 : (pos === 4 || pos === 12)) snare(t, .22);
+  else if (bar % 8 === 7 && pos > 12) snare(t, .12);
+  if (pos % 2 === 0 || ds === 'rush' || M.danger > .5) hat(t, pos % 4 === 2 ? (ds === 'bounce' ? .1 : .07) : .035);
+}
+function musicTick() {
+  const ac = A.ac; if (!ac) return;
+  const s16 = 60 / M.tempo / 4;
+  if (M.next < ac.currentTime - .2) M.next = ac.currentTime + .05;
+  while (M.next < ac.currentTime + .12) { playStep(M.step, M.next, s16); M.next += s16; M.step = (M.step + 1) % 256; }
+}
+function musicStart() { if (M.on || !A.ac) return; M.on = true; M.next = A.ac.currentTime + .08; M.timer = setInterval(musicTick, 25); }
+function musicPlay(w = 0) {
+  if (!A.ac) return;
+  M.world = w; M.tempo = WORLDS[w].music.tempo; A.delay.delayTime.setValueAtTime(60 / M.tempo * .75, A.ac.currentTime);
+  M.mode = 'play'; M.step = 0; M.next = A.ac.currentTime + .06;
+  A.filter.frequency.setTargetAtTime(6000, A.ac.currentTime, .1);
+}
+
+/* ---------- run state ---------- */
+let S, mode = 'menu', clock = 0;
+
+function makeEmber(initial) {
+  let x, y, n = 0;
+  do { x = 40 + Math.random() * (WORLD - 80); y = 40 + Math.random() * (WORLD - 80); n++; }
+  while (!initial && Math.hypot(x - S.p.x, y - S.p.y) < 180 && n < 10);
+  const r = Math.random();
+  const type = r < .028 ? 'cyan' : r < .05 ? 'violet' : r < .066 ? 'gold' : 'amber';
+  return { x, y, type, v: 4 + Math.random() * 4, ph: Math.random() * TAU };
+}
+function makeShadow(kind, at) {
+  kind = kind || rollKind();
+  const K = KINDS[kind], rr = v => v[0] + Math.random() * (v[1] - v[0]);
+  let x, y, n = 0;
+  if (at) { x = at.x; y = at.y; }
+  else do {
+    const a = Math.random() * TAU, d = 520 + Math.random() * 520;
+    x = S.p.x + Math.cos(a) * d; y = S.p.y + Math.sin(a) * d; n++;
+  } while ((x < 40 || y < 40 || x > WORLD - 40 || y > WORLD - 40) && n < 25);
+  return { kind, x: clamp(x, 40, WORLD - 40), y: clamp(y, 40, WORLD - 40), vx: 0, vy: 0, r: rr(K.r),
+    base: rr(K.speed), hp: K.hp || 1, crack: 0, tether: 0, a: Math.random() * TAU, ph: Math.random() * TAU, stun: 1, near: false, cool: 0, chasing: false };
+}
+function newRun(n = 1) {
+  tctx.clearRect(0, 0, trail.width, trail.height);
+  const c = WORLD / 2;
+  const world = Math.floor((n - 1) / 5) % WORLDS.length, li = (n - 1) % 5;
+  S = { level: n, world, diff: n - 1, bneed: li >= 3 ? 3 : 2, bdone: 0, missed: 0, revived: false, banked: 0, clearT: 0, decor: [],
+    t: 0, g: 50, peak: 50, p: { x: c, y: c, vx: 0, vy: 0 }, last: { x: c, y: c },
+    bb: { x0: c, y0: c, x1: c, y1: c }, embers: [], shadows: [], texts: [], rings: [],
+    charges: 0, magnet: 0, gold: 0, inv: 0, hit: 0, flash: 0, vig: 0, beat: 0,
+    tint: 'amber', tintT: 0, dying: 0, absorbed: 0, close: 0, combo: 0, comboT: 0, moved: false,
+    path: [], loops: [], bursts: [], kills: 0, maxChain: 0, drain: 0,
+    bounty: null, bstate: '', bwait: 3, blvl: 0, bounties: 0 };
+  for (let i = 0; i < 130; i++) S.embers.push(makeEmber(true));
+  for (let i = 0; i < 6; i++) S.shadows.push(makeShadow());
+  S.decor = makeDecor(world);
+}
+
+const lightR = () => {
+  const k = clamp(Math.min(W, H) / 720, .78, 1.2);
+  const fade = S.dying ? Math.max(0, 1 - S.dying / 1.4) : 1;
+  return (70 + S.g * 3.1) * k * fade;
+};
+const playerR = () => 6 + S.g * .07;
+const say = (x, y, txt, rgb) => S.texts.push({ x, y, txt, rgb, life: 1 });
+
+/* ---------- input ---------- */
+const ptr = { down: false, x: 0, y: 0, ox: 0, oy: 0, id: null };
+const keys = new Set();
+// floating joystick: wherever you touch becomes the center, so your thumb never covers the spark
+cv.addEventListener('pointerdown', e => {
+  if (ptr.down) return;
+  ptr.down = true; ptr.id = e.pointerId; ptr.ox = ptr.x = e.clientX; ptr.oy = ptr.y = e.clientY;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptr.down || e.pointerId !== ptr.id) return;
+  ptr.x = e.clientX; ptr.y = e.clientY;
+  const dx = ptr.x - ptr.ox, dy = ptr.y - ptr.oy, d = Math.hypot(dx, dy), R = 70;
+  if (d > R) { ptr.ox += dx / d * (d - R); ptr.oy += dy / d * (d - R); }
+});
+const up = e => { if (e && e.pointerId !== ptr.id) return; ptr.down = false; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+addEventListener('keydown', e => {
+  keys.add(e.key.toLowerCase());
+  if (e.code === 'Space' && mode === 'play') { e.preventDefault(); pulse(); }
+  if (e.key === 'Enter') { if (mode === 'menu') $('start').click(); else if (mode === 'clear') nextLevel(); else if (mode === 'over') startLevel(S.level); }
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); ptr.down = false; });
+
+$('start').addEventListener('click', () => startLevel(store.get('level', 1)));
+$('fresh').addEventListener('click', () => { store.set('level', 1); startLevel(1); });
+$('again').addEventListener('click', () => startLevel(S.level));
+$('next').addEventListener('click', nextLevel);
+$('revive').addEventListener('click', () => showAd('reward', revive));
+$('adDone').addEventListener('click', adDone);
+$('mute').addEventListener('click', () => { A.init(); A.toggle(); });
+$('pulse').addEventListener('pointerdown', e => { e.stopPropagation(); pulse(); });
+
+const levelLabel = n => `${Math.floor((n - 1) / 5) + 1}-${(n - 1) % 5 + 1}`;
+function startLevel(n) {
+  A.init(); newRun(n); mode = 'play'; musicPlay(S.world);
+  ['menu', 'over', 'ad'].forEach(id => $(id).classList.remove('on')); $('hud').classList.add('on');
+  document.body.style.background = `rgb(${WORLDS[S.world].bg})`;
+  $('lvl').textContent = levelLabel(n);
+  banner(`Level ${levelLabel(n)}`, WORLDS[S.world].name);
+  if (n === 1) say(S.p.x, S.p.y - 40, 'Drag anywhere to steer', RGB.amber);
+}
+let bannerT = 0;
+function banner(sub, name) {
+  $('bnSub').textContent = sub; $('bnName').textContent = name; $('banner').classList.add('on');
+  clearTimeout(bannerT); bannerT = setTimeout(() => $('banner').classList.remove('on'), 2400);
+}
+function levelClear() {
+  mode = 'clear'; M.mode = 'menu';
+  store.set('level', Math.max(store.get('level', 1), S.level + 1));
+  showResults(true);
+  if (A.ac) A.filter.frequency.setTargetAtTime(4500, A.ac.currentTime, .3);
+}
+// an interstitial ad plays after every third level
+function nextLevel() {
+  const n = S.level + 1;
+  if (S.level % 3 === 0) showAd('inter', () => startLevel(n)); else startLevel(n);
+}
+function revive() {
+  S.revived = true; S.dying = 0; S.g = 50; S.inv = 3; S.hit = 0;
+  for (const s of S.shadows) {
+    const dx = s.x - S.p.x, dy = s.y - S.p.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 450) { s.stun = 3; s.vx = dx / d * 380; s.vy = dy / d * 380; s.near = false; }
+  }
+  S.rings.push({ x: S.p.x, y: S.p.y, r: 10, max: 420, life: 1 });
+  if (S.bounty && !S.bstate) S.bounty.time = Math.min(S.bounty.max, S.bounty.time + 10);
+  mode = 'play'; M.mode = 'play'; if (A.ac) A.filter.frequency.setTargetAtTime(6000, A.ac.currentTime, .2);
+  ['over', 'ad'].forEach(id => $(id).classList.remove('on')); $('hud').classList.add('on');
+  say(S.p.x, S.p.y - 40, 'Back from the dark', RGB.amber);
+}
+let adTimer = 0, adThen = null;
+function showAd(kind, then) {
+  mode = 'ad'; adThen = then;
+  $('over').classList.remove('on'); $('ad').classList.add('on');
+  $('adTitle').textContent = kind === 'reward' ? 'Watch to keep your light' : 'Ad break';
+  $('adNote').textContent = kind === 'reward'
+    ? 'A rewarded ad would play here. When it finishes, you pick up where you died with half glow.'
+    : 'An interstitial ad from your ad network would play here after every third level.';
+  if (A.music) A.music.gain.setTargetAtTime(0, A.ac.currentTime, .1);
+  let left = 5; $('adCount').textContent = left; $('adDone').disabled = true; $('adDone').textContent = `Continue in ${left}`;
+  clearInterval(adTimer);
+  adTimer = setInterval(() => {
+    left--; $('adCount').textContent = Math.max(0, left);
+    if (left > 0) { $('adDone').textContent = `Continue in ${left}`; return; }
+    clearInterval(adTimer); $('adDone').disabled = false; $('adDone').textContent = 'Continue';
+    $('adDone').focus({ preventScroll: true });
+  }, 1000);
+}
+function adDone() {
+  if (A.music) A.music.gain.setTargetAtTime(.5, A.ac.currentTime, .1);
+  $('ad').classList.remove('on'); const f = adThen; adThen = null; if (f) f();
+}
+
+function pulse() {
+  if (mode !== 'play' || S.charges <= 0 || S.dying) return;
+  S.charges--; S.rings.push({ x: S.p.x, y: S.p.y, r: 10, max: 280, life: 1 });
+  for (const s of S.shadows) {
+    const dx = s.x - S.p.x, dy = s.y - S.p.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 290) { s.stun = 3; s.vx = dx / d * 360; s.vy = dy / d * 360; s.near = false; }
+  }
+  A.tone(220, .6, 'sine', .2, 880); buzz([20, 30, 20]);
+}
+
+/* ---------- update ---------- */
+function update(dt) {
+  const p = S.p;
+  S.t += dt;
+  ['inv', 'hit', 'flash', 'magnet', 'gold', 'tintT', 'comboT'].forEach(k => S[k] -= dt);
+  if (S.tintT <= 0) S.tint = 'amber';
+  S.vig = Math.max(0, S.vig - dt * 2.5);
+
+  // movement: drag offset from center steers the spark
+  let ax = 0, ay = 0;
+  if (!S.dying) {
+    if (ptr.down) {
+      const dx = ptr.x - ptr.ox, dy = ptr.y - ptr.oy, d = Math.hypot(dx, dy);
+      if (d > 6) { const k = Math.min(1, (d - 6) / 50); ax = dx / d * k; ay = dy / d * k; }
+    }
+    if (keys.has('arrowleft') || keys.has('a')) ax -= 1;
+    if (keys.has('arrowright') || keys.has('d')) ax += 1;
+    if (keys.has('arrowup') || keys.has('w')) ay -= 1;
+    if (keys.has('arrowdown') || keys.has('s')) ay += 1;
+    const m = Math.hypot(ax, ay); if (m > 1) { ax /= m; ay /= m; }
+    if (m > 0 && !S.moved) { S.moved = true; S.texts = []; }
+  }
+  const MAX = 245, resp = Math.min(1, dt * 6);
+  p.vx += (ax * MAX - p.vx) * resp; p.vy += (ay * MAX - p.vy) * resp;
+  p.x = clamp(p.x + p.vx * dt, 20, WORLD - 20); p.y = clamp(p.y + p.vy * dt, 20, WORLD - 20);
+
+  // glow fades faster the brighter you are
+  if (!S.dying) S.g -= (1.6 + S.g * .036) * dt;
+  S.peak = Math.max(S.peak, S.g);
+  const R = lightR(), pr = playerR();
+
+  // trail
+  const md = Math.hypot(p.x - S.last.x, p.y - S.last.y);
+  if (md > 2 && !S.dying) {
+    tctx.globalCompositeOperation = 'lighter';
+    tctx.strokeStyle = `rgba(${RGB[S.tint]},.5)`; tctx.lineCap = 'round';
+    tctx.lineWidth = (3 + S.g * .07) * TS;
+    tctx.beginPath(); tctx.moveTo(S.last.x * TS, S.last.y * TS); tctx.lineTo(p.x * TS, p.y * TS); tctx.stroke();
+    S.last.x = p.x; S.last.y = p.y;
+    S.bb.x0 = Math.min(S.bb.x0, p.x); S.bb.y0 = Math.min(S.bb.y0, p.y);
+    S.bb.x1 = Math.max(S.bb.x1, p.x); S.bb.y1 = Math.max(S.bb.y1, p.y);
+  }
+
+  // lasso: closing a loop with your recent path snuffs every shadow inside it
+  if (!S.dying) lasso();
+
+  // embers
+  if (!S.dying) for (let i = 0; i < S.embers.length; i++) {
+    const e = S.embers[i]; let dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
+    if (S.magnet > 0 && d < R * 1.25 && d > 1) { const k = Math.min(d, 300 * dt); e.x += dx / d * k; e.y += dy / d * k; d -= k; }
+    if (d < pr + 11) collect(e, i);
+  }
+
+  // shadows: more over time, and brighter light draws them from farther away
+  const want = Math.min(40, 7 + Math.floor(S.diff * 1.3) + Math.floor(S.t / 6));
+  while (S.shadows.length < want) S.shadows.push(makeShadow());
+  const aggro = R * 1.1 + 40, hunt = Math.min(70, (S.t + S.diff * 8) * .6);
+  S.drain = 0;
+  for (let i = 0; i < S.shadows.length; i++) {
+    let s = S.shadows[i];
+    // far-off shadows re-form as whatever your current light attracts
+    if (Math.hypot(p.x - s.x, p.y - s.y) > 1400) s = S.shadows[i] = makeShadow();
+    s.stun -= dt; s.cool -= dt;
+    const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+    const spd = s.base + hunt * (s.kind === 'brute' ? .4 : 1);
+    const aggroK = s.kind === 'stalker' ? aggro * 1.35 : s.kind === 'leech' ? aggro + 120 : aggro;
+    if (s.stun > 0) { s.vx *= .94; s.vy *= .94; s.chasing = false; }
+    else if (d < aggroK && !S.dying) {
+      s.chasing = true; const k = Math.min(1, dt * 2.2);
+      s.vx += (dx / d * spd * 1.15 - s.vx) * k; s.vy += (dy / d * spd * 1.15 - s.vy) * k;
+    } else {
+      s.chasing = false; s.a += (Math.random() - .5) * dt * 2.4; const k = Math.min(1, dt * 1.5);
+      s.vx += (Math.cos(s.a) * spd * .45 - s.vx) * k; s.vy += (Math.sin(s.a) * spd * .45 - s.vy) * k;
+    }
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.x < 30 || s.x > WORLD - 30) { s.x = clamp(s.x, 30, WORLD - 30); s.a = Math.PI - s.a; s.vx *= -1; }
+    if (s.y < 30 || s.y > WORLD - 30) { s.y = clamp(s.y, 30, WORLD - 30); s.a = -s.a; s.vy *= -1; }
+    if (S.dying) continue;
+
+    if (s.kind === 'leech' && d < 90 && s.stun <= 0) { S.g -= 7 * dt; S.drain = Math.max(S.drain, 1 - d / 90); s.tether = 1; }
+    else s.tether = 0;
+    const hitD = pr + s.r, nearD = hitD + 26;
+    if (d < hitD && S.inv <= 0 && s.stun <= 0) {
+      const dmg = KINDS[s.kind].dmg; S.g -= dmg; S.inv = .9; S.hit = .45; s.stun = 1.4; s.near = false;
+      s.vx = -dx / d * 320; s.vy = -dy / d * 320; p.vx += dx / d * 280; p.vy += dy / d * 280;
+      say(p.x, p.y - 26, `−${dmg}`, KINDS[s.kind].eye); A.tone(90, .35, 'sine', .35, 38); buzz(70); S.combo = 0;
+    }
+    if (s.chasing && s.stun <= 0 && d < nearD && d >= hitD) s.near = true;
+    if (s.near && d > nearD + 40) {
+      s.near = false;
+      if (s.cool <= 0) {
+        s.cool = 2; S.g = Math.min(100, S.g + 5); S.close++; S.flash = .3;
+        say(p.x, p.y - 30, 'Close! +5', RGB.amber);
+        A.tone(1318.5, .25, 'triangle', .1); A.tone(1975.5, .35, 'sine', .06); buzz(15);
+      }
+    }
+  }
+
+  // heartbeat when the light is low
+  if (S.g < 25 && !S.dying) {
+    S.beat -= dt;
+    if (S.beat <= 0) { S.beat = .42 + Math.max(0, S.g) / 25 * .5; S.vig = 1; buzz(22); }
+  }
+
+  if (!S.dying) bountyTick(dt);
+  for (const r of S.rings) { r.r += (r.max - r.r) * Math.min(1, dt * 6); r.life -= dt * 1.4; }
+  S.rings = S.rings.filter(r => r.life > 0);
+  for (const b of S.bursts) b.life -= dt * 1.6;
+  S.bursts = S.bursts.filter(b => b.life > 0);
+  for (const l of S.loops) l.life -= dt * 2;
+  S.loops = S.loops.filter(l => l.life > 0);
+  for (const t of S.texts) { t.y -= 30 * dt; t.life -= dt * (S.moved ? .9 : .25); }
+  S.texts = S.texts.filter(t => t.life > 0);
+
+  M.low = S.g < 25; M.danger = Math.min(1, S.shadows.filter(s => s.chasing).length / 4);
+  A.glow(Math.max(0, S.g));
+
+  if (S.clearT > 0) S.g = Math.max(S.g, 1);
+  if (S.g <= 0 && !S.dying) { S.g = 0; S.dying = .001; A.tone(330, 1.4, 'sine', .15, 55); buzz([40, 60, 120]); }
+  if (S.dying) { S.dying += dt; if (S.dying > 1.6) end(); }
+}
+
+function polyArea(pts) {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j].x + pts[i].x) * (pts[j].y - pts[i].y);
+  return a / 2;
+}
+function inside(x, y, pts) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+function lasso() {
+  const p = S.p, path = S.path, now = S.t;
+  while (path.length && now - path[0].t > 2.8) path.shift();
+  const lp = path[path.length - 1];
+  if (lp && Math.hypot(p.x - lp.x, p.y - lp.y) < 8) return;
+  path.push({ x: p.x, y: p.y, t: now });
+  if (path.length < 12) return;
+  const n = path.length - 1;
+  for (let j = 0; j < n - 10; j++) {
+    if (Math.hypot(path[j].x - p.x, path[j].y - p.y) < 24) {
+      const poly = path.slice(j);
+      if (Math.abs(polyArea(poly)) > 4000) { closeLoop(poly); S.path = [{ x: p.x, y: p.y, t: now }]; }
+      return;
+    }
+  }
+}
+function closeLoop(poly) {
+  let n = 0, cracked = 0; const caught = {}, spawn = [];
+  S.shadows = S.shadows.filter(s => {
+    if (!inside(s.x, s.y, poly)) return true;
+    const K = KINDS[s.kind];
+    if (s.hp > 1) { s.hp--; s.crack = 1; s.stun = 1.8; cracked++; S.bursts.push({ x: s.x, y: s.y, life: .6, r: s.r, rgb: K.eye }); return true; }
+    n++; caught[s.kind] = (caught[s.kind] || 0) + 1;
+    S.bursts.push({ x: s.x, y: s.y, life: 1, r: s.r, rgb: K.eye });
+    if (s.kind === 'splitter') for (let k = 0; k < 2; k++) spawn.push(makeShadow('wisp', { x: s.x + (k ? 34 : -34), y: s.y }));
+    return false;
+  });
+  S.shadows.push(...spawn);
+  S.loops.push({ pts: poly, life: 1, hit: n > 0 || cracked > 0 });
+  if (cracked) { say(S.p.x, S.p.y - 52, 'Cracked! Loop it again', KINDS.brute.eye); A.tone(160, .3, 'square', .07, 90); buzz(25); }
+  if (!n) return;
+  bountyCatch(caught);
+  const gain = n * 6 + (n - 1) * 6;
+  S.g = Math.min(100, S.g + gain); S.kills += n; S.flash = .35;
+  say(S.p.x, S.p.y - 34, n > 1 ? `Snuffed ×${n}  +${gain}` : `Snuffed  +${gain}`, '190,140,255');
+  for (let i = 0; i < n; i++) { const f = NOTES[Math.min(i + 2, NOTES.length - 1)]; A.tone(f / 2, .5, 'triangle', .12, f); }
+  buzz(n > 1 ? [30, 40, 60] : 40);
+}
+
+/* ---------- bounties ---------- */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function newBounty() {
+  const L = Math.floor(S.diff / 2) + S.bdone, pool = ['wisp', 'stalker', 'leech'];
+  if (S.t > 30 || L >= 2) pool.push('splitter');
+  if (L >= 2) pool.push('brute');
+  let b;
+  if (Math.random() < .45) {
+    const kind = pick(pool.filter(k => k !== 'brute'));
+    b = { mode: 'one', need: { [kind]: Math.min(4, 2 + Math.floor(L / 2)) } };
+  } else {
+    const need = {}, k = Math.min(5, 2 + Math.floor(L / 2));
+    for (let i = 0; i < k; i++) { const t = pick(pool); need[t] = (need[t] || 0) + 1; }
+    if (need.brute > 1) need.brute = 1;
+    b = { mode: 'set', need };
+  }
+  b.got = {}; b.max = b.time = Math.max(22, 45 - L * 2.5); b.reward = 22 + L * 6;
+  // make sure the dark holds what the bounty asks for
+  for (const k in b.need) {
+    const have = S.shadows.filter(s => s.kind === k).length;
+    for (let i = have; i < b.need[k] + 1; i++) S.shadows.push(makeShadow(k));
+  }
+  S.bounty = b; S.bstate = ''; paintBounty(true);
+  A.tone(392, .25, 'triangle', .1); setTimeout(() => A.tone(587.33, .35, 'triangle', .1), 120);
+}
+function bountyText(b) {
+  const parts = Object.keys(b.need).map(k => `${b.need[k]} ${b.need[k] > 1 ? KINDS[k].plural : KINDS[k].label}`);
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+  return b.mode === 'one' ? `Snuff ${list} in one loop` : `Snuff ${list}`;
+}
+function bountyCatch(caught) {
+  const b = S.bounty; if (!b || S.bstate) return;
+  if (b.mode === 'one') { const k = Object.keys(b.need)[0]; b.got[k] = Math.max(b.got[k] || 0, caught[k] || 0); }
+  else for (const k in caught) if (b.need[k]) b.got[k] = Math.min(b.need[k], (b.got[k] || 0) + caught[k]);
+  if (Object.keys(b.need).every(k => (b.got[k] || 0) >= b.need[k])) {
+    S.g = Math.min(100, S.g + b.reward); S.bounties++; S.bdone++; S.bstate = 'win'; S.bwait = 3; S.flash = .5;
+    if (S.bdone >= S.bneed) { S.clearT = 1.6; S.inv = 99; }
+    say(S.p.x, S.p.y - 66, S.bdone >= S.bneed ? 'Level clear' : `Bounty claimed +${b.reward}`, RGB.amber);
+    [0, 1, 2, 3].forEach(i => setTimeout(() => A.tone(NOTES[i * 2], .35, 'triangle', .11), i * 90));
+    buzz([30, 30, 30, 30, 80]);
+  }
+  paintBounty(true);
+}
+function bountyTick(dt) {
+  if (S.clearT > 0) { S.clearT -= dt; if (S.clearT <= 0) levelClear(); return; }
+  if (!S.bounty || S.bstate) { S.bwait -= dt; if (S.bwait <= 0) newBounty(); return; }
+  S.bounty.time -= dt;
+  if (S.bounty.time <= 0) {
+    S.bstate = 'fail'; S.bwait = 4; S.missed++;
+    for (let i = 0; i < 3; i++) S.shadows.push(makeShadow('stalker'));
+    say(S.p.x, S.p.y - 66, 'Bounty missed. Stalkers incoming', '255,90,120');
+    A.tone(140, .7, 'sawtooth', .06, 70); buzz([60, 40, 60]);
+    paintBounty(true); return;
+  }
+  paintBounty(false);
+}
+function paintBounty(full) {
+  const el = $('bounty'), b = S.bounty;
+  if (!b || mode !== 'play') { el.classList.remove('on'); return; }
+  el.classList.add('on'); el.classList.toggle('win', S.bstate === 'win'); el.classList.toggle('fail', S.bstate === 'fail');
+  $('bTime').style.width = Math.max(0, b.time / b.max * 100) + '%';
+  $('bTime').style.background = b.time < 8 ? '#ff5a7a' : '';
+  if (!full) return;
+  $('bText').textContent = S.bstate === 'win' ? `Bounty claimed +${b.reward}` : S.bstate === 'fail' ? 'Bounty missed' : `Bounty ${S.bdone + 1} of ${S.bneed}. ${bountyText(b)}`;
+  $('bChips').innerHTML = Object.keys(b.need).map(k => {
+    const g = b.got[k] || 0, c = KINDS[k].eye;
+    return `<span class="${g >= b.need[k] ? 'done' : ''}"><i class="eye" style="background:rgb(${c});box-shadow:0 0 6px rgb(${c})"></i>${KINDS[k].label} ${g}/${b.need[k]}</span>`;
+  }).join('');
+}
+
+function collect(e, i) {
+  const p = S.p;
+  S.combo = S.comboT > 0 ? S.combo + 1 : 0; S.comboT = .9; S.maxChain = Math.max(S.maxChain, S.combo + 1);
+  const n = Math.min(S.combo, NOTES.length - 1);
+  let gain = e.v * (S.gold > 0 ? 2 : 1);
+  if (e.type === 'cyan') { S.charges = Math.min(3, S.charges + 1); say(p.x, p.y - 30, 'Pulse ready', RGB.cyan); A.tone(880, .5, 'triangle', .12, 1760); buzz(30); }
+  if (e.type === 'violet') { S.magnet = 6; say(p.x, p.y - 30, 'Magnet', RGB.violet); A.tone(660, .5, 'triangle', .12, 1320); buzz(30); }
+  if (e.type === 'gold') { S.gold = 6; gain += 15; say(p.x, p.y - 30, 'Double light', RGB.gold); A.tone(1046.5, .6, 'triangle', .14, 2093); buzz(30); }
+  if (e.type !== 'amber') { S.tint = e.type; S.tintT = 6; }
+  else A.tone(NOTES[n], .28, 'sine', .09);
+  S.g = Math.min(100, S.g + gain); S.absorbed++;
+  if (S.combo >= 4 && S.combo % 4 === 0) say(p.x, p.y - 30, `Chain ×${S.combo}`, RGB.amber);
+  S.embers[i] = makeEmber(false);
+}
+
+/* ---------- render ---------- */
+function blitTrail(px, py) {
+  let sx = (px - W / 2) * TS, sy = (py - H / 2) * TS, sw = W * TS, sh = H * TS, dx = 0, dy = 0, dw = W, dh = H;
+  const T = trail.width;
+  if (sx < 0) { dx -= sx / TS; dw += sx / TS; sw += sx; sx = 0; }
+  if (sy < 0) { dy -= sy / TS; dh += sy / TS; sh += sy; sy = 0; }
+  if (sx + sw > T) { const c = sx + sw - T; sw -= c; dw -= c / TS; }
+  if (sy + sh > T) { const c = sy + sh - T; sh -= c; dh -= c / TS; }
+  if (sw > 1 && sh > 1) ctx.drawImage(trail, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+/* ---------- world floor patterns ---------- */
+function makeDecor(w) {
+  const kind = WORLDS[w].decor, items = [];
+  if (kind === 'cracks') for (let i = 0; i < 220; i++) {
+    let x = Math.random() * WORLD, y = Math.random() * WORLD, a = Math.random() * TAU; const pts = [{ x, y }];
+    const n = 3 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < n; k++) { a += (Math.random() - .5) * 1.4; const l = 20 + Math.random() * 40; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push({ x, y }); }
+    items.push({ pts, ph: Math.random() * TAU });
+  }
+  if (kind === 'vines') for (let i = 0; i < 120; i++) {
+    let x = Math.random() * WORLD, y = Math.random() * WORLD, a = Math.random() * TAU; const pts = [{ x, y }];
+    for (let k = 0; k < 10; k++) {
+      a += Math.sin(k * .9) * .5 + (Math.random() - .5) * .4; x += Math.cos(a) * 28; y += Math.sin(a) * 28;
+      pts.push({ x, y, leaf: Math.random() < .5, la: a + (Math.random() < .5 ? 1.1 : -1.1) });
+    }
+    items.push({ pts });
+  }
+  return items;
+}
+function drawDecor(ox, oy) {
+  const WB = WORLDS[S.world];
+  if (WB.decor === 'waves') {
+    ctx.strokeStyle = `rgba(${WB.dust},.09)`; ctx.lineWidth = 1.5;
+    const y0 = Math.floor(-oy / 46) * 46;
+    for (let wy = y0; wy < -oy + H + 46; wy += 46) {
+      ctx.beginPath();
+      for (let sx = 0; sx <= W + 16; sx += 16) {
+        const wx = sx - ox, yy = wy + oy + Math.sin(wx * .012 + clock * .7 + wy * .05) * 10 + Math.sin(wx * .031 - clock * .4) * 4;
+        if (sx) ctx.lineTo(sx, yy); else ctx.moveTo(sx, yy);
+      }
+      ctx.stroke();
+    }
+    return;
+  }
+  for (const it of S.decor) {
+    const p0 = it.pts[0], x = p0.x + ox, y = p0.y + oy;
+    if (x < -320 || y < -320 || x > W + 320 || y > H + 320) continue;
+    ctx.beginPath(); it.pts.forEach((q, i) => i ? ctx.lineTo(q.x + ox, q.y + oy) : ctx.moveTo(q.x + ox, q.y + oy));
+    ctx.lineWidth = 2;
+    if (WB.decor === 'cracks') { ctx.strokeStyle = `rgba(${WB.dust},${.13 + .1 * Math.sin(clock * 1.5 + it.ph)})`; ctx.stroke(); continue; }
+    ctx.strokeStyle = `rgba(${WB.dust},.13)`; ctx.stroke(); ctx.fillStyle = `rgba(${WB.dust},.12)`;
+    for (const q of it.pts) if (q.leaf) { ctx.beginPath(); ctx.ellipse(q.x + ox, q.y + oy, 7, 3, q.la, 0, TAU); ctx.fill(); }
+  }
+}
+
+function render() {
+  const p = S.p, ox = W / 2 - p.x, oy = H / 2 - p.y, R = lightR(), pr = playerR(), tint = RGB[S.tint];
+  const on = (x, y, m) => x > -m && y > -m && x < W + m && y < H + m;
+
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  const WB = WORLDS[S.world];
+  ctx.fillStyle = `rgb(${WB.bg})`; ctx.fillRect(0, 0, W, H);
+
+  // faint dust only shows inside the light
+  for (const d of dust) { const x = d.x + ox, y = d.y + oy; if (on(x, y, 2)) { ctx.fillStyle = `rgba(${WB.dust},${d.a})`; ctx.fillRect(x, y, d.s, d.s); } }
+  drawDecor(ox, oy);
+
+  // the spark's light
+  ctx.globalCompositeOperation = 'lighter';
+  const lg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R);
+  lg.addColorStop(0, `rgba(${tint},.38)`); lg.addColorStop(.5, `rgba(${tint},.1)`); lg.addColorStop(1, `rgba(${tint},0)`);
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+
+  // embers
+  for (const e of S.embers) {
+    const x = e.x + ox, y = e.y + oy; if (!on(x, y, 30)) continue;
+    const tw = .75 + .25 * Math.sin(clock * 3 + e.ph), sz = (e.type === 'amber' ? 24 : 36) * tw;
+    ctx.drawImage(SPR[e.type], x - sz / 2, y - sz / 2, sz, sz);
+  }
+
+  // shadows
+  ctx.globalCompositeOperation = 'source-over';
+  for (const s of S.shadows) {
+    const x = s.x + ox, y = s.y + oy; if (!on(x, y, 60)) continue;
+    const fade = s.stun > 0 && s.stun <= 1 && !s.chasing ? .6 : 1;
+    ctx.fillStyle = `rgba(1,1,8,${.88 * fade})`;
+    for (let k = 0; k < 3; k++) {
+      const a = clock * 1.6 + k * 2.1 + s.ph;
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * s.r * .28, y + Math.sin(a * 1.3) * s.r * .28, s.r * .82, 0, TAU); ctx.fill();
+    }
+    const K = KINDS[s.kind];
+    ctx.strokeStyle = s.stun > 1 && !s.crack ? 'rgba(98,240,255,.45)' : `rgba(${K.rim},${s.chasing ? .55 : .25})`;
+    ctx.lineWidth = s.kind === 'brute' ? 3 : 1.5; ctx.beginPath(); ctx.arc(x, y, s.r * 1.05, 0, TAU); ctx.stroke();
+    if (s.crack) {
+      ctx.strokeStyle = 'rgba(255,220,170,.85)'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(x - s.r * .7, y - s.r * .5); ctx.lineTo(x - s.r * .1, y); ctx.lineTo(x - s.r * .3, y + s.r * .2); ctx.lineTo(x + s.r * .6, y + s.r * .6); ctx.stroke();
+    }
+  }
+
+  // darkness closes in around the light
+  const dg = ctx.createRadialGradient(W / 2, H / 2, R * .3, W / 2, H / 2, Math.max(R, 1));
+  dg.addColorStop(0, `rgba(${WB.bg},0)`); dg.addColorStop(.62, `rgba(${WB.bg},.6)`); dg.addColorStop(1, `rgba(${WB.bg},.985)`);
+  ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H);
+
+  // the path you've lit stays faintly visible
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3; blitTrail(p.x, p.y); ctx.globalAlpha = 1;
+
+  // your live lasso line, fading with age
+  const path = S.path;
+  if (path.length > 1) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.5;
+    for (let i = 1; i < path.length; i++) {
+      const a = Math.max(0, 1 - (S.t - path[i].t) / 2.8);
+      ctx.strokeStyle = `rgba(${tint},${a * .75})`;
+      ctx.beginPath(); ctx.moveTo(path[i - 1].x + ox, path[i - 1].y + oy); ctx.lineTo(path[i].x + ox, path[i].y + oy); ctx.stroke();
+    }
+    const lp = path[path.length - 1];
+    ctx.beginPath(); ctx.moveTo(lp.x + ox, lp.y + oy); ctx.lineTo(W / 2, H / 2); ctx.stroke();
+  }
+  for (const l of S.loops) {
+    const rgb = l.hit ? '190,140,255' : RGB.amber;
+    ctx.beginPath(); l.pts.forEach((q, i) => i ? ctx.lineTo(q.x + ox, q.y + oy) : ctx.moveTo(q.x + ox, q.y + oy)); ctx.closePath();
+    ctx.fillStyle = `rgba(${rgb},${l.life * (l.hit ? .35 : .1)})`; ctx.fill();
+    ctx.strokeStyle = `rgba(${rgb},${l.life * .9})`; ctx.lineWidth = 3; ctx.stroke();
+  }
+  for (const b of S.bursts) {
+    const x = b.x + ox, y = b.y + oy, rr = b.r * (1 + (1 - b.life) * 4);
+    ctx.strokeStyle = `rgba(${b.rgb || '190,140,255'},${b.life})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU + b.r;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * rr * .6, y + Math.sin(a) * rr * .6);
+      ctx.lineTo(x + Math.cos(a) * rr * 1.25, y + Math.sin(a) * rr * 1.25); ctx.stroke();
+    }
+  }
+
+  // distant glints so you can find embers in the dark
+  for (const e of S.embers) {
+    const x = e.x + ox, y = e.y + oy; if (!on(x, y, 10)) continue;
+    const d = Math.hypot(x - W / 2, y - H / 2); if (d < R * .6) continue;
+    const tw = .5 + .5 * Math.sin(clock * 2.2 + e.ph * 3);
+    ctx.globalAlpha = (e.type === 'amber' ? .22 : .55) * tw;
+    const sz = e.type === 'amber' ? 9 : 16; ctx.drawImage(SPR[e.type], x - sz / 2, y - sz / 2, sz, sz);
+  }
+  ctx.globalAlpha = 1;
+
+  // eyes in the dark
+  ctx.globalCompositeOperation = 'source-over';
+  for (const s of S.shadows) {
+    const x = s.x + ox, y = s.y + oy; if (!on(x, y, 20)) continue;
+    const d = Math.hypot(x - W / 2, y - H / 2); if (d > R * 2) continue;
+    const blink = Math.sin(clock * .9 + s.ph * 5) > .97 ? .1 : 1;
+    const a = (s.chasing ? 1 : .5) * blink * (s.stun > 1 ? .35 : 1), K = KINDS[s.kind];
+    const ang = Math.atan2(H / 2 - y, W / 2 - x), ex = Math.cos(ang) * s.r * .3, ey = Math.sin(ang) * s.r * .3;
+    const sp = s.kind === 'brute' ? 7 : s.kind === 'stalker' ? 3 : 4, er = s.kind === 'brute' ? 2.6 : 1.8;
+    ctx.fillStyle = `rgba(${K.eye},${a})`;
+    ctx.beginPath(); ctx.arc(x + ex - sp, y + ey - 2, er, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + ex + sp, y + ey - 2, er, 0, TAU); ctx.fill();
+    if (s.kind === 'brute') { ctx.beginPath(); ctx.arc(x + ex, y + ey - 8, er * .8, 0, TAU); ctx.fill(); }
+    if (s.tether) {
+      ctx.strokeStyle = `rgba(${K.eye},${.3 + .2 * Math.sin(clock * 20)})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(W / 2, H / 2); ctx.stroke();
+    }
+  }
+
+  // the spark itself
+  if (!(S.inv > 0 && Math.floor(clock * 14) % 2) || S.dying) {
+    ctx.globalCompositeOperation = 'lighter';
+    const core = pr * (S.dying ? Math.max(0, 1 - S.dying / 1.4) : 1);
+    if (core > .2) {
+      const cg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, core * 3);
+      cg.addColorStop(0, 'rgba(255,255,255,1)'); cg.addColorStop(.28, `rgba(${tint},.95)`); cg.addColorStop(1, `rgba(${tint},0)`);
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(W / 2, H / 2, core * 3, 0, TAU); ctx.fill();
+    }
+  }
+
+  // pulse rings
+  for (const r of S.rings) {
+    ctx.strokeStyle = `rgba(98,240,255,${r.life * .8})`; ctx.lineWidth = 3 * r.life + 1;
+    ctx.beginPath(); ctx.arc(r.x + ox, r.y + oy, r.r, 0, TAU); ctx.stroke();
+  }
+
+  // floating words
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.font = '700 15px Nunito, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const t of S.texts) { ctx.fillStyle = `rgba(${t.rgb},${Math.min(1, t.life * 1.5)})`; ctx.fillText(t.txt, t.x + ox, t.y + oy); }
+
+  // joystick
+  if (ptr.down && mode === 'play') {
+    const dx = ptr.x - ptr.ox, dy = ptr.y - ptr.oy, d = Math.hypot(dx, dy), k = d > 55 ? 55 / d : 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(255,230,190,.18)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ptr.ox, ptr.oy, 55, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,210,122,.18)';
+    ctx.beginPath(); ctx.arc(ptr.ox + dx * k, ptr.oy + dy * k, 20, 0, TAU); ctx.fill();
+  }
+
+  // screen feedback
+  const edge = (rgb, a) => {
+    const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
+    v.addColorStop(0, `rgba(${rgb},0)`); v.addColorStop(1, `rgba(${rgb},${a})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  };
+  const soft = reduced ? .5 : 1;
+  if (S.hit > 0) edge('110,40,200', S.hit * .9 * soft);
+  if (S.vig > 0) edge('70,10,40', S.vig * .55 * soft);
+  if (S.drain > 0) edge('40,190,100', S.drain * .4 * soft);
+  if (S.flash > 0) { ctx.globalCompositeOperation = 'lighter'; edge('255,210,122', S.flash * .7 * soft); }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- HUD + screens ---------- */
+let lastHud = '';
+function hud() {
+  const g = Math.max(0, S.g), t = S.t.toFixed(1) + 's', key = Math.round(g) + t + S.charges;
+  if (key === lastHud) return; lastHud = key;
+  $('meter').style.width = g + '%';
+  $('meter').style.background = S.tint === 'amber' ? '' : `rgb(${RGB[S.tint]})`;
+  $('time').textContent = t;
+  $('pulse').classList.toggle('on', S.charges > 0); $('charges').textContent = S.charges;
+}
+
+function menuMeta() {
+  const best = store.get('best', 0), lantern = store.get('lantern', 0), parts = [];
+  if (best) parts.push(`Longest glow ${best.toFixed(1)}s`);
+  if (lantern) parts.push(`Your lantern holds ${lantern.toLocaleString()} light`);
+  return parts.join('. ') + (parts.length ? '.' : '');
+}
+function paintMenu() {
+  const n = store.get('level', 1);
+  $('start').textContent = n > 1 ? `Continue at level ${levelLabel(n)}` : 'Start';
+  $('fresh').hidden = n <= 1;
+  $('menuMeta').textContent = menuMeta();
+}
+paintMenu();
+const stars = () => { const s = Math.max(1, 3 - S.missed - (S.revived ? 1 : 0)); return '★'.repeat(s) + '☆'.repeat(3 - s); };
+
+function end() { showResults(false); }
+function showResults(cleared) {
+  if (!cleared) { mode = 'over'; M.mode = 'over'; } if (A.ac) A.filter.frequency.setTargetAtTime(1500, A.ac.currentTime, .4); $('hud').classList.remove('on'); $('pulse').classList.remove('on');
+  const prev = store.get('best', 0), isBest = S.t > prev;
+  if (isBest) store.set('best', S.t);
+  store.set('lantern', store.get('lantern', 0) + S.absorbed - S.banked); S.banked = S.absorbed;
+  $('best').textContent = cleared ? stars() : isBest && prev ? 'New longest glow' : '';
+  $('sTime').textContent = S.t.toFixed(1) + 's';
+  $('sPeak').textContent = Math.round(S.peak);
+  $('sEmbers').textContent = S.absorbed;
+  $('sClose').textContent = S.close;
+  $('sKills').textContent = S.kills;
+  $('sBounty').textContent = S.bounties;
+  $('bounty').classList.remove('on', 'win', 'fail');
+  $('overMeta').textContent = `Your lantern holds ${store.get('lantern', 0).toLocaleString()} light.`;
+  $('menuMeta').textContent = menuMeta();
+  $('overTitle').textContent = cleared ? `Level ${levelLabel(S.level)} clear` : 'Your light went out';
+  $('next').hidden = !cleared; $('revive').hidden = cleared || S.revived; $('again').hidden = cleared;
+  const newWorld = S.level % 5 === 0;
+  $('next').textContent = newWorld ? `Enter ${WORLDS[(S.level / 5) % WORLDS.length].name}` : 'Next level';
+  drawMap();
+  $('over').classList.add('on');
+  $(cleared ? 'next' : S.revived ? 'again' : 'revive').focus({ preventScroll: true });
+}
+
+function drawMap() {
+  const m = $('map'), c = m.getContext('2d'), size = m.width;
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgb(${WORLDS[S.world].bg})`; c.fillRect(0, 0, size, size);
+  const b = S.bb, span = Math.max(b.x1 - b.x0, b.y1 - b.y0, 300) * 1.3;
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  const sx = (cx - span / 2) * TS, sy = (cy - span / 2) * TS, ss = span * TS;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) c.drawImage(trail, sx, sy, ss, ss, 0, 0, size, size);
+  const ex = (S.p.x - (cx - span / 2)) / span * size, ey = (S.p.y - (cy - span / 2)) / span * size;
+  const g = c.createRadialGradient(ex, ey, 0, ex, ey, 16);
+  g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,200,110,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(ex, ey, 16, 0, TAU); c.fill();
+}
+
+/* ---------- loop ---------- */
+newRun(store.get('level', 1));
+document.body.style.background = `rgb(${WORLDS[S.world].bg})`;
+let last = 0;
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; clock += dt;
+  if (mode === 'play') { update(dt); hud(); }
+  else if (mode === 'menu') { S.p.x += Math.cos(clock * .3) * 12 * dt; S.p.y += Math.sin(clock * .23) * 12 * dt; S.g = 45 + Math.sin(clock * .8) * 6; }
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => {
+  last = performance.now(); ptr.down = false;
+  if (A.ac) { if (document.hidden) A.ac.suspend(); else { A.ac.resume(); M.next = A.ac.currentTime + .1; } }
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "requiresToken": false,
+  "scoreOrder": "highest",
+  "minScore": 1,
+  "maxScore": 999999999,
+  "minDurationSec": 1,
+  "maxDurationSec": 86400,
+  "modes": {
+    "level": { "displayName": "Highest level" },
+    "embers": { "displayName": "Most embers" }
+  },
+  "periods": {
+    "alltime": { "displayName": "All Time", "type": "alltime" }
+  },
+  "displaySettings": {
+    "maxEntriesPerPage": 50
+  }
+}
