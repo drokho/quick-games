@@ -28,16 +28,9 @@ Everything is at the top of `src/main.js` (`TUNE` and the constants above it). I
 `f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) are screenshots of a staged scene from the game itself, with the title added on the thumbnail.
 
 ## RUN.world
-Not registered on RUN yet: `rundot login` needs a browser on the same machine, which a cloud session doesn't have. On a signed-in computer, from this folder:
-
-```
-npm install
-rundot init --name "Something Under the Snow" --description "Something under the snow hears your footsteps. Grab the flags, and stop before it gets close." --build-path ./dist --orientation Both
-npm run build
-rundot deploy --public
-```
-
-`rundot init` writes `game.config.prod.json`; commit it.
+- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Version 1.0.0 was deployed public on 2026-12-18 and is in RUN's review.
+- Update it with `npm run build`, then `rundot deploy --public --bump patch --changelog "<notes>"` from this folder.
+- Signing in from a cloud session: start `rundot login`, open the link it prints in a browser, and pass the `http://localhost:20000/callback?...` address the browser ends on to the waiting login with `curl`. The login only waits 5 minutes. The sign-in is gone when the session ends.
 
 ## F12 Games
 

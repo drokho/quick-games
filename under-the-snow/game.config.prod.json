@@ -1,0 +1,16 @@
+{
+  "gameId": "E2TGoSgdT2flE9FFfxw4",
+  "relativePathToDistFolder": "dist",
+  "usesPreloader": false,
+  "fullscreenEnabled": true,
+  "maxDpr": 1.5,
+  "orientation": "both",
+  "keywords": [
+    "arcade",
+    "survival",
+    "winter",
+    "snow",
+    "one-thumb"
+  ],
+  "kitId": null
+}
