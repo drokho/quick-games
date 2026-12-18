@@ -6,8 +6,15 @@
 
 An idle factory game for the "Longest Night" theme. Rules live in `src/sim.js` (no SDK, no DOM); drawing, UI, saves
 and sound in `src/main.js`. `node tools/balance.mjs [nights] [taps/s]` plays the game with a bot and prints how long
-each night takes; re-run it after changing any number in `sim.js` (aim: first night ~6–7 min for the bot, longer each
-night, The Longest Night ~30 min).
+each night takes; re-run it after changing any number in `sim.js` (aim: first night ~6 min for the bot, a little longer
+each night, The Longest Night ~15 min, endless nights after it growing gently). The bot doesn't play events (shooting
+stars, auroras, flurries), so real players run a bit faster and a bit slower in places.
+
+What changes from night to night lives in `sim.js`: `NEW_AT` (what each night unlocks, shown as a "New tonight" card),
+`PERKS` (Rooster Feather perks; spending feathers never lowers the speed-up from feathers earned), `KEEPSAKES` (one per
+dawn, drawn on the hill), the Moon Mirror (`side` machine from night 4) and the Snow Hare (helper from night 3). Night
+skies (`skyKind` in `main.js`), shooting stars, auroras and snow flurries are drawn in code and only happen while the
+game is open. Painted art is in `public/sprites/` (generated with `rundot generate image`, 3D animated-film style).
 
 - After every `rundot deploy`, give the user the RUN.world share link the deploy prints and the version number.
 

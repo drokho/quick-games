@@ -43,7 +43,7 @@ h2 { font-weight: 500; letter-spacing: -.01em; }
 #dawnWrap .in b { font-size: 22px; font-weight: 600; line-height: 1.05; text-shadow: 0 0 12px #ffb35c; }
 #dawnWrap .in small { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .85; line-height: 1.3; }
 #dawnWrap .in .nn { opacity: .6; text-transform: none; letter-spacing: 0; font-size: 10px; max-width: 70px; }
-#chipF { margin-top: 26px; border-radius: 14px; padding: 6px 11px 6px 8px; display: flex; gap: 6px; align-items: center; animation: pop .35s ease-out; }
+#chipF { pointer-events: auto; cursor: pointer; position: relative; margin-top: 26px; border-radius: 14px; padding: 6px 11px 6px 8px; display: flex; gap: 6px; align-items: center; animation: pop .35s ease-out; }
 #chipF .ico { filter: drop-shadow(0 0 6px #ff6f61); }
 #chipF b { display: block; font-size: 16px; font-weight: 500; line-height: 1.05; }
 #chipF small { display: block; font-size: 10px; opacity: .7; }
@@ -102,7 +102,7 @@ h2 { font-weight: 500; letter-spacing: -.01em; }
 
 /* ---------- welcome back / sunrise ---------- */
 #pop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 8, 22, .35); padding: 20px; }
-#pop .card { position: relative; border-radius: 26px; padding: 24px 20px 18px; max-width: 340px; width: 100%; text-align: center; background: rgba(22, 18, 64, .7); animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
+#pop .card { max-height: calc(100vh - 40px); overflow-y: auto; position: relative; border-radius: 26px; padding: 24px 20px 18px; max-width: 340px; width: 100%; text-align: center; background: rgba(22, 18, 64, .7); animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 #pop .card::before { content: ""; position: absolute; inset: -1px; border-radius: 26px; padding: 1.5px; background: var(--aurora-line); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
 #pop h2 { margin: 0 0 10px; font-size: 25px; font-weight: 500; }
 #popBody { font-size: 15px; line-height: 1.5; margin-bottom: 16px; font-weight: 300; }
@@ -118,3 +118,15 @@ h2 { font-weight: 500; letter-spacing: -.01em; }
 @keyframes slide { to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { #cta { animation: none; } .flow .arrow i { animation: none; } }
 @media (max-width: 360px) { .pill { padding: 5px 7px; gap: 6px; } .pill b { font-size: 15px; } }
+
+#chipF.can::after { content: ""; position: absolute; top: -4px; right: -4px; width: 13px; height: 13px; border-radius: 50%; background: #ffe066; box-shadow: 0 0 10px #ffe066; }
+.up .n img { width: 24px; height: 24px; object-fit: contain; }
+.keep { display: flex; align-items: center; gap: 12px; text-align: left; background: rgba(255, 255, 255, .07); border-radius: 16px; padding: 8px 12px; margin: 10px 0; }
+.keep img { width: 64px; height: 64px; object-fit: contain; flex: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
+.keep p { margin: 0; }
+.news { list-style: none; padding: 0; margin: 0; text-align: left; display: grid; gap: 8px; }
+.news li { background: rgba(255, 255, 255, .07); border-radius: 14px; padding: 8px 12px; }
+.news b { display: block; font-weight: 500; }
+.news span { font-size: 13.5px; opacity: .8; }
+
+.news { gap: 6px; } .news li { padding: 6px 11px; } .news span { font-size: 13px; line-height: 1.3; display: block; }
