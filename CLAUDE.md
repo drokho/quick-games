@@ -22,6 +22,8 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
   game folders the push changed; a change in `f12-games/` releases all games). The Actions tab's
   "Run workflow" button releases all games or one. The FTP login is in the repo's Actions secrets.
   Cloud sessions can't reach the FTP server, so merging to `main` is how a cloud session ships to F12.
+  In a cloud session, ignore FTP errors from the after-deploy hook (`FTP_HOST is not set` and the like):
+  don't report them, try to fix them or re-run the release. The push to `main` does the F12 release.
 - `npm run release` with no flags deploys to RUN (private) and F12 together; `-- --run` is RUN
   only; `-- --dry` builds and lists what would upload without sending anything.
 - A new game joins F12 with the `add-to-f12` skill (`.claude/skills/add-to-f12/`): it wires
