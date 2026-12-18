@@ -1,0 +1,20 @@
+{
+  "name": "under-the-snow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:pwa": "vite build --mode pwa",
+    "dev:pwa": "vite --mode pwa",
+    "release": "node ../f12-games/tools/release.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.4.5"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "^5.34.0"
+  }
+}

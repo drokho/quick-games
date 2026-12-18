@@ -1,0 +1,17 @@
+{
+  "requiresToken": false,
+  "scoreOrder": "highest",
+  "minScore": 1,
+  "maxScore": 9999,
+  "minDurationSec": 1,
+  "maxDurationSec": 86400,
+  "modes": {
+    "flags": { "displayName": "Most flags" }
+  },
+  "periods": {
+    "alltime": { "displayName": "All Time", "type": "alltime" }
+  },
+  "displaySettings": {
+    "maxEntriesPerPage": 50
+  }
+}

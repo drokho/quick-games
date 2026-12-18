@@ -1,0 +1,60 @@
+// Thin wrapper over the RUN SDK: cloud save, haptics, lifecycle and the leaderboard.
+// Every SDK call is guarded, since an unhandled rejection crashes the game.
+import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
+import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
+
+const SAVE_KEY = 'save';
+let save = {};
+try {
+  const raw = await RundotGameAPI.appStorage.getItem(SAVE_KEY);
+  if (raw) save = JSON.parse(raw) || {};
+} catch (e) { console.warn('[under-the-snow] load failed', e); }
+
+// Writes are coalesced so a burst of set() calls costs one storage request.
+let flushT = 0;
+function flush() {
+  clearTimeout(flushT); flushT = 0;
+  try {
+    RundotGameAPI.appStorage.setItem(SAVE_KEY, JSON.stringify(save)).catch(e => console.warn('[under-the-snow] save failed', e));
+  } catch (e) {}
+}
+export const store = {
+  get(k, d) { return save[k] === undefined ? d : save[k]; },
+  set(k, v) { save[k] = v; if (!flushT) flushT = setTimeout(flush, 250); }
+};
+
+const STYLES = { light: HapticFeedbackStyle.Light, medium: HapticFeedbackStyle.Medium, heavy: HapticFeedbackStyle.Heavy };
+export function buzz(style) {
+  try { RundotGameAPI.triggerHapticAsync(STYLES[style] || HapticFeedbackStyle.Light).catch(() => {}); } catch (e) {}
+}
+
+// RUN sends onPause every time the player leaves, so a waiting save goes out then
+export function onPause(cb) { try { RundotGameAPI.lifecycles.onPause(() => { if (flushT) flush(); cb(); }); } catch (e) {} }
+export function onResume(cb) { try { RundotGameAPI.lifecycles.onResume(cb); } catch (e) {} }
+
+// One all-time board: most flags in a run, keep-best. RUN accepts one submit a minute per
+// player, so a newer, higher score is held until the wait is over.
+const MODE = 'flags';
+let sent = 0, sentAt = 0, waiting = 0;
+export function postScore(score, duration) {
+  score = Math.floor(score);
+  if (score < 1 || score <= sent) return;
+  const wait = sentAt + 61000 - Date.now();
+  if (wait > 0) {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => postScore(score, duration), wait);
+    return;
+  }
+  sent = score; sentAt = Date.now();
+  try {
+    RundotGameAPI.leaderboard.submitScore({ score, duration: Math.max(1, Math.round(duration)), mode: MODE })
+      .catch(e => { sent = 0; console.warn('[under-the-snow] score not sent', e); });
+  } catch (e) { sent = 0; }
+}
+// the top 5 plus your own entry (null when the board can't be reached)
+export async function topScores() {
+  try {
+    const r = await RundotGameAPI.leaderboard.getPodiumScores({ mode: MODE, topCount: 5, contextAhead: 0, contextBehind: 0 });
+    return { top: r.context?.topEntries || r.entries || [], me: r.context?.playerEntry || null };
+  } catch (e) { console.warn('[under-the-snow] leaderboard failed', e); return null; }
+}

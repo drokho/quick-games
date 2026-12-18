@@ -1,0 +1,20 @@
+{
+  "slug": "under-the-snow",
+  "title": "Something Under the Snow",
+  "shortName": "Under Snow",
+  "description": "Something under the snow hears your footsteps. Grab the flags, and stop before it gets close.",
+  "about": "Drag anywhere to walk across the snow and grab the red flags. Something is tunnelling under the snow, and it hears every step you take.\n\nStop early and it charges at the wrong spot, then wanders off. Stop too late and it finds you. Stand still too long and you freeze. Every flag makes it faster, and it isn't alone down there.",
+  "themeColor": "#d83a2e",
+  "background": "#dfe7ef",
+  "orientation": "any",
+  "icons": {
+    "192": "f12/icon-192.png",
+    "512": "f12/icon-512.png"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 50,
+  "added": "2026-12-18",
+  "leaderboard": "shared"
+}
