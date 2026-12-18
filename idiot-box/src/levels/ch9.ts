@@ -241,9 +241,15 @@ export const CH9: LevelDef[] = [
       (cat.children[0] as THREE.Mesh).scale.set(1.3, 0.6, 1);
       touchable(cat, 'cat', 1.1, 0.7, 0.8, 0.1, 0.3, 0); at(cat, 0, 0.05, 0); b.lidPivot.add(shadows(cat));
       const zz = at(labelPlane(['z z Z'], 0.6, 0.25, { bg: undefined, fg: '#ffffff' }), 0.4, 0.9, 0); b.lidPivot.add(zz);
-      const laser = group(at(cyl(0.04, 0.04, 0.4, 0x3a3a48), 0, 0, 0)); laser.children[0].rotation.z = Math.PI / 2; touchable(laser, 'laser', 0.6, 0.3, 0.3); at(laser, -1.3, 0.05, 0.8); root.add(shadows(laser));
-      const dot = group(mesh(new THREE.CircleGeometry(0.06, 16), new THREE.MeshBasicMaterial({ color: 0xff1a1a }))); dot.children[0].rotation.x = -Math.PI / 2;
-      touchable(dot, 'dot', 0.45, 0.1, 0.45); dot.visible = false; at(dot, -0.5, 0.01, 1.0); root.add(dot);
+      // the laser lies in front of the box (in view on a narrow phone), with a red tip and a button
+      const laser = group(at(cyl(0.07, 0.07, 0.55, 0x3a3a48), 0, 0, 0), at(cyl(0.075, 0.075, 0.06, 0xff3030), 0.29, 0, 0), at(cyl(0.03, 0.03, 0.04, 0xff3030), -0.05, 0.075, 0));
+      laser.children[0].rotation.z = Math.PI / 2; laser.children[1].rotation.z = Math.PI / 2;
+      touchable(laser, 'laser', 0.9, 0.45, 0.5); laser.rotation.y = 0.35; at(laser, -0.45, 0.07, 1.15); root.add(shadows(laser));
+      const dotMat = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+      const dot = group(mesh(new THREE.CircleGeometry(0.22, 24), dotMat(0xff4040, 0.35)), mesh(new THREE.CircleGeometry(0.1, 20), dotMat(0xff1a1a, 1)));
+      for (const c of dot.children) { c.rotation.x = -Math.PI / 2; c.renderOrder = 5; }
+      dot.children[1].position.y = 0.002;
+      touchable(dot, 'dot', 0.6, 0.15, 0.6); dot.visible = false; at(dot, 0.45, 0.02, 1.2); root.add(dot);
       let on = false, done = false;
       return {
         root, spin, dragParts: ['dot'],
@@ -253,10 +259,11 @@ export const CH9: LevelDef[] = [
           if (p === 'laser') { g.nope('Move the red dot!'); return true; }
           if (p === 'box' || p === 'lid') { g.nope('The cat is sleeping on it!'); return true; }
         },
-        onDrag(_p, _dx, _dy, _tx, _ty, x, y) { if (done) return; const pt = g.toPlane(x, y, 0.01); if (pt) dot.position.set(pt.x, 0.01, pt.z); },
+        onDrag(_p, _dx, _dy, _tx, _ty, x, y) { if (done) return; const pt = g.toPlane(x, y, 0.02); if (pt) dot.position.set(pt.x, 0.02, pt.z); },
+        update(dt) { if (on && !done) { const k = 1 + Math.sin(performance.now() / 160) * 0.12; dot.scale.set(k, 1, k); } void dt; },
         onDragEnd() {
           if (done || !on) return;
-          if (dot.position.distanceTo(V(0, 0.01, 0)) > 1.3) {
+          if (Math.hypot(dot.position.x, dot.position.z) > 1.3) {
             done = true; g.sfx('whoosh'); g.say('MEOW! *pounce*'); zz.visible = false; root.attach(cat);
             flyTo(g, cat, dot.position.clone(), 0.5, () => openAndWin(g, b), 0.8);
           } else g.say('The cat\'s watching... move it further!');
