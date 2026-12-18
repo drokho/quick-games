@@ -2,20 +2,32 @@ import { store, buzz, onPause, onResume, postScore, topScores } from './run.js';
 
 // ---------- tuning ----------
 const PLAYER_SPEED = 95;      // world units a second
-const CATCH_R = 15;           // how close the bulge has to get
-const WARM_LOSS = 11;         // warmth lost a second while standing still
+const CATCH_R = 14;           // how close the bulge has to get
+const WARM_LOSS = 9;          // warmth lost a second while standing still
 const WARM_GAIN = 13;         // warmth gained a second while walking
 const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
 const PRINT_LIFE = 9;         // seconds a footprint stays visible
-const SECOND_BEAST_AT = 5;    // flags before another one wakes up
-const THIRD_BEAST_AT = 12;
+const SECOND_BEAST_AT = 8;    // flags before another one wakes up
+const THIRD_BEAST_AT = 18;
+const BOOST_TIME = 6;         // seconds a speed boost lasts
+const BOOST_SPEED = 1.5;      // how much faster you walk with it
+const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
+const THROW_RANGE = 170;      // how far a noisemaker flies
+const MAX_LURES = 3;          // how many noisemakers you can carry
+const PICKUP_WAIT = 2.5;      // seconds after a flag before the next pickup appears
+// The first flags are gentle: it starts barely faster than you and guesses badly.
+// Each flag makes it faster, sharper-turning, better at guessing and quicker to react.
 const TUNE = {
-  speed: 122, speedUp: 5, speedMax: 190,     // how fast it hunts, and how much faster per flag
-  turn: 1.75, turnUp: 0.06, turnMax: 2.6,    // how sharply it turns
-  deaf: 25, hear: 0.5, hearUp: 0.012, hearMin: 0.3,   // how badly it guesses once you stop
-  listen: 0.9, wander: 66, react: 0.45, grip: 2
+  speed: 86, speedUp: 6, speedMax: 190,      // how fast it hunts (you walk at 95), and how much faster per flag
+  turn: 1.45, turnUp: 0.06, turnMax: 2.6,    // how sharply it turns
+  deaf: 18, hear: 0.62, hearUp: 0.02, hearMin: 0.3,   // how badly it guesses once you stop
+  listen: 1.5, listenUp: 0.05, listenMin: 0.9,        // how long it stops to listen
+  react: 0.75, reactUp: 0.03, reactMin: 0.45,         // the beat before it comes after you
+  wander: 66, grip: 2
 };
 const hearing = s => Math.max(TUNE.hearMin, TUNE.hear - TUNE.hearUp * s);
+const listenTime = s => Math.max(TUNE.listenMin, TUNE.listen - TUNE.listenUp * s);
+const reactTime = s => Math.max(TUNE.reactMin, TUNE.react - TUNE.reactUp * s);
 const huntSpeed = s => Math.min(TUNE.speedMax, TUNE.speed + TUNE.speedUp * s);
 const huntTurn = s => Math.min(TUNE.turnMax, TUNE.turn + TUNE.turnUp * s);   // radians a second
 
@@ -34,6 +46,7 @@ function resize() {
   VW = W / S; VH = H / S;
   if (G.player) { G.player.x = clamp(G.player.x, 14, VW - 14); G.player.y = clamp(G.player.y, 14, VH - 14); }
   if (G.flag) placeFlagInside();
+  if (G.pickup) { G.pickup.x = clamp(G.pickup.x, 36, VW - 36); G.pickup.y = clamp(G.pickup.y, 84, VH - 40); }
 }
 
 function makeSnowPattern() {
@@ -67,6 +80,7 @@ const G = {
   mode: 'title',        // title | play | dying | over
   t: 0, score: 0, best: 0, warm: 100, started: false,
   player: null, beasts: [], prints: [], parts: [], rings: [], flakes: [], flag: null,
+  pickup: null, pickupT: 0, boost: 0, lures: 0, lure: null, shot: null,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
 window.__G = G; window.__T = TUNE;   // handy for poking at the game from the console
@@ -78,10 +92,44 @@ function reset() {
   G.t = 0; G.score = 0; G.warm = 100; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0;
   G.player = { x: VW / 2, y: VH / 2, fx: 0, fy: 1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.beasts = []; G.prints = []; G.parts = []; G.rings = [];
+  G.pickup = null; G.pickupT = 4; G.boost = 0; G.lures = 1; G.lure = null; G.shot = null;
   G.beasts.push(makeBeast());
   placeFlag();
   hud();
 }
+
+// ---------- pickups ----------
+// One lies on the snow at a time: a speed boost, or a noisemaker to throw.
+function placePickup() {
+  const p = G.player, f = G.flag;
+  let kind = Math.random() < 0.5 ? 'boost' : 'lure';
+  if (G.lures >= MAX_LURES) kind = 'boost';
+  for (let i = 0; i < 30; i++) {
+    const x = rand(36, VW - 36), y = rand(84, VH - 40);
+    if (Math.hypot(x - p.x, y - p.y) > 110 && Math.hypot(x - f.x, y - f.y) > 70) { G.pickup = { x, y, kind, born: G.t }; return; }
+  }
+}
+const seen = store.get('seen', {});   // which pickup hints this player has already had
+function hint(key, text) {
+  if (seen[key]) return;
+  seen[key] = 1; store.set('seen', seen); note(text);
+}
+function takePickup() {
+  const k = G.pickup;
+  G.pickup = null; G.pickupT = 99;   // the next one comes after the next flag
+  sfx.pickup(); buzz('light'); puff(k.x, k.y, 10, 80, 0.5);
+  if (k.kind === 'boost') { G.boost = BOOST_TIME; hint('boost', 'Speed boost'); }
+  else { G.lures = Math.min(MAX_LURES, G.lures + 1); hint('lure', 'Noisemaker: throw it to draw them away'); }
+}
+// Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
+function throwLure() {
+  if (G.mode !== 'play' || G.lures < 1 || G.shot) return;
+  const p = G.player;
+  G.lures--;
+  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, VW - 16), y1: clamp(p.y + p.fy * THROW_RANGE, 76, VH - 16), t: 0 };
+  sfx.throw(); buzz('light'); hud();
+}
+
 
 function makeBeast() {
   // comes in from the edge point farthest from the player
@@ -144,7 +192,8 @@ const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRig
 window.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
-  else if (k === ' ' || k === 'Enter') begin();
+  else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
+  else if (k === 'Enter') begin();
 });
 window.addEventListener('keyup', e => inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
 window.addEventListener('blur', () => { inp.keys.clear(); inp.active = false; });
@@ -218,6 +267,9 @@ const sfx = {
   flag: () => { tone(660, 0, 0.16, 0.18, 'triangle'); tone(990, 0, 0.16, 0.3, 'triangle', 0.09); },
   caught: () => { tone(120, 28, 0.6, 0.7); noiseHit(500, 0.6, 0.5, 0.6, 'lowpass'); },
   froze: () => { tone(1400, 500, 0.12, 0.9, 'triangle'); noiseHit(5000, 2, 0.12, 0.8); },
+  pickup: () => { tone(520, 0, 0.14, 0.12, 'triangle'); tone(780, 0, 0.14, 0.2, 'triangle', 0.07); },
+  throw: () => noiseHit(900, 0.8, 0.12, 0.25),
+  rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
   wake: () => { tone(70, 40, 0.5, 0.9, 'sawtooth'); noiseHit(300, 0.7, 0.3, 0.8, 'lowpass'); }
 };
 
@@ -228,6 +280,7 @@ $('mute').addEventListener('click', e => {
   store.set('muted', muted);
 });
 $('mute').classList.toggle('off', muted);
+$('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); throwLure(); });
 
 // ---------- screen text ----------
 const show = (id, on) => $(id).classList.toggle('on', on);
@@ -255,6 +308,8 @@ function hud() {
   $('score').textContent = G.score;
   $('warmBar').style.width = Math.max(0, G.warm) + '%';
   $('warm').classList.toggle('low', G.warm < 35);
+  $('throw').hidden = G.lures < 1 || G.mode !== 'play';
+  $('lures').textContent = G.lures;
 }
 
 // ---------- update ----------
@@ -284,16 +339,19 @@ function update(dt) {
   if (dir) {
     G.started = true;
     p.fx = dir[0]; p.fy = dir[1];
-    p.x = clamp(p.x + dir[0] * PLAYER_SPEED * dt, 14, VW - 14);
-    p.y = clamp(p.y + dir[1] * PLAYER_SPEED * dt, 14, VH - 14);
-    p.walk += dt * 11;
+    const sp = PLAYER_SPEED * (G.boost > 0 ? BOOST_SPEED : 1);
+    p.x = clamp(p.x + dir[0] * sp * dt, 14, VW - 14);
+    p.y = clamp(p.y + dir[1] * sp * dt, 14, VH - 14);
+    p.walk += dt * (G.boost > 0 ? 17 : 11);
+    if (G.boost > 0 && Math.random() < dt * 30) G.parts.push({ x: p.x - dir[0] * 8, y: p.y - dir[1] * 8 + 4, vx: rand(-25, 25), vy: rand(-25, 25), life: 0.4, max: 0.4, r: rand(1.2, 2.6) });
     p.printT -= dt; p.stepT -= dt;
     if (p.printT <= 0) {
       p.printT = 0.15; p.foot = -p.foot;
       G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot + 5, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
-    if (p.stepT <= 0) { p.stepT = 0.27; sfx.step(); }
+    if (p.stepT <= 0) { p.stepT = G.boost > 0 ? 0.18 : 0.27; sfx.step(); }
   }
+  if (playing) G.boost = Math.max(0, G.boost - dt);
 
   if (playing && G.started) {
     G.warm = clamp(G.warm + (p.moving ? WARM_GAIN : -WARM_LOSS) * dt, 0, 100);
@@ -304,23 +362,50 @@ function update(dt) {
   const f = G.flag;
   if (playing && Math.hypot(f.x - p.x, f.y - p.y) < 20) {
     G.score++; sfx.flag(); buzz('light'); puff(f.x, f.y, 14, 90, 0.6); placeFlag();
+    if (!G.pickup) G.pickupT = Math.min(G.pickupT, PICKUP_WAIT);
     if (G.score === SECOND_BEAST_AT || G.score === THIRD_BEAST_AT) {
       G.beasts.push(makeBeast()); sfx.wake(); G.shake = 8;
       note(G.score === SECOND_BEAST_AT ? 'Something else woke up' : 'And another');
     }
   }
 
+  // pickups
+  if (playing && G.started) {
+    if (!G.pickup && (G.pickupT -= dt) <= 0) placePickup();
+    if (G.pickup && Math.hypot(G.pickup.x - p.x, G.pickup.y - p.y) < 19) takePickup();
+  }
+  // a thrown noisemaker flies, lands and rattles
+  if (G.shot) {
+    G.shot.t += dt / 0.45;
+    if (G.shot.t >= 1) {
+      G.lure = { x: G.shot.x1, y: G.shot.y1, left: LURE_TIME, tick: 0 };
+      puff(G.lure.x, G.lure.y, 8, 60, 0.4); G.shot = null;
+    }
+  }
+  if (G.lure) {
+    G.lure.left -= dt; G.lure.tick -= dt;
+    if (G.lure.tick <= 0) { G.lure.tick = 0.16; sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); }
+    if (G.lure.left <= 0 || !playing) G.lure = null;
+  }
+
   // the things under the snow
   let near = 9999, nearHunting = false;
   for (const b of G.beasts) {
-    b.hunting = playing && p.moving;
+    b.hunting = playing && p.moving && !G.lure;
     const hs = huntSpeed(G.score), ht = huntTurn(G.score);
     let want, grip = 3.2;
     if (b.fed) { want = 0; grip = 9; }
+    else if (G.lure) {
+      // the rattle drowns you out: it goes for the noise and sits on it
+      const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
+      b.a += clamp(angDiff(b.a, Math.atan2(G.lure.y - b.y, G.lure.x - b.x)), -ht * 1.3 * dt, ht * 1.3 * dt);
+      want = d < 16 ? 0 : hs; if (d < 16) grip = 9;
+      b.state = 'listen'; b.st = 0;   // when the noise stops it listens, then wanders
+    }
     else if (b.hunting) {
       // it can hear you: it knows exactly where you are
       // (after a beat to work out where the sound came from)
-      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = TUNE.react; }
+      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(G.score); }
       b.react -= dt;
       b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
       want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
@@ -345,7 +430,7 @@ function update(dt) {
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > TUNE.listen) { b.state = 'wander'; b.st = 0; b.wt = 0; }
+        if (b.st > listenTime(G.score)) { b.state = 'wander'; b.st = 0; b.wt = 0; }
       } else {
         b.wt -= dt;
         if (b.wt <= 0) { b.wd = rand(-0.9, 0.9); b.wt = rand(0.7, 1.8); }
@@ -474,6 +559,40 @@ function drawFlag(f) {
   ctx.beginPath(); ctx.moveTo(f.x, top); ctx.lineTo(f.x + 16, top + 5 + wave); ctx.lineTo(f.x, top + 11); ctx.fill();
 }
 
+// the noisemaker: a small teal can; `up` lifts it off its shadow while it flies
+function drawCan(x, y, up) {
+  ctx.fillStyle = 'rgba(52,74,108,.35)';
+  ctx.beginPath(); ctx.ellipse(x + 2 + up * 0.25, y + 4 + up * 0.35, 6, 3.2, 0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#12827a';
+  ctx.beginPath(); ctx.arc(x, y - up, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7fe3d6';
+  ctx.beginPath(); ctx.arc(x - 1.5, y - up - 1.5, 2.4, 0, 7); ctx.fill();
+}
+
+function drawPickup(k) {
+  const pop = Math.min(1, (G.t - k.born) * 4), bob = Math.sin(G.t * 4 + k.x) * 2;
+  const col = k.kind === 'boost' ? '#f2a516' : '#12827a';
+  const ring = (G.t * 0.8 + 0.4) % 1;
+  ctx.globalAlpha = 0.5 * (1 - ring); ctx.strokeStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(k.x, k.y + 3, 8 + ring * 16, (8 + ring * 16) * 0.55, 0, 0, 7); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(52,74,108,.35)';
+  ctx.beginPath(); ctx.ellipse(k.x + 3, k.y + 7, 9, 4, 0.3, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(k.x, k.y - 4 + bob); ctx.scale(pop, pop);
+  ctx.fillStyle = '#1d2a3a'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, 7); ctx.fill();
+  if (k.kind === 'boost') {
+    // a lightning bolt
+    ctx.fillStyle = '#ffc93c';
+    ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(-5, 1.5); ctx.lineTo(-0.5, 1.5); ctx.lineTo(-2, 8); ctx.lineTo(5, -1.5); ctx.lineTo(0.5, -1.5); ctx.closePath(); ctx.fill();
+  } else {
+    // a can with sound coming off it
+    ctx.fillStyle = '#2fc4b4'; ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7fe3d6'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(0, 0, 6.8, s > 0 ? -0.8 : Math.PI - 0.8, s > 0 ? 0.8 : Math.PI + 0.8); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 function drawPlayer(p) {
   let sc = 1, frozen = 0;
   if (G.mode === 'dying' || G.mode === 'over') {
@@ -486,6 +605,10 @@ function drawPlayer(p) {
     } else frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
   }
   if (sc <= 0.02) return;
+  if (G.boost > 0 && G.mode === 'play') {
+    ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / BOOST_TIME)); ctx.stroke();
+  }
   const bob = p.moving ? Math.sin(p.walk) * 0.8 : 0;
   ctx.save(); ctx.translate(p.x, p.y + bob); ctx.scale(sc, sc);
   ctx.fillStyle = 'rgba(52,74,108,.38)';
@@ -521,8 +644,14 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(r.x, r.y, 6 + k * 26, (6 + k * 26) * 0.7, 0, 0, 7); ctx.stroke();
   }
   drawFlag(G.flag);
+  if (G.pickup) drawPickup(G.pickup);
+  if (G.lure) drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y + rand(-1.2, 1.2), 0);
   for (const b of G.beasts) drawBulge(b);
   drawPlayer(G.player);
+  if (G.shot) {
+    const s = G.shot, k = s.t;
+    drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 34);
+  }
 
   for (const q of G.parts) {
     const k = q.life / q.max;
