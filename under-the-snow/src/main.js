@@ -14,6 +14,13 @@ const BOOST_SPEED = 1.5;      // how much faster you walk with it
 const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
 const THROW_RANGE = 170;      // how far a noisemaker flies
 const MAX_LURES = 3;          // how many noisemakers you can carry
+const NEAR_R = 36;             // a pass this close without a catch is a close call
+const NEAR_WARM = 20;         // warmth a close call gives back
+const LUNGE_FROM = 5;         // flags before it starts lunging
+const LUNGE_WIND = 0.42;      // seconds it rears up before a lunge (your cue to step aside)
+const LUNGE_TIME = 0.3;       // seconds the lunge lasts
+const LUNGE_SPEED = 320;
+const LUNGE_EVERY = 5;        // seconds between lunges
 const PICKUP_WAIT = 2.5;      // seconds after a flag before the next pickup appears
 // The first flags are gentle: it starts barely faster than you and guesses badly.
 // Each flag makes it faster, sharper-turning, better at guessing and quicker to react.
@@ -81,6 +88,7 @@ const G = {
   t: 0, score: 0, best: 0, warm: 100, started: false,
   player: null, beasts: [], prints: [], parts: [], rings: [], flakes: [], flag: null,
   pickup: null, pickupT: 0, boost: 0, lures: 0, lure: null, shot: null,
+  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
 window.__G = G; window.__T = TUNE;   // handy for poking at the game from the console
@@ -92,6 +100,7 @@ function reset() {
   G.t = 0; G.score = 0; G.warm = 100; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0;
   G.player = { x: VW / 2, y: VH / 2, fx: 0, fy: 1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.beasts = []; G.prints = []; G.parts = []; G.rings = [];
+  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0;
   G.pickup = null; G.pickupT = 4; G.boost = 0; G.lures = 1; G.lure = null; G.shot = null;
   G.beasts.push(makeBeast());
   placeFlag();
@@ -142,7 +151,8 @@ function makeBeast() {
   const s = spots[Math.floor(Math.random() * 2)];
   return {
     x: s.x, y: s.y, a: Math.atan2(VH / 2 - s.y, VW / 2 - s.x), sp: 60,
-    state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: Math.random() * 6, trail: [], hunting: false, fed: false
+    state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: Math.random() * 6, trail: [], hunting: false, fed: false,
+    hist: [], rise: 0.3, spine: 0, ear: 0, close: false, closeCd: 0, lungeCd: 3, leapt: false
   };
 }
 
@@ -270,6 +280,10 @@ const sfx = {
   pickup: () => { tone(520, 0, 0.14, 0.12, 'triangle'); tone(780, 0, 0.14, 0.2, 'triangle', 0.07); },
   throw: () => noiseHit(900, 0.8, 0.12, 0.25),
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
+  growl: () => tone(95, 55, 0.4, 0.4, 'sawtooth'),
+  lunge: () => { tone(70, 240, 0.4, 0.3, 'sawtooth'); noiseHit(700, 0.6, 0.4, 0.35, 'lowpass'); },
+  close: () => { noiseHit(2600, 1, 0.16, 0.22); tone(880, 1320, 0.14, 0.22, 'triangle'); },
+  snap: () => { noiseHit(1800, 3, 0.5, 0.07); tone(200, 60, 0.5, 0.12, 'square'); },
   wake: () => { tone(70, 40, 0.5, 0.9, 'sawtooth'); noiseHit(300, 0.7, 0.3, 0.8, 'lowpass'); }
 };
 
@@ -320,15 +334,32 @@ function puff(x, y, n, speed, life) {
   }
 }
 
-function die(cause) {
-  G.mode = 'dying'; G.cause = cause; G.dieT = 0;
+// chunks of snow crust thrown up as it ploughs through
+function slab(x, y, a, v) {
+  G.slabs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, 6), vr: rand(-7, 7), life: rand(0.6, 1.1), max: 1.1, s: rand(3, 6.5) });
+}
+function crack(x, y, n, v) { for (let i = 0; i < n; i++) slab(x, y, rand(0, 6.283), rand(0.4, 1) * v); }
+
+function die(cause, by) {
+  G.mode = 'dying'; G.cause = cause; G.dieT = 0; G.slow = 0;
   if (cause === 'caught') {
-    G.shake = 14; puff(G.player.x, G.player.y, 46, 190, 0.9); sfx.caught();
+    // jaws come up out of the snow around you and snap shut
+    G.jaws = { x: G.player.x, y: G.player.y, a: by ? by.a : 0, t: 0, snapped: false };
+    G.shake = 14; puff(G.player.x, G.player.y, 46, 190, 0.9); crack(G.player.x, G.player.y, 16, 150); sfx.caught();
     buzz('heavy');
   } else sfx.froze();
 }
 
+// It went right past you and missed: a beat of slow motion and some warmth back.
+function closeCall() {
+  const p = G.player;
+  G.closeCalls++; G.warm = Math.min(100, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
+  G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'CLOSE!' });
+  sfx.close(); buzz('medium');
+}
+
 function update(dt) {
+  if (G.slow > 0) { G.slow -= dt; dt *= 0.4; }
   G.t += dt;
   const p = G.player;
   const playing = G.mode === 'play';
@@ -394,7 +425,22 @@ function update(dt) {
     b.hunting = playing && p.moving && !G.lure;
     const hs = huntSpeed(G.score), ht = huntTurn(G.score);
     let want, grip = 3.2;
+    b.lungeCd -= dt; b.closeCd -= dt;
     if (b.fed) { want = 0; grip = 9; }
+    else if (b.state === 'lunge') {
+      // rears up for a beat, then bursts out of the snow in a straight line and lands stunned
+      b.st += dt;
+      if (b.st < LUNGE_WIND) {
+        want = 0; grip = 12;
+        b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * 0.5 * dt, ht * 0.5 * dt);
+      } else if (b.st < LUNGE_WIND + LUNGE_TIME) {
+        if (!b.leapt) { b.leapt = true; sfx.lunge(); crack(b.x, b.y, 12, 160); G.shake = Math.max(G.shake, 5); }
+        b.sp = want = LUNGE_SPEED;
+      } else {
+        b.state = 'listen'; b.st = 0; b.sp = 30; want = 0; grip = 9; b.lungeCd = LUNGE_EVERY;
+        crack(b.x, b.y, 10, 120); puff(b.x, b.y, 12, 110, 0.6);
+      }
+    }
     else if (G.lure) {
       // the rattle drowns you out: it goes for the noise and sits on it
       const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
@@ -409,6 +455,11 @@ function update(dt) {
       b.react -= dt;
       b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
       want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
+      const dl = Math.hypot(p.x - b.x, p.y - b.y);
+      if (G.score >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dl > 50 && dl < 100 &&
+          Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
+        b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
+      }
     } else {
       if (b.state === 'hunt') {
         // you went quiet: it charges at where it thinks you are. The farther off it was
@@ -444,19 +495,31 @@ function update(dt) {
     b.sp += (want - b.sp) * Math.min(1, dt * grip);
     b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
     b.wob += dt * (b.state === 'wander' ? 5 : 13);
+    // how far it has pushed up through the snow, how much of its back shows, and its ear fins
+    const up = { wander: [0.3, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];
+    b.rise += (up[0] - b.rise) * Math.min(1, dt * 5);
+    b.spine += (up[1] - b.spine) * Math.min(1, dt * 6);
+    b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
+    const lh = b.hist[b.hist.length - 1];
+    if (!lh || Math.hypot(b.x - lh.x, b.y - lh.y) > 2.5) { b.hist.push({ x: b.x, y: b.y }); if (b.hist.length > 44) b.hist.shift(); }
 
     const last = b.trail[b.trail.length - 1];
-    if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 6) b.trail.push({ x: b.x, y: b.y, t: G.t, j: rand(-2.5, 2.5) });
+    if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 6) b.trail.push({ x: b.x, y: b.y, t: G.t, j: rand(-2.5, 2.5), h: b.a, c: rand(-1, 1), cs: rand(2, 4.5), cr: rand(0, 3) });
     while (b.trail.length && G.t - b.trail[0].t > TRAIL_LIFE) b.trail.shift();
 
-    if (b.sp > 100 && Math.random() < dt * 26) {
-      const side = Math.random() < 0.5 ? 1 : -1, a = b.a + side * rand(1.2, 2.2), v = rand(30, 80);
-      G.parts.push({ x: b.x + Math.cos(a) * 12, y: b.y + Math.sin(a) * 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45, max: 0.45, r: rand(1.2, 3) });
+    if (b.sp > 70 && Math.random() < dt * (b.sp > 110 ? 22 : 11)) {
+      const side = Math.random() < 0.5 ? 1 : -1, a = b.a + side * rand(1.2, 2.2);
+      slab(b.x + Math.cos(a) * 13, b.y + Math.sin(a) * 13, a, rand(25, 75));
+      if (b.sp > 110) G.parts.push({ x: b.x + Math.cos(a) * 12, y: b.y + Math.sin(a) * 12, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.45, max: 0.45, r: rand(1.2, 3) });
     }
 
     const d = Math.hypot(b.x - p.x, b.y - p.y);
-    if (d < near) { near = d; nearHunting = b.state === 'hunt' || b.state === 'charge'; }
-    if (playing && d < CATCH_R) { b.fed = true; die('caught'); }
+    if (d < near) { near = d; nearHunting = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge'; }
+    if (playing && d < CATCH_R) { b.fed = true; die('caught', b); }
+    else if (playing) {
+      if (d < NEAR_R && b.sp > 60 && b.closeCd <= 0) b.close = true;
+      else if (b.close && d > NEAR_R + 12) { b.close = false; b.closeCd = 1.5; closeCall(); }
+    }
   }
 
   if (rumbleGain) {
@@ -467,14 +530,18 @@ function update(dt) {
   if (playing && nearHunting && near < 70) G.shake = Math.max(G.shake, (1 - near / 70) * 3);
 
   // death
+  if (G.jaws) {
+    G.jaws.t += dt;
+    if (!G.jaws.snapped && G.jaws.t > 0.26) { G.jaws.snapped = true; sfx.snap(); G.shake = 10; }
+  }
   if (G.mode === 'dying') {
     G.dieT += dt;
     if (G.dieT > 1.15) {
       G.mode = 'over'; G.overT = 0;
-      for (const b of G.beasts) { b.fed = false; b.state = 'wander'; }
+      for (const b of G.beasts) { b.fed = false; b.state = 'wander'; b.close = false; }
       if (G.score > G.best) { G.best = G.score; store.set('best', G.best); }
       $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
-      $('overStats').textContent = `Flags: ${G.score}  ·  Best: ${G.best}`;
+      $('overStats').textContent = `Flags: ${G.score}  ·  Best: ${G.best}` + (G.closeCalls ? `  ·  Close calls: ${G.closeCalls}` : '');
       show('over', true);
       postScore(G.best, G.t);
       paintBoard();
@@ -484,6 +551,9 @@ function update(dt) {
   // bits
   for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; q.life -= dt; }
   G.parts = G.parts.filter(q => q.life > 0);
+  for (const q of G.slabs) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 4 * dt; q.vy *= 1 - 4 * dt; q.rot += q.vr * dt; q.vr *= 1 - 3 * dt; q.life -= dt; }
+  G.slabs = G.slabs.filter(q => q.life > 0);
+  G.pops = G.pops.filter(q => G.t - q.t < 0.9);
   G.rings = G.rings.filter(r => G.t - r.t < 0.9);
   while (G.prints.length && G.t - G.prints[0].t > PRINT_LIFE) G.prints.shift();
   if (G.prints.length > 400) G.prints.splice(0, G.prints.length - 400);
@@ -498,6 +568,22 @@ function update(dt) {
 }
 
 // ---------- draw ----------
+// a four-sided chunk of snow crust, with its shadow
+function drawSlab(x, y, s, rot, alpha) {
+  const c = Math.cos(rot), n = Math.sin(rot);
+  for (let pass = 0; pass < 2; pass++) {
+    const ox = pass ? 0 : 1.5, oy = pass ? 0 : 2.5;
+    ctx.fillStyle = pass ? `rgba(252,254,255,${alpha})` : `rgba(84,112,150,${0.45 * alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(x + ox + c * s, y + oy + n * s);
+    ctx.lineTo(x + ox - n * s * 0.8, y + oy + c * s * 0.8);
+    ctx.lineTo(x + ox - c * s * 0.9, y + oy - n * s * 0.9);
+    ctx.lineTo(x + ox + n * s * 0.6, y + oy - c * s * 0.6);
+    ctx.fill();
+  }
+}
+
+// The trench it leaves: a heaved-up ridge split down the middle, with broken crust along the edges.
 function drawTrail(b) {
   const tr = b.trail;
   if (tr.length < 2) return;
@@ -508,41 +594,170 @@ function drawTrail(b) {
       if (k <= 0) continue;
       ctx.beginPath();
       if (pass === 0) {           // shadow side of the ridge
-        ctx.strokeStyle = `rgba(96,126,164,${0.34 * k})`; ctx.lineWidth = 17;
+        ctx.strokeStyle = `rgba(96,126,164,${0.36 * k})`; ctx.lineWidth = 18;
         ctx.moveTo(a.x + 3, a.y + 4.5); ctx.lineTo(c.x + 3, c.y + 4.5);
       } else if (pass === 1) {    // lit top of the ridge
         ctx.strokeStyle = `rgba(250,253,255,${0.95 * k})`; ctx.lineWidth = 14;
         ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y);
-      } else {                    // crack along the top
-        ctx.strokeStyle = `rgba(120,148,182,${0.5 * k})`; ctx.lineWidth = 1.4;
+      } else {                    // the split down the middle
+        ctx.strokeStyle = `rgba(74,100,138,${0.6 * k})`; ctx.lineWidth = 3.2;
         ctx.moveTo(a.x + a.j, a.y + a.j); ctx.lineTo(c.x + c.j, c.y + c.j);
       }
       ctx.stroke();
     }
   }
+  for (let i = 0; i < tr.length; i += 2) {
+    const c = tr[i], k = 1 - (G.t - c.t) / TRAIL_LIFE;
+    if (k <= 0 || c.h === undefined) continue;
+    const side = c.c < 0 ? -1 : 1, off = 8 + Math.abs(c.c) * 5;
+    drawSlab(c.x - Math.sin(c.h) * off * side, c.y + Math.cos(c.h) * off * side, c.cs, c.cr, k);
+  }
 }
 
-function drawBulge(b) {
-  const big = b.state !== 'wander';
-  const R = (big ? 20 : 17) + Math.sin(b.wob) * (big ? 2.2 : 1.2);
-  let g = ctx.createRadialGradient(b.x + 5, b.y + 7, R * 0.4, b.x + 5, b.y + 7, R * 1.45);
-  g.addColorStop(0, 'rgba(70,98,140,.66)'); g.addColorStop(1, 'rgba(78,108,150,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x + 5, b.y + 7, R * 1.45, 0, 7); ctx.fill();
-
-  g = ctx.createRadialGradient(b.x - R * 0.35, b.y - R * 0.4, R * 0.1, b.x, b.y, R);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef3f8'); g.addColorStop(1, '#b4c4d8');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
-
-  // cracks where the snow is splitting ahead of it
-  ctx.strokeStyle = 'rgba(70,96,134,.6)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-  for (const off of [-0.7, 0, 0.7]) {
-    const a = b.a + off + Math.sin(b.wob * 0.7 + off * 5) * 0.12;
-    ctx.beginPath();
-    ctx.moveTo(b.x + Math.cos(a) * R * 0.2, b.y + Math.sin(a) * R * 0.2);
-    ctx.lineTo(b.x + Math.cos(a + 0.2) * R * 0.6, b.y + Math.sin(a + 0.2) * R * 0.6);
-    ctx.lineTo(b.x + Math.cos(a) * R * 0.95, b.y + Math.sin(a) * R * 0.95);
-    ctx.stroke();
+// Where the body is: points trailing back along the path its head took.
+const BODY = [[15, 14], [28, 12.5], [40, 11], [51, 9], [61, 6.5]];   // [distance behind the head, size]
+function bodyPoints(b) {
+  const out = [], h = b.hist;
+  let i = h.length - 1, px = b.x, py = b.y, run = 0;
+  for (const [dist, r] of BODY) {
+    while (i >= 0) {
+      const step = Math.hypot(px - h[i].x, py - h[i].y);
+      if (run + step >= dist) break;
+      run += step; px = h[i].x; py = h[i].y; i--;
+    }
+    if (i < 0) { out.push({ x: b.x - Math.cos(b.a) * dist, y: b.y - Math.sin(b.a) * dist, r }); continue; }
+    const step = Math.hypot(px - h[i].x, py - h[i].y) || 1, f = (dist - run) / step;
+    out.push({ x: px + (h[i].x - px) * f, y: py + (h[i].y - py) * f, r });
   }
+  return out;
+}
+
+function mound(x, y, R) {
+  const g = ctx.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef3f8'); g.addColorStop(1, '#b4c4d8');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+}
+
+// The thing itself: a long body under the snow. Mostly you see the snow it pushes up; its dark
+// back plates break through when it charges, its ear fins open when it listens, and all of it
+// comes out when it lunges.
+function drawBeast(b) {
+  const segs = bodyPoints(b);
+  const out = b.state === 'lunge' && b.st >= LUNGE_WIND;          // in the air
+  const rearing = b.state === 'lunge' && !out;
+  const rise = Math.min(1.25, b.rise), size = 0.6 + 0.4 * rise;
+  const jx = rearing ? rand(-1.5, 1.5) : 0, jy = rearing ? rand(-1.5, 1.5) : 0;
+  const hx = b.x + jx, hy = b.y + jy;
+  const R = (17 + Math.sin(b.wob) * 1.6) * size;
+  const swing = b.state === 'listen' ? Math.sin(b.st * 3.2) * 0.75 * b.ear : 0;   // head turning to listen
+  const ha = b.a + swing;
+  const all = [...segs].reverse();
+
+  // shadows
+  const sx = out ? 13 : 5, sy = out ? 19 : 7;
+  for (const s of [...all, { x: hx, y: hy, r: R / size }]) {
+    const r = s.r * size * 1.45;
+    const g = ctx.createRadialGradient(s.x + sx, s.y + sy, r * 0.28, s.x + sx, s.y + sy, r);
+    g.addColorStop(0, `rgba(70,98,140,${0.62 * Math.min(1, rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x + sx, s.y + sy, r, 0, 7); ctx.fill();
+  }
+
+  // body, tail first
+  ctx.globalAlpha = out ? 1 : 0.5 + 0.5 * Math.min(1, rise);
+  for (const s of all) {
+    const r = s.r * size;
+    if (out) { ctx.fillStyle = '#33465c'; ctx.beginPath(); ctx.arc(s.x, s.y, r * 0.9, 0, 7); ctx.fill(); }
+    else mound(s.x, s.y, r);
+  }
+  ctx.globalAlpha = 1;
+
+  // back plates breaking through
+  if (b.spine > 0.05) {
+    const pts = [...all, { x: hx - Math.cos(ha) * 3, y: hy - Math.sin(ha) * 3, r: 15 }];
+    for (let i = 0; i < pts.length; i++) {
+      const s = pts[i], n = pts[i + 1] || { x: hx + Math.cos(ha) * 10, y: hy + Math.sin(ha) * 10 };
+      const a = Math.atan2(n.y - s.y, n.x - s.x), len = s.r * 0.95 * b.spine, wid = s.r * 0.36 * b.spine;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
+      ctx.fillStyle = 'rgba(52,74,108,.4)';
+      ctx.beginPath(); ctx.moveTo(-len + 2, 3); ctx.lineTo(2, wid + 3); ctx.lineTo(len * 0.6 + 2, 3); ctx.lineTo(2, -wid + 3); ctx.fill();
+      ctx.fillStyle = out ? '#1f2b3a' : '#2b3a4f';
+      ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, wid); ctx.lineTo(len * 0.6, 0); ctx.lineTo(0, -wid); ctx.fill();
+      ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-len * 0.8, 0); ctx.lineTo(len * 0.45, 0); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // head
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ha);
+  if (b.ear > 0.05) {
+    // ear fins, opened wide while it listens
+    for (const s of [-1, 1]) {
+      const a = s * (2.2 - 0.9 * b.ear), len = R * (0.5 + 0.75 * b.ear);
+      ctx.fillStyle = '#2b3a4f';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - 0.35) * R * 0.75, Math.sin(a - 0.35) * R * 0.75);
+      ctx.lineTo(Math.cos(a) * (R * 0.75 + len), Math.sin(a) * (R * 0.75 + len));
+      ctx.lineTo(Math.cos(a + 0.35) * R * 0.75, Math.sin(a + 0.35) * R * 0.75);
+      ctx.fill();
+      ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * (R * 0.7 + len * 0.8), Math.sin(a) * (R * 0.7 + len * 0.8)); ctx.stroke();
+    }
+  }
+  ctx.scale(1.18, 0.92);   // longer than it is wide, so it has a front
+  if (out) {
+    // out of the snow: a dark wedge of a head with its mouth open
+    ctx.fillStyle = '#33465c'; ctx.beginPath(); ctx.arc(0, 0, R, 0.42, Math.PI * 2 - 0.42); ctx.lineTo(R * 0.15, 0); ctx.fill();
+    ctx.fillStyle = '#4a6079'; ctx.beginPath(); ctx.arc(-R * 0.25, -R * 0.2, R * 0.45, 0, 7); ctx.fill();
+    ctx.fillStyle = '#eef3f8';
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const t0 = 0.3 + i * 0.25, x0 = R * (0.15 + t0 * 0.75), y0 = s * R * 0.42 * t0 * 1.05;
+      ctx.beginPath(); ctx.moveTo(x0 - 2.5, y0); ctx.lineTo(x0 + 2.5, y0 + s * 0.8); ctx.lineTo(x0, y0 - s * 5); ctx.fill();
+    }
+  } else {
+    ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, rise);
+    mound(0, 0, R);
+    ctx.globalAlpha = 1;
+    // the crust splitting over its snout
+    ctx.strokeStyle = `rgba(70,96,134,${0.3 + 0.35 * Math.min(1, rise)})`; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    for (const off of [-0.7, 0, 0.7]) {
+      const a = off + Math.sin(b.wob * 0.7 + off * 5) * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2);
+      ctx.lineTo(Math.cos(a + 0.2) * R * 0.6, Math.sin(a + 0.2) * R * 0.6);
+      ctx.lineTo(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95);
+      ctx.stroke();
+    }
+    if (b.spine > 0.5 || rearing) {
+      // the tip of its snout showing through
+      ctx.fillStyle = '#2b3a4f';
+      ctx.beginPath(); ctx.moveTo(R * 0.98, 0); ctx.lineTo(R * 0.5, R * 0.22); ctx.lineTo(R * 0.5, -R * 0.22); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// The catch: two jaws come up around you, snap shut and sink.
+function drawJaws(j) {
+  const t = j.t;
+  if (t > 1) return;
+  const grow = Math.min(1, t / 0.12), open = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.06);
+  const sink = t > 0.5 ? Math.max(0, 1 - (t - 0.5) / 0.45) : 1;
+  const R = 27 * grow * (0.55 + 0.45 * sink);
+  ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.a); ctx.globalAlpha = sink;
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.translate(0, s * open * 15);
+    ctx.fillStyle = '#2b3a4f';
+    ctx.beginPath(); ctx.arc(0, 0, R, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a6079';
+    ctx.beginPath(); ctx.arc(0, s * R * 0.5, R * 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#eef3f8';
+    for (let i = -3; i <= 3; i++) {
+      const x = i * R / 3.8 + (s > 0 ? R / 7.6 : 0);
+      ctx.beginPath(); ctx.moveTo(x - R / 9, s * 0.5); ctx.lineTo(x + R / 9, s * 0.5); ctx.lineTo(x, -s * R * 0.26); ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawFlag(f) {
@@ -597,7 +812,7 @@ function drawPlayer(p) {
   let sc = 1, frozen = 0;
   if (G.mode === 'dying' || G.mode === 'over') {
     if (G.cause === 'caught') {
-      const k = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.35);
+      const k = G.mode === 'over' ? 1 : clamp((G.dieT - 0.2) / 0.08, 0, 1);   // gone when the jaws shut
       sc = 1 - k;
       const hole = G.mode === 'over' ? 0 : Math.max(0, 1 - Math.max(0, G.dieT - 0.5) / 0.6);
       ctx.fillStyle = `rgba(52,74,108,${0.6 * hole})`;
@@ -646,8 +861,15 @@ function draw() {
   drawFlag(G.flag);
   if (G.pickup) drawPickup(G.pickup);
   if (G.lure) drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y + rand(-1.2, 1.2), 0);
-  for (const b of G.beasts) drawBulge(b);
+  for (const b of G.beasts) drawBeast(b);
+  for (const q of G.slabs) drawSlab(q.x, q.y, q.s, q.rot, Math.min(1, q.life / 0.4));
   drawPlayer(G.player);
+  if (G.jaws) drawJaws(G.jaws);
+  ctx.font = '900 15px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const q of G.pops) {
+    const k = (G.t - q.t) / 0.9;
+    ctx.fillStyle = `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, q.y - k * 22);
+  }
   if (G.shot) {
     const s = G.shot, k = s.t;
     drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 34);
