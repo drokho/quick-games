@@ -4,3 +4,4 @@ dist-pwa/
 .env.deploy
 .env.local
 .upload-cache/
+dist-demo/
