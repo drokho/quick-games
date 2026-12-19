@@ -44,6 +44,13 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
 - The `.upload-cache/` record of past uploads starts empty in every cloud session, so a release
   re-sends the whole game. That's expected.
 
+## How the user likes to work
+
+- Do the work in background workers (subagents), not in the main conversation, so the user can
+  always ask something while work is going on. Brief the worker fully, then relay what it reports.
+- Whenever something is deployed, print the link to it in the reply: the F12 link
+  (`https://games.f12crowd.com/games/<slug>/`), the RUN link the deploy gives back, or both.
+
 ## Ground rules
 
 - This repo is **public**. Never commit `.env.deploy`, `.env.local`, API keys, FTP details or any

@@ -24,7 +24,10 @@ const LUNGE_EVERY = 5;        // seconds between lunges
 const PICKUP_WAIT = 2.5;      // seconds after a flag before the next pickup appears
 // The first flags are gentle: it starts barely faster than you and guesses badly.
 // Each flag makes it faster, sharper-turning, better at guessing and quicker to react.
-const FLAG_MONEY = 100;       // what the first flag of a run pays; each one after pays double
+const FLAG_MONEY = 100;       // what the first flag of a run pays; each one after pays double...
+const FLAG_DOUBLES = 6;       // ...up to this many doublings (64x), where it stays for the rest of the run
+const MONEY_MAX = 999999999;  // the most money you can hold
+const LIVES_MAX = 3;          // the Extra life upgrade is only offered while you hold fewer than this
 const PERK_EVERY = 2;         // pick an upgrade every this many flags
 const SAFE_TIME = 2.5;        // seconds nothing can catch you after an extra life is used
 
@@ -38,15 +41,16 @@ const SHOP = [
   { id: 'boost', name: 'Long boost', per: 'Speed boosts last 1.5s longer', max: 3, base: 1200, mult: 3 }
 ];
 // Run upgrades: every PERK_EVERY flags you pick one of three. They last until the run ends.
+// `max` is how many times one can be taken in a run; one that's full is no longer offered.
 const PERKS = [
   { id: 'life', name: 'Extra life', text: 'Survive one catch or freeze', take: r => { r.lives++; } },
-  { id: 'speed', name: 'Quick feet', text: '+10% walking speed', take: r => { r.speed += 0.1; } },
-  { id: 'lure', name: 'Noisemakers', text: '+2 noisemakers, and room for one more', take: r => { r.maxLures++; G.lures = Math.min(r.maxLures, G.lures + 2); } },
-  { id: 'warm', name: 'Warm layers', text: '+25 max warmth, and warm right up', take: r => { r.maxWarm += 25; G.warm = r.maxWarm; } },
-  { id: 'quiet', name: 'Soft steps', text: 'It guesses worse when you stop', take: r => { r.quiet += 0.3; } },
-  { id: 'listen', name: 'Hold your breath', text: 'It listens longer before moving on', take: r => { r.listen += 0.5; } },
-  { id: 'reach', name: 'Long reach', text: 'Grab flags and pickups from farther away', take: r => { r.reach += 0.6; } },
-  { id: 'pay', name: 'Payday', text: '+50% money from every flag', take: r => { r.pay += 0.5; } }
+  { id: 'speed', max: 5, name: 'Quick feet', text: '+10% walking speed', take: r => { r.speed += 0.1; } },
+  { id: 'lure', max: 3, name: 'Noisemakers', text: '+2 noisemakers, and room for one more', take: r => { r.maxLures++; G.lures = Math.min(r.maxLures, G.lures + 2); } },
+  { id: 'warm', max: 4, name: 'Warm layers', text: '+25 max warmth, and warm right up', take: r => { r.maxWarm += 25; G.warm = r.maxWarm; } },
+  { id: 'quiet', max: 3, name: 'Soft steps', text: 'It guesses worse when you stop', take: r => { r.quiet += 0.3; } },
+  { id: 'listen', max: 3, name: 'Hold your breath', text: 'It listens longer before moving on', take: r => { r.listen += 0.5; } },
+  { id: 'reach', max: 2, name: 'Long reach', text: 'Grab flags and pickups from farther away', take: r => { r.reach += 0.6; } },
+  { id: 'pay', max: 4, name: 'Payday', text: '+50% money from every flag', take: r => { r.pay += 0.5; } }
 ];
 
 const TUNE = {
@@ -144,9 +148,10 @@ function fmt(n) {
   while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
   return (n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10) + units[u];
 }
-function addMoney(n) { bank = Math.min(1e15, bank + n); store.set('money', bank); }
+// Money stops piling up at MONEY_MAX. A balance already past it (from before there was a cap) is left alone.
+function addMoney(n) { bank = Math.max(bank, Math.min(MONEY_MAX, bank + n)); store.set('money', bank); }
 // what the next flag of this run pays
-const flagValue = () => Math.round((FLAG_MONEY + 50 * lvl('bounty')) * Math.pow(2, Math.min(G.streak, 40)) * G.run.pay);
+const flagValue = () => Math.round((FLAG_MONEY + 50 * lvl('bounty')) * Math.pow(2, Math.min(G.streak, FLAG_DOUBLES)) * G.run.pay);
 
 function reset() {
   // what you start a run with: the basics plus whatever the store has added
@@ -390,7 +395,7 @@ function hud() {
   $('warmBar').style.width = clamp(G.warm / G.run.maxWarm * 100, 0, 100) + '%';
   $('money').textContent = fmt(bank);
   $('lives').textContent = '♥'.repeat(Math.min(G.run.lives, 6));
-  $('nextFlag').textContent = G.mode === 'play' ? 'next flag +' + fmt(flagValue()) : '';
+  $('nextFlag').textContent = G.mode === 'play' ? 'next flag +' + fmt(flagValue()) + (G.streak >= FLAG_DOUBLES ? ' (max)' : '') : '';
   $('warm').classList.toggle('low', G.warm < 35);
   $('throw').hidden = G.lures < 1 || G.mode !== 'play';
   $('lures').textContent = G.lures;
@@ -437,8 +442,11 @@ function useLife() {
 
 // Every PERK_EVERY flags the game stops and you pick one of three run upgrades.
 function offerPerks() {
-  const pool = [...PERKS], pick = [];
-  while (pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  // only upgrades that aren't full yet; fewer than three are offered when few are left
+  const taken = id => G.perks.filter(x => x === id).length;
+  const pool = PERKS.filter(k => k.id === 'life' ? G.run.lives < LIVES_MAX : taken(k.id) < k.max), pick = [];
+  if (!pool.length) return;
+  while (pick.length < 3 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   G.mode = 'pick'; G.pickAt = performance.now(); inp.active = false; inp.keys.clear();
   $('perks').innerHTML = pick.map((k, i) => `<button class="perk" data-id="${k.id}"><b>${k.name}</b><span>${k.text}</span><small>${i + 1}</small></button>`).join('');
   show('pick', true); hud();
