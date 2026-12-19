@@ -24,6 +24,31 @@ const LUNGE_EVERY = 5;        // seconds between lunges
 const PICKUP_WAIT = 2.5;      // seconds after a flag before the next pickup appears
 // The first flags are gentle: it starts barely faster than you and guesses badly.
 // Each flag makes it faster, sharper-turning, better at guessing and quicker to react.
+const FLAG_MONEY = 100;       // what the first flag of a run pays; each one after pays double
+const PERK_EVERY = 2;         // pick an upgrade every this many flags
+const SAFE_TIME = 2.5;        // seconds nothing can catch you after an extra life is used
+
+// The store: upgrades you keep for good. A level costs base x mult^(levels owned).
+const SHOP = [
+  { id: 'speed', name: 'Fast boots', per: '+4% walking speed', max: 5, base: 1500, mult: 3 },
+  { id: 'warm', name: 'Thick coat', per: '+15 max warmth', max: 5, base: 1000, mult: 3 },
+  { id: 'life', name: 'Extra life', per: 'Start every run with +1 life', max: 2, base: 20000, mult: 8 },
+  { id: 'pouch', name: 'Noisemaker pouch', per: 'Start with and carry +1 noisemaker', max: 3, base: 3000, mult: 4 },
+  { id: 'bounty', name: 'Flag bounty', per: 'The first flag pays +50', max: 4, base: 2500, mult: 4 },
+  { id: 'boost', name: 'Long boost', per: 'Speed boosts last 1.5s longer', max: 3, base: 1200, mult: 3 }
+];
+// Run upgrades: every PERK_EVERY flags you pick one of three. They last until the run ends.
+const PERKS = [
+  { id: 'life', name: 'Extra life', text: 'Survive one catch or freeze', take: r => { r.lives++; } },
+  { id: 'speed', name: 'Quick feet', text: '+10% walking speed', take: r => { r.speed += 0.1; } },
+  { id: 'lure', name: 'Noisemakers', text: '+2 noisemakers, and room for one more', take: r => { r.maxLures++; G.lures = Math.min(r.maxLures, G.lures + 2); } },
+  { id: 'warm', name: 'Warm layers', text: '+25 max warmth, and warm right up', take: r => { r.maxWarm += 25; G.warm = r.maxWarm; } },
+  { id: 'quiet', name: 'Soft steps', text: 'It guesses worse when you stop', take: r => { r.quiet += 0.3; } },
+  { id: 'listen', name: 'Hold your breath', text: 'It listens longer before moving on', take: r => { r.listen += 0.5; } },
+  { id: 'reach', name: 'Long reach', text: 'Grab flags and pickups from farther away', take: r => { r.reach += 0.6; } },
+  { id: 'pay', name: 'Payday', text: '+50% money from every flag', take: r => { r.pay += 0.5; } }
+];
+
 const TUNE = {
   speed: 86, speedUp: 6, speedMax: 190,      // how fast it hunts (you walk at 95), and how much faster per flag
   turn: 1.45, turnUp: 0.06, turnMax: 2.6,    // how sharply it turns
@@ -89,6 +114,7 @@ const G = {
   player: null, beasts: [], prints: [], parts: [], rings: [], flakes: [], flag: null,
   pickup: null, pickupT: 0, boost: 0, lures: 0, lure: null, shot: null,
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0,
+  run: null, streak: 0, earned: 0, safe: 0, perks: [],
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
 window.__G = G; window.__T = TUNE;   // handy for poking at the game from the console
@@ -96,12 +122,36 @@ window.__test = { reset: () => reset(), setMove: f => { botMove = f; } };
 
 G.best = store.get('best', 0);
 
+// ---------- money and the store ----------
+let bank = store.get('money', 0);
+const owned = store.get('shop', {});            // store levels by id
+const lvl = id => owned[id] || 0;
+const price = it => Math.round(it.base * Math.pow(it.mult, lvl(it.id)));
+function fmt(n) {
+  n = Math.floor(n);
+  if (n < 10000) return n.toLocaleString('en-US');
+  const units = ['K', 'M', 'B', 'T', 'Q'];
+  let u = -1;
+  while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
+  return (n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10) + units[u];
+}
+function addMoney(n) { bank = Math.min(1e15, bank + n); store.set('money', bank); }
+// what the next flag of this run pays
+const flagValue = () => Math.round((FLAG_MONEY + 50 * lvl('bounty')) * Math.pow(2, Math.min(G.streak, 40)) * G.run.pay);
+
 function reset() {
-  G.t = 0; G.score = 0; G.warm = 100; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0;
+  // what you start a run with: the basics plus whatever the store has added
+  G.run = {
+    speed: 1 + 0.04 * lvl('speed'), maxWarm: 100 + 15 * lvl('warm'), lives: lvl('life'),
+    maxLures: MAX_LURES + lvl('pouch'), boostTime: BOOST_TIME + 1.5 * lvl('boost'),
+    quiet: 1, listen: 0, reach: 1, pay: 1
+  };
+  G.streak = 0; G.earned = 0; G.safe = 0; G.perks = [];
+  G.t = 0; G.score = 0; G.warm = G.run.maxWarm; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0;
   G.player = { x: VW / 2, y: VH / 2, fx: 0, fy: 1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.beasts = []; G.prints = []; G.parts = []; G.rings = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0;
-  G.pickup = null; G.pickupT = 4; G.boost = 0; G.lures = 1; G.lure = null; G.shot = null;
+  G.pickup = null; G.pickupT = 4; G.boost = 0; G.lures = 1 + lvl('pouch'); G.lure = null; G.shot = null;
   G.beasts.push(makeBeast());
   placeFlag();
   hud();
@@ -112,7 +162,7 @@ function reset() {
 function placePickup() {
   const p = G.player, f = G.flag;
   let kind = Math.random() < 0.5 ? 'boost' : 'lure';
-  if (G.lures >= MAX_LURES) kind = 'boost';
+  if (G.lures >= G.run.maxLures) kind = 'boost';
   for (let i = 0; i < 30; i++) {
     const x = rand(36, VW - 36), y = rand(84, VH - 40);
     if (Math.hypot(x - p.x, y - p.y) > 110 && Math.hypot(x - f.x, y - f.y) > 70) { G.pickup = { x, y, kind, born: G.t }; return; }
@@ -127,8 +177,8 @@ function takePickup() {
   const k = G.pickup;
   G.pickup = null; G.pickupT = 99;   // the next one comes after the next flag
   sfx.pickup(); buzz('light'); puff(k.x, k.y, 10, 80, 0.5);
-  if (k.kind === 'boost') { G.boost = BOOST_TIME; hint('boost', 'Speed boost'); }
-  else { G.lures = Math.min(MAX_LURES, G.lures + 1); hint('lure', 'Noisemaker: throw it to draw them away'); }
+  if (k.kind === 'boost') { G.boost = G.run.boostTime; hint('boost', 'Speed boost'); }
+  else { G.lures = Math.min(G.run.maxLures, G.lures + 1); hint('lure', 'Noisemaker: throw it to draw them away'); }
 }
 // Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
 function throwLure() {
@@ -175,6 +225,7 @@ function placeFlagInside() {
 const inp = { active: false, id: null, ax: 0, ay: 0, cx: 0, cy: 0, keys: new Set() };
 
 function begin() {
+  if (storeOpen || G.mode === 'pick') return;
   audioInit();
   if (G.mode === 'title') { G.mode = 'play'; show('title', false); }
   else if (G.mode === 'over' && G.overT > 0.45) { reset(); G.mode = 'play'; show('over', false); }
@@ -182,6 +233,7 @@ function begin() {
 
 window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
+  if (storeOpen || G.mode === 'pick') return;
   begin();
   inp.active = true; inp.id = e.pointerId;
   inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;
@@ -201,6 +253,8 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 window.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (G.mode === 'pick') { if ('123'.includes(k)) { const b = $('perks').children[+k - 1]; if (b) takePerk(b.dataset.id); } return; }
+  if (storeOpen) { if (k === 'Escape') closeStore(); return; }
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
   else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
   else if (k === 'Enter') begin();
@@ -320,7 +374,10 @@ async function paintBoard() {
 
 function hud() {
   $('score').textContent = G.score;
-  $('warmBar').style.width = Math.max(0, G.warm) + '%';
+  $('warmBar').style.width = clamp(G.warm / G.run.maxWarm * 100, 0, 100) + '%';
+  $('money').textContent = fmt(bank);
+  $('lives').textContent = '♥'.repeat(Math.min(G.run.lives, 6));
+  $('nextFlag').textContent = G.mode === 'play' ? 'next flag +' + fmt(flagValue()) : '';
   $('warm').classList.toggle('low', G.warm < 35);
   $('throw').hidden = G.lures < 1 || G.mode !== 'play';
   $('lures').textContent = G.lures;
@@ -350,10 +407,68 @@ function die(cause, by) {
   } else sfx.froze();
 }
 
+// An extra life: you're thrown clear, everything near you is stunned, and the flag money starts over.
+function useLife() {
+  const p = G.player;
+  G.run.lives--; G.streak = 0; G.safe = SAFE_TIME; G.warm = Math.max(G.warm, G.run.maxWarm * 0.6);
+  for (const b of G.beasts) {
+    const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+    if (d < 90) { b.x += (b.x - p.x) / d * 45; b.y += (b.y - p.y) / d * 45; b.hist = []; }
+    b.state = 'listen'; b.st = -1.2; b.sp = 0; b.close = false;
+  }
+  G.shake = 12; puff(p.x, p.y, 30, 170, 0.8); crack(p.x, p.y, 14, 150);
+  G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'EXTRA LIFE!' });
+  sfx.caught(); buzz('heavy'); note('Extra life used: flag money starts over');
+}
+
+// Every PERK_EVERY flags the game stops and you pick one of three run upgrades.
+function offerPerks() {
+  const pool = [...PERKS], pick = [];
+  while (pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  G.mode = 'pick'; G.pickAt = performance.now(); inp.active = false; inp.keys.clear();
+  $('perks').innerHTML = pick.map((k, i) => `<button class="perk" data-id="${k.id}"><b>${k.name}</b><span>${k.text}</span><small>${i + 1}</small></button>`).join('');
+  show('pick', true); hud();
+}
+function takePerk(id) {
+  const k = PERKS.find(x => x.id === id);
+  if (!k || G.mode !== 'pick' || performance.now() - G.pickAt < 350) return;   // no picking by accident mid-drag
+  k.take(G.run); G.perks.push(id);
+  G.mode = 'play'; show('pick', false); sfx.pickup(); buzz('light'); lastT = performance.now(); hud();
+}
+$('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) takePerk(b.dataset.id); });
+
+let storeOpen = false;
+function paintStore() {
+  $('storeMoney').textContent = fmt(bank);
+  $('shopList').innerHTML = SHOP.map(it => {
+    const l = lvl(it.id), full = l >= it.max, cost = price(it);
+    const pips = '●'.repeat(l) + '○'.repeat(it.max - l);
+    return `<li><div><b>${it.name}</b><span>${it.per}</span><em>${pips}</em></div>` +
+      `<button class="buy" data-id="${it.id}" ${full || cost > bank ? 'disabled' : ''}>${full ? 'Max' : fmt(cost)}</button></li>`;
+  }).join('');
+}
+function openStore() { audioInit(); storeOpen = true; paintStore(); show('store', true); }
+function closeStore() {
+  storeOpen = false; show('store', false);
+  if (G.mode === 'over') $('overMoney').textContent = `Earned ${fmt(G.earned)}  ·  You have ${fmt(bank)}`;
+  if (G.mode !== 'play') { const keep = G.mode; reset(); G.mode = keep === 'pick' ? 'play' : keep; }   // show what you bought
+  hud();
+}
+$('shopList').addEventListener('click', e => {
+  const b = e.target.closest('.buy'); if (!b) return;
+  const it = SHOP.find(x => x.id === b.dataset.id), cost = price(it);
+  if (!it || lvl(it.id) >= it.max || cost > bank) return;
+  bank -= cost; owned[it.id] = lvl(it.id) + 1;
+  store.set('money', bank); store.set('shop', owned);
+  sfx.pickup(); buzz('light'); paintStore();
+});
+for (const id of ['storeBtn', 'storeBtn2']) $(id).addEventListener('click', openStore);
+$('storeDone').addEventListener('click', closeStore);
+
 // It went right past you and missed: a beat of slow motion and some warmth back.
 function closeCall() {
   const p = G.player;
-  G.closeCalls++; G.warm = Math.min(100, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
+  G.closeCalls++; G.warm = Math.min(G.run.maxWarm, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
   G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'CLOSE!' });
   sfx.close(); buzz('medium');
 }
@@ -370,7 +485,7 @@ function update(dt) {
   if (dir) {
     G.started = true;
     p.fx = dir[0]; p.fy = dir[1];
-    const sp = PLAYER_SPEED * (G.boost > 0 ? BOOST_SPEED : 1);
+    const sp = PLAYER_SPEED * G.run.speed * (G.boost > 0 ? BOOST_SPEED : 1);
     p.x = clamp(p.x + dir[0] * sp * dt, 14, VW - 14);
     p.y = clamp(p.y + dir[1] * sp * dt, 14, VH - 14);
     p.walk += dt * (G.boost > 0 ? 17 : 11);
@@ -385,15 +500,20 @@ function update(dt) {
   if (playing) G.boost = Math.max(0, G.boost - dt);
 
   if (playing && G.started) {
-    G.warm = clamp(G.warm + (p.moving ? WARM_GAIN : -WARM_LOSS) * dt, 0, 100);
-    if (G.warm <= 0) die('froze');
+    G.warm = clamp(G.warm + (p.moving ? WARM_GAIN : -WARM_LOSS) * dt, 0, G.run.maxWarm);
+    G.safe = Math.max(0, G.safe - dt);
+    if (G.warm <= 0) { if (G.run.lives > 0) useLife(); else die('froze'); }
   }
 
   // flag
   const f = G.flag;
-  if (playing && Math.hypot(f.x - p.x, f.y - p.y) < 20) {
+  if (playing && Math.hypot(f.x - p.x, f.y - p.y) < 20 * G.run.reach) {
+    const pay = flagValue();
+    addMoney(pay); G.earned += pay; G.streak++;
+    G.pops.push({ x: f.x, y: f.y - 30, t: G.t, text: '+' + fmt(pay), gold: true });
     G.score++; sfx.flag(); buzz('light'); puff(f.x, f.y, 14, 90, 0.6); placeFlag();
     if (!G.pickup) G.pickupT = Math.min(G.pickupT, PICKUP_WAIT);
+    if (G.score % PERK_EVERY === 0) offerPerks();
     if (G.score === SECOND_BEAST_AT || G.score === THIRD_BEAST_AT) {
       G.beasts.push(makeBeast()); sfx.wake(); G.shake = 8;
       note(G.score === SECOND_BEAST_AT ? 'Something else woke up' : 'And another');
@@ -403,7 +523,7 @@ function update(dt) {
   // pickups
   if (playing && G.started) {
     if (!G.pickup && (G.pickupT -= dt) <= 0) placePickup();
-    if (G.pickup && Math.hypot(G.pickup.x - p.x, G.pickup.y - p.y) < 19) takePickup();
+    if (G.pickup && Math.hypot(G.pickup.x - p.x, G.pickup.y - p.y) < 19 * G.run.reach) takePickup();
   }
   // a thrown noisemaker flies, lands and rattles
   if (G.shot) {
@@ -422,7 +542,7 @@ function update(dt) {
   // the things under the snow
   let near = 9999, nearHunting = false;
   for (const b of G.beasts) {
-    b.hunting = playing && p.moving && !G.lure;
+    b.hunting = playing && p.moving && !G.lure && G.safe <= 0;
     const hs = huntSpeed(G.score), ht = huntTurn(G.score);
     let want, grip = 3.2;
     b.lungeCd -= dt; b.closeCd -= dt;
@@ -465,7 +585,7 @@ function update(dt) {
         // you went quiet: it charges at where it thinks you are. The farther off it was
         // when you stopped, the worse its guess, always off to one side of you.
         const d = Math.hypot(p.x - b.x, p.y - b.y) || 1;
-        const miss = clamp((d - TUNE.deaf) * hearing(G.score), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
+        const miss = clamp((d - TUNE.deaf) * hearing(G.score) * G.run.quiet, 0, 75 * G.run.quiet) * (Math.random() < 0.5 ? 1 : -1);
         b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, VW - 10);
         b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, VH - 10);
         b.state = 'charge'; b.st = 0;
@@ -481,7 +601,7 @@ function update(dt) {
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > listenTime(G.score)) { b.state = 'wander'; b.st = 0; b.wt = 0; }
+        if (b.st > listenTime(G.score) + G.run.listen) { b.state = 'wander'; b.st = 0; b.wt = 0; }
       } else {
         b.wt -= dt;
         if (b.wt <= 0) { b.wd = rand(-0.9, 0.9); b.wt = rand(0.7, 1.8); }
@@ -515,7 +635,9 @@ function update(dt) {
 
     const d = Math.hypot(b.x - p.x, b.y - p.y);
     if (d < near) { near = d; nearHunting = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge'; }
-    if (playing && d < CATCH_R) { b.fed = true; die('caught', b); }
+    if (playing && d < CATCH_R && G.safe <= 0) {
+      if (G.run.lives > 0) useLife(); else { b.fed = true; die('caught', b); }
+    }
     else if (playing) {
       if (d < NEAR_R && b.sp > 60 && b.closeCd <= 0) b.close = true;
       else if (b.close && d > NEAR_R + 12) { b.close = false; b.closeCd = 1.5; closeCall(); }
@@ -542,6 +664,7 @@ function update(dt) {
       if (G.score > G.best) { G.best = G.score; store.set('best', G.best); }
       $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
       $('overStats').textContent = `Flags: ${G.score}  ·  Best: ${G.best}` + (G.closeCalls ? `  ·  Close calls: ${G.closeCalls}` : '');
+      $('overMoney').textContent = `Earned ${fmt(G.earned)}  ·  You have ${fmt(bank)}`;
       show('over', true);
       postScore(G.best, G.t);
       paintBoard();
@@ -822,9 +945,10 @@ function drawPlayer(p) {
   if (sc <= 0.02) return;
   if (G.boost > 0 && G.mode === 'play') {
     ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / BOOST_TIME)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / G.run.boostTime)); ctx.stroke();
   }
   const bob = p.moving ? Math.sin(p.walk) * 0.8 : 0;
+  if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nothing can catch you
   ctx.save(); ctx.translate(p.x, p.y + bob); ctx.scale(sc, sc);
   ctx.fillStyle = 'rgba(52,74,108,.38)';
   ctx.beginPath(); ctx.ellipse(4, 6, 9, 5.5, 0.3, 0, 7); ctx.fill();
@@ -868,7 +992,7 @@ function draw() {
   ctx.font = '900 15px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif'; ctx.textAlign = 'center';
   for (const q of G.pops) {
     const k = (G.t - q.t) / 0.9;
-    ctx.fillStyle = `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, q.y - k * 22);
+    ctx.fillStyle = q.gold ? `rgba(176,112,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, q.y - k * 22);
   }
   if (G.shot) {
     const s = G.shot, k = s.t;
@@ -897,7 +1021,7 @@ function draw() {
   let g = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
   g.addColorStop(0, 'rgba(30,48,78,0)'); g.addColorStop(1, 'rgba(30,48,78,.3)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const cold = Math.pow(1 - G.warm / 100, 1.25);
+  const cold = Math.pow(1 - clamp(G.warm / G.run.maxWarm, 0, 1), 1.25);
   if (cold > 0.01) {
     g = ctx.createRadialGradient(W / 2, H / 2, R * (0.95 - cold * 0.85), W / 2, H / 2, R);
     g.addColorStop(0, 'rgba(214,234,252,0)'); g.addColorStop(0.5, `rgba(214,234,252,${0.75 * cold})`);
@@ -936,7 +1060,7 @@ document.addEventListener('visibilitychange', () => setPaused(document.hidden));
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (!paused) { update(dt); draw(); }
+  if (!paused) { if (G.mode !== 'pick') update(dt); draw(); }   // the game holds still while you pick an upgrade
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -27,13 +27,21 @@ One lies on the snow at a time (`G.pickup`); the next appears `PICKUP_WAIT` seco
 - Speed boost (yellow bolt): walk `BOOST_SPEED` times faster for `BOOST_TIME` seconds; a ring around you counts it down.
 - Noisemaker (teal can): you start each run with one and carry up to `MAX_LURES`. The Throw button (bottom right), Space or E throws it `THROW_RANGE` the way you're facing (`throwLure`, `G.shot`). It rattles for `LURE_TIME` seconds (`G.lure`); while it does, every bulge goes for it and can't hear you. When it stops they listen, then wander.
 
+## Money, run upgrades and the store
+- Money (`bank`, saved as `money`): each flag pays `flagValue()`. The first flag of a run pays `FLAG_MONEY` (100, plus the store's Flag bounty) and each flag after it pays double (`G.streak`). It's banked the moment you grab the flag. Numbers are shortened with `fmt` (12.8K, 1.6M).
+- Run upgrades (`PERKS`, `offerPerks`, `takePerk`): every `PERK_EVERY` flags the game holds still (`G.mode = 'pick'`) and offers three at random; tap one or press 1-3. They change `G.run` and last until the run ends: extra life, +10% speed, noisemakers, +25 max warmth, Soft steps (it guesses worse), Hold your breath (it listens longer), Long reach, Payday (+50% flag money).
+- Extra lives (`G.run.lives`, hearts in the HUD, `useLife`): a catch or freeze uses one instead of ending the run. You're thrown clear, every monster is stunned, nothing can catch you for `SAFE_TIME` seconds, and the flag money goes back to the start.
+- Store (`SHOP`, `paintStore`, saved as `shop`): permanent upgrades bought with money from the title or game-over screen. Fast boots (+4% speed, 5 levels), Thick coat (+15 max warmth, 5), Extra life (start with +1, 2), Noisemaker pouch (start with and carry +1, 3), Flag bounty (first flag +50, 4), Long boost (+1.5s, 3). A level costs `base x mult^(levels owned)`, so prices climb about as fast as flag money does.
+- `G.run` holds the run's numbers (speed, max warmth, lives, and so on): `reset()` builds it from the store levels and perks change it.
+- Money is game money only: nothing is bought with real money, on RUN or F12.
+
 ## Tuning
 Everything is at the top of `src/main.js` (`TUNE` and the constants above it). The first flags are gentle: it starts slower than you (86 against your 95), guesses badly, listens longer and reacts slower, and each flag takes some of that away (it passes your speed at flag 2 and reaches the old launch difficulty around flag 6). Tuned with bots: one that runs straight for flags and never stops gets 2-3 flags in about 11 seconds; one that stops when hunted nearby (and sidesteps lunges) lasts 20-100 seconds and gets 3-9 flags.
 
 `window.__G` (state), `window.__T` (`TUNE`) and `window.__test` (`reset()`, `setMove(fn)` to drive the player from a script) are there for testing.
 
 ## Save and leaderboard
-- `src/run.js` keeps one save blob in RUN `appStorage` (`best`, `muted`).
+- `src/run.js` keeps one save blob in RUN `appStorage` (`best`, `muted`, `seen`, `money`, `shop`).
 - One all-time board, mode `flags` (`rundot/leaderboard.config.json`), keep-best, sent from the game-over screen; the top 5 show there. On F12 it uses the shared board (generated nicknames).
 - The game pauses on RUN's `onPause` and when the tab is hidden.
 
@@ -41,7 +49,7 @@ Everything is at the top of `src/main.js` (`TUNE` and the constants above it). T
 `f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) are screenshots of a staged scene from the game itself, with the title added on the thumbnail.
 
 ## RUN.world
-- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls; public versions go through RUN's review.
+- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, and 1.0.3 added money, run upgrades, lives and the store; public versions go through RUN's review.
 - Update it with `npm run build`, then `rundot deploy --public --bump patch --changelog "<notes>"` from this folder.
 - Signing in from a cloud session: start `rundot login`, open the link it prints in a browser, and pass the `http://localhost:20000/callback?...` address the browser ends on to the waiting login with `curl`. The login only waits 5 minutes. The sign-in is gone when the session ends.
 
