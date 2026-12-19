@@ -798,7 +798,7 @@ function dome(x, y, R, h) {
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#f1f5f9'); g.addColorStop(0.8, '#cfdbe8'); g.addColorStop(1, '#a9bcd3');
   ctx.fillStyle = g; ctx.fill();
   // where it meets the snow
-  ctx.strokeStyle = 'rgba(84,112,150,.32)'; ctx.lineWidth = 1.1;
+  ctx.strokeStyle = 'rgba(84,112,150,.45)'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.ellipse(x, gy, R, R * K, 0, 0.25, Math.PI - 0.6); ctx.stroke();
 }
 
@@ -820,25 +820,26 @@ function beastParts(b) {
   return { parts, out, rearing, rise };
 }
 
-// Drawn flat on the snow: its shadow, and the one long heave of snow its caps sit on, so the
-// body reads as a single ridge pushed up from below and not a string of beads.
+// Drawn flat on the snow under the monster. Under the snow it casts no shadow: there's just the
+// one long heave of snow its caps sit on, so the body reads as a single ridge and not a string
+// of beads. Only while it's in the air on a lunge does it get a small soft shadow, to sell the jump.
 function beastShadows(b, shape) {
-  for (const s of shape.parts) {
-    const r = s.R * (shape.out ? 1.3 : 1.25), x = s.x + 4 + s.z * 0.25, y = s.y + (shape.out ? 10 : 7) + s.z * 0.2;
-    const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
-    g.addColorStop(0, `rgba(70,98,140,${0.55 * Math.min(1, shape.rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  }
-  if (shape.out) return;
-  const lift = Math.min(1, shape.rise), ps = shape.parts;
-  ctx.lineCap = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 1; i < ps.length; i++) {
-      const a = ps[i - 1], c = ps[i];
-      ctx.lineWidth = (a.R + c.R) * (pass ? 0.92 : 1);
-      ctx.strokeStyle = pass ? `rgba(244,248,251,${0.9 * lift})` : `rgba(96,126,164,${0.3 * lift})`;
-      ctx.beginPath(); ctx.moveTo(a.x + (pass ? 0 : 2.5), a.y + (pass ? 0 : 4)); ctx.lineTo(c.x + (pass ? 0 : 2.5), c.y + (pass ? 0 : 4)); ctx.stroke();
+  if (shape.out) {
+    for (const s of shape.parts) {
+      if (s.z < 2) continue;
+      const r = s.R * 0.85, x = s.x + 3 + s.z * 0.2, y = s.y + 6 + s.z * 0.15;
+      const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+      g.addColorStop(0, `rgba(70,98,140,${0.32 * Math.min(1, s.z / 20)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     }
+    return;
+  }
+  const lift = Math.min(1, shape.rise), ps = shape.parts;
+  ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(244,248,251,${0.9 * lift})`;
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1], c = ps[i];
+    ctx.lineWidth = (a.R + c.R) * 0.92;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
   }
 }
 
