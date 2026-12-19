@@ -14,7 +14,7 @@ const demo = () => ({
   transformIndexHtml(html) {
     return html
       .replace(', viewport-fit=cover', '')
-      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow as a rescue mission, drawn in a tilted view. You drag to walk across a big scrolling snowfield, find four members of a research team in their buildings and lead them in a line to a helipad, while a long creature tunnelling under the snow hunts you by sound. You have a stun gun, noisemakers, a health bar and arrows at the screen edge pointing to each person. It looks like a pale blue snowfield with pine trees, small huts, little figures in coloured coats and mounds of snow with dark fins.">');;
+      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow as a rescue mission, drawn in a tilted view. You drag to walk across a big scrolling snowfield, find four members of a research team in their buildings and lead them in a line to a helipad, while a long creature tunnelling under the snow hunts you by sound. You have a stun gun, noisemakers, health, warmth and stamina bars, and arrows at the screen edge pointing to each person; at the helipad the helicopter takes 30 seconds of noisy repair before you can leave. It looks like a pale blue snowfield with pine trees, small huts, little figures in coloured coats and mounds of snow with dark fins.">');;
   }
 });
 

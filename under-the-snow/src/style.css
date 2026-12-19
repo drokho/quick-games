@@ -94,3 +94,39 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #title li { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; padding: 5px 0 5px 12px; border-left: 3px solid #d83a2e; margin: 6px 0; }
 #title li b { font-weight: 900; }
 #title .go { margin-bottom: auto; }
+
+/* stamina, and the recharge bars under the escort's and the mechanic's slots */
+.hud { gap: 9px; }
+.meter small { letter-spacing: .12em; white-space: nowrap; }
+#stam .bar b { background: #3d9a4a; }
+#stam.low .bar b { background: #7a8a3c; animation: blink .45s steps(2) infinite; }
+.party i { position: relative; }
+.party i u { display: none; position: absolute; left: -1px; right: -1px; bottom: -9px; height: 5px; border-radius: 3px;
+  background: rgba(22, 32, 44, .3); overflow: hidden; text-decoration: none; }
+.party i.on u { display: block; }
+.party i u b { display: block; height: 100%; width: 0; background: #7d8a98; }
+.party i.ready u b { background: var(--c); }
+.party i.ready { box-shadow: 0 0 0 2px #fff, 0 0 8px 2px var(--c); }
+
+/* fixing the helicopter: a progress bar under the HUD, and one big button at the helipad */
+.fixbar {
+  position: fixed; left: 50%; top: calc(100px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(320px, 84vw);
+  padding: 7px 10px 9px; border-radius: 10px; background: rgba(223, 231, 239, .9); border: 2px solid #16202c;
+  pointer-events: none; display: none;
+}
+.fixbar.on { display: block; }
+.fixbar small { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; }
+.fixbar .bar { height: 14px; border-radius: 7px; }
+.fixbar .bar b { width: 0; background: #7d8a98; border-radius: 7px; }
+.fixbar.going .bar b { background: #f2a516; }
+.fixbar.going { border-color: #c98a00; }
+.fix {
+  position: fixed; left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom));
+  width: min(168px, calc(100vw - 232px)); height: 84px; border-radius: 16px; border: 3px solid #2f7d3a; cursor: pointer;
+  background: rgba(223, 240, 226, .92); color: #16202c; font: inherit; font-size: 15px; font-weight: 900; letter-spacing: .1em;
+  text-transform: uppercase; touch-action: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px;
+}
+.fix[hidden] { display: none; }
+.fix i { flex: none; width: 0; height: 0; border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 14px solid #2f7d3a; }
+.fix.going { border-color: #b3261e; background: rgba(250, 226, 222, .94); }
+.fix.going i { width: 14px; height: 14px; border: 0; background: #b3261e; border-radius: 2px; }

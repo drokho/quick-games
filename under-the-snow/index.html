@@ -12,6 +12,7 @@
 <div class="hud">
   <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
   <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
+  <div class="meter" id="stam"><small>Stamina</small><div class="bar"><b id="stamBar"></b></div></div>
   <button id="mute" aria-label="Mute sound">♪</button>
 </div>
 
@@ -19,6 +20,9 @@
   <span class="party" id="party" aria-label="The team you've found"></span>
   <span class="inside" id="inside">Inside: safe, but colder</span>
 </div>
+
+<div class="fixbar" id="fixbar"><small>Helicopter repair <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
+<button class="fix" id="fix" aria-label="Start or stop fixing the helicopter" hidden><i aria-hidden="true"></i><span id="fixLabel">Fix helicopter</span></button>
 
 <button class="stun" id="stun" aria-label="Fire the stun gun" hidden><i aria-hidden="true"></i><b id="stuns">3</b><span>Stun</span></button>
 <button class="throw" id="throw" aria-label="Throw a noisemaker" hidden><i aria-hidden="true"></i><b id="lures">2</b><span>Throw</span></button>
@@ -32,10 +36,12 @@
   <p>The leviathan can't see. It chases sound and vibrations. Use that to your advantage.</p>
   <ul>
     <li><b>Drag to walk.</b> Stop and you go quiet, but you get colder.</li>
+    <li><b>Stamina:</b> the more you have, the faster you walk. Stand still to get it back, faster indoors.</li>
     <li><b>Stun gun:</b> makes it stop for a few seconds. You have 3 charges.</li>
     <li><b>Noisemakers:</b> throw one to draw it away. You start with 2.</li>
     <li><b>Tracker:</b> the arrows at the edge of the screen point to each person and the helipad.</li>
     <li><b>Buildings</b> are safe, and some hold supplies.</li>
+    <li><b>Helipad:</b> the mechanic needs 30 seconds to fix the helicopter. It's loud, so stop when they come.</li>
   </ul>
   <p class="go">Drag to start</p>
 </div>
