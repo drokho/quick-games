@@ -33,5 +33,14 @@ Minecraft names, textures, mobs or exact recipes.
   region `w:<id>:r:<rx>,<rz>`.
 - Keep tablets smooth: weak devices default to render distance 3, fast leaves and 0.75 scale
   (`defaultSettings`), and the renderer drops resolution when FPS stays low. Menus are big-button DOM.
+- **Rendering tiers (render.ts):** all light, fog and water reflection is worked out per corner in the
+  vertex shader, so a pixel only does `colour * vMul + vAdd` (cheaper than the old per-pixel light).
+  The sky is a per-corner gradient; sun, moon and stars are sprites/points. "Fancy" graphics add see-
+  through leaves, wind sway and soft light patches (`WIND` define). "Shadows & glow" (`settings.effects`,
+  on by default only without touch) adds a sun shadow map, per-pixel water ripples and a glow pass that
+  reads the alpha channel (alpha < 1 = glows); auto-smooth turns it off first when FPS stays low.
+  Mesh light bytes: sky, block, AO, then `kind * 7 + face` (face 0-5, 6 = plant card; kinds in mesher.ts).
+- Creatures, friends' avatars and your arm (entities.ts `Skin`/`Shape`, net.ts `avatar`) are merged
+  boxes with a small procedural texture per kind and face shading baked into vertex colours.
 - Dev: `npx vite`; `window.__gc` holds `{game, menus}` in dev builds. Room calls go to `/api/room.php`,
   so to test multiplayer locally, route that path to https://games.f12crowd.com/api/room.php.

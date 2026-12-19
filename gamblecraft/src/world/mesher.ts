@@ -16,7 +16,11 @@ export const settings = { fancyLeaves: true };
 // ---------------------------------------------------------------- face tables
 // face order matches faceTiles(): +x, -x, +y, -y, +z, -z
 const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const SHADE = [0.8, 0.8, 1, 0.55, 0.68, 0.68];
+/** The 4th light byte tells the shader which way a face points (0-5, 6 = plant card) and how it
+ *  behaves: KIND_SWAY_LEAF moves with the wind, KIND_SWAY_TOP is a plant corner that bends, KIND_GLOW
+ *  lights itself (torches, lamps). The shader does the sun shading from the face direction. */
+export const KIND_SWAY_LEAF = 1, KIND_SWAY_TOP = 2, KIND_GLOW = 3;
+const code = (face: number, kind: number) => kind * 7 + face;
 const RAW: number[][][] = [
   [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]],
   [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]],
@@ -57,12 +61,12 @@ class Buf {
     const cap = this.pos.length / 3 * 2;
     this.pos = g(this.pos, cap * 3); this.uv = g(this.uv, cap * 2); this.light = g(this.light, cap * 4); this.index = g(this.index, cap * 1.5);
   }
-  vert(x: number, y: number, z: number, u: number, v: number, sky: number, blk: number, ao: number) {
+  vert(x: number, y: number, z: number, u: number, v: number, sky: number, blk: number, ao: number, w: number) {
     if (this.v * 3 + 3 > this.pos.length) this.grow();
     const k = this.v;
     this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z;
     this.uv[k * 2] = u; this.uv[k * 2 + 1] = v;
-    this.light[k * 4] = sky; this.light[k * 4 + 1] = blk; this.light[k * 4 + 2] = ao; this.light[k * 4 + 3] = 255;
+    this.light[k * 4] = sky; this.light[k * 4 + 1] = blk; this.light[k * 4 + 2] = ao; this.light[k * 4 + 3] = w;
     this.v++;
   }
   quad(flip: boolean) {
@@ -201,7 +205,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         const n = N[f], j = ri(x + n[0], y + n[1], z + n[2]);
         if (y + n[1] < 0) continue;
         if (!show(id, ids[j])) continue;
-        cubeFace(solidBuf, f, x, y, z, wx, wz, tl[f]);
+        cubeFace(solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0);
       }
     } else if (d.shape === 'liquid') {
       const above = ids[ri(x, y + 1, z)];
@@ -217,7 +221,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
 }
 
 const AO = [140, 178, 216, 255];
-function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number, wz: number, tile: string) {
+function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number, wz: number, tile: string, kind: number) {
   const n = N[f], [u0, v0, u1, v1] = tileUV(tile);
   const ax = x + n[0], ay = y + n[1], az = z + n[2];
   const a = ri(ax, ay, az);
@@ -240,7 +244,7 @@ function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number
     aos[k] = ao;
     const [fu, fv] = faceUV(f, c[0], c[1], c[2]);
     b.vert(wx + c[0], y + c[1], wz + c[2], u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv,
-      Math.round((sk / cnt) * 17), Math.round((bl / cnt) * 17), Math.round(AO[ao] * SHADE[f]));
+      Math.round((sk / cnt) * 17), Math.round((bl / cnt) * 17), AO[ao], code(f, kind));
   }
   b.quad(aos[0] + aos[2] < aos[1] + aos[3]);
 }
@@ -250,13 +254,13 @@ function box(b: Buf, f: number, y: number, wx: number, wz: number,
   x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile: string, li: number, uvo?: [number, number, number, number],
   xf?: (x: number, y: number, z: number) => [number, number, number]) {
   const [u0, v0, u1, v1] = uvo ?? tileUV(tile);
-  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), sh = Math.round(255 * SHADE[f]);
+  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), w = code(f, lightOf[ids[li]] ? KIND_GLOW : 0);
   for (let k = 0; k < 4; k++) {
     const c = CORNERS[f][k];
     const px = c[0] ? x1 : x0, py = c[1] ? y1 : y0, pz = c[2] ? z1 : z0;
     const [fu, fv] = faceUV(f, px, py, pz);
     const [qx, qy, qz] = xf ? xf(px, py, pz) : [px, py, pz];
-    b.vert(wx + qx, y + qy, wz + qz, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, sk, bl, sh);
+    b.vert(wx + qx, y + qy, wz + qz, u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv, sk, bl, 255, w);
   }
   b.quad(false);
 }
@@ -265,10 +269,13 @@ function box(b: Buf, f: number, y: number, wx: number, wz: number,
 function card(b: Buf, wx: number, y: number, wz: number, ax: number, az: number, bx: number, bz: number, tile: string, li: number, h = 1, yo = 0) {
   const [u0, v0, u1, v1] = tileUV(tile);
   const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17);
+  // the top corners bend in the wind; glowing plants stay still and light themselves
+  const glow = lightOf[ids[li]] > 0;
+  const w = (p: number[]) => code(6, glow ? KIND_GLOW : p[1] > yo ? KIND_SWAY_TOP : 0);
   const P = [[ax, yo, az, u0, v0], [bx, yo, bz, u1, v0], [bx, yo + h, bz, u1, v1], [ax, yo + h, az, u0, v1]];
-  for (const p of P) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235);
+  for (const p of P) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235, w(p));
   b.quad(false);
-  for (const p of [P[1], P[0], P[3], P[2]]) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235);
+  for (const p of [P[1], P[0], P[3], P[2]]) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235, w(p));
   b.quad(false);
 }
 
@@ -280,9 +287,9 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
     case 'cross': {
       if (id === B.lily) {
         const [u0, v0, u1, v1] = tileUV('lily');
-        const sk = Math.round(sky[i] * 17), bl = Math.round(blk[i] * 17);
-        b.vert(wx, y + 0.02, wz, u0, v0, sk, bl, 255); b.vert(wx, y + 0.02, wz + 1, u0, v1, sk, bl, 255);
-        b.vert(wx + 1, y + 0.02, wz + 1, u1, v1, sk, bl, 255); b.vert(wx + 1, y + 0.02, wz, u1, v0, sk, bl, 255);
+        const sk = Math.round(sky[i] * 17), bl = Math.round(blk[i] * 17), w = code(2, 0);
+        b.vert(wx, y + 0.02, wz, u0, v0, sk, bl, 255, w); b.vert(wx, y + 0.02, wz + 1, u0, v1, sk, bl, 255, w);
+        b.vert(wx + 1, y + 0.02, wz + 1, u1, v1, sk, bl, 255, w); b.vert(wx + 1, y + 0.02, wz, u1, v0, sk, bl, 255, w);
         b.quad(false);
         return;
       }

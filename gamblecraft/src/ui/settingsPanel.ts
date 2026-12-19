@@ -37,7 +37,8 @@ export function settingsPanel(box: HTMLElement, s: Settings, changed: () => void
 
   el('h3', 'sethead', box, 'Picture');
   slider('How far you can see', 'Lower is smoother on older tablets', 2, 10, 1, () => s.renderDist, v => { s.renderDist = v; }, v => `${v} chunks`);
-  seg('Graphics', 'Fast turns off see-through leaves', [[false, 'Fast'], [true, 'Fancy']], () => s.fancy, v => { s.fancy = v; });
+  seg('Graphics', 'Fast turns off see-through leaves and swaying plants', [[false, 'Fast'], [true, 'Fancy']], () => s.fancy, v => { s.fancy = v; });
+  seg('Shadows & glow', 'Sun shadows and glowing lights. Turn off if the game feels slow', [[false, 'Off'], [true, 'On']], () => s.effects, v => { s.effects = v; });
   slider('Sharpness', 'Lower draws fewer pixels: much faster', 0.5, 1, 0.05, () => s.scale, v => { s.scale = v; }, v => `${Math.round(v * 100)}%`);
   seg('Auto-smooth', 'Lowers sharpness by itself if the game gets slow', [[true, 'On'], [false, 'Off']], () => s.autoScale, v => { s.autoScale = v; });
   slider('Field of view', '', 55, 95, 5, () => s.fov, v => { s.fov = v; }, v => `${v}°`);

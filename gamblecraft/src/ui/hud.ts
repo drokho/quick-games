@@ -66,7 +66,15 @@ export class Hud {
   private lastHeld = -1;
   private sneakOn = false;
   private liftKey = '';
+  private crossOn = false;
   private bottomEl!: HTMLElement;
+
+  /** Brighten the crosshair while it's over a block or creature in reach (only touches the DOM on change). */
+  setAim(on: boolean) {
+    if (on === this.crossOn) return;
+    this.crossOn = on;
+    this.cross.classList.toggle('on', on);
+  }
 
   constructor(public game: Game, parent: HTMLElement) {
     this.root = el('div', 'hud', parent);
@@ -170,7 +178,6 @@ export class Hud {
     }
     this.bars.style.display = g.creative ? 'none' : '';
     this.talk.style.display = g.net ? '' : 'none';
-    this.cross.style.display = g.input.touch ? 'none' : '';
     this.stats.style.display = g.settings.showFps || g.stats.show ? 'block' : 'none';
     if (g.settings.showFps || g.stats.show) {
       const b = g.body;

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { Game } from './game';
-import { Mob, MOB_KINDS, MOBS } from './entities';
+import { Mob, MOB_KINDS, MOBS, Skin, Shape, Paint, Paints, Pen, tone } from './entities';
 import { packEdits, unpackEdits, BlockEntity } from './world/world';
 import { WorldInfo, WorldSave, PlayerSave } from './save';
 import { H } from './world/gen';
@@ -59,24 +59,72 @@ const asMsg = (m: unknown): Msg | null => {
 };
 
 // ---------------------------------------------------------------- a friend's blocky body
-function avatar(color: string): THREE.Group {
-  const g = new THREE.Group();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const part = (c: string | number, w: number, h: number, d: number, x: number, y: number, z: number, parent: THREE.Object3D = g) => {
-    const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: c }));
-    m.scale.set(w, h, d); m.position.set(x, y, z); parent.add(m); return m;
+// Six meshes (head, body, arms, legs) sharing one small pixel-art texture per shirt colour, with
+// faces shaded like the world. A friend faces -z; game.ts swings the parts by name.
+const avatarKits = new Map<string, { mat: THREE.MeshBasicMaterial; head: THREE.BufferGeometry; body: THREE.BufferGeometry; arm: THREE.BufferGeometry; leg: THREE.BufferGeometry }>();
+function avatarKit(color: string) {
+  let kit = avatarKits.get(color);
+  if (kit) return kit;
+  const S = new Skin(128, 7);
+  const SH = new THREE.Color(color).getHex(), SHD = tone(SH, 0.74), SHL = tone(SH, 1.18);
+  const SK = 0xf0c8a0, SKD = 0xdcae86, HAIR = 0x5a3a22, HAIRL = 0x6e4a2c;
+  const fill = (base: number, spots: [number, number][] = []): Paint => p => {
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const r = p.rnd(); let c = base, acc = 0;
+      for (const [col, pr] of spots) { acc += pr; if (r < acc) { c = col; break; } }
+      p.px(x, y, c);
+    }
   };
-  const head = new THREE.Group(); head.position.y = 1.5; head.name = 'head'; g.add(head);
-  part(0xf0c8a0, 0.5, 0.5, 0.5, 0, 0.25, 0, head);
-  part(0x4a3020, 0.52, 0.14, 0.52, 0, 0.47, 0, head);
-  part(0x202028, 0.08, 0.08, 0.02, -0.11, 0.28, -0.26, head); part(0x202028, 0.08, 0.08, 0.02, 0.11, 0.28, -0.26, head);
-  part(color, 0.5, 0.75, 0.28, 0, 1.12, 0);
-  const limb = (c: string | number, x: number, y: number, h: number, name: string) => {
-    const p = new THREE.Group(); p.position.set(x, y, 0); p.name = name; g.add(p);
-    part(c, 0.24, h, 0.24, 0, -h / 2, 0, p);
+  const skin = fill(SK, [[SKD, 0.05]]), hair = fill(HAIR, [[HAIRL, 0.25]]), cloth = fill(SH, [[SHL, 0.06], [SHD, 0.08]]);
+  const face: Paint = p => {
+    skin(p);
+    for (let x = 0; x < p.w; x++) { p.px(x, 0, HAIR); p.px(x, 1, x % 3 === 1 ? SK : HAIR); } // fringe
+    p.px(1, 4, 0xffffff); p.px(2, 4, 0x2a2438); p.px(5, 4, 0x2a2438); p.px(6, 4, 0xffffff); // eyes
+    p.px(1, 5, 0xf2a890); p.px(6, 5, 0xf2a890); // cheeks
+    p.px(3, 6, 0xb0605a); p.px(4, 6, 0xb0605a); // smile
   };
-  limb(color, -0.37, 1.48, 0.7, 'armL'); limb(color, 0.37, 1.48, 0.7, 'armR');
-  limb(0x3a4a9a, -0.13, 0.75, 0.75, 'legL'); limb(0x3a4a9a, 0.13, 0.75, 0.75, 'legR');
+  // sides: the face is toward -z (right on +x, left on -x), hair over the back
+  const side = (front: 'left' | 'right'): Paint => p => {
+    skin(p);
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const back = front === 'right' ? x < p.w - 3 : x > 2;
+      if (y < 2 || (back && y < 5)) p.px(x, y, (x + y) % 4 ? HAIR : HAIRL);
+    }
+    p.px(front === 'right' ? p.w - 4 : 3, 4, SKD); // ear
+  };
+  const cap: Paints = { all: cloth, py: p => { cloth(p); p.rect(p.w / 2 - 1, p.h / 2 - 1, 2, 2, SHL); } };
+  const head = new Shape(S)
+    .box(0.5, 0.5, 0.5, 0, 0.25, 0, { all: skin, nz: face, px: side('right'), nx: side('left'), pz: (p: Pen) => { skin(p); p.rect(0, 0, p.w, p.h - 2, HAIR); }, py: hair })
+    .box(0.54, 0.14, 0.54, 0, 0.5, 0, cap)
+    .box(0.5, 0.04, 0.2, 0, 0.45, -0.34, fill(SHD))
+    .build();
+  const shirt: Paint = p => {
+    cloth(p);
+    p.rect(0, 4, p.w, 1, SHL); // a stripe across the chest
+    p.rect(0, p.h - 2, p.w, 2, 0x3a2a20); // belt
+    if (p.face === 'nz') { p.px(3, 0, SK); p.px(4, 0, SK); p.px(3, p.h - 2, 0xe0c060); p.px(4, p.h - 2, 0xe0c060); }
+  };
+  const body = new Shape(S).box(0.5, 0.75, 0.28, 0, 1.12, 0, { all: shirt, py: cloth, ny: fill(0x3a4a8a) }).build();
+  const sleeve: Paint = p => { cloth(p); p.rect(0, 5, p.w, 1, SHD); p.rect(0, 6, p.w, p.h - 6, SK); p.rect(0, p.h - 1, p.w, 1, SKD); };
+  const arm = new Shape(S).box(0.24, 0.7, 0.24, 0, -0.35, 0, { all: sleeve, py: cloth, ny: skin }).build();
+  const jeans = fill(0x3a4a8a, [[0x46579a, 0.1], [0x2e3c72, 0.1]]);
+  const trousers: Paint = p => { jeans(p); p.rect(0, p.h - 2, p.w, 2, 0x2a2a30); p.rect(0, p.h - 3, p.w, 1, 0x2e3c72); };
+  const leg = new Shape(S).box(0.24, 0.75, 0.24, 0, -0.375, 0, { all: trousers, py: jeans, ny: fill(0x1e1e24) }).build();
+  kit = { mat: new THREE.MeshBasicMaterial({ map: S.tex, vertexColors: true }), head, body, arm, leg };
+  avatarKits.set(color, kit);
+  return kit;
+}
+export function avatar(color: string): THREE.Group {
+  // each friend gets their own copy of the material, so they can be lit by where they stand
+  const k = avatarKit(color), g = new THREE.Group(), mat = k.mat.clone();
+  g.userData.mat = mat;
+  const part = (geo: THREE.BufferGeometry, name: string, x: number, y: number) => {
+    const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, 0); g.add(m);
+  };
+  part(k.head, 'head', 0, 1.5);
+  part(k.body, 'body', 0, 0);
+  part(k.arm, 'armL', -0.37, 1.48); part(k.arm, 'armR', 0.37, 1.48);
+  part(k.leg, 'legL', -0.13, 0.75); part(k.leg, 'legR', 0.13, 0.75);
   return g;
 }
 

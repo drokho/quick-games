@@ -23,14 +23,15 @@ export interface WorldSave {
 }
 
 export interface Settings {
-  renderDist: number; fancy: boolean; scale: number; autoScale: boolean; controlSize: number; sensitivity: number;
+  renderDist: number; fancy: boolean; effects: boolean; scale: number; autoScale: boolean; controlSize: number; sensitivity: number;
   invertY: boolean; volume: number; showFps: boolean; autoJump: boolean; fov: number; name: string; color: number;
 }
 export const defaultSettings = (): Settings => {
   const touch = matchMedia('(pointer: coarse)').matches;
   const weak = touch && ((navigator.hardwareConcurrency || 4) <= 4 || /Silk|KF[A-Z]{2,4}/.test(navigator.userAgent));
   return {
-    renderDist: weak ? 3 : touch ? 4 : 6, fancy: !weak, scale: weak ? 0.75 : 1, autoScale: true, controlSize: 1, sensitivity: 1,
+    // sun shadows and glow cost a second drawing of the world: computers only, unless switched on
+    renderDist: weak ? 3 : touch ? 4 : 6, fancy: !weak, effects: !touch, scale: weak ? 0.75 : 1, autoScale: true, controlSize: 1, sensitivity: 1,
     invertY: false, volume: 0.7, showFps: false, autoJump: touch, fov: 72, name: '', color: 0,
   };
 };
