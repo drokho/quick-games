@@ -22,6 +22,17 @@ Built with Vite (`index.html`, `src/main.js` game, `src/run.js` RUN SDK wrapper,
 - Lunge (`'lunge'` state, from `LUNGE_FROM` flags, every `LUNGE_EVERY` seconds): when it's hunting, 50-100 away and pointed at you, it rears up for `LUNGE_WIND` seconds (shaking, growl), then bursts out of the snow in a straight line at `LUNGE_SPEED` for `LUNGE_TIME` seconds and lands stunned (it listens). Step sideways during the rear-up.
 - Close call (`closeCall`): a moving monster passes within `NEAR_R` without catching you and gets clear again. You get a beat of slow motion (`G.slow`), `NEAR_WARM` warmth back and a "CLOSE!" pop; the count shows on the game-over screen.
 
+## Tilted view (test branch `claude/under-the-snow-tilt`)
+This branch draws the game at an angle instead of straight down. The rules, store and sounds are unchanged; only where things are and how they're drawn differ. It is not on `main`, RUN or F12.
+- `K` (0.62) is how much the ground is squashed; `Y(y)` is where a ground point lands on screen. The world is deeper than the screen is tall (`VH = H / S / K`). `TOP` is the strip under the HUD that flags and pickups stay out of, and `underButton` keeps them out from under the Throw button.
+- A drag is turned into a ground direction by dividing its up/down part by `K` (`moveDir`), so you walk the way your thumb points.
+- `draw()` has two passes. First, everything flat on the snow, drawn with the squash applied: snow, footprints, trails, rings, shadows, the boost ring. Then everything that stands up, drawn upright and sorted back to front by ground `y`: flag, pickup, noisemaker, each piece of each monster, crust chunks, you, the jaws.
+- The monster: `beastParts` gives its pieces tail first, each with a mound height (`h`) and, in a lunge, a height off the snow (`z`); `beastShadows` draws their shadows in the flat pass and `drawBeastPart` draws each piece upright (`dome` for the snow mound, a back fin on top, ear fins and snout on the head, the dark body in the air).
+- The jaws (`drawJaws`) swing up from the snow on both sides and meet over your head; only what's above the snow line is drawn.
+- Catches still use flat ground distance (`CATCH_R`), so up-and-down distances look shorter than they are: a monster coming from below can look like it's touching you before it counts.
+- Demo build: `npm run build:demo` (`vite build --mode demo`) makes `dist-demo/`, a plain page with no RUN or F12 code. `src/run-demo.js` stands in for `src/run.js` (save kept in the browser, no leaderboard) and the page gets a search description. It's what the test artifact is made from.
+- The top-down icon and thumbnail were not redone for this view.
+
 ## Pickups
 One lies on the snow at a time (`G.pickup`); the next appears `PICKUP_WAIT` seconds after the next flag (`placePickup`, `takePickup`). The first time you take each kind, a hint shows (`seen` in the save).
 - Speed boost (yellow bolt): walk `BOOST_SPEED` times faster for `BOOST_TIME` seconds; a ring around you counts it down.

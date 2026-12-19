@@ -1,14 +1,30 @@
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { rundotGameLibrariesPlugin } from '@series-inc/rundot-game-sdk/vite';
 import { f12Pwa } from '../f12-games/platform/vite-plugin';
 
+// `--mode demo` builds a plain web page (dist-demo/) with no RUN or F12 code, for sharing a test
+// build: run.js is swapped for run-demo.js and the page gets a search description.
+const demo = () => ({
+  name: 'under-the-snow-demo',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (source === './run.js' && importer && importer.endsWith('/src/main.js')) return fileURLToPath(new URL('./src/run-demo.js', import.meta.url));
+  },
+  transformIndexHtml(html) {
+    return html
+      .replace(', viewport-fit=cover', '')
+      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow, a small arcade survival game, drawn in a tilted view so the snow has depth. You drag to walk across a snowfield and grab flags while a long creature tunnelling under the snow hunts you by the sound of your footsteps. It looks like a pale blue snowfield seen at an angle, with a small figure in a red hat, flags, and mounds of snow with dark fins.">');
+  }
+});
+
 // `--mode pwa` builds the F12 Games web app (dist-pwa/) instead of the RUN game (dist/)
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'pwa' ? [f12Pwa()] : [rundotGameLibrariesPlugin()],
+  plugins: mode === 'demo' ? [demo()] : mode === 'pwa' ? [f12Pwa()] : [rundotGameLibrariesPlugin()],
   base: './',
   // the SDK uses top-level await
-  build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', emptyOutDir: true, target: 'es2022' },
   esbuild: { target: 'es2022' },
   optimizeDeps: { esbuildOptions: { target: 'es2022' } },
-  server: { watch: { ignored: ['**/*.zip', '**/dist/**', '**/dist-pwa/**'] } }
+  server: { watch: { ignored: ['**/*.zip', '**/dist/**', '**/dist-pwa/**', '**/dist-demo/**'] } }
 }));

@@ -69,35 +69,44 @@ const $ = id => document.getElementById(id);
 const cv = $('game');
 const ctx = cv.getContext('2d');
 let W = 0, H = 0, S = 1, VW = 0, VH = 0, dpr = 1, snowPattern = null;
+// The tilted view: the ground is drawn squashed to K of its depth, so you look across the snow
+// and not straight down. The world is deeper than the screen is tall to make up for it.
+const K = 0.62, TOP = 150 / K;   // TOP: the strip of snow under the HUD that flags and pickups stay out of
+const Y = y => y * K;           // where a point on the ground lands on the screen
+// the bottom-right corner belongs to the Throw button: nothing to collect is put under it
+const underButton = (x, y) => x > VW - 130 / S && y > VH - 135 / (S * K);
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470));
-  VW = W / S; VH = H / S;
-  if (G.player) { G.player.x = clamp(G.player.x, 14, VW - 14); G.player.y = clamp(G.player.y, 14, VH - 14); }
+  VW = W / S; VH = H / S / K;
+  if (G.player) { G.player.x = clamp(G.player.x, 14, VW - 14); G.player.y = clamp(G.player.y, TOP * 0.45, VH - 14); }
   if (G.flag) placeFlagInside();
-  if (G.pickup) { G.pickup.x = clamp(G.pickup.x, 36, VW - 36); G.pickup.y = clamp(G.pickup.y, 84, VH - 40); }
+  if (G.pickup) { G.pickup.x = clamp(G.pickup.x, 36, VW - 36); G.pickup.y = clamp(G.pickup.y, TOP, VH - 40); }
 }
 
 function makeSnowPattern() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+  // one big tile (taller than wide, since the ground is drawn squashed) that wraps cleanly on every edge
+  const TW = 512, TH = 832;
+  const c = document.createElement('canvas'); c.width = TW; c.height = TH;
   const x = c.getContext('2d');
-  x.fillStyle = '#dfe7ef'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 70; i++) {
-    const px = Math.random() * 256, py = Math.random() * 256, r = 14 + Math.random() * 40;
+  x.fillStyle = '#dfe7ef'; x.fillRect(0, 0, TW, TH);
+  for (let i = 0; i < 230; i++) {
+    const px = Math.random() * TW, py = Math.random() * TH, r = 14 + Math.random() * 40;
     const light = Math.random() < 0.5;
-    for (const [ox, oy] of [[0, 0], [256, 0], [0, 256], [256, 256], [-256, 0], [0, -256]]) {
+    for (const ox of [-TW, 0, TW]) for (const oy of [-TH, 0, TH]) {
+      if (px + ox + r < 0 || px + ox - r > TW || py + oy + r < 0 || py + oy - r > TH) continue;
       const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
       g.addColorStop(0, light ? 'rgba(255,255,255,.35)' : 'rgba(150,175,205,.16)');
       g.addColorStop(1, light ? 'rgba(255,255,255,0)' : 'rgba(150,175,205,0)');
       x.fillStyle = g; x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2);
     }
   }
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 1700; i++) {
     x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(130,155,185,.18)';
-    x.fillRect(Math.random() * 256, Math.random() * 256, 1.2, 1.2);
+    x.fillRect(Math.random() * TW, Math.random() * TH, 1.2, 1.8);
   }
   snowPattern = ctx.createPattern(c, 'repeat');
 }
@@ -164,7 +173,8 @@ function placePickup() {
   let kind = Math.random() < 0.5 ? 'boost' : 'lure';
   if (G.lures >= G.run.maxLures) kind = 'boost';
   for (let i = 0; i < 30; i++) {
-    const x = rand(36, VW - 36), y = rand(84, VH - 40);
+    const x = rand(36, VW - 36), y = rand(TOP, VH - 40);
+    if (underButton(x, y)) continue;
     if (Math.hypot(x - p.x, y - p.y) > 110 && Math.hypot(x - f.x, y - f.y) > 70) { G.pickup = { x, y, kind, born: G.t }; return; }
   }
 }
@@ -185,7 +195,7 @@ function throwLure() {
   if (G.mode !== 'play' || G.lures < 1 || G.shot) return;
   const p = G.player;
   G.lures--;
-  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, VW - 16), y1: clamp(p.y + p.fy * THROW_RANGE, 76, VH - 16), t: 0 };
+  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, VW - 16), y1: clamp(p.y + p.fy * THROW_RANGE, TOP, VH - 16), t: 0 };
   sfx.throw(); buzz('light'); hud();
 }
 
@@ -210,15 +220,17 @@ function placeFlag() {
   const p = G.player, minD = Math.min(VW, VH) * 0.42;
   let best = null;
   for (let i = 0; i < 30; i++) {
-    const f = { x: rand(36, VW - 36), y: rand(84, VH - 40) };
+    const f = { x: rand(36, VW - 36), y: rand(TOP, VH - 40) };
+    if (underButton(f.x, f.y)) continue;
     const d = Math.hypot(f.x - p.x, f.y - p.y);
     if (!best || d > best.d) best = { ...f, d };
     if (d >= minD) break;
   }
+  if (!best) best = { x: VW / 2, y: VH / 2 };
   G.flag = { x: best.x, y: best.y, born: G.t };
 }
 function placeFlagInside() {
-  G.flag.x = clamp(G.flag.x, 36, VW - 36); G.flag.y = clamp(G.flag.y, 84, VH - 40);
+  G.flag.x = clamp(G.flag.x, 36, VW - 36); G.flag.y = clamp(G.flag.y, TOP, VH - 40);
 }
 
 // ---------- input ----------
@@ -271,6 +283,7 @@ function moveDir() {
     const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay;
     if (Math.hypot(dx, dy) > 9) { x = dx; y = dy; }
   }
+  y /= K;   // so you walk the way your thumb points on the tilted ground
   const d = Math.hypot(x, y);
   return d > 0 ? [x / d, y / d] : null;
 }
@@ -393,7 +406,8 @@ function puff(x, y, n, speed, life) {
 
 // chunks of snow crust thrown up as it ploughs through
 function slab(x, y, a, v) {
-  G.slabs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, 6), vr: rand(-7, 7), life: rand(0.6, 1.1), max: 1.1, s: rand(3, 6.5) });
+  const life = rand(0.6, 1.1);
+  G.slabs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, 6), vr: rand(-7, 7), life, l0: life, hop: rand(8, 22), max: 1.1, s: rand(3, 6.5) });
 }
 function crack(x, y, n, v) { for (let i = 0; i < n; i++) slab(x, y, rand(0, 6.283), rand(0.4, 1) * v); }
 
@@ -487,13 +501,13 @@ function update(dt) {
     p.fx = dir[0]; p.fy = dir[1];
     const sp = PLAYER_SPEED * G.run.speed * (G.boost > 0 ? BOOST_SPEED : 1);
     p.x = clamp(p.x + dir[0] * sp * dt, 14, VW - 14);
-    p.y = clamp(p.y + dir[1] * sp * dt, 14, VH - 14);
+    p.y = clamp(p.y + dir[1] * sp * dt, TOP * 0.45, VH - 14);
     p.walk += dt * (G.boost > 0 ? 17 : 11);
     if (G.boost > 0 && Math.random() < dt * 30) G.parts.push({ x: p.x - dir[0] * 8, y: p.y - dir[1] * 8 + 4, vx: rand(-25, 25), vy: rand(-25, 25), life: 0.4, max: 0.4, r: rand(1.2, 2.6) });
     p.printT -= dt; p.stepT -= dt;
     if (p.printT <= 0) {
       p.printT = 0.15; p.foot = -p.foot;
-      G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot + 5, a: Math.atan2(p.fy, p.fx), t: G.t });
+      G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
     if (p.stepT <= 0) { p.stepT = G.boost > 0 ? 0.18 : 0.27; sfx.step(); }
   }
@@ -761,122 +775,126 @@ function mound(x, y, R) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
 }
 
-// The thing itself: a long body under the snow. Mostly you see the snow it pushes up; its dark
-// back plates break through when it charges, its ear fins open when it listens, and all of it
-// comes out when it lunges.
-function drawBeast(b) {
-  const segs = bodyPoints(b);
+// A mound of snow standing h tall over the ground point (x, y).
+function dome(x, y, R, h) {
+  const ry = R * K * 0.9 + h * 0.5, cy = Y(y) - h * 0.5;
+  const g = ctx.createRadialGradient(x - R * 0.35, cy - ry * 0.45, R * 0.1, x, cy, Math.max(R, ry) * 1.05);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#eef3f8'); g.addColorStop(1, '#a4b7cf');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, cy, R, ry, 0, 0, 7); ctx.fill();
+}
+
+// The thing itself: a long body under the snow. Mostly you see the snow it heaves up; a row of
+// dark back fins cuts through when it charges, its ear fins stand up when it listens, and all of
+// it arcs out of the snow when it lunges. Returns its parts, tail first, each with a height.
+function beastParts(b) {
   const out = b.state === 'lunge' && b.st >= LUNGE_WIND;          // in the air
   const rearing = b.state === 'lunge' && !out;
   const rise = Math.min(1.25, b.rise), size = 0.6 + 0.4 * rise;
-  const jx = rearing ? rand(-1.5, 1.5) : 0, jy = rearing ? rand(-1.5, 1.5) : 0;
-  const hx = b.x + jx, hy = b.y + jy;
-  const R = (17 + Math.sin(b.wob) * 1.6) * size;
-  const swing = b.state === 'listen' ? Math.sin(b.st * 3.2) * 0.75 * b.ear : 0;   // head turning to listen
-  const ha = b.a + swing;
-  const all = [...segs].reverse();
-
-  // shadows
-  const sx = out ? 13 : 5, sy = out ? 19 : 7;
-  for (const s of [...all, { x: hx, y: hy, r: R / size }]) {
-    const r = s.r * size * 1.45;
-    const g = ctx.createRadialGradient(s.x + sx, s.y + sy, r * 0.28, s.x + sx, s.y + sy, r);
-    g.addColorStop(0, `rgba(70,98,140,${0.62 * Math.min(1, rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x + sx, s.y + sy, r, 0, 7); ctx.fill();
+  const u = out ? (b.st - LUNGE_WIND) / LUNGE_TIME : 0;
+  const parts = bodyPoints(b).map((s, i) => ({ ...s, i: i + 1 })).reverse();
+  parts.push({ x: b.x + (rearing ? rand(-1.5, 1.5) : 0), y: b.y, r: 17 + Math.sin(b.wob) * 1.6, i: 0, head: true });
+  for (const s of parts) {
+    s.R = s.r * size;
+    s.h = s.R * 0.95 * rise * (s.head && rearing ? 1.7 : 1);                       // how tall its mound stands
+    s.z = out ? Math.sin(clamp(u * 1.7 - s.i * 0.13, 0, 1) * Math.PI) * 44 : 0;    // how high it is off the snow
   }
+  return { parts, out, rearing, rise };
+}
 
-  // body, tail first
-  ctx.globalAlpha = out ? 1 : 0.5 + 0.5 * Math.min(1, rise);
-  for (const s of all) {
-    const r = s.r * size;
-    if (out) { ctx.fillStyle = '#33465c'; ctx.beginPath(); ctx.arc(s.x, s.y, r * 0.9, 0, 7); ctx.fill(); }
-    else mound(s.x, s.y, r);
+function beastShadows(b, shape) {
+  for (const s of shape.parts) {
+    const r = s.R * 1.5, x = s.x + 6 + s.z * 0.25, y = s.y + 10 + s.z * 0.2;
+    const g = ctx.createRadialGradient(x, y, r * 0.28, x, y, r);
+    g.addColorStop(0, `rgba(70,98,140,${0.6 * Math.min(1, shape.rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
-  ctx.globalAlpha = 1;
+}
 
-  // back plates breaking through
-  if (b.spine > 0.05) {
-    const pts = [...all, { x: hx - Math.cos(ha) * 3, y: hy - Math.sin(ha) * 3, r: 15 }];
-    for (let i = 0; i < pts.length; i++) {
-      const s = pts[i], n = pts[i + 1] || { x: hx + Math.cos(ha) * 10, y: hy + Math.sin(ha) * 10 };
-      const a = Math.atan2(n.y - s.y, n.x - s.x), len = s.r * 0.95 * b.spine, wid = s.r * 0.36 * b.spine;
-      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
-      ctx.fillStyle = 'rgba(52,74,108,.4)';
-      ctx.beginPath(); ctx.moveTo(-len + 2, 3); ctx.lineTo(2, wid + 3); ctx.lineTo(len * 0.6 + 2, 3); ctx.lineTo(2, -wid + 3); ctx.fill();
-      ctx.fillStyle = out ? '#1f2b3a' : '#2b3a4f';
-      ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, wid); ctx.lineTo(len * 0.6, 0); ctx.lineTo(0, -wid); ctx.fill();
-      ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-len * 0.8, 0); ctx.lineTo(len * 0.45, 0); ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // head
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ha);
-  if (b.ear > 0.05) {
-    // ear fins, opened wide while it listens
-    for (const s of [-1, 1]) {
-      const a = s * (2.2 - 0.9 * b.ear), len = R * (0.5 + 0.75 * b.ear);
-      ctx.fillStyle = '#2b3a4f';
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a - 0.35) * R * 0.75, Math.sin(a - 0.35) * R * 0.75);
-      ctx.lineTo(Math.cos(a) * (R * 0.75 + len), Math.sin(a) * (R * 0.75 + len));
-      ctx.lineTo(Math.cos(a + 0.35) * R * 0.75, Math.sin(a + 0.35) * R * 0.75);
-      ctx.fill();
-      ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * (R * 0.7 + len * 0.8), Math.sin(a) * (R * 0.7 + len * 0.8)); ctx.stroke();
-    }
-  }
-  ctx.scale(1.18, 0.92);   // longer than it is wide, so it has a front
+function drawBeastPart(b, shape, s) {
+  const { out, rearing, rise } = shape;
+  const x = s.x, gy = Y(s.y);
+  let top;
   if (out) {
-    // out of the snow: a dark wedge of a head with its mouth open
+    // out of the snow: the dark body itself
+    const cy = gy - s.z - s.R * 0.5;
+    top = cy - s.R * 0.85;
+    if (!s.head) {
+      ctx.fillStyle = '#33465c'; ctx.beginPath(); ctx.arc(x, cy, s.R * 0.95, 0, 7); ctx.fill();
+      ctx.fillStyle = '#4a6079'; ctx.beginPath(); ctx.arc(x - s.R * 0.25, cy - s.R * 0.3, s.R * 0.4, 0, 7); ctx.fill();
+    }
+  } else {
+    ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, rise);
+    dome(x, s.y, s.R, s.h);
+    ctx.globalAlpha = 1;
+    top = gy - s.h - s.R * K * 0.5;
+  }
+
+  // a back fin standing up out of the snow
+  if (b.spine > 0.05 && !(s.head && out)) {
+    const fh = s.r * 1.15 * b.spine, w = s.r * 0.5, lean = -Math.cos(b.a) * fh * 0.35;
+    const base = top + s.R * 0.45;
+    ctx.fillStyle = out ? '#1f2b3a' : '#2b3a4f';
+    ctx.beginPath(); ctx.moveTo(x - w, base); ctx.lineTo(x + lean, base - fh); ctx.lineTo(x + w, base); ctx.fill();
+    ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(x - w * 0.2, base - 1); ctx.lineTo(x + lean, base - fh); ctx.stroke();
+  }
+  if (!s.head) return;
+
+  const pa = Math.atan2(Math.sin(b.a) * K, Math.cos(b.a));   // the way it faces, on the screen
+  if (out) {
+    // its head, mouth open
+    const R = s.R;
+    ctx.save(); ctx.translate(x, gy - s.z - R * 0.5); ctx.rotate(pa); ctx.scale(1.18, 0.92);
     ctx.fillStyle = '#33465c'; ctx.beginPath(); ctx.arc(0, 0, R, 0.42, Math.PI * 2 - 0.42); ctx.lineTo(R * 0.15, 0); ctx.fill();
     ctx.fillStyle = '#4a6079'; ctx.beginPath(); ctx.arc(-R * 0.25, -R * 0.2, R * 0.45, 0, 7); ctx.fill();
     ctx.fillStyle = '#eef3f8';
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-      const t0 = 0.3 + i * 0.25, x0 = R * (0.15 + t0 * 0.75), y0 = s * R * 0.42 * t0 * 1.05;
-      ctx.beginPath(); ctx.moveTo(x0 - 2.5, y0); ctx.lineTo(x0 + 2.5, y0 + s * 0.8); ctx.lineTo(x0, y0 - s * 5); ctx.fill();
+    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const t0 = 0.3 + i * 0.25, x0 = R * (0.15 + t0 * 0.75), y0 = sd * R * 0.42 * t0 * 1.05;
+      ctx.beginPath(); ctx.moveTo(x0 - 2.5, y0); ctx.lineTo(x0 + 2.5, y0 + sd * 0.8); ctx.lineTo(x0, y0 - sd * 5); ctx.fill();
     }
-  } else {
-    ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, rise);
-    mound(0, 0, R);
-    ctx.globalAlpha = 1;
-    // the crust splitting over its snout
-    ctx.strokeStyle = `rgba(70,96,134,${0.3 + 0.35 * Math.min(1, rise)})`; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-    for (const off of [-0.7, 0, 0.7]) {
-      const a = off + Math.sin(b.wob * 0.7 + off * 5) * 0.12;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2);
-      ctx.lineTo(Math.cos(a + 0.2) * R * 0.6, Math.sin(a + 0.2) * R * 0.6);
-      ctx.lineTo(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95);
-      ctx.stroke();
-    }
-    if (b.spine > 0.5 || rearing) {
-      // the tip of its snout showing through
+    ctx.restore();
+    return;
+  }
+  if (b.ear > 0.05) {
+    // ear fins, standing tall while it listens, turning as its head turns
+    const swing = Math.sin(b.st * 3.2) * b.ear, len = s.R * (0.5 + 1.1 * b.ear);
+    for (const sd of [-1, 1]) {
+      const bx = x + sd * s.R * 0.62, by = top + s.R * 0.5;
+      const ax = bx + sd * len * 0.55 + swing * 7, ay = by - len;
       ctx.fillStyle = '#2b3a4f';
-      ctx.beginPath(); ctx.moveTo(R * 0.98, 0); ctx.lineTo(R * 0.5, R * 0.22); ctx.lineTo(R * 0.5, -R * 0.22); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx - 5, by + 2); ctx.lineTo(ax, ay); ctx.lineTo(bx + 5, by + 2); ctx.fill();
+      ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + (ax - bx) * 0.8, by + (ay - by) * 0.8); ctx.stroke();
     }
   }
-  ctx.restore();
+  if (b.spine > 0.5 || rearing) {
+    // the tip of its snout pushing out of the front of the mound
+    const fx = Math.cos(pa), fy = Math.sin(pa), cx = x + fx * s.R * 0.8, cy = gy - s.h * 0.35 + fy * s.R * 0.6;
+    ctx.fillStyle = '#2b3a4f';
+    ctx.beginPath(); ctx.moveTo(cx + fx * 9, cy + fy * 9); ctx.lineTo(cx - fy * 5, cy + fx * 5 - 2); ctx.lineTo(cx + fy * 5, cy - fx * 5 - 2); ctx.fill();
+  }
 }
 
-// The catch: two jaws come up around you, snap shut and sink.
+// The catch: two jaws swing up out of the snow on either side of you, meet over your head and sink.
 function drawJaws(j) {
   const t = j.t;
   if (t > 1) return;
   const grow = Math.min(1, t / 0.12), open = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.06);
-  const sink = t > 0.5 ? Math.max(0, 1 - (t - 0.5) / 0.45) : 1;
-  const R = 27 * grow * (0.55 + 0.45 * sink);
-  ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.a); ctx.globalAlpha = sink;
+  const sink = t > 0.5 ? (t - 0.5) / 0.45 : 0;
+  const R = 40 * grow, gx = j.x, gy = Y(j.y) + 4;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(gx - 100, gy - 110, 200, 110); ctx.clip();   // only what's above the snow shows
+  ctx.translate(gx, gy + sink * R * 1.15);
   for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(0, s * open * 15);
+    ctx.save(); ctx.rotate(s * open * 1.1);
     ctx.fillStyle = '#2b3a4f';
-    ctx.beginPath(); ctx.arc(0, 0, R, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -Math.PI / 2, s > 0 ? 0 : Math.PI, s < 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#4a6079';
-    ctx.beginPath(); ctx.arc(0, s * R * 0.5, R * 0.3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * R * 0.45, -R * 0.4, R * 0.2, 0, 7); ctx.fill();
     ctx.fillStyle = '#eef3f8';
-    for (let i = -3; i <= 3; i++) {
-      const x = i * R / 3.8 + (s > 0 ? R / 7.6 : 0);
-      ctx.beginPath(); ctx.moveTo(x - R / 9, s * 0.5); ctx.lineTo(x + R / 9, s * 0.5); ctx.lineTo(x, -s * R * 0.26); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const y = -R * (0.2 + i * 0.2) - (s > 0 ? R * 0.1 : 0);
+      ctx.beginPath(); ctx.moveTo(s * 0.5, y - R * 0.09); ctx.lineTo(s * 0.5, y + R * 0.09); ctx.lineTo(-s * R * 0.22, y); ctx.fill();
     }
     ctx.restore();
   }
@@ -884,39 +902,26 @@ function drawJaws(j) {
 }
 
 function drawFlag(f) {
-  const age = G.t - f.born, pop = Math.min(1, age * 4);
-  const ring = (G.t * 0.7) % 1;
-  ctx.strokeStyle = `rgba(216,58,46,${0.45 * (1 - ring)})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(f.x, f.y + 2, 8 + ring * 22, (8 + ring * 22) * 0.55, 0, 0, 7); ctx.stroke();
-  ctx.fillStyle = 'rgba(78,108,150,.35)';
-  ctx.beginPath(); ctx.ellipse(f.x + 7, f.y + 4, 11, 3, 0.3, 0, 7); ctx.fill();
-  const top = f.y - 26 * pop, wave = Math.sin(G.t * 6) * 2.5;
-  ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(f.x, f.y + 2); ctx.lineTo(f.x, top); ctx.stroke();
+  const pop = Math.min(1, (G.t - f.born) * 4), gy = Y(f.y);
+  const top = gy - 40 * pop, wave = Math.sin(G.t * 6) * 2.5;
+  ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(f.x, gy + 1); ctx.lineTo(f.x, top); ctx.stroke();
   ctx.fillStyle = '#d83a2e';
-  ctx.beginPath(); ctx.moveTo(f.x, top); ctx.lineTo(f.x + 16, top + 5 + wave); ctx.lineTo(f.x, top + 11); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(f.x, top); ctx.lineTo(f.x + 19, top + 6 + wave); ctx.lineTo(f.x, top + 13); ctx.fill();
 }
 
-// the noisemaker: a small teal can; `up` lifts it off its shadow while it flies
+// the noisemaker: a small teal can, `up` above the snow
 function drawCan(x, y, up) {
-  ctx.fillStyle = 'rgba(52,74,108,.35)';
-  ctx.beginPath(); ctx.ellipse(x + 2 + up * 0.25, y + 4 + up * 0.35, 6, 3.2, 0.3, 0, 7); ctx.fill();
+  const cy = Y(y) - 5 - up;
   ctx.fillStyle = '#12827a';
-  ctx.beginPath(); ctx.arc(x, y - up, 6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, cy, 6, 0, 7); ctx.fill();
   ctx.fillStyle = '#7fe3d6';
-  ctx.beginPath(); ctx.arc(x - 1.5, y - up - 1.5, 2.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x - 1.5, cy - 1.5, 2.4, 0, 7); ctx.fill();
 }
 
 function drawPickup(k) {
-  const pop = Math.min(1, (G.t - k.born) * 4), bob = Math.sin(G.t * 4 + k.x) * 2;
-  const col = k.kind === 'boost' ? '#f2a516' : '#12827a';
-  const ring = (G.t * 0.8 + 0.4) % 1;
-  ctx.globalAlpha = 0.5 * (1 - ring); ctx.strokeStyle = col; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(k.x, k.y + 3, 8 + ring * 16, (8 + ring * 16) * 0.55, 0, 0, 7); ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(52,74,108,.35)';
-  ctx.beginPath(); ctx.ellipse(k.x + 3, k.y + 7, 9, 4, 0.3, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(k.x, k.y - 4 + bob); ctx.scale(pop, pop);
+  const pop = Math.min(1, (G.t - k.born) * 4), bob = Math.sin(G.t * 4 + k.x) * 2.5;
+  ctx.save(); ctx.translate(k.x, Y(k.y) - 17 + bob); ctx.scale(pop, pop);
   ctx.fillStyle = '#1d2a3a'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, 7); ctx.fill();
   if (k.kind === 'boost') {
     // a lightning bolt
@@ -931,31 +936,35 @@ function drawPickup(k) {
   ctx.restore();
 }
 
+// how much of you is left: 1 normally, shrinking to 0 as the jaws shut
+function playerScale() {
+  if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'caught') return G.mode === 'over' ? 0 : 1 - clamp((G.dieT - 0.2) / 0.08, 0, 1);
+  return 1;
+}
+
+// You: a small figure in a dark coat and a red hat, standing on the snow.
 function drawPlayer(p) {
-  let sc = 1, frozen = 0;
-  if (G.mode === 'dying' || G.mode === 'over') {
-    if (G.cause === 'caught') {
-      const k = G.mode === 'over' ? 1 : clamp((G.dieT - 0.2) / 0.08, 0, 1);   // gone when the jaws shut
-      sc = 1 - k;
-      const hole = G.mode === 'over' ? 0 : Math.max(0, 1 - Math.max(0, G.dieT - 0.5) / 0.6);
-      ctx.fillStyle = `rgba(52,74,108,${0.6 * hole})`;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 6 + k * 13, (6 + k * 13) * 0.7, 0, 0, 7); ctx.fill();
-    } else frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
-  }
+  const sc = playerScale();
   if (sc <= 0.02) return;
-  if (G.boost > 0 && G.mode === 'play') {
-    ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / G.run.boostTime)); ctx.stroke();
-  }
-  const bob = p.moving ? Math.sin(p.walk) * 0.8 : 0;
   if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nothing can catch you
-  ctx.save(); ctx.translate(p.x, p.y + bob); ctx.scale(sc, sc);
-  ctx.fillStyle = 'rgba(52,74,108,.38)';
-  ctx.beginPath(); ctx.ellipse(4, 6, 9, 5.5, 0.3, 0, 7); ctx.fill();
-  ctx.fillStyle = frozen ? `rgb(${29 + 150 * frozen},${42 + 165 * frozen},${58 + 180 * frozen})` : '#1d2a3a';
-  ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, 7); ctx.fill();
-  ctx.fillStyle = frozen ? `rgb(${216 - 20 * frozen},${58 + 150 * frozen},${46 + 190 * frozen})` : '#d83a2e';
-  ctx.beginPath(); ctx.arc(p.fx * 2.2, p.fy * 2.2, 4.8, 0, 7); ctx.fill();
+  let frozen = 0;
+  if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
+  const step = p.moving ? Math.sin(p.walk) : 0;
+  const coat = frozen ? `rgb(${29 + 150 * frozen},${42 + 165 * frozen},${58 + 180 * frozen})` : '#1d2a3a';
+  const hat = frozen ? `rgb(${216 - 20 * frozen},${58 + 150 * frozen},${46 + 190 * frozen})` : '#d83a2e';
+  ctx.save(); ctx.translate(p.x, Y(p.y)); ctx.scale(sc * 1.15, sc * 1.15);
+  ctx.strokeStyle = coat; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-2.6, -6); ctx.lineTo(-2.6 + step * 2.5, 0); ctx.moveTo(2.6, -6); ctx.lineTo(2.6 - step * 2.5, 0); ctx.stroke();
+  ctx.fillStyle = coat;
+  ctx.beginPath(); ctx.ellipse(0, -12 - Math.abs(step) * 0.8, 6.8, 8.5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = hat; ctx.lineWidth = 3;                                  // scarf, trailing behind
+  ctx.beginPath(); ctx.moveTo(-4, -19); ctx.lineTo(4, -19); ctx.moveTo(-p.fx * 3, -19); ctx.lineTo(-p.fx * 9, -16 + step); ctx.stroke();
+  ctx.fillStyle = frozen ? coat : '#f0d3b8';
+  ctx.beginPath(); ctx.arc(p.fx * 1.2, -24, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = hat;
+  ctx.beginPath(); ctx.arc(p.fx * 1.2, -25.5, 5.4, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(p.fx * 1.2 - 5.8, -26.4, 11.6, 2.2);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.fx * 1.2, -31.5, 2.1, 0, 7); ctx.fill();
   ctx.restore();
 }
 
@@ -963,9 +972,15 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#dfe7ef'; ctx.fillRect(0, 0, W, H);
 
+  const p = G.player, f = G.flag;
+  const shapes = G.beasts.map(b => [b, beastParts(b)]);
+
   ctx.save();
   if (G.shake > 0) ctx.translate(rand(-1, 1) * G.shake, rand(-1, 1) * G.shake);
-  ctx.scale(S, S);
+
+  // ----- everything that lies flat on the snow, drawn squashed -----
+  ctx.save();
+  ctx.scale(S, S * K);
   ctx.fillStyle = snowPattern; ctx.fillRect(-20, -20, VW + 40, VH + 40);
 
   // footprints
@@ -980,31 +995,74 @@ function draw() {
   for (const r of G.rings) {
     const k = (G.t - r.t) / 0.9;
     ctx.strokeStyle = `rgba(52,74,108,${0.5 * (1 - k)})`; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, 6 + k * 26, (6 + k * 26) * 0.7, 0, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r.x, r.y, 8 + k * 30, 0, 7); ctx.stroke();
   }
-  drawFlag(G.flag);
-  if (G.pickup) drawPickup(G.pickup);
-  if (G.lure) drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y + rand(-1.2, 1.2), 0);
-  for (const b of G.beasts) drawBeast(b);
-  for (const q of G.slabs) drawSlab(q.x, q.y, q.s, q.rot, Math.min(1, q.life / 0.4));
-  drawPlayer(G.player);
-  if (G.jaws) drawJaws(G.jaws);
+  // rings and shadows under the things that stand up
+  let ring = (G.t * 0.7) % 1;
+  ctx.strokeStyle = `rgba(216,58,46,${0.45 * (1 - ring)})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(f.x, f.y, 9 + ring * 26, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(78,108,150,.35)';
+  ctx.beginPath(); ctx.ellipse(f.x + 12, f.y + 7, 15, 4, 0.5, 0, 7); ctx.fill();
+  if (G.pickup) {
+    const k = G.pickup; ring = (G.t * 0.8 + 0.4) % 1;
+    ctx.globalAlpha = 0.5 * (1 - ring); ctx.strokeStyle = k.kind === 'boost' ? '#f2a516' : '#12827a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(k.x, k.y, 9 + ring * 20, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(52,74,108,.35)';
+    ctx.beginPath(); ctx.arc(k.x + 3, k.y + 3, 8, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(52,74,108,.35)';
+  if (G.lure) { ctx.beginPath(); ctx.arc(G.lure.x + 2, G.lure.y + 3, 6, 0, 7); ctx.fill(); }
+  if (G.shot) {
+    const s = G.shot;
+    ctx.beginPath(); ctx.arc(s.x0 + (s.x1 - s.x0) * s.t, s.y0 + (s.y1 - s.y0) * s.t, 5, 0, 7); ctx.fill();
+  }
+  for (const [b, shape] of shapes) beastShadows(b, shape);
+  const psc = playerScale();
+  if (psc > 0.02) {
+    ctx.fillStyle = 'rgba(52,74,108,.4)';
+    ctx.beginPath(); ctx.ellipse(p.x + 7, p.y + 5, 11 * psc, 7 * psc, 0.4, 0, 7); ctx.fill();
+  }
+  if (G.boost > 0 && G.mode === 'play') {
+    ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / G.run.boostTime)); ctx.stroke();
+  }
+  if (G.mode === 'dying' && G.cause === 'caught') {
+    // the hole it leaves
+    const hole = Math.max(0, 1 - Math.max(0, G.dieT - 0.5) / 0.6);
+    ctx.fillStyle = `rgba(52,74,108,${0.6 * hole})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 8 + (1 - psc) * 20, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+
+  // ----- everything that stands up, drawn upright, back to front -----
+  ctx.scale(S, S);
+  const items = [];
+  const put = (y, fn) => items.push({ y, fn });
+  put(f.y, () => drawFlag(f));
+  if (G.pickup) put(G.pickup.y, () => drawPickup(G.pickup));
+  if (G.lure) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
+  if (G.shot) { const s = G.shot, k = s.t; put(s.y0 + (s.y1 - s.y0) * k, () => drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 44)); }
+  for (const [b, shape] of shapes) for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s));
+  for (const q of G.slabs) {
+    const t = clamp(1 - q.life / q.l0, 0, 1);
+    put(q.y, () => drawSlab(q.x, Y(q.y) - 4 * q.hop * t * (1 - t), q.s, q.rot, Math.min(1, q.life / 0.4)));
+  }
+  put(p.y, () => drawPlayer(p));
+  if (G.jaws) put(G.jaws.y + 1, () => drawJaws(G.jaws));
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.fn();
+
+  for (const q of G.parts) {
+    const k = q.life / q.max, y = Y(q.y) - 3;
+    ctx.fillStyle = `rgba(96,126,164,${0.35 * k})`;
+    ctx.beginPath(); ctx.arc(q.x + 1.5, y + 2.5, q.r, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${k})`;
+    ctx.beginPath(); ctx.arc(q.x, y, q.r, 0, 7); ctx.fill();
+  }
   ctx.font = '900 15px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif'; ctx.textAlign = 'center';
   for (const q of G.pops) {
     const k = (G.t - q.t) / 0.9;
-    ctx.fillStyle = q.gold ? `rgba(176,112,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, q.y - k * 22);
-  }
-  if (G.shot) {
-    const s = G.shot, k = s.t;
-    drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 34);
-  }
-
-  for (const q of G.parts) {
-    const k = q.life / q.max;
-    ctx.fillStyle = `rgba(96,126,164,${0.35 * k})`;
-    ctx.beginPath(); ctx.arc(q.x + 1.5, q.y + 2.5, q.r, 0, 7); ctx.fill();
-    ctx.fillStyle = `rgba(255,255,255,${k})`;
-    ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill();
+    ctx.fillStyle = q.gold ? `rgba(176,112,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, Y(q.y) - 24 - k * 22);
   }
   ctx.restore();
 

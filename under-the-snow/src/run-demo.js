@@ -1,0 +1,14 @@
+// Stand-in for run.js in the demo build (`vite build --mode demo`): no RUN SDK, no leaderboard.
+// The save lives in memory, with a copy in the browser's storage when that's allowed.
+const KEY = 'under-the-snow-demo';
+let save = {};
+try { save = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+export const store = {
+  get(k, d) { return save[k] === undefined ? d : save[k]; },
+  set(k, v) { save[k] = v; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+};
+export function buzz() {}
+export function onPause() {}
+export function onResume() {}
+export function postScore() {}
+export async function topScores() { return null; }
