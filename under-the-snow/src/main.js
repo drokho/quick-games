@@ -775,12 +775,23 @@ function mound(x, y, R) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
 }
 
-// A mound of snow standing h tall over the ground point (x, y).
+// A cap of snow heaved up over the ground point (x, y): the top third of a ball, not a ball.
+// It has a flat footprint R wide on the snow and a shallow curved top h high. On the screen
+// that's the front half of the footprint ellipse with a low arch over it.
+function capTop(R, h) { return h + R * K * 0.45; }   // how far above the ground point its top edge is drawn
 function dome(x, y, R, h) {
-  const ry = R * K * 0.9 + h * 0.5, cy = Y(y) - h * 0.5;
-  const g = ctx.createRadialGradient(x - R * 0.35, cy - ry * 0.45, R * 0.1, x, cy, Math.max(R, ry) * 1.05);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#eef3f8'); g.addColorStop(1, '#a4b7cf');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, cy, R, ry, 0, 0, 7); ctx.fill();
+  const gy = Y(y), H = capTop(R, h);
+  ctx.beginPath();
+  ctx.ellipse(x, gy, R, H, 0, Math.PI, Math.PI * 2);        // the arch over the top
+  ctx.ellipse(x, gy, R, R * K, 0, 0, Math.PI);              // the front edge of the footprint
+  ctx.closePath();
+  // lit from the top left, falling into shade at the lower right
+  const g = ctx.createLinearGradient(x - R * 0.7, gy - H, x + R * 0.75, gy + R * K);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#f1f5f9'); g.addColorStop(0.8, '#cfdbe8'); g.addColorStop(1, '#a9bcd3');
+  ctx.fillStyle = g; ctx.fill();
+  // where it meets the snow
+  ctx.strokeStyle = 'rgba(84,112,150,.32)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.ellipse(x, gy, R, R * K, 0, 0.25, Math.PI - 0.6); ctx.stroke();
 }
 
 // The thing itself: a long body under the snow. Mostly you see the snow it heaves up; a row of
@@ -794,19 +805,32 @@ function beastParts(b) {
   const parts = bodyPoints(b).map((s, i) => ({ ...s, i: i + 1 })).reverse();
   parts.push({ x: b.x + (rearing ? rand(-1.5, 1.5) : 0), y: b.y, r: 17 + Math.sin(b.wob) * 1.6, i: 0, head: true });
   for (const s of parts) {
-    s.R = s.r * size;
-    s.h = s.R * 0.95 * rise * (s.head && rearing ? 1.7 : 1);                       // how tall its mound stands
+    s.R = s.r * size * 1.22;                                                       // half the width of its cap of snow
+    s.h = s.R * 0.42 * rise * (s.head && rearing ? 2.1 : 1);                       // how high the cap stands: low and wide
     s.z = out ? Math.sin(clamp(u * 1.7 - s.i * 0.13, 0, 1) * Math.PI) * 44 : 0;    // how high it is off the snow
   }
   return { parts, out, rearing, rise };
 }
 
+// Drawn flat on the snow: its shadow, and the one long heave of snow its caps sit on, so the
+// body reads as a single ridge pushed up from below and not a string of beads.
 function beastShadows(b, shape) {
   for (const s of shape.parts) {
-    const r = s.R * 1.5, x = s.x + 6 + s.z * 0.25, y = s.y + 10 + s.z * 0.2;
-    const g = ctx.createRadialGradient(x, y, r * 0.28, x, y, r);
-    g.addColorStop(0, `rgba(70,98,140,${0.6 * Math.min(1, shape.rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
+    const r = s.R * (shape.out ? 1.3 : 1.25), x = s.x + 4 + s.z * 0.25, y = s.y + (shape.out ? 10 : 7) + s.z * 0.2;
+    const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
+    g.addColorStop(0, `rgba(70,98,140,${0.55 * Math.min(1, shape.rise)})`); g.addColorStop(1, 'rgba(78,108,150,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  if (shape.out) return;
+  const lift = Math.min(1, shape.rise), ps = shape.parts;
+  ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < ps.length; i++) {
+      const a = ps[i - 1], c = ps[i];
+      ctx.lineWidth = (a.R + c.R) * (pass ? 0.92 : 1);
+      ctx.strokeStyle = pass ? `rgba(244,248,251,${0.9 * lift})` : `rgba(96,126,164,${0.3 * lift})`;
+      ctx.beginPath(); ctx.moveTo(a.x + (pass ? 0 : 2.5), a.y + (pass ? 0 : 4)); ctx.lineTo(c.x + (pass ? 0 : 2.5), c.y + (pass ? 0 : 4)); ctx.stroke();
+    }
   }
 }
 
@@ -826,13 +850,13 @@ function drawBeastPart(b, shape, s) {
     ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, rise);
     dome(x, s.y, s.R, s.h);
     ctx.globalAlpha = 1;
-    top = gy - s.h - s.R * K * 0.5;
+    top = gy - capTop(s.R, s.h);
   }
 
   // a back fin standing up out of the snow
   if (b.spine > 0.05 && !(s.head && out)) {
     const fh = s.r * 1.15 * b.spine, w = s.r * 0.5, lean = -Math.cos(b.a) * fh * 0.35;
-    const base = top + s.R * 0.45;
+    const base = out ? top + s.R * 0.45 : top + capTop(s.R, s.h) * 0.3;
     ctx.fillStyle = out ? '#1f2b3a' : '#2b3a4f';
     ctx.beginPath(); ctx.moveTo(x - w, base); ctx.lineTo(x + lean, base - fh); ctx.lineTo(x + w, base); ctx.fill();
     ctx.strokeStyle = '#6f88a6'; ctx.lineWidth = 1.1;
@@ -859,7 +883,7 @@ function drawBeastPart(b, shape, s) {
     // ear fins, standing tall while it listens, turning as its head turns
     const swing = Math.sin(b.st * 3.2) * b.ear, len = s.R * (0.5 + 1.1 * b.ear);
     for (const sd of [-1, 1]) {
-      const bx = x + sd * s.R * 0.62, by = top + s.R * 0.5;
+      const bx = x + sd * s.R * 0.55, by = top + capTop(s.R, s.h) * 0.45;
       const ax = bx + sd * len * 0.55 + swing * 7, ay = by - len;
       ctx.fillStyle = '#2b3a4f';
       ctx.beginPath(); ctx.moveTo(bx - 5, by + 2); ctx.lineTo(ax, ay); ctx.lineTo(bx + 5, by + 2); ctx.fill();
@@ -869,7 +893,7 @@ function drawBeastPart(b, shape, s) {
   }
   if (b.spine > 0.5 || rearing) {
     // the tip of its snout pushing out of the front of the mound
-    const fx = Math.cos(pa), fy = Math.sin(pa), cx = x + fx * s.R * 0.8, cy = gy - s.h * 0.35 + fy * s.R * 0.6;
+    const fx = Math.cos(pa), fy = Math.sin(pa), cx = x + fx * s.R * 0.86, cy = gy - s.h * 0.3 + fy * s.R * K * 0.86;
     ctx.fillStyle = '#2b3a4f';
     ctx.beginPath(); ctx.moveTo(cx + fx * 9, cy + fy * 9); ctx.lineTo(cx - fy * 5, cy + fx * 5 - 2); ctx.lineTo(cx + fy * 5, cy - fx * 5 - 2); ctx.fill();
   }
