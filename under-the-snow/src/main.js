@@ -25,19 +25,21 @@ const GRAB_HURT = 34;         // health a grab costs
 const KIT_HEAL = 40;          // health a health kit gives back
 const SAFE_TIME = 2.5;        // seconds nothing can grab anyone after a grab
 const HEAR_R = 330;           // how far off it can hear footsteps...
-const HEAR_PER = 15;          // ...plus this much for each person following you
-const DRIFT_R = 620;          // when it's wandering farther off than this, it drifts toward you...
+const HEAR_PER = 10;          // ...plus this much for each person following you
+const DRIFT_R = 300;          // when it's wandering farther off than this, it heads toward you (so it always ends up in earshot)...
 const DRIFT_AFTER = 12;       // ...but not in the first seconds of a run
 const NEAR_R = 36;            // a pass this close without a grab is a close call
 const NEAR_WARM = 20;         // warmth a close call gives back
-const LUNGE_FROM = 6;         // difficulty level before it starts lunging (3 people found)
+const LUNGE_FROM = 4;         // people found before it starts lunging (the whole team)
 const LUNGE_WIND = 0.42;      // seconds it rears up before a lunge (your cue to step aside)
 const LUNGE_TIME = 0.3;       // seconds the lunge lasts
 const LUNGE_SPEED = 320;
 const LUNGE_EVERY = 5;        // seconds between lunges
-const LEVEL_PER_PERSON = 2;   // how much each person found raises the difficulty level
-const SECOND_BEAST_AT = 2;    // people found before a second leviathan wakes
-const FOLLOW_GAP = 34;        // space between people in the train
+const SECOND_BEAST_AT = 3;    // people found before a second leviathan wakes...
+const SECOND_SPEED = 0.94;    // ...and how fast it hunts compared with the first (a little slower, so two aren't twice the trouble)
+const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
+const PILOT_SPEED = 1.1;      // how much faster everyone walks with the pilot...
+const PILOT_EDGE = 1.06;      // ...and how much of that the leviathan matches (so the pilot is still a small gain)
 const SUPPLY_HUTS = 14;       // supply buildings on the map (besides the four the team is in)
 const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
 const PAD_R = 60;             // the helipad's radius
@@ -51,21 +53,28 @@ const ROLES = [
 ];
 const has = id => G.party.some(f => f.role.id === id);
 
-// How it hunts. `level` is the difficulty level (0 at the start, +LEVEL_PER_PERSON per person found).
-const TUNE = {
-  speed: 86, speedUp: 6, speedMax: 190,      // how fast it hunts (you walk at 95), and how much faster per level
-  turn: 1.45, turnUp: 0.06, turnMax: 2.6,    // how sharply it turns
-  deaf: 18, hear: 0.62, hearUp: 0.02, hearMin: 0.3,   // how badly it guesses once you stop
-  listen: 1.5, listenUp: 0.05, listenMin: 0.9,        // how long it stops to listen
-  react: 0.75, reactUp: 0.03, reactMin: 0.45,         // the beat before it comes after you
-  wander: 66, grip: 2
+// How it hunts, by how many of the team you've found (0 to 4). It is always a little faster than
+// you in a straight line, so you can't simply walk away from it: you stop, hide, stun it or throw a
+// noisemaker. Early on it's fair because it reacts slowly, turns wide and guesses badly. Finding
+// people makes it only a little faster; most of the extra pressure is better guessing, quicker
+// reactions, the second leviathan (SECOND_BEAST_AT) and lunges (LUNGE_FROM).
+const CURVE = {
+  speed:  [1.10, 1.13, 1.16, 1.20, 1.25],   // its hunting speed, as a multiple of your normal walking speed
+  turn:   [1.35, 1.42, 1.50, 1.58, 1.66],   // how sharply it turns, radians a second
+  react:  [0.95, 0.85, 0.76, 0.68, 0.60],   // the beat before it comes after you, seconds
+  guess:  [0.66, 0.61, 0.56, 0.52, 0.48],   // how badly it guesses once you stop (bigger = worse guess)
+  listen: [1.6, 1.5, 1.4, 1.3, 1.2],        // how long it stops to listen, seconds
+  rest:   [10, 9, 8, 7, 6]                  // after it gives up listening it hears nothing for this long: your chance to get away
 };
-const level = () => G.party.length * LEVEL_PER_PERSON;
-const hearing = s => Math.max(TUNE.hearMin, TUNE.hear - TUNE.hearUp * s);
-const listenTime = s => Math.max(TUNE.listenMin, TUNE.listen - TUNE.listenUp * s);
-const reactTime = s => Math.max(TUNE.reactMin, TUNE.react - TUNE.reactUp * s);
-const huntSpeed = s => Math.min(TUNE.speedMax, TUNE.speed + TUNE.speedUp * s);
-const huntTurn = s => Math.min(TUNE.turnMax, TUNE.turn + TUNE.turnUp * s);   // radians a second
+const TUNE = { deaf: 18, wander: 66, grip: 2 };
+const found = () => Math.min(G.party.length, 4);
+const hearing = () => CURVE.guess[found()];
+const listenTime = () => CURVE.listen[found()];
+const reactTime = () => CURVE.react[found()];
+const restTime = () => CURVE.rest[found()];
+const walkSpeed = () => PLAYER_SPEED * (has('pilot') ? PILOT_SPEED : 1);
+const huntSpeed = () => PLAYER_SPEED * CURVE.speed[found()] * (has('pilot') ? PILOT_EDGE : 1);
+const huntTurn = () => CURVE.turn[found()];
 
 const $ = id => document.getElementById(id);
 
@@ -136,10 +145,21 @@ const G = {
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
-window.__G = G; window.__T = TUNE;   // handy for poking at the game from the console
+window.__G = G; window.__T = TUNE; window.__C = CURVE;   // handy for poking at the game from the console
 window.__test = {
   reset: () => reset(), setMove: f => { botMove = f; }, stun: () => fireStun(), throwLure: () => throwLure(),
   grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
+  speed: 1,   // tests can run the game several steps a frame
+  // start a run with some of the team already found (role ids, in order)
+  startWith: ids => {
+    reset(); show('title', false); show('over', false); G.mode = 'play'; G.started = true; G.time = DRIFT_AFTER + 1;
+    for (const id of ids) {
+      const h = G.huts.find(q => q.role && q.role.id === id); h.found = true;
+      G.party.push({ role: h.role, x: G.player.x, y: G.player.y + 12 * (G.party.length + 1), fx: 0 });
+      wakeIfDue();
+    }
+    hud();
+  },
   consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, K }
 };
 
@@ -214,7 +234,7 @@ function reset() {
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.escortCd = 0; G.padNote = 0;
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
-  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0;
+  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
   G.lures = START_LURES; G.stuns = START_STUNS; G.lure = null; G.shot = null;
   G.beasts.push(makeBeast(1400));
   aimCamera(1);
@@ -286,6 +306,13 @@ function openChest(h) {
   sfx.pickup(); buzz('light'); hud();
 }
 
+// A second leviathan wakes once enough of the team has been found.
+function wakeIfDue() {
+  if (G.party.length < SECOND_BEAST_AT || G.beasts.length >= 2) return false;
+  const b = makeBeast(1100); b.second = true; G.beasts.push(b);
+  return true;
+}
+
 // Someone joins the train.
 function join(h) {
   h.found = true;
@@ -293,8 +320,8 @@ function join(h) {
   note(`${h.role.name} found: ${h.role.skill}`);
   G.pops.push({ x: h.x, y: h.y - 30, t: G.t, text: h.role.name.toUpperCase() + ' FOUND', gold: true, long: true });
   sfx.join(); buzz('medium');
-  if (G.party.length === SECOND_BEAST_AT && G.beasts.length < 2) {
-    G.beasts.push(makeBeast(1100)); sfx.wake(); G.shake = 8;
+  if (wakeIfDue()) {
+    sfx.wake(); G.shake = 8;
     setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
   } else if (G.party.length === ROLES.length) setTimeout(() => { if (G.mode === 'play') note('Everyone found: get to the helipad'); }, 2600);
   hud();
@@ -485,6 +512,7 @@ function die(cause, by) {
 // whoever it was is tossed clear, the leviathans are dazed for a moment and nobody can be
 // grabbed again for SAFE_TIME. At zero health the run ends.
 function grab(b, who) {
+  G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
   G.hp -= GRAB_HURT;
   if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
   G.safe = SAFE_TIME;
@@ -537,7 +565,7 @@ function update(dt) {
   if (dir) {
     G.started = true;
     p.fx = dir[0]; p.fy = dir[1];
-    const sp = PLAYER_SPEED * (has('pilot') ? 1.1 : 1);
+    const sp = walkSpeed();
     const nx = clamp(p.x + dir[0] * sp * dt, 30, MAP_W - 30), ny = clamp(p.y + dir[1] * sp * dt, 60, MAP_H - 30);
     const ox = p.x, oy = p.y;
     if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
@@ -607,14 +635,15 @@ function update(dt) {
   }
 
   // the leviathans
-  const lv = level(), hearR = HEAR_R + HEAR_PER * G.party.length;
+  const hearR = HEAR_R + HEAR_PER * G.party.length;
   let near = 9999, nearHunting = false;
   G.escortCd -= dt;
   for (const b of G.beasts) {
     const dp = Math.hypot(p.x - b.x, p.y - b.y);
     // it hears footsteps on the snow within hearR; not inside a building, not over a noisemaker
-    b.hunting = playing && p.moving && !G.inside && !G.lure && G.safe <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
-    const hs = huntSpeed(lv), ht = huntTurn(lv);
+    b.rest = Math.max(0, (b.rest || 0) - dt);
+    b.hunting = playing && p.moving && !G.inside && !G.lure && G.safe <= 0 && b.rest <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
+    const hs = huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = huntTurn();
     let want, grip = 3.2;
     b.lungeCd -= dt; b.closeCd -= dt;
     if (b.fed) { want = 0; grip = 9; }
@@ -647,11 +676,11 @@ function update(dt) {
     else if (b.hunting) {
       // it can hear you: it knows exactly where you are
       // (after a beat to work out where the sound came from)
-      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(lv); }
+      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(); }
       b.react -= dt;
       b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
       want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
-      if (lv >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
+      if (G.party.length >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
           Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
         b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
       }
@@ -660,7 +689,7 @@ function update(dt) {
         // you went quiet: it charges at where it thinks you are. The farther off it was
         // when you stopped, the worse its guess, always off to one side of you.
         const d = dp || 1;
-        const miss = clamp((d - TUNE.deaf) * hearing(lv), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
+        const miss = clamp((d - TUNE.deaf) * hearing(), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
         b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, MAP_W - 10);
         b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, MAP_H - 10);
         b.state = 'charge'; b.st = 0;
@@ -676,7 +705,7 @@ function update(dt) {
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > listenTime(lv)) { b.state = 'wander'; b.st = 0; b.wt = 0; }
+        if (b.st > listenTime()) { b.state = 'wander'; b.st = 0; b.wt = 0; b.rest = restTime(); }   // it gives up for a while
       } else {
         // wandering: aimless when it's near you, drifting your way when it's far off, so it's never lost for good
         b.wt -= dt;
@@ -684,11 +713,11 @@ function update(dt) {
         const m = 46;
         if (b.x < m || b.x > MAP_W - m || b.y < m || b.y > MAP_H - m) {
           b.a += clamp(angDiff(b.a, Math.atan2(MAP_H / 2 - b.y, MAP_W / 2 - b.x)), -2.4 * dt, 2.4 * dt);
-        } else if (dp > DRIFT_R && G.time > DRIFT_AFTER) {
+        } else if (dp > DRIFT_R && G.time > DRIFT_AFTER && b.rest <= 0) {
           b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -0.9 * dt, 0.9 * dt) + b.wd * 0.4 * dt;
         } else b.a += b.wd * dt;
         // far off it travels fast (faster than you walk), slowing to a prowl as it gets near
-        want = !G.started || G.time < DRIFT_AFTER ? TUNE.wander : dp > DRIFT_R * 1.6 ? 175 : dp > DRIFT_R ? 120 : TUNE.wander;
+        want = !G.started || G.time < DRIFT_AFTER || b.rest > 0 ? TUNE.wander : dp > DRIFT_R * 3 ? 175 : dp > DRIFT_R ? 125 : TUNE.wander;
       }
     }
     b.sp += (want - b.sp) * Math.min(1, dt * grip);
@@ -723,12 +752,11 @@ function update(dt) {
       G.pops.push({ x: e.x, y: e.y - 18, t: G.t, text: 'STUNNED!' });
       continue;
     }
-    // grabs: you, or anyone in the train who isn't inside a building. Only when it's after something
-    // (hunting, charging, lunging): one that's wandering or listening can pass right under you.
+    // grabs: only you. The people following you are never grabbed: you can't steer them out of the
+    // way, so they would be hits you couldn't avoid. And only when it's after something (hunting,
+    // charging, lunging): one that's wandering or listening can pass right under you.
     if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
-      let who = null;
-      if (!G.inside && dp < CATCH_R) who = p;
-      else for (const f of G.party) if (Math.hypot(f.x - b.x, f.y - b.y) < CATCH_R && !hutAt(f.x, f.y)) { who = f; break; }
+      const who = !G.inside && dp < CATCH_R ? p : null;
       if (who) { grab(b, who); continue; }
     }
     if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && !G.inside) b.close = true;
@@ -1390,7 +1418,7 @@ document.addEventListener('visibilitychange', () => setPaused(document.hidden));
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (!paused) { update(dt); draw(); }
+  if (!paused) { for (let i = Math.max(1, window.__test.speed | 0); i > 0; i--) update(dt); draw(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
