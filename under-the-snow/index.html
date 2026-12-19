@@ -10,52 +10,41 @@
 <canvas id="game" aria-label="Something Under the Snow game"></canvas>
 
 <div class="hud">
-  <div class="score"><i></i><span id="score">0</span></div>
-  <div class="warm" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
+  <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
+  <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
   <button id="mute" aria-label="Mute sound">♪</button>
 </div>
 
 <div class="hud2">
-  <span class="coin"><i aria-hidden="true"></i><b id="money">0</b></span>
-  <span class="lives" id="lives" aria-label="Extra lives"></span>
-  <span class="next" id="nextFlag"></span>
+  <span class="party" id="party" aria-label="The team you've found"></span>
+  <span class="inside" id="inside">Inside: safe, but colder</span>
 </div>
 
-<button class="throw" id="throw" aria-label="Throw a noisemaker" hidden><i aria-hidden="true"></i><b id="lures">1</b><span>Throw</span></button>
+<button class="stun" id="stun" aria-label="Fire the stun gun" hidden><i aria-hidden="true"></i><b id="stuns">3</b><span>Stun</span></button>
+<button class="throw" id="throw" aria-label="Throw a noisemaker" hidden><i aria-hidden="true"></i><b id="lures">2</b><span>Throw</span></button>
 
 <div class="note" id="note" aria-live="polite"></div>
 
 <div class="overlay on" id="title">
   <h1>Something Under the Snow</h1>
-  <p>It hears your footsteps.</p>
-  <p>Stop early and it loses you. Stop too long and you freeze.</p>
-  <p>Grab the flags. Each one in a row pays double, up to 64x.</p>
-  <button class="btn" id="storeBtn">Store</button>
-  <p class="go">Drag to walk</p>
+  <p>You've been dropped onto the side of a mountain to save a scientist and his team, who were studying an ancient snow leviathan.</p>
+  <p>Find the scientist, the mechanic, the pilot and the military escort, and lead them to the helipad to escape.</p>
+  <p>The leviathan can't see. It chases sound and vibrations. Use that to your advantage.</p>
+  <ul>
+    <li><b>Drag to walk.</b> Stop and you go quiet, but you get colder.</li>
+    <li><b>Stun gun:</b> makes it stop for a few seconds. You have 3 charges.</li>
+    <li><b>Noisemakers:</b> throw one to draw it away. You start with 2.</li>
+    <li><b>Tracker:</b> the arrows at the edge of the screen point to each person and the helipad.</li>
+    <li><b>Buildings</b> are safe, and some hold supplies.</li>
+  </ul>
+  <p class="go">Drag to start</p>
 </div>
 
 <div class="overlay" id="over">
   <h1 id="overTitle">It got you</h1>
   <p id="overStats"></p>
-  <p id="overMoney"></p>
-  <ol class="board" id="board" aria-label="Top scores"></ol>
-  <button class="btn" id="storeBtn2">Store</button>
   <p class="go">Drag to go again</p>
 </div>
-
-<section class="panel" id="pick" aria-live="polite">
-  <h2>Pick one</h2>
-  <p>Yours until the run ends</p>
-  <div class="perks" id="perks"></div>
-</section>
-
-<section class="panel" id="store">
-  <h2>Store</h2>
-  <p class="coin big"><i aria-hidden="true"></i><b id="storeMoney">0</b></p>
-  <p>These last for good.</p>
-  <ul class="shop" id="shopList"></ul>
-  <button class="btn" id="storeDone">Done</button>
-</section>
 
 <script type="module" src="./src/main.js"></script>
 </body>

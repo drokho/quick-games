@@ -11,14 +11,13 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left));
   pointer-events: none;
 }
-.score { font-size: 26px; font-weight: 800; min-width: 56px; letter-spacing: .02em; }
-.score i { display: inline-block; width: 0; height: 0; margin-right: 6px;
-  border-left: 13px solid #d83a2e; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
-.warm { flex: 1; max-width: 320px; margin: 0 auto; }
-.warm small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .65; margin-bottom: 3px; }
+.meter { flex: 1; min-width: 0; }
+.meter small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .65; margin-bottom: 3px; }
 .bar { height: 9px; border-radius: 5px; background: rgba(22, 32, 44, .16); overflow: hidden; }
 .bar b { display: block; height: 100%; width: 100%; border-radius: 5px; background: #e0672b; }
-.warm.low .bar b { background: #4d9be0; animation: blink .45s steps(2) infinite; }
+#hp .bar b { background: #d83a2e; }
+#hp.low .bar b { animation: blink .45s steps(2) infinite; }
+#warm.low .bar b { background: #4d9be0; animation: blink .45s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 #mute {
   pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
@@ -38,18 +37,12 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   animation: pulse 1.3s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
 .note {
-  position: fixed; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none;
-  font-size: clamp(18px, 5vw, 26px); font-weight: 900; letter-spacing: .12em; text-transform: uppercase;
+  position: fixed; left: 50%; top: 21%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; pointer-events: none;
+  font-size: clamp(15px, 4.1vw, 20px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; text-wrap: balance;
+  background: rgba(223, 231, 239, .86); padding: 6px 12px; border-radius: 10px;
   opacity: 0; transition: opacity .4s;
 }
 .note.on { opacity: 1; }
-
-.board { list-style: none; margin: 18px 0 0; padding: 0; width: min(300px, 78vw); font-size: 16px; font-weight: 700; }
-.board:empty { display: none; }
-.board li { display: grid; grid-template-columns: 2em 1fr auto; gap: 8px; padding: 5px 10px; text-align: left;
-  border-top: 1px solid rgba(22, 32, 44, .14); }
-.board li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board li.me { background: rgba(216, 58, 46, .14); border-radius: 6px; }
 
 .throw {
   position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom));
@@ -63,54 +56,41 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .throw b { font-size: 20px; line-height: 1; font-weight: 900; }
 .throw span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
 
+.throw.none, .stun.none { opacity: .4; }
+.stun {
+  position: fixed; right: calc(112px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 84px; height: 84px; border-radius: 50%; border: 3px solid #c98a00; cursor: pointer;
+  background: rgba(223, 231, 239, .82); color: #16202c; font: inherit; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.stun[hidden] { display: none; }
+.stun:active { background: #ffe9a8; }
+.stun i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 15px solid #f2a516; }
+.stun b { font-size: 20px; line-height: 1; font-weight: 900; }
+.stun span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+
+/* second HUD row: who's in your party, and a reminder when you're indoors */
 .hud2 {
-  position: fixed; left: 0; right: 0; top: calc(56px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px;
+  position: fixed; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px;
   padding: 0 calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left));
-  pointer-events: none; font-size: 15px; font-weight: 800;
+  pointer-events: none; font-size: 12px; font-weight: 800;
 }
-.coin { display: inline-flex; align-items: center; gap: 6px; }
-.coin i { width: 13px; height: 13px; border-radius: 50%; background: #f2a516; box-shadow: inset -2px -2px 0 #b97700; }
-.coin.big { font-size: 26px; justify-content: center; margin: 0 0 4px; }
-.coin.big i { width: 20px; height: 20px; }
-.lives { color: #d83a2e; letter-spacing: 2px; }
-.next { margin-left: auto; opacity: .6; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.party { display: inline-flex; gap: 6px; }
+.party i {
+  width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 13px; font-weight: 900; color: var(--c); border: 2px dashed var(--c); opacity: .55;
+}
+.party i.on { background: var(--c); color: #fff; border-style: solid; opacity: 1; }
+.inside { margin-left: auto; letter-spacing: .08em; text-transform: uppercase; opacity: 0; transition: opacity .2s;
+  background: rgba(223, 231, 239, .8); padding: 3px 8px; border-radius: 999px; }
+.inside.on { opacity: .9; }
 
-.btn {
-  pointer-events: auto; margin-top: 18px; padding: 11px 26px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
-  background: rgba(223, 231, 239, .9); color: #16202c; font: inherit; font-size: 15px; font-weight: 800;
-  letter-spacing: .16em; text-transform: uppercase;
-}
-.btn:active { background: #16202c; color: #dfe7ef; }
-.overlay:not(.on) .btn { pointer-events: none; }
-.overlay .go { margin-top: 18px; }
-
-.panel {
-  position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-  padding: 20px; text-align: center; background: rgba(223, 231, 239, .93); overflow-y: auto;
-}
-.panel.on { display: flex; }
-.panel h2 { margin: 0 0 4px; font-size: clamp(28px, 8vw, 44px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-.panel > p { margin: 0 0 14px; font-size: 15px; font-weight: 600; opacity: .75; }
-
-.perks { display: flex; flex-direction: column; gap: 10px; width: min(340px, 88vw); }
-.perk {
-  position: relative; text-align: left; padding: 14px 40px 14px 16px; border-radius: 12px; border: 2px solid #16202c; cursor: pointer;
-  background: #f4f8fb; color: #16202c; font: inherit;
-}
-.perk:active { background: #ffe9b8; }
-.perk b { display: block; font-size: 19px; font-weight: 900; }
-.perk span { display: block; font-size: 14px; font-weight: 600; opacity: .8; margin-top: 2px; }
-.perk small { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 800; opacity: .35; }
-
-.shop { list-style: none; margin: 0; padding: 0; width: min(380px, 92vw); }
-.shop li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid rgba(22, 32, 44, .16); text-align: left; }
-.shop li div { flex: 1; min-width: 0; }
-.shop b { display: block; font-size: 17px; font-weight: 900; }
-.shop span { display: block; font-size: 13px; font-weight: 600; opacity: .8; }
-.shop em { display: block; font-style: normal; font-size: 11px; letter-spacing: 3px; color: #b97700; margin-top: 2px; }
-.buy {
-  min-width: 84px; padding: 10px 8px; border-radius: 10px; border: 2px solid #16202c; cursor: pointer;
-  background: #f2a516; color: #16202c; font: inherit; font-size: 15px; font-weight: 900;
-}
-.buy:disabled { background: transparent; opacity: .4; cursor: default; }
-#store { background: #dfe7ef; }
+/* the title screen carries the mission briefing, on a pale backing so it reads over the snow */
+#title, #over { background: rgba(223, 231, 239, .88); }
+#title { justify-content: flex-start; overflow-y: auto; padding: calc(22px + env(safe-area-inset-top)) 22px 22px; }
+#title h1 { margin-top: auto; font-size: clamp(30px, 8.4vw, 54px); }
+#title p { font-size: clamp(14px, 3.9vw, 17px); max-width: 36ch; margin: 5px 0; }
+#title ul { list-style: none; margin: 12px 0 0; padding: 0; max-width: 36ch; text-align: left; }
+#title li { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; padding: 5px 0 5px 12px; border-left: 3px solid #d83a2e; margin: 6px 0; }
+#title li b { font-weight: 900; }
+#title .go { margin-bottom: auto; }

@@ -1,66 +1,66 @@
-import { store, buzz, onPause, onResume, postScore, topScores } from './run.js';
+import { store, buzz, onPause, onResume } from './run.js';
+
+// Rescue test: a mission on a big scrolling snowfield, in the tilted view. Find the four members
+// of the research team in their buildings, lead them to the helipad, and don't get everyone eaten.
 
 // ---------- tuning ----------
+const MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
 const PLAYER_SPEED = 95;      // world units a second
-const CATCH_R = 14;           // how close the bulge has to get
-const WARM_LOSS = 9;          // warmth lost a second while standing still
-const WARM_GAIN = 13;         // warmth gained a second while walking
+const CATCH_R = 14;           // how close its head has to get to grab someone
+const WARM_LOSS = 9;          // warmth lost a second while standing still outside
+const WARM_GAIN = 13;         // warmth gained a second while walking outside
+const INSIDE_LOSS = 0.5;      // inside a building you lose warmth at this share of WARM_LOSS, moving or not
 const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
 const PRINT_LIFE = 9;         // seconds a footprint stays visible
-const SECOND_BEAST_AT = 8;    // flags before another one wakes up
-const THIRD_BEAST_AT = 18;
-const BOOST_TIME = 6;         // seconds a speed boost lasts
-const BOOST_SPEED = 1.5;      // how much faster you walk with it
 const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
 const THROW_RANGE = 170;      // how far a noisemaker flies
-const MAX_LURES = 3;          // how many noisemakers you can carry
-const NEAR_R = 36;             // a pass this close without a catch is a close call
+const START_LURES = 2, MAX_LURES = 4;
+const START_STUNS = 3, MAX_STUNS = 5;
+const STUN_RANGE = 230;       // how far the stun gun reaches
+const STUN_TIME = 3;          // seconds a stunned leviathan stays put
+const ESCORT_RANGE = 150;     // the military escort fires when it gets this close...
+const ESCORT_EVERY = 12;      // ...at most once every this many seconds
+const HP_MAX = 100;
+const GRAB_HURT = 34;         // health a grab costs
+const KIT_HEAL = 40;          // health a health kit gives back
+const SAFE_TIME = 2.5;        // seconds nothing can grab anyone after a grab
+const HEAR_R = 330;           // how far off it can hear footsteps...
+const HEAR_PER = 15;          // ...plus this much for each person following you
+const DRIFT_R = 620;          // when it's wandering farther off than this, it drifts toward you...
+const DRIFT_AFTER = 12;       // ...but not in the first seconds of a run
+const NEAR_R = 36;            // a pass this close without a grab is a close call
 const NEAR_WARM = 20;         // warmth a close call gives back
-const LUNGE_FROM = 5;         // flags before it starts lunging
+const LUNGE_FROM = 6;         // difficulty level before it starts lunging (3 people found)
 const LUNGE_WIND = 0.42;      // seconds it rears up before a lunge (your cue to step aside)
 const LUNGE_TIME = 0.3;       // seconds the lunge lasts
 const LUNGE_SPEED = 320;
 const LUNGE_EVERY = 5;        // seconds between lunges
-const PICKUP_WAIT = 2.5;      // seconds after a flag before the next pickup appears
-// The first flags are gentle: it starts barely faster than you and guesses badly.
-// Each flag makes it faster, sharper-turning, better at guessing and quicker to react.
-const FLAG_MONEY = 100;       // what the first flag of a run pays; each one after pays double...
-const FLAG_DOUBLES = 6;       // ...up to this many doublings (64x), where it stays for the rest of the run
-const MONEY_MAX = 999999999;  // the most money you can hold
-const LIVES_MAX = 3;          // the Extra life upgrade is only offered while you hold fewer than this
-const PERK_EVERY = 2;         // pick an upgrade every this many flags
-const SAFE_TIME = 2.5;        // seconds nothing can catch you after an extra life is used
+const LEVEL_PER_PERSON = 2;   // how much each person found raises the difficulty level
+const SECOND_BEAST_AT = 2;    // people found before a second leviathan wakes
+const FOLLOW_GAP = 34;        // space between people in the train
+const SUPPLY_HUTS = 14;       // supply buildings on the map (besides the four the team is in)
+const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
+const PAD_R = 60;             // the helipad's radius
 
-// The store: upgrades you keep for good. A level costs base x mult^(levels owned).
-const SHOP = [
-  { id: 'speed', name: 'Fast boots', per: '+4% walking speed', max: 5, base: 1500, mult: 3 },
-  { id: 'warm', name: 'Thick coat', per: '+15 max warmth', max: 5, base: 1000, mult: 3 },
-  { id: 'life', name: 'Extra life', per: 'Start every run with +1 life', max: 2, base: 20000, mult: 8 },
-  { id: 'pouch', name: 'Noisemaker pouch', per: 'Start with and carry +1 noisemaker', max: 3, base: 3000, mult: 4 },
-  { id: 'bounty', name: 'Flag bounty', per: 'The first flag pays +50', max: 4, base: 2500, mult: 4 },
-  { id: 'boost', name: 'Long boost', per: 'Speed boosts last 1.5s longer', max: 3, base: 1200, mult: 3 }
+// The team. Each waits in a building of their own and has one skill that works by itself.
+const ROLES = [
+  { id: 'sci', name: 'Scientist', the: 'the scientist', letter: 'S', color: '#8e5bd0', skill: 'an arrow now shows where the leviathan is' },
+  { id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e', skill: 'noisemakers rattle 50% longer' },
+  { id: 'pilot', name: 'Pilot', the: 'the pilot', letter: 'P', color: '#2f7fd6', skill: 'everyone walks 10% faster' },
+  { id: 'escort', name: 'Military escort', the: 'the escort', letter: 'E', color: '#4c7a3a', skill: 'stuns the leviathan when it gets close' }
 ];
-// Run upgrades: every PERK_EVERY flags you pick one of three. They last until the run ends.
-// `max` is how many times one can be taken in a run; one that's full is no longer offered.
-const PERKS = [
-  { id: 'life', name: 'Extra life', text: 'Survive one catch or freeze', take: r => { r.lives++; } },
-  { id: 'speed', max: 5, name: 'Quick feet', text: '+10% walking speed', take: r => { r.speed += 0.1; } },
-  { id: 'lure', max: 3, name: 'Noisemakers', text: '+2 noisemakers, and room for one more', take: r => { r.maxLures++; G.lures = Math.min(r.maxLures, G.lures + 2); } },
-  { id: 'warm', max: 4, name: 'Warm layers', text: '+25 max warmth, and warm right up', take: r => { r.maxWarm += 25; G.warm = r.maxWarm; } },
-  { id: 'quiet', max: 3, name: 'Soft steps', text: 'It guesses worse when you stop', take: r => { r.quiet += 0.3; } },
-  { id: 'listen', max: 3, name: 'Hold your breath', text: 'It listens longer before moving on', take: r => { r.listen += 0.5; } },
-  { id: 'reach', max: 2, name: 'Long reach', text: 'Grab flags and pickups from farther away', take: r => { r.reach += 0.6; } },
-  { id: 'pay', max: 4, name: 'Payday', text: '+50% money from every flag', take: r => { r.pay += 0.5; } }
-];
+const has = id => G.party.some(f => f.role.id === id);
 
+// How it hunts. `level` is the difficulty level (0 at the start, +LEVEL_PER_PERSON per person found).
 const TUNE = {
-  speed: 86, speedUp: 6, speedMax: 190,      // how fast it hunts (you walk at 95), and how much faster per flag
+  speed: 86, speedUp: 6, speedMax: 190,      // how fast it hunts (you walk at 95), and how much faster per level
   turn: 1.45, turnUp: 0.06, turnMax: 2.6,    // how sharply it turns
   deaf: 18, hear: 0.62, hearUp: 0.02, hearMin: 0.3,   // how badly it guesses once you stop
   listen: 1.5, listenUp: 0.05, listenMin: 0.9,        // how long it stops to listen
   react: 0.75, reactUp: 0.03, reactMin: 0.45,         // the beat before it comes after you
   wander: 66, grip: 2
 };
+const level = () => G.party.length * LEVEL_PER_PERSON;
 const hearing = s => Math.max(TUNE.hearMin, TUNE.hear - TUNE.hearUp * s);
 const listenTime = s => Math.max(TUNE.listenMin, TUNE.listen - TUNE.listenUp * s);
 const reactTime = s => Math.max(TUNE.reactMin, TUNE.react - TUNE.reactUp * s);
@@ -74,11 +74,10 @@ const cv = $('game');
 const ctx = cv.getContext('2d');
 let W = 0, H = 0, S = 1, VW = 0, VH = 0, dpr = 1, snowPattern = null;
 // The tilted view: the ground is drawn squashed to K of its depth, so you look across the snow
-// and not straight down. The world is deeper than the screen is tall to make up for it.
-const K = 0.62, TOP = 150 / K;   // TOP: the strip of snow under the HUD that flags and pickups stay out of
-const Y = y => y * K;           // where a point on the ground lands on the screen
-// the bottom-right corner belongs to the Throw button: nothing to collect is put under it
-const underButton = (x, y) => x > VW - 130 / S && y > VH - 135 / (S * K);
+// and not straight down. VW x VH is how much of the world fits on the screen.
+const K = 0.62;
+const Y = y => y * K;           // how far down the screen a ground point is drawn (before the camera)
+const cam = { x: 0, y: 0 };     // the world point at the top-left of the screen
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -86,10 +85,16 @@ function resize() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470));
   VW = W / S; VH = H / S / K;
-  if (G.player) { G.player.x = clamp(G.player.x, 14, VW - 14); G.player.y = clamp(G.player.y, TOP * 0.45, VH - 14); }
-  if (G.flag) placeFlagInside();
-  if (G.pickup) { G.pickup.x = clamp(G.pickup.x, 36, VW - 36); G.pickup.y = clamp(G.pickup.y, TOP, VH - 40); }
+  if (G.player) aimCamera(1);
 }
+// The camera keeps you a little below the middle of the screen (the HUD is at the top).
+function aimCamera(k) {
+  const p = G.player;
+  const tx = clamp(p.x - VW / 2, 0, Math.max(0, MAP_W - VW)), ty = clamp(p.y - VH * 0.56, 0, Math.max(0, MAP_H - VH));
+  cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+}
+// where a ground point is on the screen, in CSS pixels
+const onScreen = (x, y) => [(x - cam.x) * S, (y - cam.y) * K * S];
 
 function makeSnowPattern() {
   // one big tile (taller than wide, since the ground is drawn squashed) that wraps cleanly on every edge
@@ -119,138 +124,193 @@ function makeSnowPattern() {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- state ----------
 const G = {
-  mode: 'title',        // title | play | dying | over
-  t: 0, score: 0, best: 0, warm: 100, started: false,
-  player: null, beasts: [], prints: [], parts: [], rings: [], flakes: [], flag: null,
-  pickup: null, pickupT: 0, boost: 0, lures: 0, lure: null, shot: null,
-  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0,
-  run: null, streak: 0, earned: 0, safe: 0, perks: [],
+  mode: 'title',        // title | play | dying | over | won
+  t: 0, time: 0, warm: 100, hp: HP_MAX, started: false,
+  player: null, party: [], path: [], beasts: [], huts: [], scenery: [], pad: null,
+  prints: [], parts: [], rings: [], flakes: [], zaps: [],
+  lures: 0, stuns: 0, lure: null, shot: null, inside: null, escortCd: 0, padNote: 0,
+  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
 window.__G = G; window.__T = TUNE;   // handy for poking at the game from the console
-window.__test = { reset: () => reset(), setMove: f => { botMove = f; } };
+window.__test = {
+  reset: () => reset(), setMove: f => { botMove = f; }, stun: () => fireStun(), throwLure: () => throwLure(),
+  grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
+  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, K }
+};
 
-G.best = store.get('best', 0);
-
-// ---------- money and the store ----------
-let bank = store.get('money', 0);
-const owned = store.get('shop', {});            // store levels by id
-const lvl = id => owned[id] || 0;
-const price = it => Math.round(it.base * Math.pow(it.mult, lvl(it.id)));
-function fmt(n) {
-  n = Math.floor(n);
-  if (n < 10000) return n.toLocaleString('en-US');
-  const units = ['K', 'M', 'B', 'T', 'Q'];
-  let u = -1;
-  while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
-  return (n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10) + units[u];
+// ---------- the map ----------
+function makeMap() {
+  const start = { x: MAP_W / 2 + rand(-800, 800), y: MAP_H - 760 };   // far enough up that the camera can centre on you
+  G.pad = { x: clamp(MAP_W / 2 + rand(-1500, 1500), 300, MAP_W - 300), y: 560 };
+  G.huts = [];
+  const far = (x, y, d) => G.huts.every(h => Math.hypot(h.x - x, h.y - y) >= d);
+  const place = (ok) => {
+    for (let i = 0; i < 400; i++) {
+      const x = rand(160, MAP_W - 160), y = rand(420, MAP_H - 260);
+      if (ok(x, y, i)) return { x, y };
+    }
+    return { x: rand(160, MAP_W - 160), y: rand(520, MAP_H - 200) };
+  };
+  // the four the team is in: far from the start, the pad and each other (the limits ease off if it can't fit)
+  for (const role of [...ROLES].sort(() => Math.random() - 0.5)) {
+    const s = place((x, y, i) => {
+      const e = i > 200 ? 0.6 : 1;
+      return Math.hypot(x - start.x, y - start.y) > 1300 * e && Math.hypot(x - G.pad.x, y - G.pad.y) > 900 * e && far(x, y, 1250 * e);
+    });
+    G.huts.push({ ...s, kind: 'lab', role, found: false, see: 0 });
+  }
+  // supply buildings: one close to where you start, so the first thing you learn is that buildings are safe
+  const KINDS = ['cabin', 'shed', 'radio', 'cabin', 'shed', 'radio'];
+  const first = { x: clamp(start.x + (Math.random() < 0.5 ? -1 : 1) * rand(110, 170), 160, MAP_W - 160), y: start.y - rand(240, 300) };
+  G.huts.push({ ...first, kind: 'cabin', chest: true, open: false, see: 0 });
+  for (let i = 1; i < SUPPLY_HUTS; i++) {
+    const s = place((x, y) => far(x, y, 420) && Math.hypot(x - start.x, y - start.y) > 320 && Math.hypot(x - G.pad.x, y - G.pad.y) > 260);
+    G.huts.push({ ...s, kind: KINDS[i % KINDS.length], chest: true, open: false, see: 0 });
+  }
+  // trees and rocks: landmarks, nothing more (you walk straight through them)
+  G.scenery = [];
+  for (let i = 0; i < 1150; i++) {
+    const x = rand(20, MAP_W - 20), y = rand(40, MAP_H - 20);
+    if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70) continue;
+    G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
+  }
+  return start;
 }
-// Money stops piling up at MONEY_MAX. A balance already past it (from before there was a cap) is left alone.
-function addMoney(n) { bank = Math.max(bank, Math.min(MONEY_MAX, bank + n)); store.set('money', bank); }
-// what the next flag of this run pays
-const flagValue = () => Math.round((FLAG_MONEY + 50 * lvl('bounty')) * Math.pow(2, Math.min(G.streak, FLAG_DOUBLES)) * G.run.pay);
+const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(y - h.y) < HUT_D / 2;
+const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
+// You can only cross a building's walls at the door, in the middle of its front (the side facing down the screen).
+function canStep(ox, oy, nx, ny) {
+  for (const h of G.huts) {
+    if (Math.abs(nx - h.x) > HUT_W && Math.abs(ox - h.x) > HUT_W) continue;
+    const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);
+    if (was === now) continue;
+    const outY = was ? ny : oy;
+    if (Math.abs(ox - h.x) < DOOR && Math.abs(nx - h.x) < DOOR && outY >= h.y + HUT_D / 2 - 1) continue;   // through the door
+    return false;
+  }
+  return true;
+}
+
+// The point `back` units behind you along the way you came.
+function pathBack(back) {
+  const P = G.path;
+  let run = 0;
+  for (let i = P.length - 1; i > 0; i--) {
+    const step = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+    if (run + step >= back) { const f = (back - run) / (step || 1); return { x: P[i].x + (P[i - 1].x - P[i].x) * f, y: P[i].y + (P[i - 1].y - P[i].y) * f }; }
+    run += step;
+  }
+  return P[0];
+}
 
 function reset() {
-  // what you start a run with: the basics plus whatever the store has added
-  G.run = {
-    speed: 1 + 0.04 * lvl('speed'), maxWarm: 100 + 15 * lvl('warm'), lives: lvl('life'),
-    maxLures: MAX_LURES + lvl('pouch'), boostTime: BOOST_TIME + 1.5 * lvl('boost'),
-    quiet: 1, listen: 0, reach: 1, pay: 1
-  };
-  G.streak = 0; G.earned = 0; G.safe = 0; G.perks = [];
-  G.t = 0; G.score = 0; G.warm = G.run.maxWarm; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0;
-  G.player = { x: VW / 2, y: VH / 2, fx: 0, fy: 1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
-  G.beasts = []; G.prints = []; G.parts = []; G.rings = [];
+  G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
+  const start = makeMap();
+  G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
+  G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.escortCd = 0; G.padNote = 0;
+  G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0;
-  G.pickup = null; G.pickupT = 4; G.boost = 0; G.lures = 1 + lvl('pouch'); G.lure = null; G.shot = null;
-  G.beasts.push(makeBeast());
-  placeFlag();
+  G.lures = START_LURES; G.stuns = START_STUNS; G.lure = null; G.shot = null;
+  G.beasts.push(makeBeast(1400));
+  aimCamera(1);
   hud();
 }
 
-// ---------- pickups ----------
-// One lies on the snow at a time: a speed boost, or a noisemaker to throw.
-function placePickup() {
-  const p = G.player, f = G.flag;
-  let kind = Math.random() < 0.5 ? 'boost' : 'lure';
-  if (G.lures >= G.run.maxLures) kind = 'boost';
-  for (let i = 0; i < 30; i++) {
-    const x = rand(36, VW - 36), y = rand(TOP, VH - 40);
-    if (underButton(x, y)) continue;
-    if (Math.hypot(x - p.x, y - p.y) > 110 && Math.hypot(x - f.x, y - f.y) > 70) { G.pickup = { x, y, kind, born: G.t }; return; }
-  }
-}
-const seen = store.get('seen', {});   // which pickup hints this player has already had
-function hint(key, text) {
-  if (seen[key]) return;
-  seen[key] = 1; store.set('seen', seen); note(text);
-}
-function takePickup() {
-  const k = G.pickup;
-  G.pickup = null; G.pickupT = 99;   // the next one comes after the next flag
-  sfx.pickup(); buzz('light'); puff(k.x, k.y, 10, 80, 0.5);
-  if (k.kind === 'boost') { G.boost = G.run.boostTime; hint('boost', 'Speed boost'); }
-  else { G.lures = Math.min(G.run.maxLures, G.lures + 1); hint('lure', 'Noisemaker: throw it to draw them away'); }
-}
-// Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
-function throwLure() {
-  if (G.mode !== 'play' || G.lures < 1 || G.shot) return;
+// A leviathan, starting about `far` away from you, somewhere on the map.
+function makeBeast(far) {
   const p = G.player;
-  G.lures--;
-  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, VW - 16), y1: clamp(p.y + p.fy * THROW_RANGE, TOP, VH - 16), t: 0 };
-  sfx.throw(); buzz('light'); hud();
-}
-
-
-function makeBeast() {
-  // comes in from the edge point farthest from the player
-  const p = G.player, spots = [];
-  for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) {
-    if (fx === 0.5 && fy === 0.5) continue;
-    spots.push({ x: fx * VW, y: fy * VH });
+  // a point `far` away that's on the map; failing that, the middle of the map or a far corner
+  let x = MAP_W / 2, y = MAP_H / 2;
+  if (Math.hypot(x - p.x, y - p.y) < far * 0.7) { x = p.x < MAP_W / 2 ? MAP_W - 100 : 100; y = p.y < MAP_H / 2 ? MAP_H - 100 : 100; }
+  for (let i = 0; i < 80; i++) {
+    const a = rand(0, 6.283), tx = p.x + Math.cos(a) * far, ty = p.y + Math.sin(a) * far;
+    if (tx > 60 && tx < MAP_W - 60 && ty > 60 && ty < MAP_H - 60) { x = tx; y = ty; break; }
   }
-  spots.sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y));
-  const s = spots[Math.floor(Math.random() * 2)];
   return {
-    x: s.x, y: s.y, a: Math.atan2(VH / 2 - s.y, VW / 2 - s.x), sp: 60,
+    x, y, a: Math.atan2(p.y - y, p.x - x), sp: 60,
     state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: Math.random() * 6, trail: [], hunting: false, fed: false,
     hist: [], rise: 0.3, spine: 0, ear: 0, close: false, closeCd: 0, lungeCd: 3, leapt: false
   };
 }
 
-function placeFlag() {
-  const p = G.player, minD = Math.min(VW, VH) * 0.42;
-  let best = null;
-  for (let i = 0; i < 30; i++) {
-    const f = { x: rand(36, VW - 36), y: rand(TOP, VH - 40) };
-    if (underButton(f.x, f.y)) continue;
-    const d = Math.hypot(f.x - p.x, f.y - p.y);
-    if (!best || d > best.d) best = { ...f, d };
-    if (d >= minD) break;
-  }
-  if (!best) best = { x: VW / 2, y: VH / 2 };
-  G.flag = { x: best.x, y: best.y, born: G.t };
+// ---------- things you carry ----------
+// Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
+function throwLure() {
+  if (G.mode !== 'play' || G.lures < 1 || G.shot) return;
+  const p = G.player;
+  G.lures--;
+  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, MAP_W - 16), y1: clamp(p.y + p.fy * THROW_RANGE, 16, MAP_H - 16), t: 0 };
+  sfx.throw(); buzz('light'); hud();
 }
-function placeFlagInside() {
-  G.flag.x = clamp(G.flag.x, 36, VW - 36); G.flag.y = clamp(G.flag.y, TOP, VH - 40);
+// The stun gun picks the nearest leviathan in range by itself. Out of range it doesn't fire, and keeps its charge.
+function fireStun() {
+  if (G.mode !== 'play' || G.stuns < 1) return false;
+  const p = G.player;
+  let best = null, bd = STUN_RANGE;
+  for (const b of G.beasts) { const d = dist(b, p); if (d <= bd && b.state !== 'stun' && !b.fed) { best = b; bd = d; } }
+  if (!best) {
+    G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'TOO FAR' }); sfx.dry();
+    return false;
+  }
+  G.stuns--; stun(best, p); hud();
+  return true;
+}
+function stun(b, from) {
+  b.state = 'stun'; b.st = 0; b.sp = 0; b.close = false;
+  G.zaps.push({ x0: from.x, y0: from.y, x1: b.x, y1: b.y, t: G.t });
+  G.shake = Math.max(G.shake, 4); sfx.zap(); buzz('medium');
+}
+
+// What's in a supply chest: whatever you're shortest of is likeliest.
+function openChest(h) {
+  h.open = true;
+  const pool = [];
+  const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
+  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 5 : 3) : 1);
+  if (G.lures < MAX_LURES) add('lure', 2);
+  if (G.stuns < MAX_STUNS) add('stun', 2);
+  add('drink', G.warm < 50 ? 3 : 1);
+  const kind = pool[Math.floor(Math.random() * pool.length)];
+  let text;
+  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); text = '+ HEALTH KIT'; }
+  else if (kind === 'lure') { G.lures++; text = '+ NOISEMAKER'; }
+  else if (kind === 'stun') { G.stuns++; text = '+ STUN CHARGE'; }
+  else { G.warm = 100; text = '+ HOT DRINK'; }
+  h.loot = kind;
+  G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
+  sfx.pickup(); buzz('light'); hud();
+}
+
+// Someone joins the train.
+function join(h) {
+  h.found = true;
+  G.party.push({ role: h.role, x: h.x + 22, y: h.y - 8, fx: 0 });
+  note(`${h.role.name} found: ${h.role.skill}`);
+  G.pops.push({ x: h.x, y: h.y - 30, t: G.t, text: h.role.name.toUpperCase() + ' FOUND', gold: true, long: true });
+  sfx.join(); buzz('medium');
+  if (G.party.length === SECOND_BEAST_AT && G.beasts.length < 2) {
+    G.beasts.push(makeBeast(1100)); sfx.wake(); G.shake = 8;
+    setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
+  } else if (G.party.length === ROLES.length) setTimeout(() => { if (G.mode === 'play') note('Everyone found: get to the helipad'); }, 2600);
+  hud();
 }
 
 // ---------- input ----------
 const inp = { active: false, id: null, ax: 0, ay: 0, cx: 0, cy: 0, keys: new Set() };
 
 function begin() {
-  if (storeOpen || G.mode === 'pick') return;
   audioInit();
   if (G.mode === 'title') { G.mode = 'play'; show('title', false); }
-  else if (G.mode === 'over' && G.overT > 0.45) { reset(); G.mode = 'play'; show('over', false); }
+  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) { reset(); G.mode = 'play'; show('over', false); }
 }
 
 window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
-  if (storeOpen || G.mode === 'pick') return;
   begin();
   inp.active = true; inp.id = e.pointerId;
   inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;
@@ -270,10 +330,9 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 window.addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (G.mode === 'pick') { if ('123'.includes(k)) { const b = $('perks').children[+k - 1]; if (b) takePerk(b.dataset.id); } return; }
-  if (storeOpen) { if (k === 'Escape') closeStore(); return; }
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
   else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
+  else if (k === 'f') { if (G.mode === 'play') fireStun(); }
   else if (k === 'Enter') begin();
 });
 window.addEventListener('keyup', e => inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
@@ -346,11 +405,16 @@ function tone(freq, to, vol, dur, type, delay) {
 }
 const sfx = {
   step: () => noiseHit(rand(1200, 2100), 1.2, 0.11, 0.09),
-  flag: () => { tone(660, 0, 0.16, 0.18, 'triangle'); tone(990, 0, 0.16, 0.3, 'triangle', 0.09); },
   caught: () => { tone(120, 28, 0.6, 0.7); noiseHit(500, 0.6, 0.5, 0.6, 'lowpass'); },
+  grab: () => { tone(160, 50, 0.5, 0.35); noiseHit(700, 0.8, 0.4, 0.3, 'lowpass'); },
   froze: () => { tone(1400, 500, 0.12, 0.9, 'triangle'); noiseHit(5000, 2, 0.12, 0.8); },
   pickup: () => { tone(520, 0, 0.14, 0.12, 'triangle'); tone(780, 0, 0.14, 0.2, 'triangle', 0.07); },
+  join: () => { tone(523, 0, 0.16, 0.16, 'triangle'); tone(659, 0, 0.16, 0.16, 'triangle', 0.1); tone(784, 0, 0.16, 0.3, 'triangle', 0.2); },
+  win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0, 0.18, 0.4, 'triangle', i * 0.13)); },
   throw: () => noiseHit(900, 0.8, 0.12, 0.25),
+  zap: () => { noiseHit(4200, 4, 0.3, 0.18); tone(1800, 300, 0.16, 0.22, 'sawtooth'); },
+  dry: () => tone(180, 140, 0.12, 0.09, 'square'),
+  door: () => noiseHit(500, 1.5, 0.2, 0.12, 'lowpass'),
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
   growl: () => tone(95, 55, 0.4, 0.4, 'sawtooth'),
   lunge: () => { tone(70, 240, 0.4, 0.3, 'sawtooth'); noiseHit(700, 0.6, 0.4, 0.35, 'lowpass'); },
@@ -367,38 +431,29 @@ $('mute').addEventListener('click', e => {
 });
 $('mute').classList.toggle('off', muted);
 $('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); throwLure(); });
+$('stun').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); fireStun(); });
 
 // ---------- screen text ----------
 const show = (id, on) => $(id).classList.toggle('on', on);
 let noteTimer = 0;
 function note(text) {
   $('note').textContent = text; show('note', true);
-  clearTimeout(noteTimer); noteTimer = setTimeout(() => show('note', false), 2400);
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => show('note', false), 3200);
 }
-// the top five on the game-over screen, plus your own place when you're below them
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let boardReq = 0;
-async function paintBoard() {
-  const req = ++boardReq, el = $('board');
-  el.innerHTML = '';
-  const r = await topScores();
-  if (req !== boardReq || !r || !r.top.length) return;
-  const meId = r.me && r.me.profileId;
-  const row = (e, me) => `<li class="${me ? 'me' : ''}"><span>${e.rank ?? '–'}</span><span>${esc(e.username || 'Player')}${me ? ' (you)' : ''}</span><span>${e.score}</span></li>`;
-  let html = r.top.map(e => row(e, meId && e.profileId === meId)).join('');
-  if (r.me && !r.top.some(e => e.profileId === meId)) html += row(r.me, true);
-  el.innerHTML = html;
-}
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
+$('party').innerHTML = ROLES.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}</i>`).join('');
 function hud() {
-  $('score').textContent = G.score;
-  $('warmBar').style.width = clamp(G.warm / G.run.maxWarm * 100, 0, 100) + '%';
-  $('money').textContent = fmt(bank);
-  $('lives').textContent = '♥'.repeat(Math.min(G.run.lives, 6));
-  $('nextFlag').textContent = G.mode === 'play' ? 'next flag +' + fmt(flagValue()) + (G.streak >= FLAG_DOUBLES ? ' (max)' : '') : '';
+  $('hpBar').style.width = clamp(G.hp / HP_MAX * 100, 0, 100) + '%';
+  $('hp').classList.toggle('low', G.hp <= GRAB_HURT);
+  $('warmBar').style.width = clamp(G.warm, 0, 100) + '%';
   $('warm').classList.toggle('low', G.warm < 35);
-  $('throw').hidden = G.lures < 1 || G.mode !== 'play';
-  $('lures').textContent = G.lures;
+  for (const r of ROLES) $('slot-' + r.id).classList.toggle('on', has(r.id));
+  const play = G.mode === 'play';
+  $('throw').hidden = !play; $('stun').hidden = !play;
+  $('throw').classList.toggle('none', G.lures < 1); $('stun').classList.toggle('none', G.stuns < 1);
+  $('lures').textContent = G.lures; $('stuns').textContent = G.stuns;
+  $('inside').classList.toggle('on', play && !!G.inside);
 }
 
 // ---------- update ----------
@@ -426,73 +481,47 @@ function die(cause, by) {
   } else sfx.froze();
 }
 
-// An extra life: you're thrown clear, everything near you is stunned, and the flag money starts over.
-function useLife() {
-  const p = G.player;
-  G.run.lives--; G.streak = 0; G.safe = SAFE_TIME; G.warm = Math.max(G.warm, G.run.maxWarm * 0.6);
-  for (const b of G.beasts) {
-    const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
-    if (d < 90) { b.x += (b.x - p.x) / d * 45; b.y += (b.y - p.y) / d * 45; b.hist = []; }
-    b.state = 'listen'; b.st = -1.2; b.sp = 0; b.close = false;
+// It got hold of someone in the train. Everyone shares one health bar: a grab costs GRAB_HURT,
+// whoever it was is tossed clear, the leviathans are dazed for a moment and nobody can be
+// grabbed again for SAFE_TIME. At zero health the run ends.
+function grab(b, who) {
+  G.hp -= GRAB_HURT;
+  if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
+  G.safe = SAFE_TIME;
+  for (const o of G.beasts) {
+    const d = Math.hypot(o.x - who.x, o.y - who.y) || 1;
+    if (d < 90) { o.x += (o.x - who.x) / d * 45; o.y += (o.y - who.y) / d * 45; o.hist = []; }
+    if (o.state !== 'stun') { o.state = 'listen'; o.st = -1.2; }
+    o.sp = 0; o.close = false;
   }
-  G.shake = 12; puff(p.x, p.y, 30, 170, 0.8); crack(p.x, p.y, 14, 150);
-  G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'EXTRA LIFE!' });
-  sfx.caught(); buzz('heavy'); note('Extra life used: flag money starts over');
+  G.shake = 12; puff(who.x, who.y, 30, 170, 0.8); crack(who.x, who.y, 14, 150);
+  G.pops.push({ x: who.x, y: who.y - 18, t: G.t, text: '-' + GRAB_HURT + ' HEALTH' });
+  sfx.grab(); buzz('heavy'); hud();
 }
-
-// Every PERK_EVERY flags the game stops and you pick one of three run upgrades.
-function offerPerks() {
-  // only upgrades that aren't full yet; fewer than three are offered when few are left
-  const taken = id => G.perks.filter(x => x === id).length;
-  const pool = PERKS.filter(k => k.id === 'life' ? G.run.lives < LIVES_MAX : taken(k.id) < k.max), pick = [];
-  if (!pool.length) return;
-  while (pick.length < 3 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  G.mode = 'pick'; G.pickAt = performance.now(); inp.active = false; inp.keys.clear();
-  $('perks').innerHTML = pick.map((k, i) => `<button class="perk" data-id="${k.id}"><b>${k.name}</b><span>${k.text}</span><small>${i + 1}</small></button>`).join('');
-  show('pick', true); hud();
-}
-function takePerk(id) {
-  const k = PERKS.find(x => x.id === id);
-  if (!k || G.mode !== 'pick' || performance.now() - G.pickAt < 350) return;   // no picking by accident mid-drag
-  k.take(G.run); G.perks.push(id);
-  G.mode = 'play'; show('pick', false); sfx.pickup(); buzz('light'); lastT = performance.now(); hud();
-}
-$('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) takePerk(b.dataset.id); });
-
-let storeOpen = false;
-function paintStore() {
-  $('storeMoney').textContent = fmt(bank);
-  $('shopList').innerHTML = SHOP.map(it => {
-    const l = lvl(it.id), full = l >= it.max, cost = price(it);
-    const pips = '●'.repeat(l) + '○'.repeat(it.max - l);
-    return `<li><div><b>${it.name}</b><span>${it.per}</span><em>${pips}</em></div>` +
-      `<button class="buy" data-id="${it.id}" ${full || cost > bank ? 'disabled' : ''}>${full ? 'Max' : fmt(cost)}</button></li>`;
-  }).join('');
-}
-function openStore() { audioInit(); storeOpen = true; paintStore(); show('store', true); }
-function closeStore() {
-  storeOpen = false; show('store', false);
-  if (G.mode === 'over') $('overMoney').textContent = `Earned ${fmt(G.earned)}  ·  You have ${fmt(bank)}`;
-  if (G.mode !== 'play') { const keep = G.mode; reset(); G.mode = keep === 'pick' ? 'play' : keep; }   // show what you bought
-  hud();
-}
-$('shopList').addEventListener('click', e => {
-  const b = e.target.closest('.buy'); if (!b) return;
-  const it = SHOP.find(x => x.id === b.dataset.id), cost = price(it);
-  if (!it || lvl(it.id) >= it.max || cost > bank) return;
-  bank -= cost; owned[it.id] = lvl(it.id) + 1;
-  store.set('money', bank); store.set('shop', owned);
-  sfx.pickup(); buzz('light'); paintStore();
-});
-for (const id of ['storeBtn', 'storeBtn2']) $(id).addEventListener('click', openStore);
-$('storeDone').addEventListener('click', closeStore);
 
 // It went right past you and missed: a beat of slow motion and some warmth back.
 function closeCall() {
   const p = G.player;
-  G.closeCalls++; G.warm = Math.min(G.run.maxWarm, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
+  G.closeCalls++; G.warm = Math.min(100, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
   G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'CLOSE!' });
   sfx.close(); buzz('medium');
+}
+
+function finish(won) {
+  G.mode = won ? 'won' : 'over'; G.overT = 0;
+  for (const b of G.beasts) { b.fed = false; b.state = 'wander'; b.close = false; }
+  const n = G.party.length;
+  if (won) {
+    const best = store.get('bestTime', 0);
+    if (!best || G.time < best) store.set('bestTime', Math.round(G.time));
+    $('overTitle').textContent = 'You got out';
+    $('overStats').textContent = `Everyone is on the helicopter. Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '');
+    sfx.win();
+  } else {
+    $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
+    $('overStats').textContent = `You found ${n} of ${ROLES.length}  ·  Time: ${clock(G.time)}`;
+  }
+  show('over', true); hud();
 }
 
 function update(dt) {
@@ -500,58 +529,74 @@ function update(dt) {
   G.t += dt;
   const p = G.player;
   const playing = G.mode === 'play';
+  if (playing && G.started) G.time += dt;
 
-  // player
+  // you
   const dir = playing ? moveDir() : null;
-  p.moving = !!dir;
+  p.moving = false;
   if (dir) {
     G.started = true;
     p.fx = dir[0]; p.fy = dir[1];
-    const sp = PLAYER_SPEED * G.run.speed * (G.boost > 0 ? BOOST_SPEED : 1);
-    p.x = clamp(p.x + dir[0] * sp * dt, 14, VW - 14);
-    p.y = clamp(p.y + dir[1] * sp * dt, TOP * 0.45, VH - 14);
-    p.walk += dt * (G.boost > 0 ? 17 : 11);
-    if (G.boost > 0 && Math.random() < dt * 30) G.parts.push({ x: p.x - dir[0] * 8, y: p.y - dir[1] * 8 + 4, vx: rand(-25, 25), vy: rand(-25, 25), life: 0.4, max: 0.4, r: rand(1.2, 2.6) });
+    const sp = PLAYER_SPEED * (has('pilot') ? 1.1 : 1);
+    const nx = clamp(p.x + dir[0] * sp * dt, 30, MAP_W - 30), ny = clamp(p.y + dir[1] * sp * dt, 60, MAP_H - 30);
+    const ox = p.x, oy = p.y;
+    if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
+    else if (canStep(ox, oy, nx, oy)) p.x = nx;      // slide along the wall
+    else if (canStep(ox, oy, ox, ny)) p.y = ny;
+    p.moving = p.x !== ox || p.y !== oy;
+  }
+  const was = G.inside;
+  G.inside = hutAt(p.x, p.y);
+  if (G.inside !== was && playing) sfx.door();
+  if (p.moving) {
+    p.walk += dt * 11;
     p.printT -= dt; p.stepT -= dt;
-    if (p.printT <= 0) {
+    if (p.printT <= 0 && !G.inside) {
       p.printT = 0.15; p.foot = -p.foot;
       G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
-    if (p.stepT <= 0) { p.stepT = G.boost > 0 ? 0.18 : 0.27; sfx.step(); }
+    if (p.stepT <= 0) { p.stepT = 0.27; if (!G.inside) sfx.step(); }
+    const last = G.path[G.path.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) { G.path.push({ x: p.x, y: p.y }); if (G.path.length > 400) G.path.shift(); }
   }
-  if (playing) G.boost = Math.max(0, G.boost - dt);
+  // the train: each person walks to their place along the path you took
+  G.party.forEach((f, i) => {
+    const want = pathBack((i + 1) * FOLLOW_GAP);
+    const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
+    const step = Math.min(d, 150 * dt);
+    f.moving = d > 1.5;
+    if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
+  });
+  aimCamera(Math.min(1, dt * 7));
 
   if (playing && G.started) {
-    G.warm = clamp(G.warm + (p.moving ? WARM_GAIN : -WARM_LOSS) * dt, 0, G.run.maxWarm);
+    const rate = G.inside ? -WARM_LOSS * INSIDE_LOSS : p.moving ? WARM_GAIN : -WARM_LOSS;
+    G.warm = clamp(G.warm + rate * dt, 0, 100);
     G.safe = Math.max(0, G.safe - dt);
-    if (G.warm <= 0) { if (G.run.lives > 0) useLife(); else die('froze'); }
+    if (G.warm <= 0) die('froze');
   }
 
-  // flag
-  const f = G.flag;
-  if (playing && Math.hypot(f.x - p.x, f.y - p.y) < 20 * G.run.reach) {
-    const pay = flagValue();
-    addMoney(pay); G.earned += pay; G.streak++;
-    G.pops.push({ x: f.x, y: f.y - 30, t: G.t, text: '+' + fmt(pay), gold: true });
-    G.score++; sfx.flag(); buzz('light'); puff(f.x, f.y, 14, 90, 0.6); placeFlag();
-    if (!G.pickup) G.pickupT = Math.min(G.pickupT, PICKUP_WAIT);
-    if (G.score % PERK_EVERY === 0) offerPerks();
-    if (G.score === SECOND_BEAST_AT || G.score === THIRD_BEAST_AT) {
-      G.beasts.push(makeBeast()); sfx.wake(); G.shake = 8;
-      note(G.score === SECOND_BEAST_AT ? 'Something else woke up' : 'And another');
+  // buildings: who's in there, what's in the chest
+  for (const h of G.huts) h.see += ((h === G.inside ? 1 : 0) - h.see) * Math.min(1, dt * 8);
+  if (playing && G.inside) {
+    const h = G.inside;
+    if (h.role && !h.found) join(h);
+    if (h.chest && !h.open && Math.hypot(h.x - 24 - p.x, h.y - 14 - p.y) < 26) openChest(h);
+  }
+  // the helipad
+  if (playing && dist(p, G.pad) < PAD_R) {
+    if (G.party.length === ROLES.length) { finish(true); return; }
+    if (G.t > G.padNote) {
+      const missing = ROLES.filter(r => !has(r.id)).map(r => r.the);
+      note('Still missing: ' + missing.join(', ')); G.padNote = G.t + 6;
     }
   }
 
-  // pickups
-  if (playing && G.started) {
-    if (!G.pickup && (G.pickupT -= dt) <= 0) placePickup();
-    if (G.pickup && Math.hypot(G.pickup.x - p.x, G.pickup.y - p.y) < 19 * G.run.reach) takePickup();
-  }
   // a thrown noisemaker flies, lands and rattles
   if (G.shot) {
     G.shot.t += dt / 0.45;
     if (G.shot.t >= 1) {
-      G.lure = { x: G.shot.x1, y: G.shot.y1, left: LURE_TIME, tick: 0 };
+      G.lure = { x: G.shot.x1, y: G.shot.y1, left: LURE_TIME * (has('mech') ? 1.5 : 1), tick: 0 };
       puff(G.lure.x, G.lure.y, 8, 60, 0.4); G.shot = null;
     }
   }
@@ -561,16 +606,25 @@ function update(dt) {
     if (G.lure.left <= 0 || !playing) G.lure = null;
   }
 
-  // the things under the snow
+  // the leviathans
+  const lv = level(), hearR = HEAR_R + HEAR_PER * G.party.length;
   let near = 9999, nearHunting = false;
+  G.escortCd -= dt;
   for (const b of G.beasts) {
-    b.hunting = playing && p.moving && !G.lure && G.safe <= 0;
-    const hs = huntSpeed(G.score), ht = huntTurn(G.score);
+    const dp = Math.hypot(p.x - b.x, p.y - b.y);
+    // it hears footsteps on the snow within hearR; not inside a building, not over a noisemaker
+    b.hunting = playing && p.moving && !G.inside && !G.lure && G.safe <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
+    const hs = huntSpeed(lv), ht = huntTurn(lv);
     let want, grip = 3.2;
     b.lungeCd -= dt; b.closeCd -= dt;
     if (b.fed) { want = 0; grip = 9; }
+    else if (b.state === 'stun') {
+      // stunned: it stops dead, sparking, then listens
+      b.st += dt; want = 0; grip = 14;
+      if (b.st > STUN_TIME) { b.state = 'listen'; b.st = 0; }
+    }
     else if (b.state === 'lunge') {
-      // rears up for a beat, then bursts out of the snow in a straight line and lands stunned
+      // rears up for a beat, then bursts out of the snow in a straight line and lands dazed
       b.st += dt;
       if (b.st < LUNGE_WIND) {
         want = 0; grip = 12;
@@ -583,7 +637,7 @@ function update(dt) {
         crack(b.x, b.y, 10, 120); puff(b.x, b.y, 12, 110, 0.6);
       }
     }
-    else if (G.lure) {
+    else if (G.lure && Math.hypot(G.lure.x - b.x, G.lure.y - b.y) < hearR * 1.5) {
       // the rattle drowns you out: it goes for the noise and sits on it
       const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
       b.a += clamp(angDiff(b.a, Math.atan2(G.lure.y - b.y, G.lure.x - b.x)), -ht * 1.3 * dt, ht * 1.3 * dt);
@@ -593,12 +647,11 @@ function update(dt) {
     else if (b.hunting) {
       // it can hear you: it knows exactly where you are
       // (after a beat to work out where the sound came from)
-      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(G.score); }
+      if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(lv); }
       b.react -= dt;
       b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
       want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
-      const dl = Math.hypot(p.x - b.x, p.y - b.y);
-      if (G.score >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dl > 50 && dl < 100 &&
+      if (lv >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
           Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
         b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
       }
@@ -606,10 +659,10 @@ function update(dt) {
       if (b.state === 'hunt') {
         // you went quiet: it charges at where it thinks you are. The farther off it was
         // when you stopped, the worse its guess, always off to one side of you.
-        const d = Math.hypot(p.x - b.x, p.y - b.y) || 1;
-        const miss = clamp((d - TUNE.deaf) * hearing(G.score) * G.run.quiet, 0, 75 * G.run.quiet) * (Math.random() < 0.5 ? 1 : -1);
-        b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, VW - 10);
-        b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, VH - 10);
+        const d = dp || 1;
+        const miss = clamp((d - TUNE.deaf) * hearing(lv), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
+        b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, MAP_W - 10);
+        b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, MAP_H - 10);
         b.state = 'charge'; b.st = 0;
         G.rings.push({ x: b.tx, y: b.ty, t: G.t });
       }
@@ -619,26 +672,30 @@ function update(dt) {
         const off = angDiff(b.a, Math.atan2(b.ty - b.y, b.tx - b.x));
         b.a += clamp(off, -ht * dt, ht * dt);
         want = Math.abs(off) > 0.9 && d < 90 ? hs * 0.45 : hs;
-        if (d < 12 || b.st > 4) { b.state = 'listen'; b.st = 0; }
+        if (d < 12 || b.st > 6) { b.state = 'listen'; b.st = 0; }
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > listenTime(G.score) + G.run.listen) { b.state = 'wander'; b.st = 0; b.wt = 0; }
+        if (b.st > listenTime(lv)) { b.state = 'wander'; b.st = 0; b.wt = 0; }
       } else {
+        // wandering: aimless when it's near you, drifting your way when it's far off, so it's never lost for good
         b.wt -= dt;
         if (b.wt <= 0) { b.wd = rand(-0.9, 0.9); b.wt = rand(0.7, 1.8); }
         const m = 46;
-        if (b.x < m || b.x > VW - m || b.y < m || b.y > VH - m) {
-          b.a += clamp(angDiff(b.a, Math.atan2(VH / 2 - b.y, VW / 2 - b.x)), -2.4 * dt, 2.4 * dt);
+        if (b.x < m || b.x > MAP_W - m || b.y < m || b.y > MAP_H - m) {
+          b.a += clamp(angDiff(b.a, Math.atan2(MAP_H / 2 - b.y, MAP_W / 2 - b.x)), -2.4 * dt, 2.4 * dt);
+        } else if (dp > DRIFT_R && G.time > DRIFT_AFTER) {
+          b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -0.9 * dt, 0.9 * dt) + b.wd * 0.4 * dt;
         } else b.a += b.wd * dt;
-        want = TUNE.wander;
+        // far off it travels fast (faster than you walk), slowing to a prowl as it gets near
+        want = !G.started || G.time < DRIFT_AFTER ? TUNE.wander : dp > DRIFT_R * 1.6 ? 175 : dp > DRIFT_R ? 120 : TUNE.wander;
       }
     }
     b.sp += (want - b.sp) * Math.min(1, dt * grip);
     b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
     b.wob += dt * (b.state === 'wander' ? 5 : 13);
     // how far it has pushed up through the snow, how much of its back shows, and its ear fins
-    const up = { wander: [0.3, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];
+    const up = { wander: [0.3, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1], stun: [1, 0.6] }[b.state];
     b.rise += (up[0] - b.rise) * Math.min(1, dt * 5);
     b.spine += (up[1] - b.spine) * Math.min(1, dt * 6);
     b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
@@ -649,26 +706,38 @@ function update(dt) {
     if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 6) b.trail.push({ x: b.x, y: b.y, t: G.t, j: rand(-2.5, 2.5), h: b.a, c: rand(-1, 1), cs: rand(2, 4.5), cr: rand(0, 3) });
     while (b.trail.length && G.t - b.trail[0].t > TRAIL_LIFE) b.trail.shift();
 
-    if (b.sp > 70 && Math.random() < dt * (b.sp > 110 ? 22 : 11)) {
+    if (b.sp > 70 && dp < 900 && Math.random() < dt * (b.sp > 110 ? 22 : 11)) {
       const side = Math.random() < 0.5 ? 1 : -1, a = b.a + side * rand(1.2, 2.2);
       slab(b.x + Math.cos(a) * 13, b.y + Math.sin(a) * 13, a, rand(25, 75));
       if (b.sp > 110) G.parts.push({ x: b.x + Math.cos(a) * 12, y: b.y + Math.sin(a) * 12, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.45, max: 0.45, r: rand(1.2, 3) });
     }
+    if (b.state === 'stun' && Math.random() < dt * 26) G.zaps.push({ x0: b.x + rand(-22, 22), y0: b.y + rand(-16, 16), x1: b.x + rand(-34, 34), y1: b.y + rand(-24, 24), t: G.t, small: true });
 
-    const d = Math.hypot(b.x - p.x, b.y - p.y);
-    if (d < near) { near = d; nearHunting = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge'; }
-    if (playing && d < CATCH_R && G.safe <= 0) {
-      if (G.run.lives > 0) useLife(); else { b.fed = true; die('caught', b); }
+    if (dp < near) { near = dp; nearHunting = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge'; }
+    if (!playing) continue;
+
+    // the escort fires by himself when it comes close and means it
+    if (has('escort') && G.escortCd <= 0 && dp < ESCORT_RANGE && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
+      const e = G.party.find(f => f.role.id === 'escort');
+      stun(b, e); G.escortCd = ESCORT_EVERY;
+      G.pops.push({ x: e.x, y: e.y - 18, t: G.t, text: 'STUNNED!' });
+      continue;
     }
-    else if (playing) {
-      if (d < NEAR_R && b.sp > 60 && b.closeCd <= 0) b.close = true;
-      else if (b.close && d > NEAR_R + 12) { b.close = false; b.closeCd = 1.5; closeCall(); }
+    // grabs: you, or anyone in the train who isn't inside a building. Only when it's after something
+    // (hunting, charging, lunging): one that's wandering or listening can pass right under you.
+    if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
+      let who = null;
+      if (!G.inside && dp < CATCH_R) who = p;
+      else for (const f of G.party) if (Math.hypot(f.x - b.x, f.y - b.y) < CATCH_R && !hutAt(f.x, f.y)) { who = f; break; }
+      if (who) { grab(b, who); continue; }
     }
+    if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && !G.inside) b.close = true;
+    else if (b.close && dp > NEAR_R + 12) { b.close = false; b.closeCd = 1.5; closeCall(); }
   }
 
   if (rumbleGain) {
     const prox = clamp(1 - near / 300, 0, 1);
-    const vol = G.mode === 'over' || G.mode === 'title' ? prox * 0.05 : Math.pow(prox, 1.4) * (nearHunting ? 0.42 : 0.2);
+    const vol = G.mode !== 'play' && G.mode !== 'dying' ? prox * 0.05 : Math.pow(prox, 1.4) * (nearHunting ? 0.42 : 0.2) * (G.inside ? 0.5 : 1);
     rumbleGain.gain.setTargetAtTime(vol, AC.currentTime, 0.08);
   }
   if (playing && nearHunting && near < 70) G.shake = Math.max(G.shake, (1 - near / 70) * 3);
@@ -680,26 +749,17 @@ function update(dt) {
   }
   if (G.mode === 'dying') {
     G.dieT += dt;
-    if (G.dieT > 1.15) {
-      G.mode = 'over'; G.overT = 0;
-      for (const b of G.beasts) { b.fed = false; b.state = 'wander'; b.close = false; }
-      if (G.score > G.best) { G.best = G.score; store.set('best', G.best); }
-      $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
-      $('overStats').textContent = `Flags: ${G.score}  ·  Best: ${G.best}` + (G.closeCalls ? `  ·  Close calls: ${G.closeCalls}` : '');
-      $('overMoney').textContent = `Earned ${fmt(G.earned)}  ·  You have ${fmt(bank)}`;
-      show('over', true);
-      postScore(G.best, G.t);
-      paintBoard();
-    }
-  } else if (G.mode === 'over') G.overT += dt;
+    if (G.dieT > 1.15) finish(false);
+  } else if (G.mode === 'over' || G.mode === 'won') G.overT += dt;
 
   // bits
   for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; q.life -= dt; }
   G.parts = G.parts.filter(q => q.life > 0);
   for (const q of G.slabs) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 4 * dt; q.vy *= 1 - 4 * dt; q.rot += q.vr * dt; q.vr *= 1 - 3 * dt; q.life -= dt; }
   G.slabs = G.slabs.filter(q => q.life > 0);
-  G.pops = G.pops.filter(q => G.t - q.t < 0.9);
+  G.pops = G.pops.filter(q => G.t - q.t < (q.long ? 1.8 : 0.9));
   G.rings = G.rings.filter(r => G.t - r.t < 0.9);
+  G.zaps = G.zaps.filter(z => G.t - z.t < (z.small ? 0.16 : 0.4));
   while (G.prints.length && G.t - G.prints[0].t > PRINT_LIFE) G.prints.shift();
   if (G.prints.length > 400) G.prints.splice(0, G.prints.length - 400);
   G.shake = Math.max(0, G.shake - dt * 22);
@@ -775,12 +835,6 @@ function bodyPoints(b) {
     out.push({ x: px + (h[i].x - px) * f, y: py + (h[i].y - py) * f, r });
   }
   return out;
-}
-
-function mound(x, y, R) {
-  const g = ctx.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#eef3f8'); g.addColorStop(1, '#b4c4d8');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
 }
 
 // A cap of snow heaved up over the ground point (x, y): the top third of a ball, not a ball.
@@ -934,15 +988,6 @@ function drawJaws(j) {
   ctx.restore();
 }
 
-function drawFlag(f) {
-  const pop = Math.min(1, (G.t - f.born) * 4), gy = Y(f.y);
-  const top = gy - 40 * pop, wave = Math.sin(G.t * 6) * 2.5;
-  ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(f.x, gy + 1); ctx.lineTo(f.x, top); ctx.stroke();
-  ctx.fillStyle = '#d83a2e';
-  ctx.beginPath(); ctx.moveTo(f.x, top); ctx.lineTo(f.x + 19, top + 6 + wave); ctx.lineTo(f.x, top + 13); ctx.fill();
-}
-
 // the noisemaker: a small teal can, `up` above the snow
 function drawCan(x, y, up) {
   const cy = Y(y) - 5 - up;
@@ -952,21 +997,17 @@ function drawCan(x, y, up) {
   ctx.beginPath(); ctx.arc(x - 1.5, cy - 1.5, 2.4, 0, 7); ctx.fill();
 }
 
-function drawPickup(k) {
-  const pop = Math.min(1, (G.t - k.born) * 4), bob = Math.sin(G.t * 4 + k.x) * 2.5;
-  ctx.save(); ctx.translate(k.x, Y(k.y) - 17 + bob); ctx.scale(pop, pop);
-  ctx.fillStyle = '#1d2a3a'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, 7); ctx.fill();
-  if (k.kind === 'boost') {
-    // a lightning bolt
-    ctx.fillStyle = '#ffc93c';
-    ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(-5, 1.5); ctx.lineTo(-0.5, 1.5); ctx.lineTo(-2, 8); ctx.lineTo(5, -1.5); ctx.lineTo(0.5, -1.5); ctx.closePath(); ctx.fill();
-  } else {
-    // a can with sound coming off it
-    ctx.fillStyle = '#2fc4b4'; ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#7fe3d6'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(0, 0, 6.8, s > 0 ? -0.8 : Math.PI - 0.8, s > 0 ? 0.8 : Math.PI + 0.8); ctx.stroke(); }
+// A jagged spark from one point to another (the stun), drawn above the snow.
+function drawZap(z) {
+  const n = z.small ? 3 : 7, lift = z.small ? 10 : 16;
+  ctx.strokeStyle = z.small ? '#f2b10c' : '#ffd21f'; ctx.lineWidth = z.small ? 2.2 : 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(z.x0, Y(z.y0) - lift);
+  for (let i = 1; i <= n; i++) {
+    const k = i / n, j = i === n ? 0 : (z.small ? 5 : 11);
+    ctx.lineTo(z.x0 + (z.x1 - z.x0) * k + rand(-j, j), Y(z.y0 + (z.y1 - z.y0) * k) - lift * (1 - k * 0.5) + rand(-j, j));
   }
-  ctx.restore();
+  ctx.stroke();
+  if (!z.small) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 1.6; ctx.stroke(); }
 }
 
 // how much of you is left: 1 normally, shrinking to 0 as the jaws shut
@@ -975,38 +1016,214 @@ function playerScale() {
   return 1;
 }
 
-// You: a small figure in a dark coat and a red hat, standing on the snow.
-function drawPlayer(p) {
-  const sc = playerScale();
-  if (sc <= 0.02) return;
-  if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nothing can catch you
-  let frozen = 0;
-  if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
-  const step = p.moving ? Math.sin(p.walk) : 0;
-  const coat = frozen ? `rgb(${29 + 150 * frozen},${42 + 165 * frozen},${58 + 180 * frozen})` : '#1d2a3a';
-  const hat = frozen ? `rgb(${216 - 20 * frozen},${58 + 150 * frozen},${46 + 190 * frozen})` : '#d83a2e';
-  ctx.save(); ctx.translate(p.x, Y(p.y)); ctx.scale(sc * 1.15, sc * 1.15);
+// A small standing figure: coat, scarf, hat. You wear a dark coat and a red hat; the team wear their own colours.
+function drawFigure(x, y, fx, step, coat, hat, sc, frozen) {
+  ctx.save(); ctx.translate(x, Y(y)); ctx.scale(sc * 1.15, sc * 1.15);
   ctx.strokeStyle = coat; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-2.6, -6); ctx.lineTo(-2.6 + step * 2.5, 0); ctx.moveTo(2.6, -6); ctx.lineTo(2.6 - step * 2.5, 0); ctx.stroke();
   ctx.fillStyle = coat;
   ctx.beginPath(); ctx.ellipse(0, -12 - Math.abs(step) * 0.8, 6.8, 8.5, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = hat; ctx.lineWidth = 3;                                  // scarf, trailing behind
-  ctx.beginPath(); ctx.moveTo(-4, -19); ctx.lineTo(4, -19); ctx.moveTo(-p.fx * 3, -19); ctx.lineTo(-p.fx * 9, -16 + step); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-4, -19); ctx.lineTo(4, -19); ctx.moveTo(-fx * 3, -19); ctx.lineTo(-fx * 9, -16 + step); ctx.stroke();
   ctx.fillStyle = frozen ? coat : '#f0d3b8';
-  ctx.beginPath(); ctx.arc(p.fx * 1.2, -24, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(fx * 1.2, -24, 5, 0, 7); ctx.fill();
   ctx.fillStyle = hat;
-  ctx.beginPath(); ctx.arc(p.fx * 1.2, -25.5, 5.4, Math.PI, Math.PI * 2); ctx.fill();
-  ctx.fillRect(p.fx * 1.2 - 5.8, -26.4, 11.6, 2.2);
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.fx * 1.2, -31.5, 2.1, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(fx * 1.2, -25.5, 5.4, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(fx * 1.2 - 5.8, -26.4, 11.6, 2.2);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx * 1.2, -31.5, 2.1, 0, 7); ctx.fill();
   ctx.restore();
+}
+function drawPlayer(p) {
+  const sc = playerScale();
+  if (sc <= 0.02) return;
+  if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
+  let frozen = 0;
+  if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
+  const coat = frozen ? `rgb(${29 + 150 * frozen},${42 + 165 * frozen},${58 + 180 * frozen})` : '#1d2a3a';
+  const hat = frozen ? `rgb(${216 - 20 * frozen},${58 + 150 * frozen},${46 + 190 * frozen})` : '#d83a2e';
+  drawFigure(p.x, p.y, p.fx, p.moving ? Math.sin(p.walk) : 0, coat, hat, sc, frozen);
+}
+
+// A pine tree or a rock: something to walk past, so you can tell you're moving.
+function drawScenery(o) {
+  const x = o.x, gy = Y(o.y), s = o.s;
+  if (o.rock) {
+    ctx.fillStyle = '#7b8898'; ctx.beginPath(); ctx.ellipse(x, gy - 6 * s, 13 * s, 9 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5f6c7d'; ctx.beginPath(); ctx.ellipse(x + 4 * s, gy - 4 * s, 9 * s, 6 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f6f9fc'; ctx.beginPath(); ctx.ellipse(x - 2 * s, gy - 11 * s, 10 * s, 4.5 * s, -0.1, 0, 7); ctx.fill();
+    return;
+  }
+  ctx.fillStyle = '#4b3a2c'; ctx.fillRect(x - 2.2 * s, gy - 10 * s, 4.4 * s, 10 * s);
+  for (let i = 0; i < 3; i++) {
+    const by = gy - (7 + i * 13) * s, w = (17 - i * 4) * s, h = 19 * s;
+    ctx.fillStyle = i % 2 ? '#2c5a47' : '#24503f';
+    ctx.beginPath(); ctx.moveTo(x - w, by); ctx.lineTo(x, by - h); ctx.lineTo(x + w, by); ctx.fill();
+    ctx.fillStyle = '#f4f8fb';                                  // snow lying on the branches
+    ctx.beginPath(); ctx.moveTo(x - w * 0.62, by - h * 0.38); ctx.lineTo(x, by - h); ctx.lineTo(x + w * 0.3, by - h * 0.7); ctx.lineTo(x - w * 0.1, by - h * 0.52); ctx.fill();
+  }
+}
+
+// ---- buildings ----
+const HUT_LOOK = {
+  cabin: { wall: '#7a563c', dark: '#5d4030', roof: '#5a4638', trim: '#3f2d22' },
+  shed: { wall: '#7f8fa3', dark: '#66758a', roof: '#566579', trim: '#3d4a5c' },
+  radio: { wall: '#b9502e', dark: '#96401f', roof: '#7b3519', trim: '#4f2412' },
+  lab: { wall: '#d9dee6', dark: '#b3bcc9', roof: '#8a96a8', trim: '#4a5568' }
+};
+// the floor and the far wall: what you see once the roof goes see-through
+function drawHutFloor(h) {
+  const L = HUT_LOOK[h.kind];
+  ctx.fillStyle = 'rgba(52,74,108,.3)';
+  ctx.fillRect(h.x - HUT_W / 2 + 8, h.y - HUT_D / 2 + 10, HUT_W + 6, HUT_D + 4);     // its shadow on the snow
+  ctx.fillStyle = '#b89a78'; ctx.fillRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
+  ctx.strokeStyle = 'rgba(90,64,44,.35)'; ctx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { const x = h.x - HUT_W / 2 + i * HUT_W / 6; ctx.beginPath(); ctx.moveTo(x, h.y - HUT_D / 2); ctx.lineTo(x, h.y + HUT_D / 2); ctx.stroke(); }
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 3; ctx.strokeRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
+  ctx.fillStyle = '#d9c7ae'; ctx.fillRect(h.x - DOOR, h.y + HUT_D / 2 - 2, DOOR * 2, 12);   // the doorstep
+}
+function drawHutBack(h) {
+  const L = HUT_LOOK[h.kind], x0 = h.x - HUT_W / 2, yb = Y(h.y - HUT_D / 2);
+  ctx.fillStyle = L.dark; ctx.fillRect(x0, yb - HUT_H, HUT_W, HUT_H);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x0, yb - HUT_H, HUT_W, 4);
+  ctx.fillStyle = '#9fc3e6'; ctx.fillRect(h.x - 9, yb - HUT_H + 9, 18, 12);            // a window in the far wall
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(h.x - 9, yb - HUT_H + 9, 18, 12);
+}
+// the front wall and the roof, which hide what's inside until you walk in
+function drawHutFront(h) {
+  const L = HUT_LOOK[h.kind], a = 1 - h.see * 0.88;
+  const x0 = h.x - HUT_W / 2, yf = Y(h.y + HUT_D / 2), yb = Y(h.y - HUT_D / 2);
+  ctx.globalAlpha = a;
+  // roof: the footprint, lifted to the top of the walls, with snow lying on it
+  const rt = yb - HUT_H - 6, rb = yf - HUT_H + 3, ridge = (rt + rb) / 2 - (h.kind === 'shed' ? 0 : 5);
+  ctx.fillStyle = L.roof; ctx.fillRect(x0 - 5, rt, HUT_W + 10, rb - rt);
+  ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 - 5, rt, HUT_W + 10, ridge - rt + 6);
+  ctx.fillStyle = '#e1e9f1'; ctx.fillRect(x0 - 5, ridge + 4, HUT_W + 10, 3);
+  ctx.fillStyle = '#f3f7fa';
+  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x0 + 6 + i * (HUT_W - 2) / 4, rb - 3, 6, 0, Math.PI); ctx.fill(); }   // snow curling over the eave
+  // front wall, with the door in the middle
+  ctx.fillStyle = L.wall; ctx.fillRect(x0, yf - HUT_H, HUT_W, HUT_H);
+  ctx.fillStyle = 'rgba(0,0,0,.12)';
+  for (let i = 1; i < 4; i++) ctx.fillRect(x0, yf - HUT_H + i * HUT_H / 4, HUT_W, 1.2);
+  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - 27, DOOR * 2, 27);
+  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - 24, DOOR * 2 - 6, 24);
+  ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 25, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 25, 15, 12);   // lit windows
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 25, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 25, 15, 12);
+  // what marks each kind out from a distance
+  if (h.kind === 'cabin') { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
+  if (h.kind === 'radio') {
+    ctx.strokeStyle = '#3d4a5c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x0 + 16, rt + 6); ctx.lineTo(x0 + 16, rt - 46); ctx.stroke();
+    ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x0 + 9, rt - 14 - i * 11); ctx.lineTo(x0 + 23, rt - 14 - i * 11); ctx.stroke(); }
+    ctx.fillStyle = Math.floor(G.t * 1.5) % 2 ? '#ff5a4a' : '#7b1e16'; ctx.beginPath(); ctx.arc(x0 + 16, rt - 48, 2.6, 0, 7); ctx.fill();
+  }
+  if (h.kind === 'lab') {
+    // a research hut: a dish, and a beacon in the colour of whoever is waiting inside
+    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + HUT_W - 18, rt + 4); ctx.lineTo(x0 + HUT_W - 18, rt - 10); ctx.stroke();
+    ctx.fillStyle = '#c9d2de'; ctx.beginPath(); ctx.ellipse(x0 + HUT_W - 18, rt - 12, 10, 5, -0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = h.role.color; ctx.fillRect(x0, yf - HUT_H, HUT_W, 5);
+    const on = !h.found && Math.floor(G.t * 2) % 2;
+    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 14, rt + 4); ctx.lineTo(x0 + 14, rt - 16); ctx.stroke();
+    ctx.fillStyle = h.found ? '#8a96a8' : h.role.color; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, on ? 6 : 4.5, 0, 7); ctx.fill();
+    if (on) { ctx.globalAlpha = a * 0.3; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, 12, 0, 7); ctx.fill(); ctx.globalAlpha = a; }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawChest(h) {
+  const x = h.x - 24, gy = Y(h.y - 14);
+  ctx.fillStyle = '#6b4526'; ctx.fillRect(x - 10, gy - 11, 20, 11);
+  ctx.fillStyle = '#e0a82e'; ctx.fillRect(x - 10, gy - 7, 20, 2.4); ctx.fillRect(x - 1.5, gy - 9, 3, 5);
+  if (h.open) {
+    ctx.fillStyle = '#4f321b'; ctx.fillRect(x - 10, gy - 20, 20, 5);       // lid up
+    ctx.fillStyle = '#1d2a3a'; ctx.fillRect(x - 8, gy - 14, 16, 3);
+  } else {
+    ctx.fillStyle = '#84582f'; ctx.beginPath(); ctx.ellipse(x, gy - 11, 10, 5.5, 0, Math.PI, Math.PI * 2); ctx.fill();
+    const tw = 0.5 + 0.5 * Math.sin(G.t * 5);
+    ctx.fillStyle = `rgba(255,222,120,${0.5 + 0.5 * tw})`; ctx.beginPath(); ctx.arc(x + 7, gy - 17 - tw * 2, 1.8, 0, 7); ctx.fill();
+  }
+}
+
+// the helipad: a pad on the snow (flat) and a helicopter waiting on it (upright)
+function drawPadFlat(pd) {
+  ctx.fillStyle = 'rgba(52,74,108,.25)'; ctx.beginPath(); ctx.arc(pd.x + 6, pd.y + 8, PAD_R + 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#8791a0'; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R - 8, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#f6f9fc'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(pd.x - 15, pd.y + 8); ctx.lineTo(pd.x - 15, pd.y + 44); ctx.moveTo(pd.x + 15, pd.y + 8); ctx.lineTo(pd.x + 15, pd.y + 44);
+  ctx.moveTo(pd.x - 15, pd.y + 26); ctx.lineTo(pd.x + 15, pd.y + 26); ctx.stroke();
+  const ready = G.party.length === ROLES.length, ring = (G.t * 0.6) % 1;
+  if (ready) { ctx.strokeStyle = `rgba(242,194,48,${0.7 * (1 - ring)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R + ring * 40, 0, 7); ctx.stroke(); }
+}
+function drawHeli(pd) {
+  const x = pd.x, gy = Y(pd.y - 18);
+  ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 24, gy); ctx.lineTo(x + 20, gy); ctx.moveTo(x - 14, gy); ctx.lineTo(x - 12, gy - 8); ctx.moveTo(x + 10, gy); ctx.lineTo(x + 8, gy - 8); ctx.stroke();   // skids
+  ctx.fillStyle = '#c8402f'; ctx.beginPath(); ctx.ellipse(x - 4, gy - 20, 25, 14, 0, 0, 7); ctx.fill();                   // body
+  ctx.beginPath(); ctx.moveTo(x + 14, gy - 26); ctx.lineTo(x + 58, gy - 30); ctx.lineTo(x + 58, gy - 25); ctx.lineTo(x + 14, gy - 15); ctx.fill();   // tail
+  ctx.beginPath(); ctx.moveTo(x + 52, gy - 29); ctx.lineTo(x + 62, gy - 44); ctx.lineTo(x + 66, gy - 44); ctx.lineTo(x + 60, gy - 26); ctx.fill();
+  ctx.fillStyle = '#f6f9fc'; ctx.fillRect(x - 12, gy - 17, 34, 3);
+  ctx.fillStyle = '#a8d4f2'; ctx.beginPath(); ctx.ellipse(x - 15, gy - 22, 11, 9, 0, 0, 7); ctx.fill();                   // windscreen
+  ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 2, gy - 34); ctx.lineTo(x - 2, gy - 41); ctx.stroke();
+  const sw = Math.cos(G.t * (G.party.length === ROLES.length ? 22 : 1.2)) * 46;                                          // the rotor, turning
+  ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x - 2 - sw, gy - 41); ctx.lineTo(x - 2 + sw, gy - 41); ctx.stroke();
+}
+
+// ---- the tracker: arrows at the edge of the screen for everything you're looking for ----
+let lastArrows = [];
+function drawTracker() {
+  lastArrows = [];
+  if (G.mode !== 'play') return;
+  const p = G.player, targets = [];
+  for (const h of G.huts) if (h.role && !h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
+  targets.push({ x: G.pad.x, y: G.pad.y, color: G.party.length === ROLES.length ? '#f2a516' : '#4a5568', letter: 'H', id: 'pad' });
+  if (has('sci')) for (const b of G.beasts) targets.push({ x: b.x, y: b.y, color: '#b3261e', letter: '!', id: 'beast', danger: true });
+  const left = 30, right = W - 30, top = 124, bottom = H - 128;
+  const [px, py] = onScreen(p.x, p.y);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const t of targets) {
+    const [sx, sy] = onScreen(t.x, t.y);
+    if (sx > left && sx < right && sy > top && sy < bottom) continue;      // it's on the screen: no arrow needed
+    // from you towards it, stopped at the edge of the safe area
+    const dx = sx - px, dy = sy - py;
+    let k = 1e9;
+    if (dx > 0) k = Math.min(k, (right - px) / dx); else if (dx < 0) k = Math.min(k, (left - px) / dx);
+    if (dy > 0) k = Math.min(k, (bottom - py) / dy); else if (dy < 0) k = Math.min(k, (top - py) / dy);
+    const ax = px + dx * k, ay = py + dy * k, ang = Math.atan2(dy, dx);
+    const metres = Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 10);
+    let ax2 = ax, ay2 = ay;
+    // two arrows landing on the same spot: slide the later one along the edge
+    for (let n = 0; n < 6 && lastArrows.some(o => Math.hypot(o.x - ax2, o.y - ay2) < 40); n++) {
+      if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) ax2 = clamp(ax2 + (ax2 < W / 2 ? 42 : -42), left, right);
+      else ay2 = clamp(ay2 + (ay2 < H / 2 ? 42 : -42), top, bottom);
+    }
+    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres });
+    ctx.save(); ctx.translate(ax2, ay2);
+    ctx.globalAlpha = t.danger ? 0.65 + 0.35 * Math.sin(G.t * 8) : 0.95;
+    ctx.save(); ctx.rotate(ang);
+    ctx.fillStyle = t.color; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(11, -9); ctx.lineTo(11, 9); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 14px system-ui, sans-serif'; ctx.fillText(t.letter, 0, 1);
+    // how far, written on the side that's on the screen
+    const lx = Math.abs(Math.cos(ang)) > 0.5 ? -Math.sign(Math.cos(ang)) * 32 : 0, ly = Math.abs(Math.cos(ang)) > 0.5 ? 0 : -Math.sign(Math.sin(ang)) * 24;
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.strokeStyle = 'rgba(223,231,239,.9)'; ctx.lineWidth = 3; ctx.strokeText(metres + 'm', lx, ly);
+    ctx.fillStyle = '#16202c'; ctx.fillText(metres + 'm', lx, ly);
+    ctx.restore();
+  }
+  ctx.textBaseline = 'alphabetic';
 }
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#dfe7ef'; ctx.fillRect(0, 0, W, H);
 
-  const p = G.player, f = G.flag;
-  const shapes = G.beasts.map(b => [b, beastParts(b)]);
+  const p = G.player;
+  // what's near enough to the screen to bother drawing
+  const vis = (x, y, m) => x > cam.x - m && x < cam.x + VW + m && y > cam.y - m && y < cam.y + VH + m;
+  const beasts = G.beasts.filter(b => vis(b.x, b.y, 140));
+  const shapes = beasts.map(b => [b, beastParts(b)]);
+  const huts = G.huts.filter(h => vis(h.x, h.y, 160));
+  const padOn = vis(G.pad.x, G.pad.y, 160);
 
   ctx.save();
   if (G.shake > 0) ctx.translate(rand(-1, 1) * G.shake, rand(-1, 1) * G.shake);
@@ -1014,7 +1231,8 @@ function draw() {
   // ----- everything that lies flat on the snow, drawn squashed -----
   ctx.save();
   ctx.scale(S, S * K);
-  ctx.fillStyle = snowPattern; ctx.fillRect(-20, -20, VW + 40, VH + 40);
+  ctx.translate(-cam.x, -cam.y);
+  ctx.fillStyle = snowPattern; ctx.fillRect(cam.x - 20, cam.y - 20, VW + 40, VH + 40);
 
   // footprints
   for (const q of G.prints) {
@@ -1022,43 +1240,38 @@ function draw() {
     ctx.fillStyle = `rgba(92,120,158,${0.55 * k})`;
     ctx.beginPath(); ctx.ellipse(q.x, q.y, 3.6, 2.1, q.a, 0, 7); ctx.fill();
   }
+  if (padOn) drawPadFlat(G.pad);
+  for (const h of huts) drawHutFloor(h);
+  ctx.fillStyle = 'rgba(52,74,108,.22)';
+  for (const o of G.scenery) if (vis(o.x, o.y, 40)) { ctx.beginPath(); ctx.ellipse(o.x + 7 * o.s, o.y + 5 * o.s, (o.rock ? 14 : 15) * o.s, 7 * o.s, 0.3, 0, 7); ctx.fill(); }
 
-  for (const b of G.beasts) drawTrail(b);
+  for (const b of beasts) drawTrail(b);
   // a thump in the snow where it thinks you are
   for (const r of G.rings) {
     const k = (G.t - r.t) / 0.9;
     ctx.strokeStyle = `rgba(52,74,108,${0.5 * (1 - k)})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(r.x, r.y, 8 + k * 30, 0, 7); ctx.stroke();
   }
-  // rings and shadows under the things that stand up
-  let ring = (G.t * 0.7) % 1;
-  ctx.strokeStyle = `rgba(216,58,46,${0.45 * (1 - ring)})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(f.x, f.y, 9 + ring * 26, 0, 7); ctx.stroke();
-  ctx.fillStyle = 'rgba(78,108,150,.35)';
-  ctx.beginPath(); ctx.ellipse(f.x + 12, f.y + 7, 15, 4, 0.5, 0, 7); ctx.fill();
-  if (G.pickup) {
-    const k = G.pickup; ring = (G.t * 0.8 + 0.4) % 1;
-    ctx.globalAlpha = 0.5 * (1 - ring); ctx.strokeStyle = k.kind === 'boost' ? '#f2a516' : '#12827a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(k.x, k.y, 9 + ring * 20, 0, 7); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(52,74,108,.35)';
-    ctx.beginPath(); ctx.arc(k.x + 3, k.y + 3, 8, 0, 7); ctx.fill();
-  }
+  // shadows under the things that stand up
   ctx.fillStyle = 'rgba(52,74,108,.35)';
   if (G.lure) { ctx.beginPath(); ctx.arc(G.lure.x + 2, G.lure.y + 3, 6, 0, 7); ctx.fill(); }
   if (G.shot) {
     const s = G.shot;
     ctx.beginPath(); ctx.arc(s.x0 + (s.x1 - s.x0) * s.t, s.y0 + (s.y1 - s.y0) * s.t, 5, 0, 7); ctx.fill();
   }
-  for (const [b, shape] of shapes) beastShadows(b, shape);
+  for (const [b, shape] of shapes) {
+    beastShadows(b, shape);
+    // the ring it can grab inside, shown when it's close: up-and-down distances are hard to judge at this angle
+    const d = dist(b, p);
+    if (G.mode === 'play' && d < 170 && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
+      ctx.strokeStyle = `rgba(200,50,40,${0.55 * (1 - d / 170)})`; ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, CATCH_R + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
   const psc = playerScale();
-  if (psc > 0.02) {
-    ctx.fillStyle = 'rgba(52,74,108,.4)';
-    ctx.beginPath(); ctx.ellipse(p.x + 7, p.y + 5, 11 * psc, 7 * psc, 0.4, 0, 7); ctx.fill();
-  }
-  if (G.boost > 0 && G.mode === 'play') {
-    ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / G.run.boostTime)); ctx.stroke();
-  }
+  ctx.fillStyle = 'rgba(52,74,108,.4)';
+  if (psc > 0.02) { ctx.beginPath(); ctx.ellipse(p.x + 7, p.y + 5, 11 * psc, 7 * psc, 0.4, 0, 7); ctx.fill(); }
+  for (const f of G.party) { ctx.beginPath(); ctx.ellipse(f.x + 7, f.y + 5, 11, 7, 0.4, 0, 7); ctx.fill(); }
   if (G.mode === 'dying' && G.cause === 'caught') {
     // the hole it leaves
     const hole = Math.max(0, 1 - Math.max(0, G.dieT - 0.5) / 0.6);
@@ -1069,10 +1282,17 @@ function draw() {
 
   // ----- everything that stands up, drawn upright, back to front -----
   ctx.scale(S, S);
+  ctx.translate(-cam.x, -cam.y * K);
   const items = [];
   const put = (y, fn) => items.push({ y, fn });
-  put(f.y, () => drawFlag(f));
-  if (G.pickup) put(G.pickup.y, () => drawPickup(G.pickup));
+  for (const o of G.scenery) if (vis(o.x, o.y, 70)) put(o.y, () => drawScenery(o));
+  for (const h of huts) {
+    put(h.y - HUT_D / 2 - 1, () => drawHutBack(h));
+    if (h.chest) put(h.y - 14, () => drawChest(h));
+    if (h.role && !h.found) put(h.y - 8, () => drawFigure(h.x + 22, h.y - 8, -1, 0, h.role.color, '#1d2a3a', 1, 0));
+    put(h.y + HUT_D / 2, () => drawHutFront(h));
+  }
+  if (padOn) put(G.pad.y - 18, () => drawHeli(G.pad));
   if (G.lure) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
   if (G.shot) { const s = G.shot, k = s.t; put(s.y0 + (s.y1 - s.y0) * k, () => drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 44)); }
   for (const [b, shape] of shapes) for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s));
@@ -1080,11 +1300,27 @@ function draw() {
     const t = clamp(1 - q.life / q.l0, 0, 1);
     put(q.y, () => drawSlab(q.x, Y(q.y) - 4 * q.hop * t * (1 - t), q.s, q.rot, Math.min(1, q.life / 0.4)));
   }
+  const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
+  G.party.forEach((f, i) => { if (!flash && psc > 0.02) put(f.y, () => drawFigure(f.x, f.y, f.fx || 1, f.moving ? Math.sin(p.walk + i * 1.7) : 0, f.role.color, '#1d2a3a', 1, 0)); });
   put(p.y, () => drawPlayer(p));
   if (G.jaws) put(G.jaws.y + 1, () => drawJaws(G.jaws));
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.fn();
 
+  for (const b of beasts) if (b.state === 'stun') {
+    // dazed: stars circle its head while the stun lasts
+    const left = 1 - b.st / STUN_TIME;
+    for (let i = 0; i < 3; i++) {
+      const a = G.t * 5 + i * 2.094, sx = b.x + Math.cos(a) * 20, sy = Y(b.y) - 30 + Math.sin(a) * 6;
+      ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.6 : 6, q = k * 0.628 + G.t * 3; ctx.lineTo(sx + Math.cos(q) * r, sy + Math.sin(q) * r); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.strokeStyle = '#f2a516'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x, Y(b.y) - 44, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  }
+  for (const z of G.zaps) drawZap(z);
   for (const q of G.parts) {
     const k = q.life / q.max, y = Y(q.y) - 3;
     ctx.fillStyle = `rgba(96,126,164,${0.35 * k})`;
@@ -1094,8 +1330,9 @@ function draw() {
   }
   ctx.font = '900 15px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif'; ctx.textAlign = 'center';
   for (const q of G.pops) {
-    const k = (G.t - q.t) / 0.9;
-    ctx.fillStyle = q.gold ? `rgba(176,112,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, Y(q.y) - 24 - k * 22);
+    const k = (G.t - q.t) / (q.long ? 1.8 : 0.9);
+    ctx.lineWidth = 3; ctx.strokeStyle = `rgba(244,248,251,${0.9 * (1 - k)})`; ctx.strokeText(q.text, q.x, Y(q.y) - 24 - k * 22);
+    ctx.fillStyle = q.gold ? `rgba(150,92,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, Y(q.y) - 24 - k * 22);
   }
   ctx.restore();
 
@@ -1112,13 +1349,15 @@ function draw() {
   let g = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
   g.addColorStop(0, 'rgba(30,48,78,0)'); g.addColorStop(1, 'rgba(30,48,78,.3)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const cold = Math.pow(1 - clamp(G.warm / G.run.maxWarm, 0, 1), 1.25);
+  const cold = Math.pow(1 - clamp(G.warm / 100, 0, 1), 1.25);
   if (cold > 0.01) {
     g = ctx.createRadialGradient(W / 2, H / 2, R * (0.95 - cold * 0.85), W / 2, H / 2, R);
     g.addColorStop(0, 'rgba(214,234,252,0)'); g.addColorStop(0.5, `rgba(214,234,252,${0.75 * cold})`);
     g.addColorStop(1, `rgba(236,246,255,${Math.min(1, cold * 1.3)})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
+
+  drawTracker();
 
   // the stick under your thumb
   if (inp.active && G.mode === 'play') {
@@ -1151,7 +1390,7 @@ document.addEventListener('visibilitychange', () => setPaused(document.hidden));
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (!paused) { if (G.mode !== 'pick') update(dt); draw(); }   // the game holds still while you pick an upgrade
+  if (!paused) { update(dt); draw(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

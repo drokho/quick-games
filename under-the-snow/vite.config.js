@@ -14,7 +14,7 @@ const demo = () => ({
   transformIndexHtml(html) {
     return html
       .replace(', viewport-fit=cover', '')
-      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow, a small arcade survival game, drawn in a tilted view so the snow has depth. You drag to walk across a snowfield and grab flags while a long creature tunnelling under the snow hunts you by the sound of your footsteps. It looks like a pale blue snowfield seen at an angle, with a small figure in a red hat, flags, and mounds of snow with dark fins.">');
+      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow as a rescue mission, drawn in a tilted view. You drag to walk across a big scrolling snowfield, find four members of a research team in their buildings and lead them in a line to a helipad, while a long creature tunnelling under the snow hunts you by sound. You have a stun gun, noisemakers, a health bar and arrows at the screen edge pointing to each person. It looks like a pale blue snowfield with pine trees, small huts, little figures in coloured coats and mounds of snow with dark fins.">');;
   }
 });
 
