@@ -154,11 +154,13 @@ button { font-family: inherit; font-weight: 600; touch-action: manipulation; }
 .invwrap { display: flex; flex-direction: column; gap: 8px; }
 .grid9 { display: grid; grid-template-columns: repeat(9, var(--slot)); gap: 3px; justify-content: center; }
 .grid9.hb { padding-top: 6px; border-top: 2px dashed rgba(255,255,255,0.2); }
-.bagtop { display: flex; gap: 12px; align-items: flex-start; }
-.armor { display: flex; flex-direction: column; gap: 3px; }
+.bagtop { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.armor { display: flex; flex-direction: row; gap: 3px; flex: none; }
+.bagtop .baghelp { flex: 1 1 220px; }
 .armorslot::after { content: attr(data-label); position: absolute; font-size: 11px; opacity: 0.45; bottom: 2px; }
 .armorslot img + .wear, .armorslot:has(img)::after { }
-.cursorbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #3a2e10; border-top: 3px solid #e0a020; font-size: 16px; z-index: 2; }
+/* takes its own room under the slots (it used to float over the hotbar row on short screens) */
+.cursorbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #3a2e10; border-top: 3px solid #e0a020; font-size: 16px; z-index: 2; }
 .cursorbar span { flex: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { appearance: none; border: 0; border-radius: 999px; min-height: 42px; padding: 4px 14px; font-size: 16px; color: #fff; background: #3a4660; cursor: pointer; }

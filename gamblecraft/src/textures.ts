@@ -404,6 +404,26 @@ for (const [k, w] of Object.entries(WOODS)) {
   });
 }
 
+/** A log with its bark peeled off: smooth pale wood with long grain and a few streaks. */
+function peeledImg(r: () => number, inner: RGB): Img {
+  const im = newImg(), grain = vnoise(r, 8, 1), grain2 = vnoise(r, 16, 2), fine = vnoise(r, 16);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    setp(im, x, y, tone(inner, grain[k] * 0.1 + grain2[k] * 0.05 + fine[k] * 0.03 - 0.04));
+  }
+  // a couple of long darker streaks where the bark held on
+  for (let i = 0; i < 3; i++) {
+    const x0 = Math.floor(r() * T), y0 = Math.floor(r() * T), L = 4 + Math.floor(r() * 6);
+    for (let s = 0; s < L; s++) tweak(im, x0, y0 + s, -0.12);
+  }
+  return im;
+}
+for (const [k, w] of Object.entries(WOODS)) {
+  const inner = hex(w.inner);
+  ptile(`peeled_${k}_log`, r => peeledImg(r, inner));
+  ptile(`peeled_${k}_log_top`, r => logTopImg(r, tone(inner, -0.22), inner));
+}
+
 // ---------------------------------------------------------------- ores and minerals
 function oreTile(name: string, color: string, light = false) {
   ptile(name, r => {

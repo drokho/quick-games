@@ -572,7 +572,13 @@ export class Game {
     // taps / right clicks
     const uses = inp.uses.splice(0);
     if (inp.useHeld && this.useCd <= 0 && !uses.length && !food) uses.push({ sx: null, sy: null });
-    for (const u of uses) { this.use(u.sx, u.sy); this.useCd = 0.25; if (!this.inv.held) { this.swing = 1; sfx.whoosh(); } }
+    for (const u of uses) {
+      const tool = !this.inv.held || !!itemDef(this.inv.held.id).tool;
+      const before = this.swing;
+      this.use(u.sx, u.sy); this.useCd = 0.25;
+      // a tap with an empty hand or a tool always swings it (unless it already swung, like a hit)
+      if (tool && this.swing <= before) { this.swing = 1; sfx.whoosh(); }
+    }
 
     // holding: mine or hit
     if (inp.mine && look && !eatHold) {
@@ -761,6 +767,11 @@ export class Game {
     // tools used on blocks
     if (def.tool?.kind === 'hoe' && (hit.id === B.grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
       w.set(hit.x, hit.y, hit.z, B.farmland); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
+    }
+    // an axe peels the bark off a log
+    const PEEL: Record<number, number> = { [B.oak_log]: B.peeled_oak_log, [B.birch_log]: B.peeled_birch_log, [B.pine_log]: B.peeled_pine_log };
+    if (def.tool?.kind === 'axe' && PEEL[hit.id]) {
+      w.set(hit.x, hit.y, hit.z, PEEL[hit.id], w.getMeta(hit.x, hit.y, hit.z)); sfx.place('wood'); this.inv.useHeld(1); this.swing = 1; return;
     }
     if (held.id === I.bucket) {
       if (hit.id === B.water) { w.set(hit.x, hit.y, hit.z, 0); this.replaceOne(I.water_bucket); sfx.splash(); }

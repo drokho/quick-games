@@ -90,6 +90,10 @@ def(28, 'pine_planks', 'Pine Planks', 'pine_planks', wood);
 def(29, 'oak_sapling', 'Oak Sapling', 'oak_sapling', { ...plant, fuel: 5 });
 def(30, 'birch_sapling', 'Birch Sapling', 'birch_sapling', { ...plant, fuel: 5 });
 def(31, 'pine_sapling', 'Pine Sapling', 'pine_sapling', { ...plant, fuel: 5 });
+// logs with the bark peeled off by tapping them with an axe
+def(32, 'peeled_oak_log', 'Peeled Oak Log', { t: 'peeled_oak_log_top', s: 'peeled_oak_log' }, wood);
+def(33, 'peeled_birch_log', 'Peeled Birch Log', { t: 'peeled_birch_log_top', s: 'peeled_birch_log' }, wood);
+def(34, 'peeled_pine_log', 'Peeled Pine Log', { t: 'peeled_pine_log_top', s: 'peeled_pine_log' }, wood);
 // ---- ores and minerals
 def(35, 'coal_ore', 'Coal Ore', 'coal_ore', { ...ore(10, 1), drop: 'coal' });
 def(36, 'iron_ore', 'Iron Ore', 'iron_ore', ore(10, 2));

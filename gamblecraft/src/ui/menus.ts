@@ -20,7 +20,7 @@ const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building'
 const CREATIVE: Record<string, number[]> = (() => {
   const by = (keys: string[]) => keys.map(k => I[k]).filter(x => x !== undefined);
   const building = by(['stone', 'cobble', 'mossy_cobble', 'slate', 'polished_slate', 'sandstone', 'bricks', 'stone_bricks', 'oak_planks', 'birch_planks', 'pine_planks',
-    'oak_log', 'birch_log', 'pine_log', 'glass', 'bookshelf', 'cobble_slab', 'plank_slab', 'brick_slab', 'fence', 'door_item', 'iron_block', 'gold_block', 'glimmer_block', 'coal_block',
+    'oak_log', 'birch_log', 'pine_log', 'peeled_oak_log', 'peeled_birch_log', 'peeled_pine_log', 'glass', 'bookshelf', 'cobble_slab', 'plank_slab', 'brick_slab', 'fence', 'door_item', 'iron_block', 'gold_block', 'glimmer_block', 'coal_block',
     'sparkstone', 'lamp', 'bounce', 'hay', 'ice', 'snow']);
   const nature = by(['grass', 'dirt', 'snowy_grass', 'sand', 'gravel', 'clay', 'farmland', 'oak_leaves', 'birch_leaves', 'pine_leaves', 'oak_sapling', 'birch_sapling', 'pine_sapling',
     'tall_grass', 'red_flower', 'yellow_flower', 'blue_flower', 'red_mushroom', 'brown_mushroom', 'glowshroom', 'cactus', 'dead_bush', 'lily', 'pumpkin', 'melon',
@@ -90,10 +90,12 @@ export class Menus implements GameUI {
     return body;
   }
   private sizeSlots() {
-    // slots as big as the screen allows: 9 across plus a little room
-    const w = Math.min(innerWidth - 24, 1100), h = innerHeight;
-    const across = this.open?.classList.contains('wide') && innerWidth >= 820 ? 19 : 9.6;
-    const s = Math.max(38, Math.min(66, Math.floor(w / across), Math.floor(h / 8.2)));
+    // slots as big as the screen allows: 9 across (with their gaps) inside the panel's edges, so a
+    // narrow phone screen (like a folding phone's cover screen) never cuts off the last column
+    const h = innerHeight;
+    const wide = this.open?.classList.contains('wide') && innerWidth >= 820;
+    const fit = wide ? Math.floor(Math.min(innerWidth - 24, 1100) / 19) : Math.floor((Math.min(innerWidth, 1100) - 24 - 40 - 8 * 3) / 9);
+    const s = Math.max(32, Math.min(66, fit, Math.floor(h / 8.2)));
     this.layer.style.setProperty('--slot', `${s}px`);
   }
   closeMenu(quiet = false) {
@@ -221,7 +223,7 @@ export class Menus implements GameUI {
       const s = this.slotEl(arm, () => g.inv.armor[i], () => this.tapSlot(g.inv.armor, i, c => itemDef(c!.id).armor?.slot === slots[i]), 'armorslot');
       s.dataset.label = names[i];
     }
-    el('div', 'baghelp', top, '<b>Tap</b> an item to pick it up, then <b>tap</b> where it should go.<br><b>Hold</b> to pick up half a stack.<br>Put armour in the slots on the left.');
+    el('div', 'baghelp', top, '<b>Tap</b> an item to pick it up, then <b>tap</b> where it should go.<br><b>Hold</b> to pick up half a stack.<br>Put armour in the Head, Body, Legs and Feet slots.');
     this.invGrid(bag);
     this.recipeBook(craft, bench);
   }

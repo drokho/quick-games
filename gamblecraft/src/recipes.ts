@@ -31,6 +31,9 @@ function r(out: string, count: number, group: Recipe['group'], grid: string[], k
 r('oak_planks', 4, 'Basics', ['L'], { L: 'oak_log' });
 r('birch_planks', 4, 'Basics', ['L'], { L: 'birch_log' });
 r('pine_planks', 4, 'Basics', ['L'], { L: 'pine_log' });
+r('oak_planks', 4, 'Basics', ['L'], { L: 'peeled_oak_log' });
+r('birch_planks', 4, 'Basics', ['L'], { L: 'peeled_birch_log' });
+r('pine_planks', 4, 'Basics', ['L'], { L: 'peeled_pine_log' });
 r('stick', 4, 'Basics', ['P', 'P'], { P: '#planks' });
 r('workbench', 1, 'Basics', ['PP', 'PP'], { P: '#planks' });
 r('torch', 4, 'Basics', ['C', 'S'], { C: 'coal', S: 'stick' });
@@ -109,7 +112,8 @@ for (const c of WOOL_COLORS) {
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
-  ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
+  ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
+  ['peeled_oak_log', 'charcoal'], ['peeled_birch_log', 'charcoal'], ['peeled_pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
   ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
   ['clay', 'bricks'], ['stone', 'slate'],
 ].map(([a, b]) => ({ input: I[a], out: I[b] }));
