@@ -9,9 +9,10 @@ import { Input, prefs } from './input';
 import { Renderer } from './render';
 import { World, ck, pk, FurnaceState, ChestState } from './world/world';
 import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
+import { COLORS } from './net';
 import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
-import { Entities, Mob, MOBS, itemMesh, Drop } from './entities';
+import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm } from './entities';
 import { sfx, matOf, unlockAudio } from './audio';
 import { saveWorld, Settings, WorldSave } from './save';
 
@@ -19,6 +20,8 @@ export const DAY_LEN = 720; // seconds for a whole day and night
 
 export interface GameUI {
   hud(): void;
+  /** Brightens the crosshair when it's over something in reach. */
+  setAim(on: boolean): void;
   toast(text: string): void;
   openInventory(kind: 'bag' | 'bench'): void;
   openChest(key: string, c: ChestState): void;
@@ -106,6 +109,8 @@ export class Game {
     meshSettings.fancyLeaves = s.fancy;
     prefs.sensitivity = s.sensitivity; prefs.invertY = s.invertY; prefs.autoJump = s.autoJump; prefs.controlSize = s.controlSize;
     this.renderer.scale = s.scale;
+    this.renderer.setEffects(s.effects);
+    this.renderer.setWind(s.fancy);
     this.renderer.camera.fov = s.fov;
     this.renderer.setFog(s.renderDist * CS);
     this.resize();
@@ -181,7 +186,7 @@ export class Game {
     this.updateCamera(dt);
     const under = this.world.get(Math.floor(this.body.x), Math.floor(this.renderer.camera.position.y), Math.floor(this.body.z)) === B.water;
     this.renderer.setTime(this.time, under);
-    this.renderer.render();
+    this.renderer.render(dt);
     this.input.endFrame();
     this.measure(dt);
     this.saveT += dt;
@@ -197,7 +202,9 @@ export class Game {
         // slow tablet? draw fewer pixels; fast again? draw more
         if (this.fps < 26) { this.lowFor++; this.highFor = 0; } else if (this.fps > 50) { this.highFor++; this.lowFor = 0; } else { this.lowFor = 0; this.highFor = 0; }
         const r = this.renderer;
-        if (this.lowFor >= 3 && r.scale > 0.5) { r.scale = Math.max(0.5, r.scale - 0.1); this.resize(); this.lowFor = 0; }
+        // shadows and glow go first (until the world is opened again), then pixels
+        if (this.lowFor >= 3 && r.effects) { r.setEffects(false); this.lowFor = 0; }
+        else if (this.lowFor >= 3 && r.scale > 0.5) { r.scale = Math.max(0.5, r.scale - 0.1); this.resize(); this.lowFor = 0; }
         if (this.highFor >= 6 && r.scale < this.settings.scale) { r.scale = Math.min(this.settings.scale, r.scale + 0.1); this.resize(); this.highFor = 0; }
       }
       this.ui.hud();
@@ -459,20 +466,13 @@ export class Game {
       this.handMats = [];
       if (!key) {
         // an empty hand shows your arm, so punching looks like punching
-        const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, fog: false });
-        const tint = new THREE.Color('#e8b08a');
-        const geo = new THREE.BoxGeometry(0.12, 0.12, 0.42);
-        const cols: number[] = [];
-        const pos = geo.getAttribute('position');
-        for (let i = 0; i < pos.count; i++) { const k = i < 8 ? 0.8 : i < 16 ? 0.95 : i < 20 ? 1 : 0.85; cols.push(tint.r * k, tint.g * k, tint.b * k); }
-        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-        mat.vertexColors = true;
-        const arm = new THREE.Mesh(geo, mat);
+        // (a sleeve and a hand, shaded like the world; the hand pass clears depth, so it can depth-test itself)
+        const arm = firstPersonArm(parseInt((COLORS[this.settings.color] ?? COLORS[1]).slice(1), 16));
         arm.position.set(0.02, 0.08, -0.05);
         arm.rotation.set(0.55, -0.3, 0.1);
         arm.renderOrder = 999;
         this.renderer.hand.add(arm);
-        this.handMats = [mat];
+        this.handMats = [arm.material as THREE.Material];
       } else {
         const { mesh, mats } = itemMesh(key, this.renderer.tex);
         // drawn last (after water and glass), on top of everything
@@ -547,10 +547,12 @@ export class Game {
     if (inp.hotbarPick >= 0) { this.inv.sel = inp.hotbarPick; this.inv.changed(); }
     this.mineCd -= dt; this.attackCd -= dt; this.useCd -= dt;
 
-    // outline the block you're pointing at
-    const aim = inp.mine ?? (inp.touch ? null : { sx: null, sy: null });
-    const look = aim ? this.target(aim.sx, aim.sy) : null;
-    if (look?.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
+    // outline the block you're pointing at: where a finger is holding (touch), otherwise what the
+    // crosshair at the screen centre points at. Mining below still only happens while inp.mine is held.
+    const look = this.target(inp.mine?.sx ?? null, inp.mine?.sy ?? null);
+    // brighten the crosshair over something in reach (Hud.setAim only touches the DOM when it changes)
+    if (!(inp.touch && inp.mine)) this.ui.setAim(!!(look.hit || look.mob));
+    if (look.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
     else this.renderer.hideTarget();
 
     // holding food (touch: tap and hold; mouse: hold right button; controller: hold LT) eats it
@@ -896,6 +898,13 @@ export class Game {
       const sp = Math.hypot(o.tx - o.x, o.tz - o.z);
       o.group.position.set(o.x, o.y, o.z);
       o.group.rotation.y = o.yaw;
+      // lit like the creatures: darker at night and in caves, bright by torches
+      const mat = o.group.userData.mat as THREE.MeshBasicMaterial | undefined;
+      if (mat && (this.fpsN & 7) === 0) {
+        const [sky, bl] = lightAt(this.world, o.x, o.y + 1.2, o.z);
+        const dl = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
+        mat.color.setScalar(Math.max(0.15, Math.max(sky * (0.2 + 0.8 * dl), bl)));
+      }
       // swing arms and legs while they walk
       const sw = Math.sin(performance.now() / 120) * Math.min(1, sp * 3) * 0.7;
       for (const [n, k] of [['legL', 1], ['legR', -1], ['armL', -1], ['armR', 1]] as const) { const l = o.group.getObjectByName(n); if (l) l.rotation.x = sw * k; }

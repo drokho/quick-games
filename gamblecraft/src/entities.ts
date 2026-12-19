@@ -26,6 +26,8 @@ export interface Mob {
   kind: MobKind; body: Body; yaw: number; hp: number; group: THREE.Group; mats: { m: THREE.MeshBasicMaterial; c: THREE.Color }[];
   legs: THREE.Object3D[]; walk: number; timer: number; dir: number; moving: boolean; flee: number; hurt: number;
   attackCd: number; fade: number; dead: boolean; id: number;
+  /** The moving parts, for the little animations. */
+  parts?: MobParts;
   /** Seconds until this creature makes its noise. */
   call?: number;
   /** Where the host says it is (guests only draw creatures; the host moves them). */
@@ -36,83 +38,539 @@ export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomlin
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
-function part(g: THREE.Object3D, mats: Mob['mats'], color: number, w: number, h: number, d: number, x: number, y: number, z: number) {
-  const c = new THREE.Color(color);
-  const m = new THREE.MeshBasicMaterial({ color: c.clone() });
-  mats.push({ m, c });
-  const mesh = new THREE.Mesh(boxGeo, m);
-  mesh.scale.set(w, h, d);
-  mesh.position.set(x, y, z);
-  g.add(mesh);
-  return mesh;
-}
-/** A leg that swings from its top. */
-function leg(g: THREE.Object3D, mats: Mob['mats'], color: number, w: number, h: number, x: number, y: number, z: number) {
-  const pivot = new THREE.Group();
-  pivot.position.set(x, y, z);
-  part(pivot, mats, color, w, h, w, 0, -h / 2, 0);
-  g.add(pivot);
-  return pivot;
-}
+// ---------------------------------------------------------------- creature looks
+// A creature is a few boxes merged into as few meshes as possible: one for the body and one per
+// moving part (head, legs, tail, arms). Every creature of a kind shares the geometry and one small
+// pixel-art texture; each creature has one material (its brightness, hurt flash and fade). Faces
+// are shaded like the blocks around them (tops brightest, one side darker than the other, bottoms
+// darkest), baked into vertex colours. A vertex alpha below 1 marks glowing bits (eyes): they
+// ignore the dark, and on faster devices the glow pass picks them up from the alpha.
 
-function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[] } {
-  const group = new THREE.Group(), mats: Mob['mats'] = [], legs: THREE.Object3D[] = [];
-  const g = new THREE.Group(); // faces +z
-  group.add(g);
-  const eyes = (y: number, z: number, sep: number, color = 0x1a1a22, s = 0.1) => {
-    part(g, mats, color, s, s, 0.02, -sep, y, z); part(g, mats, color, s, s, 0.02, sep, y, z);
+export type Face = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz';
+/** Draws one face of a box in that face's own pixels (x to the right, y down, seen from outside). */
+export interface Pen { w: number; h: number; face: Face; px(x: number, y: number, c: number): void; rect(x: number, y: number, w: number, h: number, c: number): void; rnd(): number }
+export type Paint = (p: Pen) => void;
+export type Paints = Paint | Partial<Record<Face | 'all', Paint>>;
+
+// each face: normal, right, up (seen from outside)
+const FACE_AXES: Record<Face, [number[], number[], number[]]> = {
+  pz: [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+  nz: [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
+  px: [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
+  nx: [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  py: [[0, 1, 0], [1, 0, 0], [0, 0, -1]],
+  ny: [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+};
+const FACE_LIST: Face[] = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
+/** How much light each face gets, like the blocks around it. */
+const FACE_SHADE: Record<Face, number> = { py: 1, nx: 0.9, pz: 0.84, nz: 0.76, px: 0.7, ny: 0.5 };
+const axisOf = (v: number[]) => (v[0] ? 0 : v[1] ? 1 : 2);
+
+/** sRGB byte to linear byte: three.js reads these textures as linear and converts for the screen. */
+const TO_LIN = (() => {
+  const t = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) { const c = i / 255; t[i] = Math.round(255 * (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); }
+  return t;
+})();
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  switch (kind) {
-    case 'sheep':
-      part(g, mats, 0xf2f2f2, 0.85, 0.7, 1.1, 0, 0.8, 0);
-      part(g, mats, 0xe6d7c8, 0.45, 0.45, 0.45, 0, 1.0, 0.68);
-      part(g, mats, 0xf2f2f2, 0.55, 0.2, 0.3, 0, 1.25, 0.62);
-      eyes(1.05, 0.91, 0.11);
-      for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]]) legs.push(leg(g, mats, 0xe6d7c8, 0.18, 0.45, x, 0.45, z));
+}
+/** Scales a colour's brightness (k > 1 lighter). */
+export const tone = (c: number, k: number) => {
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
+  return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
+};
+
+/** A small texture with the pixels of every face of a model packed into it. */
+export class Skin {
+  private canvas = document.createElement('canvas');
+  private ctx: CanvasRenderingContext2D;
+  private img: ImageData;
+  private cx = 0; private cy = 0; private row = 0;
+  private texture: THREE.CanvasTexture | null = null;
+  rnd: () => number;
+  constructor(readonly size = 128, seed = 1) {
+    this.canvas.width = this.canvas.height = size;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.img = this.ctx.createImageData(size, size);
+    this.rnd = rng(seed);
+  }
+  /** Room for a w x h face, with a 1 px gap around it. */
+  alloc(w: number, h: number): [number, number] {
+    if (this.cx + w > this.size) { this.cx = 0; this.cy += this.row; this.row = 0; }
+    const at: [number, number] = [this.cx, this.cy];
+    this.cx += w + 1; this.row = Math.max(this.row, h + 1);
+    if (this.cy + h > this.size) console.warn('creature skin is full');
+    return at;
+  }
+  pen(x0: number, y0: number, w: number, h: number, face: Face): Pen {
+    const d = this.img.data, S = this.size;
+    const px = (x: number, y: number, c: number) => {
+      x = Math.floor(x); y = Math.floor(y);
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const i = ((y0 + y) * S + x0 + x) * 4;
+      d[i] = TO_LIN[(c >> 16) & 255]; d[i + 1] = TO_LIN[(c >> 8) & 255]; d[i + 2] = TO_LIN[c & 255]; d[i + 3] = 255;
+    };
+    const rect = (x: number, y: number, rw: number, rh: number, c: number) => { for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) px(x + i, y + j, c); };
+    return { w, h, face, px, rect, rnd: this.rnd };
+  }
+  /** The finished texture (paint everything first). */
+  get tex() {
+    if (!this.texture) {
+      this.ctx.putImageData(this.img, 0, 0);
+      const t = new THREE.CanvasTexture(this.canvas);
+      t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+      this.texture = t;
+    }
+    return this.texture;
+  }
+}
+
+/** Boxes merged into one geometry, painted into a Skin. */
+export class Shape {
+  private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private idx: number[] = [];
+  /** ppu: texture pixels per block. */
+  constructor(private skin: Skin, private ppu = 16) {}
+  /** A w x h x d box centred on x, y, z. glow (0..1) makes it shine in the dark. */
+  box(w: number, h: number, d: number, x: number, y: number, z: number, paint: Paints, glow = 0): this {
+    const size = [w, h, d], c = [x, y, z], S = this.skin.size, e = 0.02;
+    for (const f of FACE_LIST) {
+      const [n, r, u] = FACE_AXES[f];
+      const fw = size[axisOf(r)], fh = size[axisOf(u)], hn = size[axisOf(n)] / 2;
+      const pw = Math.max(1, Math.round(fw * this.ppu)), ph = Math.max(1, Math.round(fh * this.ppu));
+      const [sx, sy] = this.skin.alloc(pw, ph);
+      const fn = typeof paint === 'function' ? paint : paint[f] ?? paint.all;
+      if (fn) fn(this.skin.pen(sx, sy, pw, ph, f));
+      const u0 = (sx + e) / S, u1 = (sx + pw - e) / S, v0 = 1 - (sy + e) / S, v1 = 1 - (sy + ph - e) / S;
+      const base = this.pos.length / 3, sh = FACE_SHADE[f];
+      // corners: top left, top right, bottom left, bottom right
+      for (const [cr, cu] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+        for (let k = 0; k < 3; k++) this.pos.push(c[k] + n[k] * hn + r[k] * cr * fw / 2 + u[k] * cu * fh / 2);
+        this.uv.push(cr < 0 ? u0 : u1, cu > 0 ? v0 : v1);
+        // sides get a little darker toward the bottom: a soft contact shadow
+        const k = sh * (u[1] && cu < 0 ? 0.86 : 1);
+        this.col.push(k, k, k, 1 - glow);
+      }
+      this.idx.push(base, base + 2, base + 3, base, base + 3, base + 1);
+    }
+    return this;
+  }
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 4));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+// glowing bits (vertex alpha < 1) keep their own colour however dark it is
+const GLOW_PATCH = (sh: { fragmentShader: string }) => {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#if defined( USE_COLOR_ALPHA ) && defined( USE_MAP )
+  outgoingLight = mix(outgoingLight, sampledDiffuseColor.rgb * vColor.rgb, 1.0 - vColor.a);
+#endif
+#include <opaque_fragment>`);
+};
+/** A creature's material: lit by its colour (set each frame), glow marked in the alpha. */
+export function skinMaterial(tex: THREE.Texture) {
+  const m = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true });
+  // opaque with blending off, which also keeps the alpha as it is (the glow pass reads it; the screen ignores it)
+  m.blending = THREE.NoBlending;
+  m.onBeforeCompile = GLOW_PATCH;
+  m.customProgramCacheKey = () => 'gc-glow';
+  return m;
+}
+
+// ---- painting helpers
+/** Base colour with random pixels of other colours: [colour, chance] pairs. */
+const speckle = (base: number, spots: [number, number][] = []): Paint => p => {
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const r = p.rnd(); let c = base, acc = 0;
+    for (const [col, pr] of spots) { acc += pr; if (r < acc) { c = col; break; } }
+    p.px(x, y, c);
+  }
+};
+/** Soft round blobs (patches, spots, moss). */
+function blobs(p: Pen, n: number, rMin: number, rMax: number, inner: number, edge?: number) {
+  for (let i = 0; i < n; i++) {
+    const bx = p.rnd() * p.w, by = p.rnd() * p.h, r = rMin + p.rnd() * (rMax - rMin);
+    for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
+      const d = Math.hypot(x + 0.5 - bx, (y + 0.5 - by) * 1.15) + (p.rnd() - 0.5) * 0.8;
+      if (d < r) p.px(x, y, edge !== undefined && d > r - 0.9 ? edge : inner);
+    }
+  }
+}
+const both = (...ps: Paint[]): Paint => p => { for (const f of ps) f(p); };
+/** Rows top to bottom: [colour or paint, rows] (the last one fills the rest). */
+const bands = (...bs: [number | Paint, number][]): Paint => p => {
+  let y = 0;
+  bs.forEach(([c, n], i) => {
+    const rows = i === bs.length - 1 ? p.h - y : n;
+    if (typeof c === 'number') p.rect(0, y, p.w, rows, c);
+    else { const sub: Pen = { ...p, h: rows, px: (x, yy, col) => { if (yy >= 0 && yy < rows) p.px(x, y + yy, col); }, rect: (x, yy, w, h, col) => { for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) sub.px(x + k, yy + j, col); } }; c(sub); }
+    y += rows;
+  });
+};
+/** Two little eyes on a face: a white glint over a dark pupil. */
+const eyesAt = (x0: number, x1: number, y: number, pupil = 0x1a1416, glint = 0xf6f1e8): Paint => p => {
+  for (const x of [x0, x1 < 0 ? p.w + x1 : x1]) { p.px(x, y, glint); p.px(x, y + 1, pupil); }
+};
+
+interface KitPart { name: string; geo: THREE.BufferGeometry; at: number[]; rot?: number[]; parent?: string }
+interface Kit { tex: THREE.Texture; parts: KitPart[] }
+/** The parts that move, for the little animations. */
+export interface MobParts { model: THREE.Object3D; body?: THREE.Object3D; head?: THREE.Object3D; tail?: THREE.Object3D; arms: THREE.Object3D[]; headZ: number }
+
+const KITS: Record<MobKind, () => Kit> = {
+  sheep() {
+    const S = new Skin(128, 11);
+    const W = 0xeee8dc, WL = 0xfcf9f2, WD = 0xd5ccbc, WDD = 0xbdb2a0;
+    const wool: Paint = p => {
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+        const cell = (x + (y >> 1) * 2) & 3, r = p.rnd();
+        let c = W;
+        if (y & 1 ? cell === 1 : cell === 3) c = WD; // little curls
+        else if (!(y & 1) && cell === 0) c = WL;
+        if (r < 0.05) c = WL; else if (r < 0.08) c = WDD;
+        p.px(x, y, c);
+      }
+    };
+    const FACE = 0x58483e, FL = 0x6a584b, FD = 0x413429, HOOF = 0x2b231f;
+    const skin = speckle(FACE, [[FL, 0.15], [FD, 0.1]]);
+    const face = both(skin, eyesAt(1, -2, 2), p => {
+      p.px(1, 4, 0x8a5e58); p.px(p.w - 2, 4, 0x8a5e58); // rosy cheeks
+      const m = p.w >> 1; p.px(m, 4, 0x2a201c); p.px(m - 1, 5, 0x2a201c); p.px(m + 1, 5, 0x2a201c);
+    });
+    const body = new Shape(S).box(0.85, 0.7, 1.1, 0, 0.8, 0, wool).build();
+    const head = new Shape(S)
+      .box(0.42, 0.42, 0.4, 0, 0.02, 0.2, { all: skin, pz: face })
+      .box(0.48, 0.16, 0.32, 0, 0.24, 0.12, { all: wool, pz: both(wool, p => { for (let x = 0; x < p.w; x += 2) p.px(x, p.h - 1, WD); }) })
+      .box(0.14, 0.07, 0.1, -0.27, 0.1, 0.16, { all: skin, py: speckle(0x9a6c64, [[FACE, 0.3]]) })
+      .box(0.14, 0.07, 0.1, 0.27, 0.1, 0.16, { all: skin, py: speckle(0x9a6c64, [[FACE, 0.3]]) })
+      .build();
+    const tail = new Shape(S).box(0.2, 0.2, 0.14, 0, -0.08, -0.05, wool).build();
+    const legP: Paints = { all: bands([wool, 3], [skin, 3], [HOOF, 1]), py: wool, ny: speckle(HOOF) };
+    const leg = new Shape(S).box(0.17, 0.45, 0.17, 0, -0.225, 0, legP).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 1.0, 0.5] }, { name: 'tail', geo: tail, at: [0, 1.06, -0.55] },
+        ...[[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.45, z] })),
+      ],
+    };
+  },
+  pig() {
+    const S = new Skin(128, 22);
+    const SK = 0xe8b79c, SKL = 0xf4cbb2, SKD = 0xd09a80, SP = 0x7c5242, SPD = 0x5f3d2e, HOOF = 0x5a3a30;
+    const base = speckle(SK, [[SKL, 0.04], [SKD, 0.04]]);
+    const spotted: Paint = p => { base(p); blobs(p, Math.round(p.w * p.h / 150), 1.8, 3.4, SP, SPD); };
+    const face = both(base, eyesAt(2, -3, 1, 0x221816), p => {
+      p.rect(1, 0, p.w - 2, 1, SKD); // brow
+      p.px(1, 4, 0xf09c8a); p.px(p.w - 2, 4, 0xf09c8a);
+    });
+    const SN = 0xda917d;
+    const snout: Paints = { all: speckle(tone(SN, 0.93)), pz: p => { p.rect(0, 0, p.w, p.h, SN); p.rect(0, 0, p.w, 1, 0xe8a892); p.px(1, 1, 0x5c2e26); p.px(p.w - 2, 1, 0x5c2e26); } };
+    const ear: Paints = { all: speckle(SKD, [[SP, 0.15]]), ny: speckle(0xc07c6c) };
+    const body = new Shape(S).box(0.8, 0.55, 1.05, 0, 0.55, 0, { all: spotted, ny: base }).build();
+    const head = new Shape(S)
+      .box(0.5, 0.44, 0.4, 0, 0.06, 0.2, { all: spotted, pz: face })
+      .box(0.3, 0.2, 0.1, 0, -0.02, 0.44, snout)
+      .box(0.16, 0.05, 0.18, -0.17, 0.3, 0.33, ear).box(0.16, 0.05, 0.18, 0.17, 0.3, 0.33, ear)
+      .box(0.16, 0.07, 0.04, -0.17, 0.25, 0.44, ear).box(0.16, 0.07, 0.04, 0.17, 0.25, 0.44, ear)
+      .build();
+    const tc = speckle(SKD);
+    const tail = new Shape(S).box(0.06, 0.06, 0.1, 0, 0, -0.05, tc).box(0.06, 0.1, 0.06, 0, 0.06, -0.1, tc).box(0.08, 0.06, 0.06, 0.04, 0.1, -0.07, tc).build();
+    const leg = new Shape(S).box(0.2, 0.3, 0.2, 0, -0.15, 0, { all: bands([base, 4], [HOOF, 1]), ny: speckle(HOOF) }).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 0.62, 0.5] }, { name: 'tail', geo: tail, at: [0, 0.7, -0.53] },
+        ...[[-0.22, 0.32], [0.22, 0.32], [-0.22, -0.32], [0.22, -0.32]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.3, z] })),
+      ],
+    };
+  },
+  cow() {
+    const S = new Skin(128, 33);
+    const F = 0xc8965c, FL = 0xd8aa70, FD = 0xa97a46, FDD = 0x7e5530, CR = 0xf3e9d4, CRD = 0xdfd0b4, HOOF = 0x3a2a20;
+    const fawn = speckle(F, [[FL, 0.05], [FD, 0.05]]);
+    const patchy: Paint = p => { fawn(p); blobs(p, Math.max(1, Math.round(p.w * p.h / 160)), 3, 5.5, CR, CRD); };
+    const face: Paint = both(fawn, p => {
+      p.rect(0, 0, p.w, 2, FD);
+      p.rect((p.w >> 1) - 1, 1, 2, 4, CR); p.px((p.w >> 1) - 1, 5, CRD); // white blaze
+      p.px(1, 2, FDD); p.px(p.w - 2, 2, FDD);
+    }, eyesAt(1, -2, 3, 0x1c1410, 0x3a2a1e));
+    const MZ = 0xe6c3ad;
+    const muzzle: Paints = { all: speckle(tone(MZ, 0.94)), pz: p => {
+      p.rect(0, 0, p.w, p.h, MZ); p.rect(0, 0, p.w, 1, 0xefd4c2);
+      p.px(1, 1, 0x6b4438); p.px(p.w - 2, 1, 0x6b4438); p.rect(2, p.h - 1, p.w - 4, 1, 0xb88a78);
+    } };
+    const horn: Paints = { all: speckle(CR, [[CRD, 0.3]]) };
+    const tip: Paints = { all: bands([0xb8a888, 1], [CRD, 1]) };
+    const ear: Paints = { all: speckle(FD), pz: speckle(0xe8b0a0) };
+    const body = new Shape(S)
+      .box(0.9, 0.75, 1.25, 0, 0.95, 0, { all: patchy, ny: speckle(CR, [[CRD, 0.2]]) })
+      .box(0.26, 0.12, 0.24, 0, 0.52, -0.28, speckle(0xe8aea0, [[0xd89a8c, 0.2]]))
+      .build();
+    const head = new Shape(S)
+      .box(0.5, 0.5, 0.42, 0, 0, 0.2, { all: fawn, pz: face, py: both(fawn, p => p.rect((p.w >> 1) - 1, p.h - 2, 2, 2, CR)) })
+      .box(0.42, 0.22, 0.12, 0, -0.15, 0.46, muzzle)
+      .box(0.1, 0.08, 0.08, -0.24, 0.28, 0.16, horn).box(0.1, 0.08, 0.08, 0.24, 0.28, 0.16, horn)
+      .box(0.07, 0.1, 0.07, -0.3, 0.34, 0.16, tip).box(0.07, 0.1, 0.07, 0.3, 0.34, 0.16, tip)
+      .box(0.16, 0.07, 0.08, -0.33, 0.14, 0.14, ear).box(0.16, 0.07, 0.08, 0.33, 0.14, 0.14, ear)
+      .build();
+    const tail = new Shape(S).box(0.07, 0.48, 0.07, 0, -0.24, 0, fawn).box(0.12, 0.13, 0.12, 0, -0.52, 0, speckle(0x5a3e28, [[0x6e4c30, 0.3]])).build();
+    const leg = new Shape(S).box(0.22, 0.58, 0.22, 0, -0.29, 0, { all: bands([fawn, 5], [speckle(CR, [[CRD, 0.2]]), 3], [HOOF, 1]), ny: speckle(HOOF) }).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 1.22, 0.62] }, { name: 'tail', geo: tail, at: [0, 1.28, -0.63], rot: [0.12, 0, 0] },
+        ...[[-0.27, 0.4], [0.27, 0.4], [-0.27, -0.4], [0.27, -0.4]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.58, z] })),
+      ],
+    };
+  },
+  chicken() {
+    const S = new Skin(128, 44);
+    const R = 0xb9642f, RL = 0xd4853f, RD = 0x8c4823, RDD = 0x6c3518, BR = 0xe2a65c, BRL = 0xf0c07a;
+    const feathers = (c: number, l: number, d: number): Paint => p => {
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+        let k = c; const r = p.rnd();
+        if ((y & 1) && (x + (y >> 1)) % 3 === 0) k = d; // scalloped feather edges
+        if (r < 0.1) k = l;
+        p.px(x, y, k);
+      }
+    };
+    const back = feathers(R, RL, RD), breast = feathers(BR, BRL, tone(BR, 0.86)), headF = feathers(RL, tone(RL, 1.1), R);
+    const wing: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, y % 3 === 2 ? RDD : x > p.w * 0.7 ? tone(RD, 0.85) : RD); };
+    const tailP: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, y === 0 ? 0x4c3b30 : x % 2 ? 0x2c5a56 : 0x352a24); };
+    // eyes on the sides of the head, near the front
+    const sideEye = (front: 'left' | 'right'): Paint => both(headF, p => { const x = front === 'left' ? 1 : p.w - 3; p.px(x, 2, 0xfff4d8); p.px(x + 1, 2, 0x161012); p.px(x, 3, 0x161012); p.px(x + 1, 3, 0x161012); });
+    const RED = 0xd8343c;
+    const body = new Shape(S, 24)
+      .box(0.4, 0.38, 0.5, 0, 0.42, 0, { all: back, pz: breast, ny: speckle(tone(BR, 0.8)) })
+      .box(0.05, 0.24, 0.34, -0.225, 0.44, -0.03, wing).box(0.05, 0.24, 0.34, 0.225, 0.44, -0.03, wing)
+      .box(0.22, 0.28, 0.08, 0, 0.64, -0.26, tailP).box(0.12, 0.12, 0.07, 0, 0.82, -0.29, tailP)
+      .build();
+    const head = new Shape(S, 24)
+      .box(0.26, 0.28, 0.24, 0, 0.14, 0.04, { all: headF, px: sideEye('left'), nx: sideEye('right') })
+      .box(0.1, 0.08, 0.12, 0, 0.13, 0.2, { all: speckle(0xf1b531, [[0xf8cc58, 0.2]]), ny: speckle(0xc88a1c) })
+      .box(0.05, 0.12, 0.18, 0, 0.33, 0.05, bands([0xec5a5a, 1], [speckle(RED, [[0xb82a32, 0.2]]), 1]))
+      .box(0.06, 0.1, 0.05, 0, 0.03, 0.18, speckle(0xc82a34, [[0xe04a4a, 0.2]]))
+      .build();
+    const Y = 0xe5a42a;
+    const leg = new Shape(S, 24).box(0.05, 0.22, 0.05, 0, -0.11, 0, speckle(Y)).box(0.1, 0.03, 0.14, 0, -0.225, 0.03, speckle(tone(Y, 0.88))).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 0.58, 0.18] },
+        { name: 'leg0', geo: leg, at: [-0.09, 0.24, 0] }, { name: 'leg1', geo: leg, at: [0.09, 0.24, 0] },
+      ],
+    };
+  },
+  gloomling() {
+    const S = new Skin(128, 55);
+    const P = 0x5b2e92, PL = 0x7a4ab8, PD = 0x3f1d6a, PDD = 0x2b1150, BUB = 0x9468d0, SHINE = 0xe6d6ff;
+    const goo: Paint = p => {
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+        const t = y / Math.max(1, p.h - 1), r = p.rnd();
+        let c = t < 0.22 ? PL : t < 0.72 ? P : PD;
+        if (r < 0.04) c = BUB; else if (r < 0.06) c = PDD;
+        p.px(x, y, c);
+      }
+      // goo gathering at the bottom edge
+      for (let x = 0; x < p.w; x++) { p.px(x, p.h - 1, PDD); if (p.rnd() < 0.35) p.px(x, p.h - 2, PDD); }
+    };
+    const top: Paint = both(speckle(PL, [[BUB, 0.12]]), p => { p.rect(2, p.h - 4, 2, 1, SHINE); p.px(2, p.h - 3, SHINE); p.px(5, p.h - 4, 0xc0a4f0); });
+    const front: Paint = both(goo, p => {
+      const m = p.w >> 1, y = p.h - 4;
+      p.rect(m - 1, y, 3, 1, PDD); p.px(m - 2, y - 1, PDD); p.px(m + 2, y - 1, PDD); // a little grin
+      p.px(m + 1, y + 1, 0xf4eeff); // and one tiny tooth
+      p.px(2, 2, SHINE); p.px(3, 2, 0xb898ee); // a glossy glint
+    });
+    const eye: Paints = { all: speckle(PDD), pz: p => {
+      p.rect(0, 0, p.w, p.h, 0xffe25a); p.rect(0, p.h - 1, p.w, 1, 0xf0b830);
+      for (const [x, y] of [[0, 0], [p.w - 1, 0], [0, p.h - 1], [p.w - 1, p.h - 1]]) p.px(x, y, P);
+      p.rect(p.w >> 1, 1, 1, 2, 0x28123a); p.px((p.w >> 1) - 1, 1, 0xffffff);
+    } };
+    const geo = new Shape(S)
+      .box(0.8, 0.7, 0.8, 0, 0.35, 0, { all: goo, pz: front, py: top, ny: speckle(PDD, [[PD, 0.3]]) })
+      .box(0.6, 0.16, 0.6, 0, 0.76, 0, { all: speckle(PL, [[BUB, 0.15], [SHINE, 0.04]]), py: top })
+      .box(0.22, 0.24, 0.03, -0.18, 0.43, 0.41, eye, 0.8).box(0.22, 0.24, 0.03, 0.18, 0.43, 0.41, eye, 0.8)
+      .build();
+    return { tex: S.tex, parts: [{ name: 'body', geo, at: [0, 0, 0] }] };
+  },
+  mudlump() {
+    const S = new Skin(128, 66);
+    const M = 0x6b4a2e, ML = 0x85603b, MD = 0x51361f, MDD = 0x3b2614, MOSS = 0x5f7d35, MOSSL = 0x7c9b45, WET = 0xa07e56;
+    const mud: Paint = p => {
+      speckle(M, [[ML, 0.07], [MD, 0.07], [WET, 0.02]])(p);
+      blobs(p, Math.max(1, Math.round(p.w * p.h / 140)), 1.2, 2.6, MD); // darker lumps
+      // wet streaks running down from the top
+      for (let i = 0; i < p.w / 4; i++) { const x = Math.floor(p.rnd() * p.w), n = 2 + Math.floor(p.rnd() * 4); for (let y = 0; y < n; y++) p.px(x, y, y === n - 1 ? MDD : ML); }
+      for (let x = 0; x < p.w; x++) if (p.rnd() < 0.45) p.px(x, 0, MOSS); // moss creeping over the top edge
+    };
+    const mossy: Paint = p => { speckle(M, [[ML, 0.08], [MD, 0.08]])(p); blobs(p, Math.max(1, Math.round(p.w * p.h / 40)), 1.2, 3, MOSS, MOSSL); };
+    const dark = speckle(MD, [[MDD, 0.15], [M, 0.1]]);
+    const face: Paint = both(mud, p => {
+      for (let x = 1; x < p.w - 1; x++) if (x !== p.w >> 1) p.px(x, 2, MDD); // heavy brow
+      const y = p.h - 2; // a crooked grin
+      p.rect(2, y, p.w - 4, 1, MDD); p.px(2, y - 1, MDD); p.px(p.w - 3, y - 1, MDD); p.px(4, y, ML); p.px(p.w - 5, y, ML);
+    });
+    const eye = (w: number, h: number): Paints => ({ all: speckle(MDD), pz: p => { p.rect(0, 0, p.w, p.h, 0xa8f060); p.px(0, 0, 0xeaffc0); if (w + h > 0.25) p.px(p.w - 1, p.h - 1, 0x78d040); } });
+    const drip = speckle(MDD, [[MD, 0.3]]);
+    const body = new Shape(S)
+      .box(0.74, 0.84, 0.5, 0, 0.42, 0, { all: mud, py: mossy, ny: dark })
+      .box(0.24, 0.16, 0.34, -0.27, 0.86, 0, { all: mud, py: mossy }).box(0.24, 0.16, 0.34, 0.27, 0.86, 0, { all: mud, py: mossy })
+      .box(0.5, 0.36, 0.08, 0.04, 0.3, 0.28, { all: dark, py: mud })
+      .box(0.36, 0.3, 0.12, -0.1, 0.56, -0.3, { all: mud, py: mossy })
+      .box(0.06, 0.14, 0.06, -0.22, -0.05, 0.2, drip).box(0.05, 0.1, 0.05, 0.18, -0.03, 0.22, drip).box(0.06, 0.12, 0.06, 0.3, 0.02, -0.2, drip)
+      .build();
+    const head = new Shape(S)
+      .box(0.58, 0.5, 0.5, 0, 0.25, 0.04, { all: mud, pz: face, py: mossy })
+      .box(0.28, 0.2, 0.28, 0.14, 0.56, 0, { all: mud, py: mossy })
+      .box(0.3, 0.05, 0.3, -0.1, 0.52, -0.05, speckle(MOSS, [[MOSSL, 0.3]]))
+      .box(0.12, 0.12, 0.03, -0.13, 0.3, 0.3, eye(0.12, 0.12), 0.8).box(0.14, 0.1, 0.03, 0.14, 0.28, 0.3, eye(0.14, 0.1), 0.8)
+      .box(0.06, 0.12, 0.06, 0.1, -0.03, 0.25, drip)
+      .build();
+    const arm = new Shape(S)
+      .box(0.2, 0.66, 0.2, 0, -0.33, 0, { all: mud, py: mossy })
+      .box(0.25, 0.18, 0.25, 0, -0.7, 0, dark)
+      .box(0.05, 0.1, 0.05, 0.05, -0.84, 0.03, drip)
+      .build();
+    const leg = new Shape(S).box(0.25, 0.62, 0.27, 0, -0.31, 0, { all: both(mud, p => p.rect(0, p.h - 2, p.w, 2, MD)), ny: dark }).box(0.29, 0.1, 0.34, 0, -0.57, 0.04, dark).build();
+    return {
+      tex: S.tex,
+      parts: [
+        // hunched forward from the hips; head and arms ride on the body
+        { name: 'body', geo: body, at: [0, 0.6, 0], rot: [0.22, 0, 0] },
+        { name: 'head', geo: head, at: [0, 0.84, 0.06], parent: 'body' },
+        { name: 'armL', geo: arm, at: [-0.47, 0.74, 0.04], rot: [-1.15, 0, 0], parent: 'body' },
+        { name: 'armR', geo: arm, at: [0.47, 0.74, 0.04], rot: [-1.15, 0, 0], parent: 'body' },
+        { name: 'leg0', geo: leg, at: [-0.2, 0.62, 0] }, { name: 'leg1', geo: leg, at: [0.2, 0.62, 0] },
+      ],
+    };
+  },
+};
+const kits = new Map<MobKind, Kit>();
+
+function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[]; parts: MobParts } {
+  let kit = kits.get(kind);
+  if (!kit) { kit = KITS[kind](); kits.set(kind, kit); }
+  const group = new THREE.Group(), g = new THREE.Group(); // g faces +z
+  group.add(g);
+  const m = skinMaterial(kit.tex);
+  const by: Record<string, THREE.Object3D> = {};
+  for (const p of kit.parts) {
+    const mesh = new THREE.Mesh(p.geo, m);
+    mesh.position.fromArray(p.at);
+    if (p.rot) mesh.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+    (p.parent ? by[p.parent] : g).add(mesh);
+    by[p.name] = mesh;
+  }
+  const legs = [0, 1, 2, 3].map(i => by['leg' + i]).filter(Boolean);
+  const arms = [by.armL, by.armR].filter(Boolean);
+  return {
+    group, legs, mats: [{ m, c: new THREE.Color(1, 1, 1) }],
+    parts: { model: g, body: by.body, head: by.head, tail: by.tail, arms, headZ: by.head ? by.head.position.z : 0 },
+  };
+}
+
+/** Small motions that make them feel alive: a few sines each, from values the update already has. */
+function animate(m: Mob, sp: number, t: number) {
+  const P = m.parts;
+  if (!P) return;
+  const mv = Math.min(1, sp), still = 1 - mv, ph = t + m.id * 1.7;
+  const head = P.head, tail = P.tail;
+  switch (m.kind) {
+    case 'sheep': case 'cow': {
+      // graze now and then while standing, nod while walking
+      const graze = Math.max(0, Math.sin(ph * 0.35) - 0.55) * 2.2 * still;
+      head!.rotation.x = graze * 0.8 + Math.sin(m.walk * 2) * 0.06 * mv;
+      head!.rotation.y = Math.sin(ph * 0.6) * 0.2 * still * (1 - Math.min(1, graze));
+      tail!.rotation.z = m.kind === 'cow' ? Math.sin(ph * 2) * 0.3 : Math.sin(ph * 7) * 0.25;
       break;
+    }
     case 'pig':
-      part(g, mats, 0xf4a6b8, 0.8, 0.55, 1.05, 0, 0.55, 0);
-      part(g, mats, 0xf4a6b8, 0.55, 0.5, 0.45, 0, 0.7, 0.68);
-      part(g, mats, 0xe58aa0, 0.28, 0.18, 0.08, 0, 0.62, 0.93);
-      eyes(0.8, 0.91, 0.14);
-      for (const [x, z] of [[-0.22, 0.32], [0.22, 0.32], [-0.22, -0.32], [0.22, -0.32]]) legs.push(leg(g, mats, 0xe58aa0, 0.2, 0.3, x, 0.3, z));
-      break;
-    case 'cow':
-      part(g, mats, 0x7a4a2a, 0.9, 0.75, 1.25, 0, 0.95, 0);
-      part(g, mats, 0xf4f0e8, 0.92, 0.35, 0.5, 0, 1.0, -0.15);
-      part(g, mats, 0x7a4a2a, 0.55, 0.55, 0.45, 0, 1.2, 0.8);
-      part(g, mats, 0xf0c8b0, 0.4, 0.22, 0.1, 0, 1.03, 1.05);
-      part(g, mats, 0xf4f0e8, 0.1, 0.18, 0.1, -0.3, 1.52, 0.8); part(g, mats, 0xf4f0e8, 0.1, 0.18, 0.1, 0.3, 1.52, 0.8);
-      eyes(1.28, 1.03, 0.15);
-      for (const [x, z] of [[-0.27, 0.4], [0.27, 0.4], [-0.27, -0.4], [0.27, -0.4]]) legs.push(leg(g, mats, 0x5a3a20, 0.22, 0.58, x, 0.58, z));
+      head!.rotation.y = Math.sin(ph * 0.7) * 0.3 * still;
+      head!.rotation.x = Math.sin(m.walk * 2) * 0.05 * mv + Math.max(0, Math.sin(ph * 0.5) - 0.7) * 1.4 * still; // a sniff at the ground
+      tail!.rotation.z = Math.sin(ph * 9) * 0.5;
       break;
     case 'chicken':
-      part(g, mats, 0xfafafa, 0.4, 0.38, 0.5, 0, 0.42, 0);
-      part(g, mats, 0xfafafa, 0.28, 0.32, 0.25, 0, 0.7, 0.22);
-      part(g, mats, 0xf0a020, 0.14, 0.08, 0.14, 0, 0.66, 0.4);
-      part(g, mats, 0xe03030, 0.06, 0.12, 0.12, 0, 0.88, 0.24);
-      eyes(0.74, 0.35, 0.09, 0x1a1a22, 0.06);
-      for (const x of [-0.1, 0.1]) legs.push(leg(g, mats, 0xf0a020, 0.06, 0.24, x, 0.24, 0));
+      // quick pecks while standing, the head bobbing back and forth while walking
+      head!.rotation.x = Math.pow(Math.max(0, Math.sin(ph * 1.3)), 8) * 1.2 * still;
+      head!.position.z = P.headZ + Math.sin(m.walk * 2) * 0.035 * mv;
       break;
-    case 'gloomling':
-      part(g, mats, 0x4a2a7a, 0.8, 0.7, 0.8, 0, 0.35, 0);
-      part(g, mats, 0x6a3aaa, 0.6, 0.15, 0.6, 0, 0.75, 0);
-      eyes(0.45, 0.41, 0.18, 0xffe060, 0.16);
-      part(g, mats, 0x1a0a2a, 0.3, 0.06, 0.02, 0, 0.25, 0.41);
-      break;
-    case 'mudlump':
-      part(g, mats, 0x6a4a2a, 0.75, 0.9, 0.55, 0, 1.0, 0);
-      part(g, mats, 0x7a5a36, 0.6, 0.5, 0.5, 0, 1.65, 0);
-      part(g, mats, 0x5a3a1e, 0.3, 0.25, 0.3, 0.28, 1.95, 0.05);
-      eyes(1.7, 0.26, 0.13, 0x9aff7a, 0.12);
-      legs.push(leg(g, mats, 0x5a3a1e, 0.22, 0.6, -0.2, 0.6, 0), leg(g, mats, 0x5a3a1e, 0.22, 0.6, 0.2, 0.6, 0));
-      // arms reaching forward
-      { const a = leg(g, mats, 0x6a4a2a, 0.18, 0.7, -0.48, 1.4, 0); a.rotation.x = -1.3; const b = leg(g, mats, 0x6a4a2a, 0.18, 0.7, 0.48, 1.4, 0); b.rotation.x = -1.3; }
-      break;
+    case 'gloomling': {
+      const w = Math.sin(ph * 5) * 0.045;
+      P.model.scale.set(1 + w, 1 - w, 1 + w);
+      return;
+    }
+    case 'mudlump': {
+      // a slow shamble: arms sway out of step, the body rocks, the head lolls
+      const sw = Math.sin(m.walk) * 0.22 * mv, idle = Math.sin(ph * 1.6) * 0.07;
+      P.arms[0].rotation.x = -1.15 + sw + idle; P.arms[1].rotation.x = -1.15 - sw - idle * 0.6;
+      P.arms[0].rotation.z = -0.06 - idle; P.arms[1].rotation.z = 0.06 - idle;
+      P.body!.rotation.z = Math.sin(m.walk) * 0.07 * mv + Math.sin(ph * 0.8) * 0.03;
+      head!.rotation.z = Math.sin(ph * 0.9) * 0.12;
+      head!.rotation.x = Math.sin(m.walk * 2) * 0.06 * mv;
+      return;
+    }
   }
-  return { group, mats, legs };
+  // breathing, and a little bounce in each step
+  const b = Math.sin(ph * 2.2) * 0.012;
+  P.body!.scale.set(1 + b, 1 + b, 1);
+  P.model.position.y = Math.abs(Math.sin(m.walk)) * 0.03 * mv;
+}
+
+const HURT = new THREE.Color(0xff3030);
+/** Light a creature like the world around it (and flash red when hurt, fade in the sun). */
+function shadeMob(m: Mob, br: number) {
+  for (const x of m.mats) {
+    x.m.color.copy(x.c).multiplyScalar(br);
+    if (m.hurt > 0) x.m.color.lerp(HURT, 0.55);
+    if (m.fade > 0) {
+      if (!x.m.transparent) { x.m.transparent = true; x.m.blending = THREE.NormalBlending; x.m.needsUpdate = true; }
+      x.m.opacity = 1 - m.fade;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- your own arm (first person)
+const armKits = new Map<number, { tex: THREE.Texture; geo: THREE.BufferGeometry }>();
+/** The arm you see when your hand is empty: a shirt sleeve and a hand, shaded like everything else. */
+/** Your own arm, with a sleeve in your colour. */
+export function firstPersonArm(shirt = 0x3a7ae0): THREE.Mesh {
+  let armKit = armKits.get(shirt);
+  if (!armKit) {
+    const S = new Skin(64, 77);
+    const SK = 0xe8b08a, SKL = 0xf2c29e, SKD = 0xd09670, SH = shirt, SHD = tone(SH, 0.78), SHL = tone(SH, 1.15);
+    const skin = speckle(SK, [[SKL, 0.03], [SKD, 0.03]]);
+    // the hand runs along -z: on the top face the knuckles are the first rows, on the sides the last columns
+    const handTop: Paint = both(skin, p => { for (let x = 1; x < p.w; x += 2) p.px(x, 1, SKD); p.rect(0, 0, p.w, 1, SKL); });
+    const handSide = (fistAt: 'left' | 'right'): Paint => both(skin, p => {
+      for (let y = 2; y < p.h; y += 2) for (let i = 0; i < 3; i++) p.px(fistAt === 'left' ? i : p.w - 1 - i, y, SKD);
+    });
+    const fist: Paint = both(skin, p => { for (let x = 2; x < p.w; x += 2) p.rect(x, 1, 1, p.h - 2, SKD); });
+    const cloth = speckle(SH, [[tone(SH, 1.06), 0.12], [tone(SH, 0.93), 0.12]]);
+    const sleeve: Paint = p => { cloth(p); };
+    const sleeveTop: Paint = both(cloth, p => p.rect(0, 2, p.w, 1, SHL));
+    const geo = new Shape(S, 64)
+        .box(0.12, 0.12, 0.26, 0, 0, -0.08, { all: skin, py: handTop, px: handSide('right'), nx: handSide('left'), nz: fist, ny: handSide('left') })
+        .box(0.145, 0.145, 0.04, 0, 0, 0.065, speckle(SHD, [[tone(SHD, 0.92), 0.2]]))
+        .box(0.135, 0.135, 0.18, 0, 0, 0.165, { all: sleeve, py: sleeveTop })
+        .build();
+    armKit = { tex: S.tex, geo };
+    armKits.set(shirt, armKit);
+  }
+  const mat = new THREE.MeshBasicMaterial({ map: armKit.tex, vertexColors: true, fog: false });
+  return new THREE.Mesh(armKit.geo, mat);
 }
 
 // ---------------------------------------------------------------- dropped item looks
@@ -160,9 +618,9 @@ export class Entities {
 
   spawnMob(kind: MobKind, x: number, y: number, z: number, id?: number): Mob {
     const d = MOBS[kind];
-    const { group, mats, legs } = build(kind);
+    const { group, mats, legs, parts } = build(kind);
     const mob: Mob = {
-      kind, yaw: Math.random() * Math.PI * 2, hp: d.hp, group, mats, legs, walk: 0, timer: 0, dir: 0, moving: false, flee: 0, hurt: 0, attackCd: 0, fade: 0, dead: false, id: id ?? nextMobId++,
+      kind, yaw: Math.random() * Math.PI * 2, hp: d.hp, group, mats, legs, parts, walk: 0, timer: 0, dir: 0, moving: false, flee: 0, hurt: 0, attackCd: 0, fade: 0, dead: false, id: id ?? nextMobId++,
       body: { x, y, z, vx: 0, vy: 0, vz: 0, w: d.w, h: d.h, onGround: false, hitWall: false },
     };
     this.scene.add(group);
@@ -212,8 +670,8 @@ export class Entities {
 
   update(dt: number, targets: Target[], daylight: number, hostileCap: number,
     onAttack: (dmg: number, from: Mob, target: string) => void, onPickup: (o: Drop) => boolean) {
-    const w = this.world, player = targets[0];
-    if (this.puppet) this.puppets(dt, daylight);
+    const w = this.world, player = targets[0], now = performance.now() / 1000;
+    if (this.puppet) this.puppets(dt, daylight, now);
     // creatures call out now and then when you're near
     if (player) for (const m of this.mobs) {
       m.call = (m.call ?? 3 + Math.random() * 15) - dt;
@@ -287,21 +745,18 @@ export class Entities {
       move(w, b, dt, 0.55);
       if (b.hitWall && b.onGround && speed > 0) b.vy = 7.2;
       // ledges: passive animals don't walk off cliffs on purpose (simple: just let them)
-      m.walk += Math.hypot(b.vx, b.vz) * dt * 3.2;
-      const swing = Math.sin(m.walk) * Math.min(1, Math.hypot(b.vx, b.vz)) * 0.7;
+      const sp = Math.hypot(b.vx, b.vz);
+      m.walk += sp * dt * 3.2;
+      const swing = Math.sin(m.walk) * Math.min(1, sp) * 0.7;
       m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
       if (m.kind === 'mudlump') { m.legs[0].rotation.x = swing; m.legs[1].rotation.x = -swing; }
+      animate(m, sp, now);
       m.group.position.set(b.x, b.y, b.z);
       m.group.rotation.y = m.yaw;
       if (m.kind === 'gloomling') m.group.scale.set(1 + (b.onGround ? 0.1 : -0.05), b.onGround ? 0.85 : 1.1, 1 + (b.onGround ? 0.1 : -0.05));
       // light it like the world around it
       const [sky, bl] = lightAt(w, b.x, b.y + b.h * 0.6, b.z);
-      const br = Math.max(0.12, Math.max(sky * (0.2 + 0.8 * daylight), bl));
-      for (const x of m.mats) {
-        x.m.color.copy(x.c).multiplyScalar(br);
-        if (m.hurt > 0) x.m.color.lerp(new THREE.Color(0xff3030), 0.55);
-        if (m.fade > 0) { x.m.transparent = true; x.m.opacity = 1 - m.fade; }
-      }
+      shadeMob(m, Math.max(0.12, Math.max(sky * (0.2 + 0.8 * daylight), bl)));
     }
     this.mobs = this.mobs.filter(m => !m.dead);
 
@@ -330,7 +785,7 @@ export class Entities {
   }
 
   /** Guests: glide each creature to where the host says it is. */
-  private puppets(dt: number, daylight: number) {
+  private puppets(dt: number, daylight: number, now: number) {
     const k = Math.min(1, dt * 8);
     for (const m of this.mobs) {
       const b = m.body;
@@ -343,16 +798,13 @@ export class Entities {
       m.walk += sp * dt * 3.2;
       const swing = Math.sin(m.walk) * Math.min(1, sp) * 0.7;
       m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
+      if (m.kind === 'mudlump') { m.legs[0].rotation.x = swing; m.legs[1].rotation.x = -swing; }
+      animate(m, sp, now);
       m.hurt = Math.max(0, m.hurt - dt);
       m.group.position.set(b.x, b.y, b.z);
       m.group.rotation.y = m.yaw;
       const [sky, bl] = lightAt(this.world, b.x, b.y + b.h * 0.6, b.z);
-      const br = Math.max(0.12, Math.max(sky * (0.2 + 0.8 * daylight), bl));
-      for (const x of m.mats) {
-        x.m.color.copy(x.c).multiplyScalar(br);
-        if (m.hurt > 0) x.m.color.lerp(new THREE.Color(0xff3030), 0.55);
-        if (m.fade > 0) { x.m.transparent = true; x.m.opacity = 1 - m.fade; }
-      }
+      shadeMob(m, Math.max(0.12, Math.max(sky * (0.2 + 0.8 * daylight), bl)));
     }
   }
   /** Guests: the host's list of creatures [id, kind, x, y, z, yaw, fade]. */
