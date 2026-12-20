@@ -2,7 +2,7 @@
 // in dark caves) Gloomlings and Mudlumps come out, and they fade away in the morning sun.
 
 import * as THREE from 'three';
-import { B, block } from './blocks';
+import { B, block, isGrassy } from './blocks';
 import { I, isBlockItem, itemDef } from './items';
 import { Body, move, rayBox } from './physics';
 import { faceTiles, itemCanvas, tileUV } from './textures';
@@ -928,7 +928,7 @@ export class Entities {
     if (!w.isLoaded(x, z)) return;
     const y = w.surface(x, z);
     const g = w.get(x, y, z);
-    if (g !== B.grass && g !== B.snowy_grass) return;
+    if (!isGrassy(g)) return;
     if (w.get(x, y + 1, z) !== 0 && !block(w.get(x, y + 1, z)).replaceable) return;
     const kinds: MobKind[] = ['sheep', 'pig', 'cow', 'chicken'];
     const kind = kinds[Math.floor(Math.random() * kinds.length)];

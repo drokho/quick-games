@@ -426,7 +426,7 @@ export class Weather {
       // the top of the column is above where the drop would start: it's under cover, so no drop
       if (floor < top - 0.2) {
         const bio = (w.gen.biome?.(bx, bz) ?? 'plains');
-        if (bio !== 'desert') {
+        if (bio !== 'desert' && bio !== 'mesa' && bio !== 'savanna') {
           alive = 1;
           kind = bio === 'snowy' || s > 60 ? 1 : water ? 2 : 0;
         }
@@ -449,7 +449,7 @@ export class Weather {
       if (this.world.isLoaded(x, z) && rain > 0) {
         this.roofed = !this.world.skyAt(x, Math.floor(cam.y) + 1, z);
         const bio = (this.world.gen.biome?.(x, z) ?? 'plains');
-        this.here = bio === 'desert' || bio === 'snowy' || this.world.surface(x, z) > 60 ? 0 : 1;
+        this.here = bio === 'desert' || bio === 'mesa' || bio === 'savanna' || bio === 'snowy' || this.world.surface(x, z) > 60 ? 0 : 1;
       }
     }
     rainLevel(rain * this.here * (0.75 + this.storm * 0.25), this.roofed);

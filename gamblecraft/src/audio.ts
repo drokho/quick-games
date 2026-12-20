@@ -140,10 +140,10 @@ export function matOf(id: number): Mat {
   if (id === B.glass || id === B.ice || id === B.lamp) return 'glass';
   if (k.startsWith('wool')) return 'wool';
   if (k.startsWith('tinted_glass') || k === 'window_pane' || k === 'hanging_lamp') return 'glass';
-  if (id === B.sand || id === B.gravel) return 'sand';
+  if (id === B.sand || id === B.gravel || id === B.red_sand) return 'sand';
   if (id === B.snow || id === B.snowy_grass) return 'snow';
-  if (id === B.grass || id === B.hay || id === B.farmland) return 'grass';
-  if (id === B.dirt || id === B.clay) return 'dirt';
+  if (id === B.grass || id === B.hay || id === B.farmland || id === B.swamp_grass || id === B.golden_grass) return 'grass';
+  if (id === B.dirt || id === B.clay || id === B.mud) return 'dirt';
   const d = block(id);
   if (d.shape === 'cross' || d.shape === 'crop' || d.key.includes('leaves')) return 'plant';
   if (d.tool === 'axe') return 'wood';

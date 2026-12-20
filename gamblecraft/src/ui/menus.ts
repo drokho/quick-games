@@ -39,6 +39,12 @@ const CREATIVE: Record<string, number[]> = (() => {
   nature.push(...by(['pink_tulip', 'orange_tulip', 'daisy', 'sunflower', 'rosestone', 'ashstone', 'chalkstone']));
   colors.push(...BLOCKS.filter(b => b && b.key.startsWith('tinted_glass_')).map(b => b.id));
   useful.push(...by(['ladder', 'hanging_lamp', 'planter']));
+  // the new biomes' blocks (mesa, swamp, jungle, savanna, cherry grove)
+  const woods = ['jungle', 'sunwood', 'blossom'];
+  building.push(...by(woods.flatMap(k => [`${k}_planks`, `${k}_log`, `peeled_${k}_log`, `${k}_steps`])), ...by(['terracotta', 'mud']));
+  nature.push(...by(['red_sand', 'mud', 'swamp_grass', 'golden_grass', ...woods.flatMap(k => [`${k}_log`, `${k}_leaves`, `${k}_sapling`]),
+    'reed', 'vines', 'fern', 'pink_petals', 'terracotta']));
+  colors.push(...BLOCKS.filter(b => b && (b.key.startsWith('terracotta') || b.key.startsWith('glazed_terracotta'))).map(b => b.id));
   const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
   return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms };
