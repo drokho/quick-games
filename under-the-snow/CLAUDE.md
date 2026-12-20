@@ -100,10 +100,10 @@ Everything is at the top of `src/main.js` (`TUNE` and the constants above it). T
 - The game pauses on RUN's `onPause` and when the tab is hidden.
 
 ## Art
-`f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) are screenshots of a staged scene from the game itself (the party of five by a cabin with the leviathan coming), with the title added on the thumbnail.
+`f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) come from RUN-generated key art: candidate 3 of 4 made with `rundot generate image` on 2026-12-20 (120 credits), kept untouched at `art/card-key-art.png` (1024×1024, no text; outside `public/`, so it isn't in any build). The thumbnail is that art scaled to 520, shifted up 30px, with a dark band at the bottom and the title added in code (Inter Display Black). The icons are a 900px crop from (84, 30) with no title, scaled to 512 and 192.
 
 ## RUN.world
-- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, 1.0.3 added money, run upgrades, lives and the store, and 1.0.4 capped the flag doubling and the run upgrades. 1.1.0 on 2026-12-20 replaced the flag game with the rescue mission. Public versions go through RUN's review.
+- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, 1.0.3 added money, run upgrades, lives and the store, and 1.0.4 capped the flag doubling and the run upgrades. 1.1.0 on 2026-12-20 replaced the flag game with the rescue mission, and 1.1.1 the same day changed only the game card art. Public versions go through RUN's review.
 - Update it with `npm run build`, then `rundot deploy --public --bump patch --changelog "<notes>"` from this folder.
 - Signing in from a cloud session: start `rundot login`, open the link it prints in a browser, and pass the `http://localhost:20000/callback?...` address the browser ends on to the waiting login with `curl`. The login only waits 5 minutes. The sign-in is gone when the session ends.
 
