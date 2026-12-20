@@ -1,7 +1,9 @@
 // Controls for every device:
 //  - Computer: mouse look (pointer lock), WASD, left click mine/hit, right click place/use.
-//  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit, hold to mine.
+//  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit, hold to mine at the crosshair.
 //  - Game controller: sticks, triggers, bumpers.
+
+import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 
 export interface Tap { sx: number | null; sy: number | null }
 
@@ -156,6 +158,11 @@ export class Input {
     this.dpadReset = () => { id = -1; set(0, 0); };
   }
   private dpadReset: () => void = () => undefined;
+  /** A short vibration on touch devices (a no-op where there's no motor). Called once per event, e.g. per broken block. */
+  haptic(style: 'light' | 'medium' | 'heavy' = 'light') {
+    if (!this.touch) return;
+    try { void (RundotGameAPI as unknown as { triggerHapticAsync(s: string): Promise<void> }).triggerHapticAsync(style)?.catch(() => undefined); } catch { /* not on this platform */ }
+  }
   private pdown(e: PointerEvent) {
     if (e.pointerType === 'mouse') { this.isTouchEvent = false; return; }
     this.isTouchEvent = true;
@@ -165,7 +172,8 @@ export class Input {
     if (this.lookPtr) return;
     const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), mode: 'pending' as 'pending' | 'look' | 'mine', timer: 0 };
     lp.timer = window.setTimeout(() => {
-      if (this.lookPtr === lp && lp.mode === 'pending') { lp.mode = 'mine'; this.mine = { sx: lp.x, sy: lp.y }; }
+      // a hold mines whatever is under the crosshair (screen centre), like holding the mouse button
+      if (this.lookPtr === lp && lp.mode === 'pending') { lp.mode = 'mine'; this.mine = { sx: null, sy: null }; }
     }, 260);
     this.lookPtr = lp;
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* fine */ }
@@ -177,11 +185,12 @@ export class Input {
     const dx = e.clientX - lp.x, dy = e.clientY - lp.y;
     lp.x = e.clientX; lp.y = e.clientY;
     if (lp.mode === 'pending' && Math.hypot(lp.x - lp.sx, lp.y - lp.sy) > 10) { lp.mode = 'look'; clearTimeout(lp.timer); }
-    if (lp.mode === 'look') {
+    // dragging turns the camera, also while a hold is mining (the crosshair sweeps across blocks)
+    if (lp.mode === 'look' || lp.mode === 'mine') {
       const s = 0.0065 * prefs.sensitivity;
       this.look.dx += dx * s;
       this.look.dy += dy * s * (prefs.invertY ? -1 : 1);
-    } else if (lp.mode === 'mine' && this.mine) { this.mine.sx = lp.x; this.mine.sy = lp.y; }
+    }
   }
   private pup(e: PointerEvent) {
     if (e.pointerType === 'mouse') return;
