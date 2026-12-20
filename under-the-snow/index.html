@@ -22,7 +22,6 @@
 </div>
 
 <div class="fixbar" id="fixbar"><small>Helicopter repair <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
-<button class="fix" id="fix" aria-label="Start or stop fixing the helicopter" hidden><i aria-hidden="true"></i><span id="fixLabel">Fix helicopter</span></button>
 
 <button class="stun" id="stun" aria-label="Fire the stun gun" hidden><i aria-hidden="true"></i><b id="stuns">3</b><span>Stun</span></button>
 <button class="throw" id="throw" aria-label="Throw a noisemaker" hidden><i aria-hidden="true"></i><b id="lures">2</b><span>Throw</span></button>
@@ -33,20 +32,24 @@
 <div class="note" id="note" aria-live="polite"></div>
 
 <div class="overlay on" id="title">
-  <h1>Something Under the Snow</h1>
-  <p>You've been dropped onto the side of a mountain to save a scientist and his team, who were studying an ancient snow leviathan.</p>
-  <p>Find the scientist, the mechanic, the pilot and the military escort, and lead them to the helipad to escape.</p>
-  <p>The leviathan can't see. It chases sound and vibrations. Use that to your advantage.</p>
-  <ul>
-    <li><b>Drag to move.</b> Push the stick a little to creep in silence, further to walk, all the way to run. Faster is louder, and warmer.</li>
-    <li><b>Sound meter:</b> shows how far off it can hear you. Standing still is silent, but coldest.</li>
-    <li><b>Stamina:</b> running uses it up. Creeping and standing get it back, faster indoors.</li>
-    <li><b>Stun gun</b> (3 charges) stops it for a few seconds. <b>Noisemakers</b> (2) draw it away.</li>
-    <li><b>Tracker:</b> arrows point to each person and the helipad. The red ! is the leviathan.</li>
-    <li><b>Buildings</b> are safe, and some hold supplies.</li>
-    <li><b>Helipad:</b> the mechanic needs 30 seconds to fix the helicopter. It's loud, so stop when they come.</li>
-  </ul>
-  <p class="go">Drag to start</p>
+  <div class="intro" id="intro" tabindex="0">
+    <h1>Something Under the Snow</h1>
+    <p>You've been dropped on a mountain to rescue a scientist and his team, who were studying an ancient snow leviathan.</p>
+    <p>Find the scientist, the mechanic, the pilot and the military escort, and lead them to the helipad.</p>
+    <p>It can't see. It hunts sound and vibration. Use that.</p>
+    <ul>
+      <li><b>Move:</b> push the stick a little to creep silently, further to walk, all the way to run. Faster is louder, and warmer.</li>
+      <li><b>Sound meter:</b> how far off it hears you. Standing still is silent, but coldest.</li>
+      <li><b>Stamina:</b> running drains it. Creeping and standing refill it, faster indoors.</li>
+      <li><b>Stun gun</b> (3) stops it for a few seconds. <b>Noisemakers</b> (2) draw it away.</li>
+      <li><b>Tracker:</b> arrows point to each person and the helipad. The ! is the leviathan.</li>
+      <li><b>Buildings</b> are safe, and some hold supplies.</li>
+      <li><b>Helipad:</b> the mechanic fixes the helicopter by himself. It takes 30 seconds and it's loud. Make noise to draw them away from it.</li>
+    </ul>
+  </div>
+  <div class="startbar">
+    <button class="start" id="start">Start</button>
+  </div>
 </div>
 
 <div class="overlay" id="over">

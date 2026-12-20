@@ -62,11 +62,21 @@ const LURK = {
   speed: 62,                  // how fast it prowls
   comeBack: 480               // farther off than this it stops prowling and comes straight back
 };
-// The helicopter: with all four at the helipad the mechanic can fix it. Fixing is loud.
-const FIX_TIME = 30;          // seconds of fixing it takes in all (progress is kept when you stop)
+// The helicopter, the last fight. When you reach the helipad with all four, the mechanic goes to
+// the helicopter and starts fixing it by himself, and he stays there when you walk away. Fixing is
+// loud: every leviathan that isn't busy with you comes for the pad. While one is inside the ring
+// around the pad he ducks down and the work stops, and it will sit there until something louder
+// pulls it away. That's your job: make noise somewhere else, and don't get caught.
+const FIX_TIME = 30;          // seconds of fixing it takes in all (progress is kept while it's paused)
 const FIX_HEAR = 1500;        // how far off a leviathan hears the fixing
-const FIX_WARM = 13;          // warmth gained a second while fixing (the work keeps everyone warm)
-const FIX_REST = 4.5;           // one that came for the fixing noise and lost it stays deaf this long and backs off to the edge of its ring
+const PAD_GUARD = 130;        // a leviathan this close to the pad stops the work
+const FIGHT = {               // (exposed as __F)
+  speed: 112,                 // how fast one goes for the fixing noise (slower than it hunts you: the trip back is your repair time)
+  rest: 2                     // during the fight, one that has lost you stays deaf this long before the fixing draws it back
+};
+// Which noise it goes for when it can hear both: yours, if you are nearer to it than the pad is
+// times (PULL.base + PULL.loud x how loud you are, 0 to 1). So a run pulls it from farther than a walk.
+const PULL = { base: 0.6, loud: 0.9 };
 const HP_MAX = 100;
 const GRAB_HURT = 34;         // health a grab costs
 const KIT_HEAL = 40;          // health a health kit gives back
@@ -92,7 +102,7 @@ const PAD_R = 60;             // the helipad's radius
 // The team. Each waits in a building of their own and has one skill that works by itself.
 const ROLES = [
   { id: 'sci', name: 'Scientist', the: 'the scientist', letter: 'S', color: '#8e5bd0', skill: 'you can now see how far your noise carries, and when the leviathan has heard you' },
-  { id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e', skill: 'throws a noisemaker by himself when it gets close, and fixes the helicopter' },
+  { id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e', skill: 'throws a noisemaker by himself when it gets close, and will fix the helicopter' },
   { id: 'pilot', name: 'Pilot', the: 'the pilot', letter: 'P', color: '#2f7fd6', skill: 'everyone walks 10% faster' },
   { id: 'escort', name: 'Military escort', the: 'the escort', letter: 'E', color: '#4c7a3a', skill: 'stuns the leviathan when it gets close' }
 ];
@@ -200,14 +210,14 @@ const G = {
   player: null, party: [], path: [], beasts: [], huts: [], scenery: [], pad: null,
   prints: [], parts: [], rings: [], flakes: [], zaps: [],
   lures: 0, stuns: 0, lure: null, shot: null, inside: null, escortCd: 0, mechCd: 0, padNote: 0,
-  stam: STAM.max, fix: { on: false, done: 0, tick: 0, seen: false }, atPad: false,
+  stam: STAM.max, fix: null, atPad: false,
   pace: 0, loud: 0, end: null, coldT: 0,
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
-window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__S = STAM; window.__P = PACE; window.__L = LURK;   // handy for poking at the game from the console
+window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__S = STAM; window.__P = PACE; window.__L = LURK; window.__F = FIGHT;   // handy for poking at the game from the console
 window.__test = {
-  reset: () => reset(), setMove: f => { botMove = f; }, stun: () => fireStun(), throwLure: () => throwLure(), fix: on => setFix(on),
+  reset: () => reset(), setMove: f => { botMove = f; }, stun: () => fireStun(), throwLure: () => throwLure(),
   grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
   speed: 1,   // tests can run the game several steps a frame
   // start a run with some of the team already found (role ids, in order)
@@ -222,7 +232,21 @@ window.__test = {
   },
   topPace: () => topPace(), hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), stamRate: (p, r) => stamRate(p, r),
   win: () => startEnding(),
-  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, K, FIX_TIME, STUN_RANGE, ESCORT_EVERY, MECH_EVERY, PLAYER_SPEED, FREEZE_AT }
+  // start a run at the helipad with the whole team, the leviathans `far` away (the last fight)
+  toPad: (hp, far) => {
+    window.__test.startWith(['sci', 'mech', 'pilot', 'escort']);
+    const pd = G.pad, p = G.player;
+    p.x = pd.x; p.y = pd.y + 24; G.path = [{ x: p.x, y: p.y + 120 }, { x: p.x, y: p.y }];
+    G.party.forEach((f, i) => { f.x = p.x; f.y = p.y + (i + 1) * FOLLOW_GAP; });
+    if (hp) G.hp = hp;
+    G.beasts.forEach((b, i) => {
+      const a = rand(0, 6.283), r = far || 650;
+      b.x = clamp(pd.x + Math.cos(a) * r, 60, MAP_W - 60); b.y = clamp(pd.y + Math.sin(a) * r, 60, MAP_H - 60);
+      b.hist = []; b.trail = []; b.state = 'wander'; b.rest = 0; b.wp = null;
+    });
+    aimCamera(1); hud();
+  },
+  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, STUN_RANGE, ESCORT_EVERY, MECH_EVERY, PLAYER_SPEED, FREEZE_AT }
 };
 
 // ---------- the map ----------
@@ -295,7 +319,9 @@ function reset() {
   const start = makeMap();
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.escortCd = 0; G.mechCd = 0; G.padNote = 0;
-  G.stam = STAM.max; G.fix = { on: false, done: 0, tick: 0, seen: false }; G.atPad = false;
+  G.stam = STAM.max; G.atPad = false;
+  // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
+  G.fix = { started: false, on: false, paused: false, ready: false, done: 0, tick: 0, pauses: 0, noteT: 0 };
   G.pace = 0; G.loud = 0; G.end = null; G.coldT = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
@@ -345,7 +371,7 @@ function fireStun() {
   return true;
 }
 function stun(b, from) {
-  b.state = 'stun'; b.st = 0; b.sp = 0; b.close = false; b.dazed = true;
+  b.state = 'stun'; b.st = 0; b.sp = 0; b.close = false; b.dazed = true; b.camp = false;
   G.zaps.push({ x0: from.x, y0: from.y, x1: b.x, y1: b.y, t: G.t });
   G.shake = Math.max(G.shake, 4); sfx.zap(); buzz('medium');
 }
@@ -363,15 +389,9 @@ function mechThrow(b) {
   sfx.throw();
 }
 
-// Fixing the helicopter: only at the helipad with the whole team. It's loud, so you switch it
-// on and off: fix, watch them come, stop, wait for them to lose interest, fix again.
-function setFix(on) {
-  on = !!on && G.mode === 'play' && G.atPad && G.party.length === ROLES.length && has('mech');
-  if (on === G.fix.on) return;
-  G.fix.on = on; G.fix.tick = 0;
-  if (on) sfx.wrench(); else sfx.door();
-  buzz('light'); hud();
-}
+// Where the mechanic stands to work on the helicopter.
+const heliSpot = () => ({ x: G.pad.x + 22, y: G.pad.y - 2 });
+const mechanic = () => G.party.find(f => f.role.id === 'mech');
 
 // What's in a supply chest: whatever you're shortest of is likeliest.
 function openChest(h) {
@@ -426,6 +446,7 @@ function begin() {
 
 window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
+  if (G.mode === 'title') return;   // the title screen scrolls under your finger; only its Start button (or a key) starts a run
   begin();
   inp.active = true; inp.id = e.pointerId;
   inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;
@@ -449,7 +470,6 @@ window.addEventListener('keydown', e => {
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
   else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
   else if (k === 'f') { if (G.mode === 'play') fireStun(); }
-  else if (k === 'r') { if (G.mode === 'play') setFix(!G.fix.on); }
   else if (k === 'Enter') begin();
 });
 window.addEventListener('keyup', e => { inp.shift = e.shiftKey; inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
@@ -569,7 +589,7 @@ const sfx = {
   dry: () => tone(180, 140, 0.12, 0.09, 'square'),
   door: () => noiseHit(500, 1.5, 0.2, 0.12, 'lowpass'),
   wrench: () => { tone(740, 520, 0.2, 0.1, 'square'); noiseHit(3200, 7, 0.25, 0.08); },
-  clank: () => { tone(rand(820, 1150), rand(500, 700), 0.2, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3, 0.09); },
+  clank: v => { v = v === undefined ? 1 : v; tone(rand(820, 1150), rand(500, 700), 0.2 * v, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3 * v, 0.09); },
   ready: () => tone(1320, 0, 0.1, 0.12, 'triangle'),
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
   growl: () => tone(95, 55, 0.4, 0.4, 'sawtooth'),
@@ -586,9 +606,9 @@ $('mute').addEventListener('click', e => {
   store.set('muted', muted);
 });
 $('mute').classList.toggle('off', muted);
+$('start').addEventListener('click', () => { if (G.mode === 'title') begin(); });
 $('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); throwLure(); });
 $('stun').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); fireStun(); });
-$('fix').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); setFix(!G.fix.on); });
 
 // ---------- screen text ----------
 const show = (id, on) => $(id).classList.toggle('on', on);
@@ -616,30 +636,28 @@ function hud() {
     $('slot-' + id).classList.toggle('ready', has(id) && k >= 1);
   }
   const all = G.party.length === ROLES.length;
-  const fixBar = G.mode === 'play' && all && (G.atPad || G.fix.done > 0);
-  $('fixbar').classList.toggle('on', fixBar);
-  $('fixbar').classList.toggle('going', G.fix.on);
-  $('fixFill').style.width = clamp(G.fix.done / FIX_TIME * 100, 0, 100) + '%';
-  $('fixTxt').textContent = `${Math.floor(G.fix.done)} of ${FIX_TIME}s` + (G.fix.on ? '' : G.fix.done > 0 ? ' (stopped)' : '');
-  $('fix').hidden = !(G.mode === 'play' && all && G.atPad);
-  $('fix').classList.toggle('going', G.fix.on);
-  $('fixLabel').textContent = G.fix.on ? 'Stop fixing' : 'Fix helicopter';
+  const fx = G.fix;
+  $('fixbar').classList.toggle('on', G.mode === 'play' && fx.started);
+  $('fixbar').classList.toggle('going', fx.on);
+  $('fixbar').classList.toggle('stopped', fx.paused && !fx.ready);
+  $('fixbar').classList.toggle('ready', fx.ready);
+  $('fixFill').style.width = clamp(fx.done / FIX_TIME * 100, 0, 100) + '%';
+  $('fixTxt').textContent = fx.ready ? 'Fixed: get back to it' : fx.paused ? `${Math.floor(fx.done)} of ${FIX_TIME}s · paused` : `${Math.floor(fx.done)} of ${FIX_TIME}s`;
   const play = G.mode === 'play';
   $('throw').hidden = !play; $('stun').hidden = !play;
   $('throw').classList.toggle('none', G.lures < 1); $('stun').classList.toggle('none', G.stuns < 1);
   $('lures').textContent = G.lures; $('stuns').textContent = G.stuns;
   // the sound meter: the first part of the bar is the quiet zone, where nothing can hear you
-  const fill = !play || G.inside ? 0 : G.fix.on ? 1 : G.pace <= PACE.quiet ? 0.3 * G.pace / PACE.quiet : 0.3 + 0.7 * G.loud;
-  const loud = play && !G.inside && (G.fix.on || G.loud > 0);
+  const fill = !play || G.inside ? 0 : G.pace <= PACE.quiet ? 0.3 * G.pace / PACE.quiet : 0.3 + 0.7 * G.loud;
+  const loud = play && !G.inside && G.loud > 0;
   $('noiseBar').style.width = fill * 100 + '%';
   $('noise').classList.toggle('loud', loud);
-  $('noiseTxt').textContent = !play ? '' : G.inside ? "Inside: can't be heard" : G.fix.on ? 'Fixing: very loud'
+  $('noiseTxt').textContent = !play ? '' : G.inside ? "Inside: can't be heard"
     : G.loud > 0 ? `Heard within ${Math.round(hearRange(G.loud) / 10)} m` : G.pace > 0 ? 'Creeping: silent' : 'Still: silent';
   // freezing: big blue words and the sides of the screen pulsing
   const cold = play && G.started && G.warm <= FREEZE_AT;
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
-  if (cold) $('freezeTxt').textContent = G.inside ? "Get out and move, or you'll freeze to death"
-    : G.atPad && all ? "Move or fix, or you'll freeze to death" : "Move, or you'll freeze to death";
+  if (cold) $('freezeTxt').textContent = G.inside ? "Get out and move, or you'll freeze to death" : "Move, or you'll freeze to death";
 }
 
 // ---------- update ----------
@@ -697,10 +715,10 @@ function closeCall() {
 // The helicopter is fixed. Everyone runs for it and climbs in, the rotor winds up, it lifts off,
 // and a leviathan bursts out of the snow, snaps at it and just misses. Nothing can hurt you now.
 function startEnding() {
-  G.mode = 'ending'; G.fix.on = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
+  G.mode = 'ending'; G.fix.on = false; G.fix.paused = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
   G.end = { t: 0, spin: 0, rot: 0, z: 0, dx: 0, eng: false, bit: false, snap: false };
-  for (const b of G.beasts) { if (b.state !== 'stun') { b.state = 'listen'; b.st = 0; } b.hunting = false; }
-  note('Fixed! Everybody in!'); sfx.join(); hud();
+  for (const b of G.beasts) { if (b.state !== 'stun') { b.state = 'listen'; b.st = 0; } b.hunting = false; b.camp = false; }
+  note('Everybody in!'); sfx.join(); hud();
 }
 function updateEnding(dt) {
   const e = G.end, pd = G.pad, p = G.player, door = { x: pd.x - 6, y: pd.y - 10 };
@@ -794,8 +812,10 @@ function update(dt) {
     if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) { G.path.push({ x: p.x, y: p.y }); if (G.path.length > 400) G.path.shift(); }
   }
   // the train: each person walks to their place along the path you took
-  if (G.mode !== 'ending') G.party.forEach((f, i) => {
-    const want = pathBack((i + 1) * FOLLOW_GAP);
+  let place = 0;
+  if (G.mode !== 'ending') G.party.forEach(f => {
+    // (once the repair has started the mechanic leaves the train and stays at the helicopter)
+    const want = f.atHeli ? heliSpot() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, 150 * dt);
     f.moving = d > 1.5;
@@ -806,7 +826,7 @@ function update(dt) {
 
   if (playing && G.started) {
     // warmth and stamina both follow your pace (see PACE): still is coldest and most restful, a run is warmest and most tiring
-    const rate = G.inside ? -WARM_LOSS * INSIDE_LOSS : p.moving ? warmRate(pace) : G.fix.on ? FIX_WARM : -WARM_LOSS;
+    const rate = G.inside ? -WARM_LOSS * INSIDE_LOSS : p.moving ? warmRate(pace) : -WARM_LOSS;
     G.warm = clamp(G.warm + rate * dt, 0, 100);
     G.stam = clamp(G.stam + stamRate(pace, G.inside ? STAM.restIn : STAM.rest) * dt, 0, STAM.max);
     // freezing: a shiver every second or so while the warning is up
@@ -822,24 +842,45 @@ function update(dt) {
     if (h.role && !h.found) join(h);
     if (h.chest && !h.open && Math.hypot(h.x - 24 - p.x, h.y - 14 - p.y) < 26) openChest(h);
   }
-  // the helipad: with everyone there, the mechanic can fix the helicopter (see setFix)
-  const all = G.party.length === ROLES.length;
+  // the helipad: with everyone there, the mechanic goes to the helicopter and gets on with it
+  const all = G.party.length === ROLES.length, fx = G.fix;
   G.atPad = playing && dist(p, G.pad) < PAD_R;
   if (G.atPad && !all && G.t > G.padNote) {
     const missing = ROLES.filter(r => !has(r.id)).map(r => r.the);
     note('Still missing: ' + missing.join(', ')); G.padNote = G.t + 6;
   }
-  if (G.atPad && all && !G.fix.seen) { G.fix.seen = true; note('Fix the helicopter: it takes 30 seconds and it is loud. Stop when they get close'); }
-  if (G.fix.on && (!G.atPad || !all || !has('mech'))) setFix(false);   // walk off the pad and the work stops
-  if (G.fix.on) {
-    G.fix.done += dt; G.fix.tick -= dt;
-    if (G.fix.tick <= 0) {
-      G.fix.tick = rand(0.22, 0.4); sfx.clank();
-      G.rings.push({ x: G.pad.x, y: G.pad.y - 18, t: G.t });
-      for (let i = 0; i < 3; i++) G.zaps.push({ x0: G.pad.x + rand(-20, 20), y0: G.pad.y - 18, x1: G.pad.x + rand(-34, 34), y1: G.pad.y - 18 + rand(-10, 10), t: G.t, small: true, up: rand(14, 30) });
-    }
-    if (G.fix.done >= FIX_TIME) { G.fix.done = FIX_TIME; G.fix.on = false; startEnding(); return; }
+  if (playing && G.atPad && all && !fx.started) {
+    fx.started = true; mechanic().atHeli = true;
+    note('The mechanic is fixing the helicopter. Keep them away from it!'); sfx.wrench(); buzz('medium');
   }
+  if (playing && fx.started && !fx.ready) {
+    // he works whenever he's at the helicopter and no leviathan is inside the ring (a stunned one doesn't count)
+    const m = mechanic(), inPlace = dist(m, heliSpot()) < 6;
+    const was = fx.paused;
+    fx.paused = G.beasts.some(b => !b.fed && b.state !== 'stun' && dist(b, G.pad) < PAD_GUARD);
+    if (fx.paused && !was) {
+      fx.pauses++; sfx.door();
+      if (G.t > fx.noteT) { note("Repair paused: it's too close. Draw it away"); fx.noteT = G.t + 7; }
+    }
+    fx.on = inPlace && !fx.paused;
+    if (fx.on) {
+      fx.done += dt; fx.tick -= dt;
+      if (fx.tick <= 0) {
+        fx.tick = rand(0.22, 0.4);
+        // (it's quieter from far away, so you can tell it's still going without it drowning everything)
+        const dPad = dist(p, G.pad); if (dPad < 900) sfx.clank(clamp(1 - dPad / 900, 0.12, 1));
+        const s = heliSpot();
+        G.rings.push({ x: G.pad.x, y: G.pad.y - 18, t: G.t });
+        for (let i = 0; i < 3; i++) G.zaps.push({ x0: s.x - 14 + rand(-8, 8), y0: s.y - 8, x1: s.x - 14 + rand(-22, 22), y1: s.y - 8 + rand(-10, 10), t: G.t, small: true, up: rand(14, 30) });
+      }
+      if (fx.done >= FIX_TIME) {
+        fx.done = FIX_TIME; fx.on = false; fx.paused = false; fx.ready = true;
+        for (const b of G.beasts) b.camp = false;
+        note('Helicopter fixed! Get back to it'); sfx.join(); buzz('medium');
+      }
+    }
+  }
+  if (playing && fx.ready && G.atPad) { startEnding(); return; }
 
   // a thrown noisemaker flies, lands and rattles
   if (G.shot) {
@@ -870,10 +911,16 @@ function update(dt) {
     // it hears you on the snow within hearR, which grows with how fast you're going. At the quiet
     // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
     b.rest = Math.max(0, (b.rest || 0) - dt);
-    b.hunting = playing && G.loud > 0 && !G.lure && G.safe <= 0 && b.rest <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
-    // fixing the helicopter is far louder than footsteps: it hears that from a long way off, whether you walk or not
-    if (playing && G.fix.on && !G.lure && G.safe <= 0 && b.rest <= 0 && dp < FIX_HEAR) { b.hunting = true; b.drawn = true; }
-    else if (b.hunting) b.drawn = false;   // it's after your footsteps now, not the fixing
+    const hearsYou = playing && G.loud > 0 && !G.lure && G.safe <= 0 && b.rest <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
+    // The last fight. Fixing the helicopter is loud: it hears that from a long way off. If it can
+    // hear you as well, it goes for you only if you're the nearer, louder noise (see PULL). Once it
+    // has gone for the pad it stays on it (b.camp), fixing or not, until you pull it off.
+    const fight = playing && G.fix.started && !G.fix.ready, dpad = dist(b, G.pad);
+    const hearsFix = fight && G.fix.on && !G.lure && b.rest <= 0 && dpad < FIX_HEAR;
+    const forPad = hearsFix && !(hearsYou && dp < dpad * (PULL.base + PULL.loud * G.loud));
+    b.hunting = hearsYou && !forPad;
+    if (forPad) b.camp = true;
+    if (b.hunting || !fight) b.camp = false;
     const hs = huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = huntTurn();
     let want, grip = 3.2;
     b.lungeCd -= dt; b.closeCd -= dt;
@@ -902,7 +949,24 @@ function update(dt) {
       const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
       b.a += clamp(angDiff(b.a, Math.atan2(G.lure.y - b.y, G.lure.x - b.x)), -ht * 1.3 * dt, ht * 1.3 * dt);
       want = d < 16 ? 0 : hs; if (d < 16) grip = 9;
-      b.state = 'listen'; b.st = 0; b.dazed = true;   // when the noise stops it listens, then wanders
+      b.state = 'listen'; b.st = 0; b.dazed = true; b.camp = false;   // when the noise stops it listens, then wanders
+    }
+    else if (b.camp) {
+      // it's going for the helipad, or sitting on it: the work has stopped and it prowls the pad,
+      // waiting for the noise to start again
+      b.state = 'pad';
+      if (dpad > PAD_GUARD * 0.75) {
+        b.a += clamp(angDiff(b.a, Math.atan2(G.pad.y - b.y, G.pad.x - b.x)), -ht * dt, ht * dt);
+        want = FIGHT.speed; b.wp = null;
+      } else {
+        b.wt -= dt;
+        if (!b.wp || b.wt <= 0 || Math.hypot(b.wp.x - b.x, b.wp.y - b.y) < 18) {
+          const a = rand(0, 6.283), r = rand(20, PAD_GUARD * 0.7);
+          b.wp = { x: G.pad.x + Math.cos(a) * r, y: G.pad.y + Math.sin(a) * r }; b.wt = rand(2.5, 5);
+        }
+        b.a += clamp(angDiff(b.a, Math.atan2(b.wp.y - b.y, b.wp.x - b.x)), -1.9 * dt, 1.9 * dt);
+        want = LURK.speed;
+      }
     }
     else if (b.hunting) {
       // it can hear you: it knows exactly where you are
@@ -916,6 +980,7 @@ function update(dt) {
         b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
       }
     } else {
+      if (b.state === 'pad') { b.state = 'wander'; b.wp = null; b.wt = 0; }
       if (b.state === 'hunt') {
         // you went quiet: it charges at where it thinks you are. The farther off it was
         // when you stopped, the worse its guess, always off to one side of you.
@@ -936,7 +1001,7 @@ function update(dt) {
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > listenTime()) { b.state = 'wander'; b.st = 0; b.wt = 0; b.wp = null; b.rest = b.drawn ? FIX_REST : restTime() * (b.dazed ? TUNE.dazed : 1); b.away = b.drawn; b.dazed = false; b.drawn = false; }   // it gives up, but it doesn't leave
+        if (b.st > listenTime()) { b.state = 'wander'; b.st = 0; b.wt = 0; b.wp = null; b.rest = (fight ? FIGHT.rest : restTime()) * (b.dazed ? TUNE.dazed : 1); b.dazed = false; }   // it gives up, but it doesn't leave
       } else {
         // Lurking. It has lost you, but it doesn't leave: it prowls the snow in a ring around you,
         // on the screen or just off it, going from one spot to the next, and now and then cutting
@@ -955,10 +1020,8 @@ function update(dt) {
           want = dp > 1100 ? 175 : 125; b.wp = null;
         } else {
           if (!b.wp || b.wt <= 0 || Math.hypot(b.wp.x - b.x, b.wp.y - b.y) < 22 || Math.hypot(b.wp.x - p.x, b.wp.y - p.y) > LURK.far * ring + 140) {
-            // (one that has just lost the fixing noise backs right off first: the monster goes away, for a while)
-            const a = b.away ? Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.6, 0.6) : rand(0, 6.283);
-            const r = b.away ? LURK.far * ring : b.rest <= 0 && Math.random() < LURK.close ? rand(60, 130) : rand(LURK.near, LURK.far) * ring;
-            b.away = false;
+            const a = rand(0, 6.283);
+            const r = b.rest <= 0 && Math.random() < LURK.close ? rand(60, 130) : rand(LURK.near, LURK.far) * ring;
             b.wp = { x: clamp(p.x + Math.cos(a) * r, m, MAP_W - m), y: clamp(p.y + Math.sin(a) * r, m, MAP_H - m) };
             b.wt = rand(4, 7);
           }
@@ -971,7 +1034,7 @@ function update(dt) {
     b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
     b.wob += dt * (b.state === 'wander' ? 5 : 13);
     // how far it has pushed up through the snow, how much of its back shows, and its ear fins
-    const up = { wander: [0.45, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1], stun: [1, 0.6] }[b.state];
+    const up = { wander: [0.45, 0], pad: [0.9, 0.45], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1], stun: [1, 0.6] }[b.state];
     b.rise += (up[0] - b.rise) * Math.min(1, dt * 5);
     b.spine += (up[1] - b.spine) * Math.min(1, dt * 6);
     b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
@@ -1000,7 +1063,7 @@ function update(dt) {
       continue;
     }
     // the mechanic throws a noisemaker of his own when one closes in (not while he's busy with the helicopter)
-    if (has('mech') && G.mechCd <= 0 && !G.fix.on && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && (b.state === 'hunt' || b.state === 'charge')) mechThrow(b);
+    if (has('mech') && G.mechCd <= 0 && !G.fix.started && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && (b.state === 'hunt' || b.state === 'charge')) mechThrow(b);
     // grabs: only you. The people following you are never grabbed: you can't steer them out of the
     // way, so they would be hits you couldn't avoid. And only when it's after something (hunting,
     // charging, lunging): one that's wandering or listening can pass right under you.
@@ -1438,7 +1501,13 @@ function drawPadFlat(pd) {
   ctx.strokeStyle = '#f6f9fc'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
   ctx.beginPath(); ctx.moveTo(pd.x - 15, pd.y + 8); ctx.lineTo(pd.x - 15, pd.y + 44); ctx.moveTo(pd.x + 15, pd.y + 8); ctx.lineTo(pd.x + 15, pd.y + 44);
   ctx.moveTo(pd.x - 15, pd.y + 26); ctx.lineTo(pd.x + 15, pd.y + 26); ctx.stroke();
-  const ready = G.party.length === ROLES.length, ring = (G.t * 0.6) % 1;
+  if (G.mode === 'play' && G.fix.started && !G.fix.ready) {
+    // the ring a leviathan has to stay out of for the work to go on
+    const bad = G.fix.paused;
+    ctx.strokeStyle = bad ? `rgba(200,50,40,${0.55 + 0.3 * Math.sin(G.t * 9)})` : 'rgba(201,138,0,.6)'; ctx.lineWidth = bad ? 4 : 3;
+    ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_GUARD, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const ready = G.fix.ready || (G.party.length === ROLES.length && !G.fix.started), ring = (G.t * 0.6) % 1;
   const e = G.end, z = e ? e.z : 0;
   ctx.fillStyle = `rgba(30,40,58,${0.3 * Math.max(0, 1 - z / 320)})`;      // the helicopter's shadow
   ctx.beginPath(); ctx.ellipse(pd.x + 8 + (e ? e.dx : 0) + z * 0.25, pd.y - 14 + z * 0.3, 44 * (1 - Math.min(0.5, z / 500)), 16, 0, 0, 7); ctx.fill();
@@ -1476,15 +1545,17 @@ function drawTracker() {
   if (G.mode !== 'play') return;
   const p = G.player, targets = [];
   for (const h of G.huts) if (h.role && !h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
-  targets.push({ x: G.pad.x, y: G.pad.y, color: G.party.length === ROLES.length ? '#f2a516' : '#4a5568', letter: 'H', id: 'pad' });
+  targets.push({ x: G.pad.x, y: G.pad.y, color: G.party.length === ROLES.length ? (G.fix.paused ? '#b3261e' : '#f2a516') : '#4a5568', letter: 'H', id: 'pad' });
   // every leviathan that's off the screen, always. With the scientist you can also tell whether
   // it has heard you: red and flashing when it's after something, grey and steady when it isn't.
   for (const b of G.beasts) {
     const alert = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge';
     const calm = has('sci') && !alert;
-    targets.push({ x: b.x, y: b.y, color: calm ? '#5b6a80' : '#b3261e', letter: '!', id: 'beast', danger: !calm, alert });
+    // (gold: it's going for the helicopter, not for you)
+    if (b.state === 'pad') targets.push({ x: b.x, y: b.y, color: '#c98a00', letter: '!', id: 'beast', danger: false, alert: false, pad: true });
+    else targets.push({ x: b.x, y: b.y, color: calm ? '#5b6a80' : '#b3261e', letter: '!', id: 'beast', danger: !calm, alert });
   }
-  const left = 30, right = W - 30, top = $('fixbar').classList.contains('on') ? 176 : 124, bottom = H - 128;
+  const left = 30, right = W - 30, top = ($('fixbar').classList.contains('on') ? 176 : 124) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - 128;
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
@@ -1503,7 +1574,7 @@ function drawTracker() {
       if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) ax2 = clamp(ax2 + (ax2 < W / 2 ? 42 : -42), left, right);
       else ay2 = clamp(ay2 + (ay2 < H / 2 ? 42 : -42), top, bottom);
     }
-    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert });
+    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad });
     ctx.save(); ctx.translate(ax2, ay2);
     ctx.globalAlpha = t.danger ? 0.65 + 0.35 * Math.sin(G.t * 8) : 0.95;
     ctx.save(); ctx.rotate(ang);
@@ -1615,7 +1686,7 @@ function draw() {
     put(q.y, () => drawSlab(q.x, Y(q.y) - 4 * q.hop * t * (1 - t), q.s, q.rot, Math.min(1, q.life / 0.4)));
   }
   const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
-  G.party.forEach((f, i) => { if (!flash && psc > 0.02 && !f.gone) put(f.y, () => { drawFigure(f.x, f.y, f.fx || 1, f.moving ? Math.sin(p.walk + i * 1.7) : 0, f.role.color, '#1d2a3a', 1, 0); if (G.mode === 'play' && (f.role.id === 'escort' || f.role.id === 'mech')) drawCharge(f); }); });
+  G.party.forEach((f, i) => { if (!flash && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atHeli && G.fix.paused && G.mode === 'play'; drawFigure(f.x, f.y, f.atHeli && !f.moving ? -1 : f.fx || 1, f.moving ? Math.sin(G.t * 12 + i * 1.7) : f.atHeli && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, f.role.color, '#1d2a3a', duck ? 0.66 : 1, 0); if (G.mode === 'play' && !f.atHeli && (f.role.id === 'escort' || f.role.id === 'mech')) drawCharge(f); }); });
   if (!p.gone) put(p.y, () => drawPlayer(p));
   if (G.jaws) put(G.jaws.y + 1, () => drawJaws(G.jaws));
   items.sort((a, b) => a.y - b.y);
@@ -1633,6 +1704,16 @@ function draw() {
     }
     ctx.strokeStyle = '#f2a516'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(b.x, Y(b.y) - 44, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  }
+  if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) {
+    // which noise it's after: the helicopter (gold H) or you (red !)
+    const you = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge';
+    if (b.state !== 'pad' && !you) continue;
+    const tx = b.x, ty = Y(b.y) - 46 - Math.abs(Math.sin(G.t * 5)) * 3;
+    ctx.fillStyle = you ? '#b3261e' : '#c98a00'; ctx.beginPath(); ctx.arc(tx, ty, 9, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(you ? '!' : 'H', tx, ty + 0.5); ctx.textBaseline = 'alphabetic';
   }
   for (const z of G.zaps) drawZap(z);
   for (const q of G.parts) {

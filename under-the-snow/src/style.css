@@ -87,13 +87,36 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* the title screen carries the mission briefing, on a pale backing so it reads over the snow */
 #title, #over { background: rgba(223, 231, 239, .88); }
-#title { justify-content: flex-start; overflow-y: auto; padding: calc(22px + env(safe-area-inset-top)) 22px 22px; }
-#title h1 { margin-top: auto; font-size: clamp(30px, 8.4vw, 54px); }
-#title p { font-size: clamp(14px, 3.9vw, 17px); max-width: 36ch; margin: 5px 0; }
-#title ul { list-style: none; margin: 12px 0 0; padding: 0; max-width: 36ch; text-align: left; }
-#title li { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; padding: 5px 0 5px 12px; border-left: 3px solid #d83a2e; margin: 6px 0; }
+/* The title screen: the briefing scrolls if it doesn't fit, and Start is always in reach at the bottom.
+   Touches on it scroll the text; only the Start button (or a key) starts a run. */
+#title { justify-content: flex-start; align-items: stretch; padding: 0; }
+#title.on { pointer-events: auto; }
+#title .intro {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  display: flex; flex-direction: column; align-items: center;
+  padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 10px calc(20px + env(safe-area-inset-left));
+  outline: none;
+}
+#title h1 { margin: auto 0 10px; font-size: clamp(24px, min(8.4vw, 5.2vh), 54px); }
+#title p { font-size: clamp(13px, min(3.9vw, 2.3vh), 17px); max-width: 36ch; margin: 4px 0; }
+#title ul { list-style: none; margin: 10px 0 auto; padding: 0; max-width: 36ch; text-align: left; }
+#title li { font-size: clamp(12.5px, min(3.6vw, 2.15vh), 16px); font-weight: 600; padding: 4px 0 4px 12px; border-left: 3px solid #d83a2e; margin: 5px 0; }
 #title li b { font-weight: 900; }
-#title .go { margin-bottom: auto; }
+#title .startbar {
+  flex: none; display: flex; justify-content: center;
+  padding: 10px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(22, 32, 44, .16); background: rgba(223, 231, 239, .96);
+}
+.start {
+  pointer-events: auto; min-width: 180px; padding: 13px 34px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
+  background: #d83a2e; color: #fff; font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase;
+}
+.start:active { background: #16202c; }
+#title:not(.on) .start { pointer-events: none; }
+/* the win and lose screens scroll too, should they ever not fit */
+#over { justify-content: flex-start; overflow-y: auto; padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); }
+#over h1 { margin-top: auto; font-size: clamp(28px, min(9vw, 7vh), 64px); }
+#over .go { margin-bottom: auto; }
 
 /* stamina, and the recharge bars under the escort's and the mechanic's slots */
 .hud { gap: 9px; }
@@ -156,3 +179,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .chill::before { left: 0; background: linear-gradient(90deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
 .chill::after { right: 0; background: linear-gradient(270deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
 @keyframes chill { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+
+.fixbar.stopped { border-color: #b3261e; }
+.fixbar.stopped .bar b { background: #b3261e; }
+.fixbar.ready .bar b { background: #2f7d3a; }
