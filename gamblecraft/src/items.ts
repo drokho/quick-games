@@ -182,6 +182,9 @@ item('toasted_mushroom', 'Toasted Mushroom', 'mushroom_item', { food: { hunger: 
 ITEMS[I.baked_potato].name = 'Baked Potato';
 ITEMS[I.baked_potato].icon = 'baked_potato';
 ITEMS[I.baked_potato].food = { hunger: 6 };
+// ---- horses (horses.ts): a saddle to ride a tamed horse, and iron armour for it. Appended last so every older id stays put.
+item('saddle', 'Saddle', 'saddle', { stack: 1 });
+item('horse_armor', 'Horse Armour', 'horse_armor', { stack: 1 });
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;

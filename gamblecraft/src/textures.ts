@@ -2425,6 +2425,9 @@ const FARM_ART: Record<string, Art> = {
   egg: { rows: ['', '', '', '......ee', '.....eEee', '....eEeeee', '....eEeeee', '...eeeeeeee', '...eeeeeeed', '...eeeeeedd', '....eeeedd', '.....dddd'], pal: { e: '#f4ead4', E: '#ffffff', d: '#d8c8a8' }, outline: '#7a6a50' },
 };
 Object.assign(ITEM_ART, FARM_ART);
+/** More item sprites from elsewhere (horses.ts: saddle, horse armour), added before any icon is drawn. */
+export type ItemArt = Art;
+export function addItemArt(arts: Record<string, Art>) { Object.assign(ITEM_ART, arts); }
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');

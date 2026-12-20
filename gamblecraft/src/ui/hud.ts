@@ -157,6 +157,9 @@ export class Hud {
       this.sneakOn = !this.sneakOn; game.input.sneak = this.sneakOn;
       this.sneakBtn.classList.toggle('on', this.sneakOn);
     });
+    // on horseback (horses.ts): a Get off button where the sneak button is (hidden while riding)
+    const off = el('div', 'tbtn getoff', this.touchBtns, '<span>Get off</span>');
+    off.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); game.input.actions.push('dismount'); });
     this.loading = el('div', 'loading', this.root, '<div class="lt">Building the world…</div><div class="lbar"><b></b></div>');
     this.update();
   }
@@ -186,6 +189,7 @@ export class Hud {
     const g = this.game, inv = g.inv;
     this.root.classList.toggle('is-touch', g.input.touch);
     this.root.classList.toggle('creative', g.creative);
+    this.root.classList.toggle('riding', !!g.horses?.riding);
     if (this.root.classList.contains('flying') !== g.flying) {
       this.root.classList.toggle('flying', g.flying);
       this.jumpBtn.innerHTML = g.flying ? '<span>⇧</span>' : '<span>⤒</span>';

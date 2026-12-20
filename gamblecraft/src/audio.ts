@@ -109,6 +109,31 @@ function tone(f: number, len: number, g: number, type: OscillatorType = 'sine', 
   o.start(t); o.stop(t + len + 0.02);
 }
 
+/** A voice for creature calls (horses.ts): a tone sliding from f0 to f1 with a wobble, softened by a low-pass. */
+export function voice(f0: number, f1: number, len: number, g: number, type: OscillatorType = 'sawtooth', wob = 0, wobHz = 10, when = 0, cut = 2400) {
+  if (!ctx || !master || audio.volume <= 0) return;
+  const t = ctx.currentTime + when;
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
+  if (wob) {
+    const l = ctx.createOscillator(), lg = ctx.createGain();
+    l.frequency.value = wobHz; lg.gain.value = wob;
+    l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + len + 0.05);
+  }
+  const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut;
+  const gn = ctx.createGain();
+  gn.gain.setValueAtTime(0.001, t);
+  gn.gain.exponentialRampToValueAtTime(g, t + 0.04);
+  gn.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(fl); fl.connect(gn); gn.connect(master);
+  o.start(t); o.stop(t + len + 0.05);
+}
+export { tone as synthTone, noise as synthNoise };
+/** Calls of creatures with no recorded clip, by kind (horses.ts adds the horse's). */
+export const IDLE_CALLS: Record<string, (dist: number) => void> = {};
+
 const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250, witch: 420 };
 export const sfx = {
   dig(m: Mat) { if (!clip(`dig_${m}`, 0.55)) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); } },
@@ -121,6 +146,7 @@ export const sfx = {
   mobHurt(kind: string) { if (!clip(`${kind}_hurt`, 0.55)) { const hi = kind === 'chicken' || kind === 'sheep'; tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); } },
   /** A creature's call, quieter the further away it is. */
   mobIdle(kind: string, dist: number) {
+    if (IDLE_CALLS[kind]) { IDLE_CALLS[kind](dist); return; }
     // village folk hum a friendly "hm-hmm" (no recorded clips for them)
     if (FOLK_HUM[kind]) { const g = Math.max(0, 0.12 * (1 - dist / 18)), f = FOLK_HUM[kind] * (0.95 + Math.random() * 0.1); if (g > 0.01) { tone(f, 0.14, g, 'sine', f * 0.15); tone(f * 1.25, 0.18, g, 'sine', -f * 0.1, 0.16); } return; }
     clip(`${kind}_idle`, Math.max(0, 0.45 * (1 - dist / 18)), 1, 0.1);

@@ -12,8 +12,9 @@ import { H } from './world/gen';
 import { sfx } from './audio';
 import { applyFarmBits, farmBits } from './farming';
 import type { FarmState } from './farming';
+import type { HorseState } from './horses';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind;
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind | 'horse';
 /** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
 export type RaiderKind = 'raider_footman' | 'raider_archer' | 'raider_captain';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
@@ -40,6 +41,8 @@ export const MOBS: Record<MobKind, MobDef> = {
   raider_footman: { name: 'Grimwood Footman', hp: 20, w: 0.62, h: 1.85, speed: 2.4, hostile: true, drops: [['iron_bar', 0, 1], ['bread', 0, 2], ['gold_bar', 0, 1]] },
   raider_archer: { name: 'Grimwood Archer', hp: 14, w: 0.6, h: 1.85, speed: 2.2, hostile: true, drops: [['arrow', 2, 5], ['bread', 0, 1], ['gold_bar', 0, 1]] },
   raider_captain: { name: 'Grimwood Captain', hp: 60, w: 0.7, h: 2.05, speed: 2.3, hostile: true, drops: [['gold_bar', 3, 5], ['iron_bar', 2, 4], ['glimmer', 1, 2], ['golden_apple', 1, 1]] },
+  // horses (horses.ts): never hurt by players, never drop anything
+  horse: { name: 'Horse', hp: 30, w: 1.1, h: 1.6, speed: 1.6, hostile: false, drops: [] },
 };
 
 export interface Mob {
@@ -60,10 +63,16 @@ export interface Mob {
   keep?: boolean;
   /** Farm animals (farming.ts): baby, in love, breeding cooldown, eggs. */
   farm?: FarmState;
+  /** Horses (horses.ts): coat, trust, tack. */
+  horse?: HorseState;
+  /** Being ridden: horses.ts moves and draws it (skipped here, never removed for being far or missing from the host's list). */
+  ridden?: boolean;
+  /** Taps and hits at the crosshair go past it (the horse you're sitting on). */
+  skipRay?: boolean;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -595,6 +604,8 @@ function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: TH
 
 /** Animations for kinds made elsewhere (villagers.ts). */
 export const EXTRA_ANIM: Partial<Record<MobKind, (m: Mob, sp: number, t: number) => void>> = {};
+/** Extra numbers a kind adds after the 10 in the host's mob list (horses.ts: indexes 10-12), and reading them on guests. */
+export const MOB_SYNC: Partial<Record<MobKind, { pack(m: Mob): number[]; unpack(m: Mob, extra: number[]): void }>> = {};
 /** Small motions that make them feel alive: a few sines each, from values the update already has. */
 function animate(m: Mob, sp: number, t: number) {
   const P = m.parts;
@@ -804,6 +815,7 @@ export class Entities {
   rayMob(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): { mob: Mob; dist: number } | null {
     let best: { mob: Mob; dist: number } | null = null;
     for (const m of this.mobs) {
+      if (m.skipRay) continue;
       const b = m.body, r = b.w / 2;
       const t = rayBox(ox, oy, oz, dx, dy, dz, b.x - r, b.y, b.z - r, b.x + r, b.y + b.h, b.z + r);
       if (t !== null && t <= max && (!best || t < best.dist)) best = { mob: m, dist: t };
@@ -834,6 +846,7 @@ export class Entities {
     }
     // ---- creatures
     if (!this.puppet) for (const m of this.mobs) {
+      if (m.ridden) continue; // horses.ts moves a ridden horse
       const d = MOBS[m.kind], b = m.body;
       const dist0 = Math.hypot(player.x - b.x, player.z - b.z);
       // castle raiders (keep) and fed or born farm animals (farm.keep, put away by farming.ts) aren't dropped here
@@ -869,7 +882,7 @@ export class Entities {
         m.moving = speed > 0;
       } else {
         // farming.ts: follow you while you hold their food, find a mate, babies keep near a parent
-        const pull = this.steer ? this.steer(m, player) : -1;
+        const pull = this.steer && !m.horse && m.kind !== 'horse' ? this.steer(m, player) : -1; // horses have their own mind (horses.ts)
         if (m.flee > 0) { speed = d.speed * 2; m.moving = true; }
         else if (pull >= 0) { m.moving = pull > 0; speed = d.speed * pull; }
         else {
@@ -952,7 +965,7 @@ export class Entities {
     const k = Math.min(1, dt * 8);
     for (const m of this.mobs) {
       const b = m.body;
-      if (m.tx === undefined) continue;
+      if (m.tx === undefined || m.ridden) continue;
       const ox = b.x, oz = b.z;
       b.x += (m.tx - b.x) * k; b.y += (m.ty! - b.y) * k; b.z += (m.tz! - b.z) * k;
       let dy = m.tyaw! - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
@@ -985,14 +998,16 @@ export class Entities {
       // an 8th number (newer hosts): 1 = a sheared sheep
       if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
       applyFarmBits(m, r[8], r[9]); // 9th and 10th (farming.ts): a baby, in love
+      MOB_SYNC[kind]?.unpack(m, r.slice(10)); // 11th on (horses.ts: seed, flags, trust); older hosts send none
     }
-    for (const m of [...this.mobs]) if (!seen.has(m.id)) this.removeMob(m);
+    for (const m of [...this.mobs]) if (!seen.has(m.id) && !m.ridden) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
-  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn, baby, love]: older guests read the first 7 or 8). */
+  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn, baby, love, ...a kind's MOB_SYNC extras: horses add seed, flags, trust at 10-12]: older guests read the first 7, 8 or 10). */
   mobList(): number[][] {
     const r = (v: number) => Math.round(v * 100) / 100;
-    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...farmBits(m)]);
+    // always 10 numbers first (farmBits gives 2 for every creature), then a kind's own extras at 10+ (MOB_SYNC)
+    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...farmBits(m), ...(MOB_SYNC[m.kind]?.pack(m) ?? [])]);
   }
 
   private trySpawnPassive(p: { x: number; z: number }) {

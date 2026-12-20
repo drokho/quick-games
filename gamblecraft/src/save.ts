@@ -53,6 +53,8 @@ export interface WorldSave {
   castles?: Record<string, CastleSave>;
   /** Farm animals (farming.ts): [kind, x, y, z, baby seconds left, breeding cooldown, dim]. */
   farm?: { a: [string, number, number, number, number, number, number][] };
+  /** Tamed horses (horses.ts): seed (coat, name), where, owner ('' = you), saddle, armour. */
+  horses?: import('./horses').HorseSave[];
 }
 
 export interface Settings {
