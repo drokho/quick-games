@@ -72,6 +72,14 @@ button { font-family: inherit; font-weight: 600; touch-action: manipulation; }
 .cross::before { left: 8px; top: 0; width: 2px; height: 18px; }
 .cross::after { top: 8px; left: 0; height: 2px; width: 18px; }
 .cross.on { opacity: 1; transform: scale(1.15); }
+/* the bow's draw: a ring filling round the crosshair, gold when fully drawn */
+.charge { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(rgba(255,255,255,0.9) var(--p, 0deg), rgba(0,0,0,0.25) 0);
+  -webkit-mask: radial-gradient(circle, transparent 12px, #000 13px); mask: radial-gradient(circle, transparent 12px, #000 13px); }
+.charge.full { background: conic-gradient(#ffd84a 360deg, #ffd84a 0); }
+/* a blow caught on the shield */
+@keyframes gcshake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-5px, 2px); } 40% { transform: translate(4px, -3px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, -1px); } }
+.shake { animation: gcshake 0.25s linear; }
 .flash { position: absolute; inset: 0; opacity: 0; }
 .msg { position: absolute; top: 16%; left: 50%; transform: translateX(-50%); max-width: 90%; text-align: center; background: rgba(10,16,30,0.78); padding: 10px 18px; border-radius: 12px;
   font-size: 19px; opacity: 0; transition: opacity 0.3s; }

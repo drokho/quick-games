@@ -143,6 +143,12 @@ r('polished_chalkstone', 4, 'Building', ['SS', 'SS'], { S: 'chalkstone' });
 r('mossy_stone_bricks', 1, 'Building', ['SL'], { S: 'stone_bricks', L: 'oak_leaves' });
 r('mossy_stone_bricks', 1, 'Building', ['SG'], { S: 'stone_bricks', G: 'tall_grass' });
 
+// ---- gear (game.ts: shearing, the bow, blocking; arrows.ts: arrows in flight)
+r('shears', 1, 'Tools', [' I', 'I '], { I: 'iron_bar' });
+r('bow', 1, 'Tools', [' SW', 'S W', ' SW'], { S: 'stick', W: 'string' });
+r('arrow', 4, 'Tools', ['C', 'S', 'F'], { C: 'cobble', S: 'stick', F: 'feather' });
+r('shield', 1, 'Tools', ['PIP', 'PPP', ' P '], { P: '#planks', I: 'iron_bar' });
+
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],

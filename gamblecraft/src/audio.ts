@@ -123,6 +123,14 @@ export const sfx = {
   crunch() { if (!clip('crunch', 0.6, 1, 0.12)) noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
   eat() { if (!clip('gulp', 0.7)) for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
   whoosh() { clip('whoosh', 0.35, 1, 0.15); },
+  /** The bow: a twang, deeper the harder it was drawn. */
+  bow(power: number) { tone(260 - power * 90, 0.16, 0.22, 'triangle', -120); noise(2600, 2, 0.06, 0.12 + power * 0.1, 0, 'highpass'); },
+  /** An arrow thunking into a block. */
+  thunk() { noise(420, 3, 0.06, 0.35); tone(150, 0.05, 0.12, 'triangle', -40); },
+  /** A blow caught on the shield. */
+  block() { noise(1500, 3, 0.09, 0.45); tone(210, 0.12, 0.2, 'square', -60); },
+  /** Shears: two quick snips. */
+  snip() { noise(4200, 4, 0.035, 0.3); noise(3800, 4, 0.035, 0.3, 0.09); },
   click() { tone(880, 0.04, 0.12, 'triangle'); },
   craft() { if (!clip('craft', 0.6, 1, 0.03)) { tone(660, 0.07, 0.15, 'triangle'); tone(990, 0.1, 0.15, 'triangle', 0, 0.07); } },
   splash() { if (!clip('splash', 0.6)) noise(900, 0.5, 0.35, 0.35, 0, 'lowpass'); },

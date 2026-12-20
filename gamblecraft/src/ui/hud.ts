@@ -79,9 +79,23 @@ export class Hud {
     this.cross.classList.toggle('on', on);
   }
 
+  private chargeEl!: HTMLDivElement;
+  private chargeV = -1;
+  /** The bow's draw, 0..1, as a ring filling round the crosshair (0 hides it). */
+  setCharge(p: number) {
+    const v = Math.round(p * 20) / 20;
+    if (v === this.chargeV) return;
+    this.chargeV = v;
+    this.chargeEl.style.display = v > 0 ? 'block' : 'none';
+    this.chargeEl.style.setProperty('--p', String(v * 360) + 'deg');
+    this.chargeEl.classList.toggle('full', v >= 1);
+  }
+
   constructor(public game: Game, parent: HTMLElement) {
     this.root = el('div', 'hud', parent);
     this.cross = el('div', 'cross', this.root);
+    this.chargeEl = el('div', 'charge', this.root);
+    this.chargeEl.style.display = 'none';
     this.flashEl = el('div', 'flash', this.root);
     this.msg = el('div', 'msg', this.root);
     this.stats = el('div', 'stats', this.root);
@@ -140,6 +154,11 @@ export class Hud {
     this.msg.classList.add('show');
     clearTimeout(this.msgTimer);
     this.msgTimer = window.setTimeout(() => this.msg.classList.remove('show'), ms);
+  }
+  /** A little screen shake (a blow caught on the shield). */
+  shake() {
+    const c = this.game.renderer.canvas;
+    c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
   }
   flash(color: string) {
     this.flashEl.style.transition = 'none';

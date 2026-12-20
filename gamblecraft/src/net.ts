@@ -10,7 +10,9 @@
 import * as THREE from 'three';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { Game } from './game';
-import { Mob, MOB_KINDS, MOBS, Skin, Shape, Paint, Paints, Pen, tone } from './entities';
+import { Mob, MOB_KINDS, MOBS, Skin, Shape, Paint, Paints, Pen, tone, setShorn, REGROW } from './entities';
+import { itemCanvas } from './textures';
+import { I } from './items';
 import { packEdits, unpackEdits, BlockEntity, World } from './world/world';
 import { WorldInfo, WorldSave, PlayerSave, loadEdits, saveWorld } from './save';
 import { H } from './world/gen';
@@ -130,6 +132,20 @@ export function avatar(color: string): THREE.Group {
   part(k.arm, 'armL', -0.37, 1.48); part(k.arm, 'armR', 0.37, 1.48);
   part(k.leg, 'legL', -0.13, 0.75); part(k.leg, 'legR', 0.13, 0.75);
   return g;
+}
+
+let shieldTex: THREE.Texture | null = null;
+/** A friend's shield: the item sprite on a board strapped to the outside of their left arm. */
+function heldShield(): THREE.Mesh {
+  if (!shieldTex) {
+    shieldTex = new THREE.CanvasTexture(itemCanvas(I.shield));
+    shieldTex.magFilter = THREE.NearestFilter; shieldTex.minFilter = THREE.NearestFilter; shieldTex.generateMipmaps = false;
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: shieldTex, alphaTest: 0.5, side: THREE.DoubleSide }));
+  m.name = 'shield';
+  m.rotation.y = -Math.PI / 2;
+  m.position.set(-0.16, -0.42, 0.05);
+  return m;
 }
 
 export interface Me { name: string; color: number }
@@ -269,7 +285,10 @@ export class Net {
   }
   hurtOther(id: string, dmg: number, m: Mob) { this.send('hurt', [dmg, m.body.x, m.body.z], id); }
   hitMob(m: Mob, dmg: number) { this.send('hit', [m.id, dmg], this.hostId || undefined); }
-  loot(to: string, m: Mob) { this.send('loot', [MOB_KINDS.indexOf(m.kind), m.body.x, m.body.y, m.body.z], to); }
+  /** [kind, x, y, z, shorn]: a 5th number (newer games) says a sheared sheep, so no wool. */
+  loot(to: string, m: Mob) { this.send('loot', [MOB_KINDS.indexOf(m.kind), m.body.x, m.body.y, m.body.z, m.shorn ? 1 : 0], to); }
+  /** Guest: tell the host you sheared its sheep (older hosts ignore this; the wool is already yours). */
+  shear(m: Mob) { this.send('shear', [m.id], this.hostId || undefined); }
   entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e, this.game?.dim ?? 0]); }
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
 
@@ -368,10 +387,16 @@ export class Net {
         g.mobDamaged(mob, m.from);
         break;
       }
+      case 'shear': {
+        if (this.isGuest || !Array.isArray(d) || !g) break;
+        const mob = g.ents.mobs.find(x => x.id === d[0]);
+        if (mob && mob.kind === 'sheep' && !mob.shorn) { setShorn(mob, true); mob.regrow = REGROW; }
+        break;
+      }
       case 'loot': {
         if (!Array.isArray(d) || !g) break;
         const kind = MOB_KINDS[d[0] as number], x = num(d[1]), y = num(d[2]), z = num(d[3]);
-        if (kind && x !== null && y !== null && z !== null && (!g.creative || MOBS[kind].hostile)) g.ents.dropLoot(kind, x, y, z);
+        if (kind && x !== null && y !== null && z !== null && (!g.creative || MOBS[kind].hostile)) g.ents.dropLoot(kind, x, y, z, d[4] === 1);
         break;
       }
       case 'hurt': {
@@ -466,6 +491,14 @@ export class Net {
     o.dim = dim;
     if (from === this.hostId) this.hostDim = dim;
     if (!this.isGuest) this.dims.set(from, dim);
+    // what they hold: a shield shows on their left arm
+    const held = num(d[5] ?? 0) ?? 0;
+    const armL = o.group.getObjectByName('armL');
+    const has = o.group.getObjectByName('shield');
+    if (armL && (held === I.shield) !== !!has) {
+      if (has) { has.parent?.remove(has); ((has as THREE.Mesh).material as THREE.Material).dispose(); }
+      else armL.add(heldShield());
+    }
     const head = o.group.getObjectByName('head');
     const pitch = num(d[4]);
     if (head && pitch !== null) head.rotation.x = -pitch;

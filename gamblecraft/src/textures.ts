@@ -1346,6 +1346,107 @@ const ITEM_ART: Record<string, Art> = {
   leggings: { rows: ['', '...mmmmmmmmmm', '...mLLLLLLLLm', '...mLLLmmLLLm', '...mLLm..mLLm', '...mLLm..mLLm', '...mLLm..mLLm', '...mMMm..mMMm', '...mMMm..mMMm', '...mmmm..mmmm'] },
   boots: { rows: ['', '', '', '...mmm....mmm', '...mLm....mLm', '...mLm....mLm', '...mLm....mLm', '..mLLm...mLLm', '..mMMm...mMMm', '.mMMMm..mMMMm', '.mmmmm..mmmmm'] },
 };
+
+// ---- gear sprites (shears, bow and its pulled frames, arrow, shield), drawn as character grids by code
+// and painted with paintOutlined, so they get the same dark outline and top-left light as the rest.
+type Grid = string[][];
+const grid = (): Grid => Array.from({ length: T }, () => new Array(T).fill('.'));
+const rowsOf = (g: Grid) => g.map(r => r.join(''));
+const plot = (g: Grid, x: number, y: number, ch: string) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < T && y < T) g[y][x] = ch; };
+function line(g: Grid, x0: number, y0: number, x1: number, y1: number, ch: string | ((t: number) => string)) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2));
+  for (let i = 0; i <= n; i++) { const t = i / n; plot(g, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, typeof ch === 'string' ? ch : ch(t)); }
+}
+/** A bow, string up-right to down-left; pull 0 is at rest, 1 to 3 more and more drawn (with an arrow nocked). */
+function bowRows(pull: number): string[] {
+  const g = grid();
+  const k = pull * 0.55; // the tips bend in toward the archer as the string comes back
+  const ax = 14 - k, ay = 1 + k, bx = 1 + k, by = 14 - k; // limb tips
+  const cx = 0.4, cy = 0.4; // bezier control: keeps the grip at about (4, 4) however far it's drawn
+  // string first, so the wood draws over it at the tips
+  const nx = 7.5 + pull * 1.3, ny = 7.5 + pull * 1.3; // nocking point
+  if (pull) { line(g, ax, ay, nx, ny, 's'); line(g, nx, ny, bx, by, 's'); }
+  else line(g, ax, ay, bx, by, 's');
+  if (pull) {
+    // the arrow: shaft from the nock past the grip, stone tip, two feathers at the nock
+    const tx = Math.max(2, nx - 9.5), ty = Math.max(2, ny - 9.5);
+    line(g, nx, ny, tx + 1, ty + 1, 'a');
+    plot(g, tx, ty, 'T'); plot(g, tx + 1, ty, 't'); plot(g, tx, ty + 1, 't');
+    plot(g, nx - 1, ny, 'f'); plot(g, nx, ny - 1, 'f'); plot(g, nx - 2, ny - 0, 'F'); plot(g, nx, ny - 2, 'F');
+  }
+  // the limbs: a 2 px curve, lit on its outer (up-left) side
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60, u = 1 - t;
+    const x = u * u * ax + 2 * u * t * cx + t * t * bx;
+    const y = u * u * ay + 2 * u * t * cy + t * t * by;
+    const grip = Math.abs(t - 0.5) < 0.09;
+    plot(g, x, y, grip ? 'g' : 'w');
+    plot(g, x - 0.6, y - 0.6, grip ? 'G' : t < 0.08 || t > 0.92 ? 'w' : 'W');
+  }
+  return rowsOf(g);
+}
+function arrowRows(): string[] {
+  const g = grid();
+  line(g, 3, 12, 11, 4, 'a');
+  // stone tip
+  plot(g, 12, 3, 'T'); plot(g, 13, 2, 'T'); plot(g, 11, 3, 't'); plot(g, 12, 4, 't'); plot(g, 12, 2, 'T'); plot(g, 13, 3, 't'); plot(g, 11, 4, 'a');
+  // fletching
+  for (const [x, y, c] of [[2, 12, 'f'], [1, 12, 'F'], [3, 13, 'f'], [3, 14, 'F'], [2, 11, 'f'], [4, 12, 'F'], [1, 13, 'f'], [2, 14, 'f'], [0, 13, 'F'], [2, 13, 'n']] as [number, number, string][]) plot(g, x, y, c);
+  return rowsOf(g);
+}
+function shieldRows(): string[] {
+  const g = grid();
+  const half = (y: number) => (y <= 8 ? 6 : y === 9 ? 5.5 : y === 10 ? 5 : y === 11 ? 4 : y === 12 ? 3 : y === 13 ? 2 : 1);
+  const inside = (x: number, y: number) => y >= 1 && y <= 14 && Math.abs(x + 0.5 - 8) <= half(y);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    if (!inside(x, y)) continue;
+    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+    if (edge) { g[y][x] = !inside(x + 1, y) || !inside(x, y + 1) ? 'I' : 'i'; continue; }
+    const col = (x - 2) % 3;
+    g[y][x] = col === 2 ? 'c' : ((x - 2) / 3 | 0) % 2 ? 'b' : 'a';
+    if (y === 2 && col !== 2) g[y][x] = 'A'; // light on the top edge of the planks
+  }
+  // an iron band across the middle with rivets
+  for (let x = 0; x < T; x++) if (g[9][x] !== '.' && g[9][x] !== 'i' && g[9][x] !== 'I') g[9][x] = x % 3 === 1 ? 'r' : 'j';
+  // GambleCraft's lucky sparkle: a four-pointed gold star above the band
+  const star: [number, number, string][] = [[7, 2, 'y'], [8, 2, 'y'], [7, 3, 'y'], [8, 3, 'Y'], [5, 5, 'y'], [6, 5, 'y'], [9, 5, 'Y'], [10, 5, 'Y'],
+    [6, 4, 'y'], [7, 4, 'z'], [8, 4, 'y'], [9, 4, 'Y'], [6, 6, 'Y'], [7, 6, 'y'], [8, 6, 'Y'], [9, 6, 'Y'], [7, 5, 'z'], [8, 5, 'y'], [7, 7, 'Y'], [8, 7, 'Y']];
+  for (const [x, y, c] of star) g[y][x] = c;
+  return rowsOf(g);
+}
+function shearsRows(): string[] {
+  const g = grid();
+  // two blades opening in a V from the pivot, each a light edge over a darker back
+  line(g, 7, 8, 10, 1, 'm'); line(g, 8, 8, 11, 1, 'M'); plot(g, 10, 1, 'L'); plot(g, 9, 3, 'L');
+  line(g, 8, 9, 14, 5, 'm'); line(g, 8, 10, 14, 6, 'M'); plot(g, 14, 5, 'L'); plot(g, 12, 6, 'L');
+  plot(g, 8, 9, 'p');
+  // two ring handles below the pivot, apart from each other
+  line(g, 7, 9, 5, 10, 'R'); line(g, 8, 10, 8, 11, 'R');
+  for (const [cx, cy] of [[3, 11.5], [8, 13]]) for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d >= 0.8 && d < 1.9) g[y][x] = x + y > cx + cy + 0.5 ? 'R' : 'r';
+  }
+  return rowsOf(g);
+}
+const BOW_PAL = { w: '#9a6634', W: '#d29a58', g: '#5a3424', G: '#7c4c34', s: '#ece6d6', a: '#b88a52', T: '#8e8e96', t: '#5c5c66', f: '#f4f4f0', F: '#d8443a' };
+const GEAR_ART: Record<string, Art> = {
+  shears: { rows: shearsRows(), pal: { L: '#ffffff', m: '#cdd2de', M: '#8c93a8', D: '#5e6478', d: '#70788c', p: '#f2c84a', r: '#d8483e', R: '#962c24' }, outline: '#24202a' },
+  bow: { rows: bowRows(0), pal: BOW_PAL, outline: '#2e1c0e' },
+  bow_pull_1: { rows: bowRows(1), pal: BOW_PAL, outline: '#2e1c0e' },
+  bow_pull_2: { rows: bowRows(2), pal: BOW_PAL, outline: '#2e1c0e' },
+  bow_pull_3: { rows: bowRows(3), pal: BOW_PAL, outline: '#2e1c0e' },
+  arrow: { rows: arrowRows(), pal: { a: '#b88a52', T: '#9a9aa4', t: '#5c5c66', f: '#f4f4f0', F: '#d8443a', n: '#7a5030' }, outline: '#2a1e14' },
+  shield: { rows: shieldRows(), pal: { i: '#e2e4ec', I: '#8a90a2', a: '#b47c42', A: '#d29a5c', b: '#9a6434', c: '#6e4422', j: '#a4aab8', r: '#e8eaf2', y: '#ffd84a', Y: '#d89a1c', z: '#fff6c0' }, outline: '#2a1a0c' },
+};
+Object.assign(ITEM_ART, GEAR_ART);
+/** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
+export function spriteCanvas(name: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = T;
+  const art = ITEM_ART[name];
+  if (art) drawItemSprite(c.getContext('2d')!, art, '#c8c8d0');
+  return c;
+}
 const HANDLE = { h: '#8a6a3a', H: '#5a4020' };
 const iconCache = new Map<number, string>();
 const ICON = 32;
