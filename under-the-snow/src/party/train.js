@@ -16,7 +16,7 @@ export const allFound = () => G.party.length === G.roles.length;
 // what the people with you add up to (see the fields in party/people)
 export const partySpeed = () => G.party.reduce((k, f) => k * (f.role.speed || 1), 1);
 export const partyEdge = () => G.party.reduce((k, f) => k * (f.role.monsterEdge || 1), 1);
-export const partyShows = what => G.party.some(f => f.role.shows && f.role.shows[what]);
+export const partyShows = what => !!G.bonus.shows[what] || G.party.some(f => f.role.shows && f.role.shows[what]);
 
 // The point `back` units behind you along the way you came.
 export function pathBack(back) {

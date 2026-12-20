@@ -25,6 +25,10 @@ import { makeMap, setMapSize } from './world/map.js';
 const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL });
 let shipped = null;
 let current = null, next = null, resolveResult = null, showResult = true, applied = null;
+// What Start on the title screen and "go again" do, when something outside a mission (src/meta/) runs the game:
+// { start(), again() }. With none set, they play `next` as before.
+let flow = null;
+export function setFlowHooks(h) { flow = h; }
 
 function applyLevel(def) {
   // (a level's overrides are laid over the shipped values each time, so one level can't leak into the next;
@@ -55,6 +59,10 @@ export function reset() {
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
   G.lures = G.level.loot.startLures; G.boosts = G.level.loot.startBoosts; G.lure = null; G.shot = null;
+  // what the people already saved give you (a level's `bonuses`: [{ type, count }], set by src/meta/); see G.bonus in core/state.js
+  G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
+  for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
+  G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = 0; G.sq = null; G.finds = []; G.digLog = [];
   spawnMonsters();
   aimCamera(1);
@@ -94,8 +102,8 @@ export function begin() {
   audioInit();
   if (G.mode === 'ending') { if (G.end.t > 1) finish(true); return; }   // a tap skips the take-off
   if (G.mode === 'play' && dropping()) { if (G.drop.t > 0.5) G.drop.t = DROP_TIME; return; }   // a tap skips to the landing
-  if (G.mode === 'title') lastRun = launch();   // the level is already laid out behind the title screen
-  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) startMission(next);
+  if (G.mode === 'title') { if (flow && flow.start) flow.start(); else lastRun = launch(); }   // the level is already laid out behind the title screen
+  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) { if (flow && flow.again) flow.again(); else startMission(next); }
 }
 
 export function finish(won) {

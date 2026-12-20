@@ -13,7 +13,7 @@ The rescue game is split into ES modules under `src/`. Nothing about how it play
 | `main.js` | Entry: loads the registries, calls the `init…()`s, `prepareMission(LEVEL_1)`, starts the loop |
 | `registry.js` | `PEOPLE`, `MONSTERS`, `ESCAPES` (empty objects; imports nothing; each kind's file adds itself) |
 | `level.js` | A mission: `startMission`, `prepareMission`, `setNextLevel`, `missionResult`, `reset`, `begin`, `finish`, and `update(dt)`, the fixed order of a game step |
-| `levels/index.js` | `LEVEL_1`, `LEVELS` (plain data; imports nothing) |
+| `levels/index.js` | `LEVELS`, importing one file per level (`levels/level-1.js` is `LEVEL_1`; plain data) |
 | `core/state.js` | `G` (all mission state) and `F` (this frame: `dt, playing, dir, pace, moved, near, nearHunting`); imports nothing |
 | `core/util.js` | `clamp, rand, angDiff, dist, lerp, $, show, clock` |
 | `core/view.js` | canvas, `W H S VW VH dpr`, `K`, `Y()`, `cam`, `resize`, `aimCamera`, `onScreen`, `vis` |
@@ -129,6 +129,28 @@ Lays the level out and plays it; returns a promise of the result when the missio
 - Followers that can be eaten: the natural places are `party/train.js` (who is in the train), `party/player.js` `grab` (who gets hurt), `level.js` `endMission` (`saved` / `lost`).
 - Known loose ends: the leviathan still reads `G.lure` and `G.fix` directly in places rather than through `monsters/noise.js`; `G.medicCd` / `G.mechCd` are fixed fields on `G` (a new person with a `recharge` needs its own field there); `G.pad` and `G.fix` keep their helicopter-era names for every escape; the `START_LURES` / `START_BOOSTS` constants are unused (the level's `loot` decides).
 - Test with the bot hooks: `__test.autoDismiss = true`, `__test.startWith(ids)`, `__test.toPad(hp, far)`, `__test.startMission(level, opts)`, `__test.speed`. All three builds must pass: `npm run build`, `npm run build:pwa`, `npm run build:demo` (the demo build swaps `src/run.js` for `src/run-demo.js` wherever it is imported from).
+
+## Outside a mission: map, briefing, camp, saving (`src/meta/`, branch `claude/saga-overworld`)
+The flow is title → map → briefing → mission → result → map. A first-time player goes title → the first level's briefing. While one of these screens is up `G.mode` is `'meta'`; the screens build their own DOM (nothing of theirs is in `index.html`) and their styles are `src/meta/meta.css`.
+
+| File | What's in it |
+|---|---|
+| `meta/flow.js` | `initMeta()` (called from `main.js`), `openMap`, `openBase`, `openBriefing`, `play(level)`; keys while a screen is up; `__test.meta` |
+| `meta/save.js` | the save: one versioned blob under the `saga` key of `run.js`'s `store` (`SAVE_VERSION`, `migrate`, `START_BATTERIES`) |
+| `meta/progress.js` | the rules: `lockOf` / `isOpen`, `statusOf`, `bank(levels, level, result)`, `bonusesNow`, `peopleOf`, `relativeOf`, `idsFrom`, `ZONE_NAMES` |
+| `meta/overworld.js` | the mountain map (`NODE_GAP`, `WALK_TIME`) |
+| `meta/briefing.js` | the card before a level |
+| `meta/base.js` | the camp |
+| `meta/result.js` | the result screen and the reunion cards |
+| `meta/sprites.js` | `sprite(type)` / `portrait(type, px)`: a person drawn by the game's own `look`, copied off the game canvas |
+
+**What it reads from a level** (`levels/<id>.js`, listed in `LEVELS` in `levels/index.js`): `id`, `name`, `overworld: { order, zone, needs }` (place on the path, zone it's drawn in, people you must have saved in all before it opens; `zone` falls back to the level's `zone`), `briefing: { text }`, `escape.type` (its `ESCAPES` entry's `name` and `requires`), and `people: [{ id, type, name, kind: 'useful' | 'rescue', family, relation, harder }]`. `id` is unique in the whole game; `family` is the id of a relative on any level (either one may name the other); `relation` ("daughter") and `harder` (one line) are optional. A zone id not in `ZONE_NAMES` shows capitalised.
+**What it reads from a kind of person** (`PEOPLE`): `name`, `the`, `look`, `benefit: { text, apply(run, count) }`, and optionally `harder` (one line shown on the briefing; a kind with `speed < 1` gets "slows the whole group down").
+**Benefits.** `play()` hands the game a copy of the level with `bonuses: [{ type, count }]` (one per kind with a `benefit` that has someone saved) and `loot.radio` (true while you hold a battery). `reset()` in `level.js` builds `G.bonus = { speed, fixTime, medicEvery, lures, boosts, shows }` and calls each `benefit.apply(G.bonus, count)`. Where they bite: `speed` in `walkSpeed` (`party/player.js`), `fixTime` on `G.fix.total` and `lures` / `boosts` in `reset()`, `medicEvery` in `medicBurst`, `shows` in `partyShows` (`party/train.js`). A new benefit that needs another lever: add a field to `G.bonus` (in `core/state.js` and `reset()`) and read it where it applies.
+**Rules** (`progress.js`): a level is open when you've got out of the one before it at least once and have saved `needs` people in all. A result is banked only when `outcome` is `'escaped'`: its `saved` ids (person ids, or kinds, which stand for everyone of that kind on the level) are added to the level's record, and a replay can only add people. Everyone on a level saved = complete, which earns a radio battery once; `method: 'radio'` uses one. `'quit'` goes back to the map (or straight into the level again with `restart: true`); `'died'` and `'froze'` bank nothing. A family whose two members are both saved gets a reunion card once.
+**Not in this build:** saving in the middle of a mission (leave and that run is gone); a way to wipe the save from the game (`__test.meta.wipe()` does it).
+**Hooks in shared files:** `setFlowHooks({ start, again })` in `level.js` (what Start on the title and "go again" do), `G.bonus`, the `benefit` on the four kinds of people, and `LEVELS` now imports one file per level.
+**Tests:** `__test.meta`: `setLevels(list)`, `fake(fn)` (`fn(levelDef)` returns a result instead of playing), `play(id)`, `openMap()`, `openBase()`, `openBriefing(id)`, `status()`, `bonuses()`, `save()`, `wipe()`, `open()`, `mapState()`, `lastChange()`.
 
 ## Rescue test (branch `claude/under-the-snow-rescue`)
 This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.

@@ -26,6 +26,8 @@ export const mechanic = {
   id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e',
   joinText: 'throws a noisemaker by himself when it gets close, and will fix the helicopter',
   recharge: { cd: 'mechCd', every: MECH_EVERY, readyText: 'NOISEMAKER READY', color: '#2fc4b4' },
+  // at camp: what a saved mechanic gives every later mission
+  benefit: { text: 'Repairs and other escape jobs take 15% less time', apply(run) { run.fixTime *= 0.85; } },
   // (not while he's busy with the escape's job)
   onMonsterNear(f, b, dp, kind) {
     if (G.mechCd <= 0 && !G.fix.started && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && kind.isAfterYou(b)) mechThrow(b);

@@ -5,6 +5,8 @@ export const PILOT_EDGE = 1.06;      // ...and how much of that the leviathan ma
 export const pilot = {
   id: 'pilot', name: 'Pilot', the: 'the pilot', letter: 'P', color: '#2f7fd6',
   joinText: 'everyone walks 10% faster',
-  speed: PILOT_SPEED, monsterEdge: PILOT_EDGE
+  speed: PILOT_SPEED, monsterEdge: PILOT_EDGE,
+  // at camp: what a saved pilot gives every later mission
+  benefit: { text: 'Everyone walks 3% faster', apply(run) { run.speed *= 1.03; } }
 };
 PEOPLE.pilot = pilot;

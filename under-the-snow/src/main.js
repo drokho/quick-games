@@ -16,11 +16,13 @@ import { rand } from './core/util.js';
 import { H, W, makeSnowPattern, resize } from './core/view.js';
 import { prepareMission } from './level.js';
 import { LEVEL_1 } from './levels/index.js';
+import { initMeta } from './meta/flow.js';
 
 initTest();
 initInput();
 initAudio();
 initMessages();
+initMeta();                       // the map, briefings, camp and saving: Start on the title screen goes to them
 
 G.player = null;
 resize();

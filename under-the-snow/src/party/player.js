@@ -48,7 +48,7 @@ export const NEAR_WARM = 20;         // warmth a close call gives back
 export const loudness = pace => pace <= PACE.quiet + 0.004 ? 0 : clamp((pace - PACE.quiet) / (PACE.walk - PACE.quiet), 0.02, 1);
 // warmth a second at a pace, outside (see PACE)
 export const warmRate = pace => pace <= PACE.quiet ? -WARM_LOSS * (1 - pace / PACE.quiet) : Math.min(WARM_MAX_GAIN, WARM_GAIN * (pace - PACE.quiet) / (1 - PACE.quiet));
-export const walkSpeed = pace => PLAYER_SPEED * pace * partySpeed() * (G.boost > 0 ? BOOST_SPEED : 1);
+export const walkSpeed = pace => PLAYER_SPEED * pace * partySpeed() * G.bonus.speed * (G.boost > 0 ? BOOST_SPEED : 1);
 
 // The start of a run: you come down under a parachute and land where the mission begins. Until
 // you touch down you can't move, nothing can hear you and you don't get colder.
