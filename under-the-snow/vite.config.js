@@ -9,12 +9,13 @@ const demo = () => ({
   name: 'under-the-snow-demo',
   enforce: 'pre',
   resolveId(source, importer) {
-    if (source === './run.js' && importer && importer.endsWith('/src/main.js')) return fileURLToPath(new URL('./src/run-demo.js', import.meta.url));
+    // any of the game's modules importing run.js (the RUN SDK wrapper) gets the stand-in instead
+    if (/(^|\/)run\.js$/.test(source) && importer && importer.includes('/under-the-snow/src/')) return fileURLToPath(new URL('./src/run-demo.js', import.meta.url));
   },
   transformIndexHtml(html) {
     return html
       .replace(', viewport-fit=cover', '')
-      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of Something Under the Snow as a rescue mission, drawn in a tilted view. You drag to walk across a big scrolling snowfield, find four members of a research team in their buildings and lead them in a line to a helipad, while a long creature tunnelling under the snow hunts you by sound. You have speed boosts, noisemakers, health and warmth bars, and arrows at the screen edge pointing to each person; small bumps in the snow can be dug up for supplies, a stick or a squirrel; at the helipad the helicopter takes 30 seconds of noisy repair before you can leave. It looks like a pale blue snowfield with pine trees, small huts, little figures in coloured coats and mounds of snow with dark fins.">');;
+      .replace('</title>', '</title>\n<meta name="claude:search" content="A test build of the full game of Something Under the Snow, a rescue game in a tilted view. From a map of a mountain you pick one of five levels, read a briefing, then parachute onto a big scrolling snowfield or frozen lake, find the people sheltering in buildings and lead them in a line to a helicopter, a buried truck or a snowmobile garage, while creatures tunnelling under the snow hunt you by sound and by footprints. Your people can be seized and eaten, you can do the escape job yourself as a timing minigame, call a radio pickup, and everyone you save comes back to a camp. It looks like a pale blue snowfield with pine trees, small huts and little figures, with health and warmth bars, a pause menu and a mountain map with numbered stops.">');;
   }
 });
 

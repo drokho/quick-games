@@ -1,0 +1,108 @@
+// THE RULES outside a mission: which levels are open, what a finished mission banks, what the
+// people at camp give you, and who belongs with whom. Reads level definitions and the save.
+//   From a level:  id, name, zone, overworld { order, zone, needs }, briefing { text }, escape { type },
+//                  people [{ id, type, name, kind: 'useful' | 'rescue', family, relation }], loot
+//   From a person type (PEOPLE): name, the, benefit { text, apply(run, count) }, harder, speed
+//   From a result: levelId, outcome, method, time, saved [ids], lost [ids], restart
+import { PEOPLE } from '../registry.js';
+import { START_BATTERIES, allSaved, levelRec, persist, save, savedIn } from './save.js';
+
+export const ZONE_NAMES = { pines: 'The pine slopes', lake: 'The frozen lake', station: 'The research station', glacier: 'The glacier', summit: 'The summit', mountain: 'The mountain' };
+export const zoneOf = lv => (lv.overworld && lv.overworld.zone) || lv.zone || 'mountain';
+export const zoneName = z => ZONE_NAMES[z] || (z.charAt(0).toUpperCase() + z.slice(1));
+export const orderOf = lv => (lv.overworld && lv.overworld.order) || 0;
+export const needsOf = lv => (lv.overworld && lv.overworld.needs) || 0;
+export const sorted = levels => levels.slice().sort((a, b) => orderOf(a) - orderOf(b));
+
+// A level's people, each with everything the screens need. A level written before names existed
+// ({ type } only) still works: the id falls back to "<level>-<type>" and the name to the type's.
+export function peopleOf(lv) {
+  return lv.people.map((q, i) => {
+    const kind = PEOPLE[q.type];
+    return {
+      id: q.id || `${lv.id}-${q.type}${lv.people.filter((o, j) => j < i && o.type === q.type).length || ''}`,
+      type: q.type, name: q.name || (kind ? kind.name : q.type),
+      typeName: kind ? kind.name : q.type,
+      kind: q.kind || (kind && kind.benefit ? 'useful' : 'rescue'),
+      family: q.family || null, relation: q.relation || null, harder: q.harder || (kind && kind.harder) || (kind && kind.speed < 1 ? 'slows the whole group down' : null),
+      benefit: kind && kind.benefit ? kind.benefit.text : null, level: lv
+    };
+  });
+}
+export const everyone = levels => sorted(levels).flatMap(peopleOf);
+export const personById = (levels, id) => everyone(levels).find(q => q.id === id) || null;
+// the relative of a person, whichever of the two names the other
+export function relativeOf(levels, q) {
+  const all = everyone(levels);
+  return (q.family && all.find(o => o.id === q.family)) || all.find(o => o.family === q.id) || null;
+}
+
+export const totalSaved = () => allSaved().size;
+// A level is open when you've saved enough people in all, and you've got out of the one before it at least once.
+export function lockOf(levels, lv) {
+  const list = sorted(levels), i = list.indexOf(lv), prev = list[i - 1];
+  if (prev && !(levelRec(prev.id).escapes > 0)) return { why: 'prev', prev };
+  if (totalSaved() < needsOf(lv)) return { why: 'needs', needs: needsOf(lv), have: totalSaved() };
+  return null;
+}
+export const isOpen = (levels, lv) => !lockOf(levels, lv);
+export function statusOf(levels, lv) {
+  const ppl = peopleOf(lv), got = savedIn(lv.id), n = ppl.filter(q => got.has(q.id)).length;
+  return { open: isOpen(levels, lv), saved: n, of: ppl.length, complete: n === ppl.length && ppl.length > 0, escaped: levelRec(lv.id).escapes > 0 };
+}
+
+// What the people at camp give you in a mission: one entry per kind of person with a benefit.
+export function bonusesNow(levels) {
+  const got = allSaved(), count = {};
+  for (const q of everyone(levels)) if (got.has(q.id) && PEOPLE[q.type] && PEOPLE[q.type].benefit) count[q.type] = (count[q.type] || 0) + 1;
+  return Object.keys(count).map(type => ({ type, count: count[type], text: PEOPLE[type].benefit.text, name: PEOPLE[type].name }));
+}
+
+// A result's `saved` / `lost` lists as this level's person ids. They may arrive as person ids
+// ('l1-mech') or as kinds ('mech'); a kind stands for everyone of that kind on the level.
+export function idsFrom(lv, list) {
+  const ppl = peopleOf(lv), out = new Set();
+  for (const x of list || []) {
+    const one = ppl.find(q => q.id === x);
+    if (one) out.add(one.id); else for (const q of ppl) if (q.type === x) out.add(q.id);
+  }
+  return out;
+}
+
+const pairKey = (a, b) => [a, b].sort().join('|');
+// Banks a finished mission into the save and says what changed:
+//   { outcome, method, time, saved: [people], lost: [people], fresh: [people saved for the first time],
+//     banked: [ids saved on this level so far], completeNow, batteries: { before, after }, benefits: [new benefits], opened: [levels], reunions: [[a, b]] }
+// A replay can only add people to a level, never take one away. Nothing is banked unless you got out.
+export function bank(levels, lv, res) {
+  const s = save(), rec = levelRec(lv.id), ppl = peopleOf(lv);
+  const openBefore = levels.filter(l => isOpen(levels, l)), benefitsBefore = bonusesNow(levels).map(b => b.type);
+  const wasComplete = statusOf(levels, lv).complete, before = s.batteries;
+  const escaped = res.outcome === 'escaped';
+  const savedIds = escaped ? idsFrom(lv, res.saved) : new Set(), lostIds = idsFrom(lv, res.lost);
+  const fresh = ppl.filter(q => savedIds.has(q.id) && !rec.saved.includes(q.id));
+  rec.tries++;
+  if (escaped) {
+    rec.escapes++;
+    for (const q of fresh) rec.saved.push(q.id);
+    if (res.method !== 'radio' && (!rec.bestTime || res.time < rec.bestTime)) rec.bestTime = Math.round(res.time);
+    if (res.method === 'radio') s.batteries = Math.max(0, s.batteries - 1);
+  }
+  const completeNow = !wasComplete && statusOf(levels, lv).complete;
+  if (completeNow) s.batteries++;                      // saving everyone on a level earns a battery
+  const got = allSaved(), reunions = [];
+  for (const q of fresh) {
+    const r = relativeOf(levels, q);
+    if (r && got.has(r.id) && !s.reunions.includes(pairKey(q.id, r.id))) { s.reunions.push(pairKey(q.id, r.id)); reunions.push([r, q]); }
+  }
+  persist();
+  return {
+    outcome: res.outcome, method: res.method, time: res.time,
+    saved: ppl.filter(q => savedIds.has(q.id)), lost: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), fresh,
+    banked: rec.saved.slice(),                           // everyone saved on this level so far, this run included
+    completeNow, complete: statusOf(levels, lv).complete, batteries: { before, after: s.batteries },
+    benefits: bonusesNow(levels).filter(b => !benefitsBefore.includes(b.type)),
+    opened: levels.filter(l => isOpen(levels, l) && !openBefore.includes(l)), reunions
+  };
+}
+export { START_BATTERIES };

@@ -5,21 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Something Under the Snow</title>
 <link rel="stylesheet" href="./src/style.css">
+<link rel="stylesheet" href="./src/controls.css">
 </head>
 <body>
 <canvas id="game" aria-label="Something Under the Snow game"></canvas>
 
 <div class="hud">
-  <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
-  <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
-  <button id="mute" aria-label="Mute sound">♪</button>
+  <div class="hudBars" id="hudBars">
+    <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
+    <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
+  </div>
+  <div class="hudBtns" id="hudBtns">
+    <button id="mute" aria-label="Mute sound">♪</button>
+    <button id="pauseBtn" aria-label="Pause" disabled><span aria-hidden="true"></span></button>
+  </div>
 </div>
 
 <div class="hud2">
   <span class="party" id="party" aria-label="The team you've found"></span>
+  <button class="radio" id="radio" aria-label="Call for a pickup on the radio" hidden>Radio</button>
 </div>
 
-<div class="fixbar" id="fixbar"><small>Helicopter repair <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
+<div class="fixbar" id="fixbar"><small><span id="fixLbl">Helicopter repair</span> <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
+
+<div class="stick" id="stick" hidden aria-hidden="true"><i></i><b id="stickKnob"></b></div>
+<div class="radiobar" id="radiobar"><small><span>Radio</span> <span id="radioTxt">Pickup in 1:00</span></small><div class="bar"><b id="radioFill"></b></div></div>
+
+<button class="mini" id="mini" aria-label="Do the job: tap when the marker is in the green" hidden><small><span id="miniTxt">Tighten the bolts</span> <span id="miniCount">0 / 15</span></small><span class="track"><i id="miniZone"></i><b id="miniMark"></b></span></button>
 
 <button class="boost" id="boost" aria-label="Use a speed boost" hidden><i aria-hidden="true"></i><b id="boosts">2</b><span>Boost</span></button>
 <button class="throw" id="throw" aria-label="Throw a noisemaker or a stick" hidden><em id="lureBadge" title="Noisemakers" hidden>2</em><i aria-hidden="true"></i><b id="lures">2</b><span id="throwLbl">Throw</span></button>
@@ -33,27 +45,31 @@
   <div class="msgCard">
     <p id="msgText"></p>
     <button class="msgOk" id="msgOk">OK</button>
+    <button class="msgNo" id="msgNo" hidden></button>
   </div>
 </div>
 
 <div class="overlay on" id="title">
   <div class="intro" id="intro" tabindex="0">
     <h1>Something Under the Snow</h1>
-    <p>You've been dropped on a mountain to rescue a scientist and his team, who were studying an ancient snow leviathan.</p>
-    <p>Find the scientist, the mechanic, the pilot and the medic, and lead them to the helipad.</p>
-    <p>It can't see. It hunts sound and vibration. Use that.</p>
+    <p>A storm buried the mountain, and things that hide in the snow came with it. People are still out there.</p>
+    <p>Drop in, find everyone on each part of the mountain and get them to the way out. Everyone you save comes back to camp and helps on the next rescue.</p>
+    <p>The leviathan can't see. It hunts sound and vibration. Use that.</p>
     <ul>
       <li><b>Move:</b> push the stick a little to creep silently, further to walk. Walking is louder, and warmer. Standing still is silent, but coldest.</li>
       <li><b>Speed boost</b> (2): everyone runs for 6 seconds. It's the only way to outrun it, and it's loud.</li>
       <li><b>Noisemakers</b> (2) draw it away.</li>
-      <li><b>Tracker:</b> arrows point to each person and the helipad. The ! is the leviathan.</li>
+      <li><b>Arrows</b> point to each person and the way out. The ! is a monster.</li>
+      <li><b>Your people can be taken.</b> If one is seized you have 3 seconds: throw a noisemaker near it, or boost into it.</li>
       <li><b>Buildings</b> are safe, and their chests hold supplies.</li>
       <li><b>Bumps</b> in the snow: stand still on one to dig it up.</li>
-      <li><b>Helipad:</b> the mechanic fixes the helicopter by himself. It takes 30 seconds and it's loud. Make noise to draw them away from it. You'll want speed boosts for this: look in chests and under bumps.</li>
+      <li><b>The way out</b> needs a loud job done first (the first is a helicopter repair). One of your people does it. Make noise to draw the monsters away from it. You'll want speed boosts for this: look in chests and under bumps.</li>
+      <li><b>Radio:</b> if it all goes wrong, call for a pickup. It costs a battery and leaves behind anyone you haven't found.</li>
     </ul>
   </div>
   <div class="startbar">
     <button class="start" id="start">Start</button>
+    <button class="mlink" id="settingsLink">Settings</button>
   </div>
 </div>
 
@@ -62,6 +78,53 @@
   <p id="overStats"></p>
   <p class="go">Drag to go again</p>
 </div>
+
+<section class="menu" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseH">
+  <div class="menuCard">
+    <h2 id="pauseH">Paused</h2>
+    <button class="mbtn" id="resume">Resume</button>
+    <button class="mbtn ghost" id="restart">Restart mission</button>
+    <button class="mbtn ghost" id="pauseSettings">Settings</button>
+    <button class="mbtn ghost" id="quit">Quit to map</button>
+  </div>
+</section>
+
+<section class="menu" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsH">
+  <div class="menuCard">
+    <h2 id="settingsH">Settings</h2>
+    <div class="set">
+      <div>
+        <label>Joystick</label>
+        <div class="tabs" role="radiogroup" aria-label="Joystick"><button class="tab" role="radio" id="stickFloat">Floating</button><button class="tab" role="radio" id="stickFixed">Fixed</button></div>
+        <p class="set-note" id="stickNote"></p>
+      </div>
+      <div>
+        <label>Screen layout</label>
+        <p class="set-note">Move, resize and fade the joystick, buttons and bars by dragging them on the screen.</p>
+        <div class="set-row"><button class="mbtn ghost" id="editLayout">Edit layout</button><button class="mlink" id="resetLayout">Reset to default</button></div>
+      </div>
+      <div>
+        <label>Sound</label>
+        <div class="tabs" role="radiogroup" aria-label="Sound"><button class="tab" role="radio" id="soundOn">On</button><button class="tab" role="radio" id="soundOff">Off</button></div>
+      </div>
+      <div>
+        <label>Saved game</label>
+        <p class="set-note">Wiping it forgets everyone you've saved, the levels you've opened and your radio batteries. Your settings stay.</p>
+        <div class="set-row"><button class="mbtn ghost" id="wipeSave">Wipe save</button></div>
+      </div>
+    </div>
+    <button class="mbtn" id="settingsDone">Done</button>
+  </div>
+</section>
+
+<div class="hud-edit" id="hudEdit" role="dialog" aria-label="Edit layout">
+  <div class="he-head"><b>Edit layout</b><span id="heSel">Tap a control</span><button class="he-flip" id="heFlip" aria-label="Move this panel">⇅</button></div>
+  <label class="he-row"><span>Size</span><input id="heSize" type="range" min="60" max="180" step="5" value="100"><b id="heSizeN">100%</b></label>
+  <label class="he-row"><span>Opacity</span><input id="heAlpha" type="range" min="25" max="100" step="5" value="100"><b id="heAlphaN">100%</b></label>
+  <div class="he-btns"><button class="hbtn ghost" id="heReset">Reset</button><button class="hbtn ghost" id="heCancel">Cancel</button><button class="hbtn" id="heDone">Done</button></div>
+  <p class="he-hint">Drag anything to move it. Pinch it or use the slider to resize.</p>
+</div>
+<div id="safeProbe" aria-hidden="true"></div>
 
 <script type="module" src="./src/main.js"></script>
 </body>

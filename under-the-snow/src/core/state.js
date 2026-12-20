@@ -1,0 +1,38 @@
+// The game's state: everything about the mission in progress lives on G. This module imports
+// nothing, so anything can import it.
+
+export const G = {
+  mode: 'title',        // title | play | dying | over | won | meta (a screen from src/meta/ is up: map, briefing, camp, result)
+  t: 0, time: 0, warm: 100, hp: 100, started: false,
+  player: null, party: [], path: [], beasts: [], huts: [], scenery: [], pad: null,
+  prints: [], parts: [], rings: [], flakes: [], zaps: [],
+  lures: 0, boosts: 0, boost: 0, boostOf: 1, lure: null, shot: null, inside: null, medicCd: 0, mechCd: 0, padNote: 0,
+  fix: null, atPad: false, drop: null,
+  bumps: [], holes: [], dig: null, digging: false, dug: 0, sticks: 0, sq: null, finds: [],
+  pace: 0, loud: 0, end: null, coldT: 0,
+  noiseBoost: 0,        // extra distance you're heard from this frame (thin ice cracking, a shout); set to 0 each frame by terrainUpdate
+  trackerTold: false,   // the tracker's explanation has been shown this run (monsters/tracker.js)
+  lake: null,           // the frozen lake's layout on a 'lake' level (world/terrain/lake.js), else null
+  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
+  shake: 0, dieT: 0, overT: 0, cause: '',
+  // losing people (party/losses.js): ids eaten, blood on the snow, who it has hold of, who it's about to reach
+  lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
+  // the radio (escapes/radio.js): the pickup on its way, its ending, and how you got out if not by the level's escape
+  radio: null, rend: null, method: null,
+  // the mission being played (see level.js): its definition, the people to find, the way out
+  level: null, roles: [], escape: null, woken: [],
+  // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):
+  // speed (x walking speed), fixTime (x the escape job's seconds), medicEvery (x the medic's recharge),
+  // lures / boosts (extra to start with), shows ({ noiseRing, monsterMood } on from the start)
+  bonus: { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} }
+};
+
+// This frame: set by update() in level.js as it goes, read by the pieces it calls.
+export const F = {
+  dt: 0,                // seconds this step (already slowed during a close call)
+  playing: false,       // G.mode was 'play' when the step began
+  dir: null,            // which way you asked to go: [x, y, pace] or null
+  pace: 0, moved: false,
+  near: 9999,           // how far off the nearest monster is...
+  nearHunting: false    // ...and whether it's after something
+};

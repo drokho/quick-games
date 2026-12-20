@@ -1,0 +1,36 @@
+// Level 1: the research team on the pine slopes. A level is plain data; this file imports nothing.
+export const LEVEL_1 = {
+  id: 'level-1', name: 'The research team', zone: 'mountain',
+  mapSize: [4400, 5800],        // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
+  terrain: 'pines',             // only 'pines' exists so far
+  // What's under the snow. type: a kind from MONSTERS; count; wakeAtPeople: how many people must be found
+  // before they wake (0 = there from the start); far: how far from you they start; props: set on each one.
+  monsters: [
+    { type: 'leviathan', count: 1, wakeAtPeople: 0, far: 1400 },
+    { type: 'leviathan', count: 1, wakeAtPeople: 3, far: 1100, props: { second: true } }   // a second one wakes with the third person
+  ],
+  // who there is to find (kinds from PEOPLE); each waits in a building of their own
+  // Each entry: id (unique in the whole game), type (a kind from PEOPLE), name, kind ('useful': their
+  // type has a camp benefit; 'rescue': someone to get home), and optionally family (the id of a relative
+  // on any level) and relation ("daughter": how they're described next to that relative).
+  people: [
+    { id: 'l1-sci', type: 'sci', name: 'Ansel', kind: 'useful' },
+    { id: 'l1-mech', type: 'mech', name: 'Rosa', kind: 'useful' },
+    { id: 'l1-pilot', type: 'pilot', name: 'Mara', kind: 'useful' },
+    { id: 'l1-medic', type: 'medic', name: 'Tomas', kind: 'useful' }
+  ],
+  escape: { type: 'helicopter' },   // a kind from ESCAPES
+  grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
+  loot: {
+    supplyHuts: 14,             // supply buildings on the map (besides the ones the team is in)
+    bumps: 40,                  // bumps in the snow to dig up
+    startLures: 2, startBoosts: 2
+  },
+  // overrides for the tunable tables, by name (CURVE, TUNE, PACE, LURK, FIGHT, PULL): e.g. { CURVE: { speed: [...] } }
+  tuning: {},
+  // where it sits on the mountain map (src/meta/overworld.js): order along the path, the zone it's drawn
+  // in, and how many people you must have saved in all before it opens
+  overworld: { order: 1, zone: 'pines', needs: 0 },
+  // what the briefing card says before you drop in
+  briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to it.' }
+};
