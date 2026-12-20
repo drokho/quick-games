@@ -35,6 +35,23 @@ Minecraft names, textures, mobs or exact recipes.
   chocolate sugar rush): timers in `game.boosts`, saved as `PlayerSave.boosts`, cleared on fainting, HUD badges under the
   hearts. Potions are drunk by holding them like food (`drink` in game.ts). Dev: `__gc.game.witches.goCandy()`,
   `.debug()`, `.survey()`, `__gc.game.findStructure('candy')`.
+- **Castles:** `world/castles.ts` plans at most one castle per 544-block region on flat plains (about one
+  per 1200-1600 blocks of plains), clear of villages (`villageAt`) and structures (`structuresNear`). The
+  layout (a 77 x 77 curtain wall with towers, gatehouse, moat and drawbridge, a town of 9 houses, market,
+  well, smithy, stable, Lantern Hall and gardens, and a 4-floor keep with the great hall and treasure room) is
+  worked out once per castle into per-chunk block lists (`castlePlan`), copied in by `castleChunk` (hook after
+  `placeStructures`), which also flattens the ground, digs the moat and slopes back to the land. The plan
+  also gives raider posts, banner blocks, the claim banner, the gate and the keep's chests in world coords.
+  `castle.ts` (`game.castles`): the Grimwood Raiders (footman, archer, captain: `RaiderKind`, looks in
+  `KITS`, minds through `Mob.brain` with `keep` so entities.ts doesn't drop them), only within 48 blocks of a
+  player and at most 16 out; their arrows (`addBolt`, only whole blocks stop them; they hurt guests through
+  `net.hurtOther`, guests just draw them from a `castle` message). Beat the Captain, then tap the great
+  banner behind the throne (`tap`): `conquer` turns every banner your colour, opens the gate, unlocks the
+  treasure chests (`locked`, `fillChest`, own loot tables) and brings village folk (plain wanderers, the
+  villagers.ts kinds). `save.castles[key]` = `{ name, dead: [post indexes], by, color }`; it's in the world
+  head for guests, and `castle` messages carry arrows, a guest's claim (the host decides), the Captain's
+  fall and the win. Peaceful: empty castles. Dev: `__gc.game.castles.go('gate'|'moat'|'town'|'hall'|'roof'|'sky')`,
+  `__gc.game.findCastle()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped

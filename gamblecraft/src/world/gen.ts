@@ -5,6 +5,7 @@ import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
 import { placeStructures } from './structures';
 import { villageChunk, villageNoTree } from './villages';
+import { castleChunk } from './castles';
 
 export const CS = 16;
 export const H = 80;
@@ -379,6 +380,7 @@ export class Generator {
     }
     villageChunk(this, cx, cz, blocks, meta); // villages (villages.ts), which keep clear of the structures
     placeStructures(this, s, 0, cx, cz, blocks, meta); // pyramids, ruins, mineshafts, ruined portals (structures.ts)
+    castleChunk(this, cx, cz, blocks, meta); // castles on the plains (castles.ts; they keep clear of villages and structures)
   }
 
   /** Ground of a mesa or swamp column (the other biomes use the shared rules in chunk()). */

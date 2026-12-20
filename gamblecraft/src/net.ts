@@ -165,7 +165,7 @@ export class Net {
   /** Guests: messages that came in while the world was still loading. */
   private early: Msg[] = [];
   private worldParts: string[] = [];
-  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number] | null; you: PlayerSave | null; total: number; weather?: [number, number] } | null = null;
+  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number] | null; you: PlayerSave | null; total: number; weather?: [number, number]; castles?: WorldSave['castles'] } | null = null;
   /** Host: the worlds friends are in while you're somewhere else (their edits and chests only, no chunks). */
   private sides = new Map<number, { world: World; ready: Promise<void> }>();
   /** Host: which world each friend is in. */
@@ -290,6 +290,8 @@ export class Net {
   /** Guest: tell the host you sheared its sheep (older hosts ignore this; the wool is already yours). */
   shear(m: Mob) { this.send('shear', [m.id], this.hostId || undefined); }
   entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e, this.game?.dim ?? 0]); }
+  /** Castles (castle.ts): archers' arrows, claiming, conquering. */
+  castle(data: unknown) { this.send('castle', data); }
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
 
   // ---------------------------------------------------------------- incoming
@@ -414,6 +416,7 @@ export class Net {
           g.save.guests[name] = d as PlayerSave;
         }
         break;
+      case 'castle': if (g) g.castles.onNet(d, this.nameOf(m.from), this.names.get(m.from)?.color ?? 0, !this.isGuest); break;
       case 'emote': { const i = num(d, 0, PHRASES.length - 1); if (i !== null) this.showEmote(m.from, i); break; }
       case 'left': this.gone(m.from); break;
     }
@@ -544,7 +547,7 @@ export class Net {
     const host = dim === g.dim ? [g.body.x, g.body.y, g.body.z] : dim === 0 && spot ? [spot[0] + 0.5, spot[1], spot[2] + 0.5] : null;
     const info: WorldInfo = { ...g.save.info };
     if (dim) info.dim = dim; else delete info.dim;
-    const head = { info, time: g.time, day: g.day, ents: [...s.world.entities.entries()], host, you, total: parts.length, weather: g.weather.toJSON() };
+    const head = { info, time: g.time, day: g.day, ents: [...s.world.entities.entries()], host, you, total: parts.length, weather: g.weather.toJSON(), castles: g.save.castles };
     this.send('world', { head }, to);
     parts.forEach((p, i) => this.send('world', { i, p }, to));
   }
@@ -641,6 +644,7 @@ export class Net {
     const player: PlayerSave | null = h.you ?? (at ? { x: at[0] + 1, y: at[1] + 0.5, z: at[2], yaw: 0, pitch: 0, health: 20, hunger: 20, flying: false, inv: { slots: [], armor: [], sel: 0 }, spawn: [Math.floor(at[0]), Math.floor(at[1]), Math.floor(at[2])] } : null);
     const save: WorldSave = { info, time: h.time, day: h.day, player, entities: h.ents, regions: [] };
     if (h.weather) save.weather = h.weather;
+    if (h.castles && typeof h.castles === 'object') save.castles = h.castles; // which castles are won (castle.ts)
     if (h.you?.home) save.home = h.you.home;
     if (h.you && info.dim) save.realmSpots = { [info.dim]: [Math.floor(h.you.x), Math.floor(h.you.y), Math.floor(h.you.z)] };
     this.worldDone?.({ save, edits });

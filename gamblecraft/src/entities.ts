@@ -11,7 +11,9 @@ import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind;
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind;
+/** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
+export type RaiderKind = 'raider_footman' | 'raider_archer' | 'raider_captain';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
 export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
@@ -32,6 +34,10 @@ export const MOBS: Record<MobKind, MobDef> = {
   shepherd: { name: 'Shepherd', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
   fisher: { name: 'Fisher', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
   builder: { name: 'Builder', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  // the Grimwood Raiders (castle.ts): they stay at their castle, don't mind the sun, and poof when beaten
+  raider_footman: { name: 'Grimwood Footman', hp: 20, w: 0.62, h: 1.85, speed: 2.4, hostile: true, drops: [['iron_bar', 0, 1], ['bread', 0, 2], ['gold_bar', 0, 1]] },
+  raider_archer: { name: 'Grimwood Archer', hp: 14, w: 0.6, h: 1.85, speed: 2.2, hostile: true, drops: [['arrow', 2, 5], ['bread', 0, 1], ['gold_bar', 0, 1]] },
+  raider_captain: { name: 'Grimwood Captain', hp: 60, w: 0.7, h: 2.05, speed: 2.3, hostile: true, drops: [['gold_bar', 3, 5], ['iron_bar', 2, 4], ['glimmer', 1, 2], ['golden_apple', 1, 1]] },
 };
 
 export interface Mob {
@@ -46,12 +52,14 @@ export interface Mob {
   tx?: number; ty?: number; tz?: number; tyaw?: number;
   /** Sheep: sheared (a thin pale body) until the wool grows back; regrow counts down the seconds. */
   shorn?: boolean; regrow?: number;
-  /** Village folk: their own mind (villagers.ts) picks where to go; returns the speed. */
-  brain?: (m: Mob, dt: number) => number;
+  /** Village folk and castle raiders: their own mind (villagers.ts, castle.ts) picks where to go; returns the speed. */
+  brain?: (m: Mob, dt: number, targets: Target[]) => number;
+  /** Not dropped when far from the host: its owner (castle.ts) takes it away itself. */
+  keep?: boolean;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -814,7 +822,7 @@ export class Entities {
     if (!this.puppet && this.spawnTimer <= 0) {
       this.spawnTimer = 2.5;
       const passive = this.mobs.filter(m => !MOBS[m.kind].hostile && !m.brain).length;
-      const hostile = this.mobs.filter(m => MOBS[m.kind].hostile).length;
+      const hostile = this.mobs.filter(m => MOBS[m.kind].hostile && !m.brain).length; // (castle raiders don't count)
       if (this.realm) { if (passive < 6) this.trySpawnRealm(player); } else if (passive < 10) this.trySpawnPassive(player);
       if (hostile < hostileCap) this.trySpawnHostile(player, daylight);
     }
@@ -822,7 +830,7 @@ export class Entities {
     if (!this.puppet) for (const m of this.mobs) {
       const d = MOBS[m.kind], b = m.body;
       const dist0 = Math.hypot(player.x - b.x, player.z - b.z);
-      if (dist0 > 72 || b.y < -10) { this.removeMob(m); continue; }
+      if ((dist0 > 72 && !m.keep) || b.y < -10) { this.removeMob(m); continue; }
       // hostile creatures go after whoever is nearest
       let tgt = player;
       if (d.hostile) for (const t of targets) if (t.alive && Math.hypot(t.x - b.x, t.z - b.z) < Math.hypot(tgt.x - b.x, tgt.z - b.z) || !tgt.alive) tgt = t;
@@ -830,7 +838,7 @@ export class Entities {
       if (!w.isLoaded(Math.floor(b.x), Math.floor(b.z))) continue;
       m.timer -= dt; m.hurt = Math.max(0, m.hurt - dt); m.attackCd -= dt; m.flee -= dt;
       let speed = 0;
-      if (d.hostile) {
+      if (d.hostile && !m.brain) { // (raiders have their own mind: castle.ts)
         // morning sun makes them fade away
         if (daylight > 0.75 && w.skyAt(Math.floor(b.x), Math.floor(b.y + b.h), Math.floor(b.z))) m.fade += dt * 0.5;
         if (m.fade >= 1) { this.removeMob(m); continue; }
@@ -850,7 +858,7 @@ export class Entities {
         if (!m.moving && dist >= 18) speed = 0;
         else if (speed === 0 && m.moving && m.kind !== 'gloomling') speed = d.speed * 0.5;
       } else if (m.brain) {
-        speed = m.brain(m, dt);
+        speed = m.brain(m, dt, targets);
         m.moving = speed > 0;
       } else {
         const tempting = player.alive && dist0 < 9 && dist0 > 1.8 && dist < 9 && dist > 1.8 && ((m.kind === 'chicken' && player.heldId === I.seeds) || (m.kind !== 'chicken' && player.heldId === I.wheat_item));

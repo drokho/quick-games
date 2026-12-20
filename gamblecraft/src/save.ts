@@ -2,6 +2,7 @@
 // Each world keeps: its info (seed, mode, the player), and the blocks you changed, grouped by region.
 
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
+import type { CastleSave } from './castle';
 import { packEdits, Slot, unpackEdits, World, BlockEntity } from './world/world';
 
 const store = RundotGameAPI.appStorage;
@@ -48,6 +49,8 @@ export interface WorldSave {
   villagers?: Record<string, { p: [number, number, number] }[]>;
   /** The Good Witch's potions sold today, by candy house (witch.ts restocks them each day). */
   witch?: Record<string, { day: number; sold: Record<string, number> }>;
+  /** Castles by key (castle.ts): which raiders are beaten for good, and who conquered it. */
+  castles?: Record<string, CastleSave>;
 }
 
 export interface Settings {
