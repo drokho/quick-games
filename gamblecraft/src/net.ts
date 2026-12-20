@@ -261,7 +261,8 @@ export class Net {
     if (this.posT > 0.15) {
       this.posT = 0;
       const r = (v: number) => Math.round(v * 100) / 100;
-      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0, g.dim];
+      // 8th and 9th numbers (newer games): the horse you're riding and its heading (horses.ts)
+      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0, g.dim, ...g.horses.posExtra()];
       const s = p.join(',');
       if (s !== this.lastPos) { this.lastPos = s; this.send('pos', p); }
     }
@@ -291,6 +292,8 @@ export class Net {
   shear(m: Mob) { this.send('shear', [m.id], this.hostId || undefined); }
   entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e, this.game?.dim ?? 0]); }
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
+  /** Horses (horses.ts): a guest's tap goes to the host; the host answers one friend or tells everyone. */
+  horse(d: unknown, to?: string) { this.send('horse', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
 
   // ---------------------------------------------------------------- incoming
   private recv(raw: unknown) {
@@ -414,6 +417,7 @@ export class Net {
           g.save.guests[name] = d as PlayerSave;
         }
         break;
+      case 'horse': g?.horses.recv(m.from, d); break;
       case 'emote': { const i = num(d, 0, PHRASES.length - 1); if (i !== null) this.showEmote(m.from, i); break; }
       case 'left': this.gone(m.from); break;
     }
@@ -490,6 +494,8 @@ export class Net {
     if (o.dim !== dim && o.dim !== undefined) { o.x = x; o.y = y; o.z = z; }
     o.dim = dim;
     if (from === this.hostId) this.hostDim = dim;
+    // the horse they're riding, if any (horses.ts seats it under them)
+    o.ride = num(d[7] ?? 0, 0) ?? 0; o.rideYaw = num(d[8] ?? 0, -10, 10) ?? 0;
     if (!this.isGuest) this.dims.set(from, dim);
     // what they hold: a shield shows on their left arm
     const held = num(d[5] ?? 0) ?? 0;

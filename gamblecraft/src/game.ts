@@ -22,6 +22,7 @@ import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 import { Villagers } from './villagers';
+import { Horses } from './horses';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -103,13 +104,17 @@ export class Game {
     flush(): void; saveSides(): Promise<void>; worldOf(dim: number): Promise<{ edits: Record<string, string>; ents: [string, BlockEntity][] } | null>;
     /** Host: you're moving between worlds (friends may still be in the old one). */
     hostMoving(from: number, to: number): void;
+    /** Horses (horses.ts): a 'horse' message (guests: to the host; the host: to one friend or everyone), and a friend's name. */
+    horse?(d: unknown, to?: string): void; nameOf?(id: string): string;
   } | null = null;
-  others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement }>();
+  others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement; ride?: number; rideYaw?: number }>();
   stats = { show: false };
   /** Portals to the other worlds (portal.ts). */
   portals: Portals;
   /** Village folk (villagers.ts). */
   villagers: Villagers;
+  /** Horses: taming, riding (horses.ts). */
+  horses: Horses;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -125,6 +130,7 @@ export class Game {
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
     this.portals = new Portals(this);
     this.villagers = new Villagers(this);
+    this.horses = new Horses(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -146,6 +152,7 @@ export class Game {
   dayLevel() { return this.dim ? realmDaylight(this.dim) : Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5)); }
   /** Puts you somewhere at once (portals), with no fall damage from where you were. */
   teleport(x: number, y: number, z: number, yaw?: number) {
+    this.horses?.dismount(false); // portals and the like: off the horse first
     Object.assign(this.body, { x, y, z, vx: 0, vy: 0, vz: 0 });
     if (yaw !== undefined) { this.yaw = yaw; this.pitch = -0.1; }
     this.fallStart = null;
@@ -240,6 +247,7 @@ export class Game {
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
       this.arrows.update(dt, me, daylight, (m, d, a) => this.arrowHit(m, d, a), () => sfx.thunk(), () => this.pickupArrow());
+      this.horses.tick(dt);
     }
     this.net?.tick(dt);
     this.updateOthers(dt);
@@ -339,6 +347,8 @@ export class Game {
       this.yaw -= inp.look.dx;
       this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - inp.look.dy));
     }
+    // on horseback (horses.ts): the horse moves and carries you; air, hunger and healing go on (hunger slower)
+    if (this.horses.riding) { this.horses.ride(dt, menu); this.fallStart = null; this.vitals(dt, 0.6); return; }
     const headId = w.get(Math.floor(b.x), Math.floor(b.y + 1.55), Math.floor(b.z));
     const feetId = w.get(Math.floor(b.x), Math.floor(b.y + 0.2), Math.floor(b.z));
     const inWater = feetId === B.water || headId === B.water;
@@ -430,6 +440,12 @@ export class Game {
     }
     if (inWater && !this.flying) this.fallStart = null;
     if (ladder) this.fallStart = null;
+    this.vitals(dt);
+  }
+  /** Air, cactus, hunger and healing; `drain` below 1 makes you hungry more slowly (riding). */
+  private vitals(dt: number, drain = 1) {
+    const b = this.body, w = this.world;
+    const headId = w.get(Math.floor(b.x), Math.floor(b.y + 1.55), Math.floor(b.z));
     if (this.creative) { this.health = 20; this.hunger = 20; this.air = 10; return; }
     // air
     if (headId === B.water) {
@@ -449,7 +465,7 @@ export class Game {
       this.regen += dt;
       if (this.regen > 1 && this.health < 20) { this.health++; this.regen = 0; this.ui.hud(); }
     } else {
-      this.exhaust(dt * 0.025); // a slow tummy rumble: about 1 🍗 every 2½ minutes
+      this.exhaust(dt * 0.025 * drain); // a slow tummy rumble: about 1 🍗 every 2½ minutes
       this.regen += dt;
       if (this.hunger >= 16 && this.health < 20 && this.regen > 3) { this.health++; this.regen = 0; this.exhaust(3); this.ui.hud(); }
       if (this.hunger <= 0) {
@@ -507,6 +523,7 @@ export class Game {
     this.body.vx += dx / l * kb; this.body.vz += dz / l * kb; this.body.vy = blocked ? 2.5 : 5;
   }
   private die() {
+    this.horses.dismount(false);
     this.alive = false;
     this.mining = null;
     this.renderer.hideTarget();
@@ -645,7 +662,8 @@ export class Game {
     for (const a of inp.actions.splice(0)) {
       if (a === 'inventory') { this.input.release(); this.input.exitLock(); this.ui.openInventory('bag'); }
       else if (a === 'escape' || a === 'pause') { this.input.release(); this.ui.openPause(); }
-      else if (a === 'fly' && this.creative) { this.flying = !this.flying; this.body.vy = 0; this.ui.hud(); }
+      else if (a === 'dismount') this.horses.dismount();
+      else if (a === 'fly' && this.creative && !this.horses.riding) { this.flying = !this.flying; this.body.vy = 0; this.ui.hud(); }
       else if (a === 'drop') this.dropHeld(false);
       else if (a === 'pick') this.pickBlock();
       else if (a === 'stats') this.stats.show = !this.stats.show;
@@ -716,6 +734,7 @@ export class Game {
     this.swing = 1; sfx.whoosh();
     // village folk are never hurt: just a sad face and a little push
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; }
+    if (this.horses.isHorse(m)) { this.horses.hit(m, this.body.x, this.body.z); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; } // never hurt: a wild one runs off
     this.input.haptic('medium'); // once per hit (attackCd keeps a held finger to about 2 a second)
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
@@ -752,6 +771,7 @@ export class Game {
   /** One of your arrows hit a creature: hurt it and push it along the arrow's way. */
   private arrowHit(m: Mob, dmg: number, a: Arrow) {
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; } // village folk are never hurt
+    if (this.horses.isHorse(m)) { this.horses.hit(m, this.body.x - a.vx, this.body.z - a.vz); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; }
     sfx.mobHurt(m.kind);
     m.hurt = 0.3;
     if (this.net?.isGuest && this.ents.puppet) { this.net.hitMob(m, dmg); return; } // the host decides, as for a hit
@@ -779,6 +799,7 @@ export class Game {
   /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
   mobDamaged(m: Mob, by: string | null) {
     if (this.villagers.isVillager(m)) { m.hp = MOBS[m.kind].hp; return; }
+    if (this.horses.isHorse(m)) { m.hp = Math.max(m.hp, 1); return; } // horses are never hurt by players (net 'hit' already made it run)
     if (m.hp <= 0) {
       if (by) this.net?.loot(by, m);
       else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z, !!m.shorn);
@@ -881,6 +902,7 @@ export class Game {
     const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
     const { hit, mob } = this.target(held?.id === I.bucket);
     if (mob) {
+      if (this.horses.use(mob)) return; // horses: treats, saddle, climbing on (horses.ts)
       if (this.villagers.isVillager(mob) && this.ui.openTrade) { this.input.release(); this.input.exitLock(); this.ui.openTrade(mob); return; }
       if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
       if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk
@@ -1176,6 +1198,9 @@ export class Game {
       // swing arms and legs while they walk
       const sw = Math.sin(performance.now() / 120) * Math.min(1, sp * 3) * 0.7;
       for (const [n, k] of [['legL', 1], ['legR', -1], ['armL', -1], ['armR', 1]] as const) { const l = o.group.getObjectByName(n); if (l) l.rotation.x = sw * k; }
+      // riding a horse (horses.ts): seat the horse under them and them astride it
+      if (o.ride && (o.dim ?? 0) === this.dim) this.horses.seat(o, dt); else if (o.group.userData.rode) this.horses.unseat(o);
+      o.group.userData.rode = !!o.ride;
       // name tag
       const p = new THREE.Vector3(o.x, o.y + 2.2, o.z).project(this.renderer.camera);
       // friends in another world (through a portal) aren't drawn here

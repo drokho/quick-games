@@ -25,6 +25,18 @@ Minecraft names, textures, mobs or exact recipes.
   structures.ts, filled by `fillLootChest`). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
   host), their outfits, daily trades (`openTrade` in menus.ts, existing items only) and `save.villagers`.
   Dev: `__gc.game.villagers.goVillage(dx, dy, dz, 'desert'|'plains'|'savanna'|'water')`, `.debug()`.
+- **Horses (`horses.ts`):** wild herds (2-5, some foals) on plains and savanna, sometimes in cherry groves (the host spawns
+  them every 6 s, at most 7 wild ones near you). `HorseState` on `Mob.horse`; the `seed` picks the coat (9), the marking (6),
+  the name and how many treats it takes (5-8). Taming: tap with a treat (`treatValue`: apple/wheat 1, hay 2, golden apple 4,
+  any food item whose key says candy/sweet...) and the trust hearts over it fill up. Shy: running at a wild horse makes it
+  flee, and hits never hurt horses (`Game.attack`/`arrowHit`/`mobDamaged` hand them to `horses.hit`). Tamed horses follow
+  their owner ('' = the world's owner, else a friend's name) and are kept in `save.horses` (respawned near you from it).
+  Saddle (347) and Horse Armour (348, halves fall damage) are tapped on; shears take them off. Riding: `Game.updatePlayer`
+  calls `horses.ride` and returns early (then `vitals(dt, 0.6)`: hunger drains slower); `Mob.ridden` horses are skipped by
+  entities.ts and posed by horses.ts. Get off: Shift / B / the touch "Get off" button (action `dismount`, sits where the
+  sneak button is). Multiplayer: the mob list carries 3 more numbers (`MOB_SYNC`: seed, flags, trust), guests' taps go in
+  `horse` messages ([op, id, value]), and the rider's position message adds [horse id, heading]: every game seats that
+  horse under the rider's avatar (`horses.seat` from `updateOthers`). Dev: `__gc.game.horses.debugHerd(n)`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped

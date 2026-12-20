@@ -163,6 +163,9 @@ for (const [c] of TERRACOTTA) {
   const row = CLAY_DYES[c].map((d, i) => { key[String.fromCharCode(65 + i)] = d; return String.fromCharCode(65 + i); }).join('');
   r(`terracotta_${c}`, 4, 'Colors', ['TT', 'TT', row], key);
 }
+// ---- horses (horses.ts): a saddle to ride a tamed horse, iron armour padded with wool
+r('saddle', 1, 'Useful', ['LLL', ' I '], { L: 'leather', I: 'iron_bar' });
+r('horse_armor', 1, 'Useful', ['  I', 'IWI', 'III'], { I: 'iron_bar', W: '#wool' });
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],

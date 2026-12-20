@@ -127,6 +127,10 @@ item('bow', 'Bow', 'bow', { stack: 1, fuel: 10, tool: { kind: 'bow', tier: 1, sp
 item('arrow', 'Arrow', 'arrow');
 item('shield', 'Shield', 'shield', { stack: 1, tool: { kind: 'shield', tier: 1, speed: 1, damage: 1, uses: 200 } });
 
+// ---- horses (horses.ts): a saddle to ride a tamed horse, and iron armour for it. Appended last so every older id stays put.
+item('saddle', 'Saddle', 'saddle', { stack: 1 });
+item('horse_armor', 'Horse Armour', 'horse_armor', { stack: 1 });
+
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
 export const itemName = (id: number) => itemDef(id).name;

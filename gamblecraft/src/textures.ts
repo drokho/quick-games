@@ -1714,6 +1714,9 @@ const GEAR_ART: Record<string, Art> = {
   shield: { rows: shieldRows(), pal: { i: '#e2e4ec', I: '#8a90a2', a: '#b47c42', A: '#d29a5c', b: '#9a6434', c: '#6e4422', j: '#a4aab8', r: '#e8eaf2', y: '#ffd84a', Y: '#d89a1c', z: '#fff6c0' }, outline: '#2a1a0c' },
 };
 Object.assign(ITEM_ART, GEAR_ART);
+/** More item sprites from elsewhere (horses.ts: saddle, horse armour), added before any icon is drawn. */
+export type ItemArt = Art;
+export function addItemArt(arts: Record<string, Art>) { Object.assign(ITEM_ART, arts); }
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');

@@ -10,8 +10,9 @@ import { isGlass, lightAt } from './world/mesher';
 import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
+import type { HorseState } from './horses';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind;
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | 'horse';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
 export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
@@ -32,6 +33,8 @@ export const MOBS: Record<MobKind, MobDef> = {
   shepherd: { name: 'Shepherd', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
   fisher: { name: 'Fisher', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
   builder: { name: 'Builder', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  // horses (horses.ts): never hurt by players, never drop anything
+  horse: { name: 'Horse', hp: 30, w: 1.1, h: 1.6, speed: 1.6, hostile: false, drops: [] },
 };
 
 export interface Mob {
@@ -48,10 +51,16 @@ export interface Mob {
   shorn?: boolean; regrow?: number;
   /** Village folk: their own mind (villagers.ts) picks where to go; returns the speed. */
   brain?: (m: Mob, dt: number) => number;
+  /** Horses (horses.ts): coat, trust, tack. */
+  horse?: HorseState;
+  /** Being ridden: horses.ts moves and draws it (skipped here, never removed for being far or missing from the host's list). */
+  ridden?: boolean;
+  /** Taps and hits at the crosshair go past it (the horse you're sitting on). */
+  skipRay?: boolean;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'horse'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -583,6 +592,8 @@ function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: TH
 
 /** Animations for kinds made elsewhere (villagers.ts). */
 export const EXTRA_ANIM: Partial<Record<MobKind, (m: Mob, sp: number, t: number) => void>> = {};
+/** Extra numbers a kind adds after the 8 in the host's mob list (horses.ts), and reading them on guests. */
+export const MOB_SYNC: Partial<Record<MobKind, { pack(m: Mob): number[]; unpack(m: Mob, extra: number[]): void }>> = {};
 /** Small motions that make them feel alive: a few sines each, from values the update already has. */
 function animate(m: Mob, sp: number, t: number) {
   const P = m.parts;
@@ -790,6 +801,7 @@ export class Entities {
   rayMob(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): { mob: Mob; dist: number } | null {
     let best: { mob: Mob; dist: number } | null = null;
     for (const m of this.mobs) {
+      if (m.skipRay) continue;
       const b = m.body, r = b.w / 2;
       const t = rayBox(ox, oy, oz, dx, dy, dz, b.x - r, b.y, b.z - r, b.x + r, b.y + b.h, b.z + r);
       if (t !== null && t <= max && (!best || t < best.dist)) best = { mob: m, dist: t };
@@ -820,6 +832,7 @@ export class Entities {
     }
     // ---- creatures
     if (!this.puppet) for (const m of this.mobs) {
+      if (m.ridden) continue; // horses.ts moves a ridden horse
       const d = MOBS[m.kind], b = m.body;
       const dist0 = Math.hypot(player.x - b.x, player.z - b.z);
       if (dist0 > 72 || b.y < -10) { this.removeMob(m); continue; }
@@ -936,7 +949,7 @@ export class Entities {
     const k = Math.min(1, dt * 8);
     for (const m of this.mobs) {
       const b = m.body;
-      if (m.tx === undefined) continue;
+      if (m.tx === undefined || m.ridden) continue;
       const ox = b.x, oz = b.z;
       b.x += (m.tx - b.x) * k; b.y += (m.ty! - b.y) * k; b.z += (m.tz! - b.z) * k;
       let dy = m.tyaw! - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
@@ -968,14 +981,15 @@ export class Entities {
       m.tx = x; m.ty = y; m.tz = z; m.tyaw = yaw; m.fade = fade;
       // an 8th number (newer hosts): 1 = a sheared sheep
       if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
+      MOB_SYNC[kind]?.unpack(m, r.slice(8));
     }
-    for (const m of [...this.mobs]) if (!seen.has(m.id)) this.removeMob(m);
+    for (const m of [...this.mobs]) if (!seen.has(m.id) && !m.ridden) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
   /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn]: older guests read the first 7). */
   mobList(): number[][] {
     const r = (v: number) => Math.round(v * 100) / 100;
-    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0]);
+    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...(MOB_SYNC[m.kind]?.pack(m) ?? [])]);
   }
 
   private trySpawnPassive(p: { x: number; z: number }) {

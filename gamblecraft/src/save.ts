@@ -44,6 +44,8 @@ export interface WorldSave {
   realmSpots?: Record<string, [number, number, number]>;
   /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
   villagers?: Record<string, { p: [number, number, number] }[]>;
+  /** Tamed horses (horses.ts): seed (coat, name), where, owner ('' = you), saddle, armour. */
+  horses?: import('./horses').HorseSave[];
 }
 
 export interface Settings {
