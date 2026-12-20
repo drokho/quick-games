@@ -52,6 +52,15 @@ Minecraft names, textures, mobs or exact recipes.
   head for guests, and `castle` messages carry arrows, a guest's claim (the host decides), the Captain's
   fall and the win. Peaceful: empty castles. Dev: `__gc.game.castles.go('gate'|'moat'|'town'|'hall'|'roof'|'sky')`,
   `__gc.game.findCastle()`.
+- **Structures:** `world/structures.ts` (pyramids, jungle ruins, mesa mineshafts, ruined portals, old bunkers; shrines
+  and mushroom huts in the realms): one per region of each kind's own grid, built chunk by chunk from the seed.
+  **Old bunkers** (one per 704-block region, on hill/mountain ground near y 53): a shack whose hatch lies on the floor
+  over a 1x1 brick shaft with a 50-block ladder (a lamp nook every 16) down to a 79x79 maze on two floors (y 3 and 8;
+  hall with stairs to a balcony, two ladder wells, a hay-pit hatch) with 14 rooms; the vault is behind two library
+  shelves under a gold block. The plan is a cached volume (`bunkerPlan`, 3 kept) copied per chunk after the caves.
+  Its chests use loot kind 15 with the table in meta bits 2-3 (storage, pantry, gear, vault = tables 16-19).
+  `structuresNear` reports a bunker by its shack only (r 8), so villages may sit over its deep maze.
+  Dev: `__gc.game.findStructure('bunker')` (rooms, ladder length, chests).
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
