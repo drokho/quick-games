@@ -5,14 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Something Under the Snow</title>
 <link rel="stylesheet" href="./src/style.css">
+<link rel="stylesheet" href="./src/controls.css">
 </head>
 <body>
 <canvas id="game" aria-label="Something Under the Snow game"></canvas>
 
 <div class="hud">
-  <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
-  <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
-  <button id="mute" aria-label="Mute sound">♪</button>
+  <div class="hudBars" id="hudBars">
+    <div class="meter" id="hp"><small>Health</small><div class="bar"><b id="hpBar"></b></div></div>
+    <div class="meter" id="warm"><small>Warmth</small><div class="bar"><b id="warmBar"></b></div></div>
+  </div>
+  <div class="hudBtns" id="hudBtns">
+    <button id="mute" aria-label="Mute sound">♪</button>
+    <button id="pauseBtn" aria-label="Pause" disabled><span aria-hidden="true"></span></button>
+  </div>
 </div>
 
 <div class="hud2">
@@ -21,6 +27,7 @@
 
 <div class="fixbar" id="fixbar"><small><span id="fixLbl">Helicopter repair</span> <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
 
+<div class="stick" id="stick" hidden aria-hidden="true"><i></i><b id="stickKnob"></b></div>
 <button class="boost" id="boost" aria-label="Use a speed boost" hidden><i aria-hidden="true"></i><b id="boosts">2</b><span>Boost</span></button>
 <button class="throw" id="throw" aria-label="Throw a noisemaker or a stick" hidden><em id="lureBadge" title="Noisemakers" hidden>2</em><i aria-hidden="true"></i><b id="lures">2</b><span id="throwLbl">Throw</span></button>
 
@@ -54,6 +61,7 @@
   </div>
   <div class="startbar">
     <button class="start" id="start">Start</button>
+    <button class="mlink" id="settingsLink">Settings</button>
   </div>
 </div>
 
@@ -62,6 +70,48 @@
   <p id="overStats"></p>
   <p class="go">Drag to go again</p>
 </div>
+
+<section class="menu" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseH">
+  <div class="menuCard">
+    <h2 id="pauseH">Paused</h2>
+    <button class="mbtn" id="resume">Resume</button>
+    <button class="mbtn ghost" id="restart">Restart mission</button>
+    <button class="mbtn ghost" id="pauseSettings">Settings</button>
+    <button class="mbtn ghost" id="quit">Quit to map</button>
+  </div>
+</section>
+
+<section class="menu" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsH">
+  <div class="menuCard">
+    <h2 id="settingsH">Settings</h2>
+    <div class="set">
+      <div>
+        <label>Joystick</label>
+        <div class="tabs" role="radiogroup" aria-label="Joystick"><button class="tab" role="radio" id="stickFloat">Floating</button><button class="tab" role="radio" id="stickFixed">Fixed</button></div>
+        <p class="set-note" id="stickNote"></p>
+      </div>
+      <div>
+        <label>Screen layout</label>
+        <p class="set-note">Move, resize and fade the joystick, buttons and bars by dragging them on the screen.</p>
+        <div class="set-row"><button class="mbtn ghost" id="editLayout">Edit layout</button><button class="mlink" id="resetLayout">Reset to default</button></div>
+      </div>
+      <div>
+        <label>Sound</label>
+        <div class="tabs" role="radiogroup" aria-label="Sound"><button class="tab" role="radio" id="soundOn">On</button><button class="tab" role="radio" id="soundOff">Off</button></div>
+      </div>
+    </div>
+    <button class="mbtn" id="settingsDone">Done</button>
+  </div>
+</section>
+
+<div class="hud-edit" id="hudEdit" role="dialog" aria-label="Edit layout">
+  <div class="he-head"><b>Edit layout</b><span id="heSel">Tap a control</span><button class="he-flip" id="heFlip" aria-label="Move this panel">⇅</button></div>
+  <label class="he-row"><span>Size</span><input id="heSize" type="range" min="60" max="180" step="5" value="100"><b id="heSizeN">100%</b></label>
+  <label class="he-row"><span>Opacity</span><input id="heAlpha" type="range" min="25" max="100" step="5" value="100"><b id="heAlphaN">100%</b></label>
+  <div class="he-btns"><button class="hbtn ghost" id="heReset">Reset</button><button class="hbtn ghost" id="heCancel">Cancel</button><button class="hbtn" id="heDone">Done</button></div>
+  <p class="he-hint">Drag anything to move it. Pinch it or use the slider to resize.</p>
+</div>
+<div id="safeProbe" aria-hidden="true"></div>
 
 <script type="module" src="./src/main.js"></script>
 </body>

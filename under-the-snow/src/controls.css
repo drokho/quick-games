@@ -1,0 +1,103 @@
+/* Controls: the fixed joystick, the pause menu, the settings screen and the layout editor.
+   The layout editor follows Lumen's (the F12 standard); see "Controls standard" in CLAUDE.md. */
+
+/* the top row is now two pieces the layout editor can move: the bars, and the sound and pause buttons */
+.hudBars { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; }
+.hudBtns { flex: none; display: flex; align-items: center; gap: 7px; }
+#pauseBtn {
+  pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+  background: rgba(22, 32, 44, .12); display: inline-flex; align-items: center; justify-content: center;
+}
+#pauseBtn span { width: 12px; height: 14px; border-left: 4px solid #16202c; border-right: 4px solid #16202c; box-sizing: border-box; }
+#pauseBtn:disabled { opacity: .35; cursor: default; }
+#pauseBtn:active:not(:disabled) { background: rgba(22, 32, 44, .3); }
+
+/* the fixed joystick: outer ring = a full walk, dashed inner ring = the quiet zone (creep, no noise) */
+.stick {
+  position: fixed; left: calc(26px + env(safe-area-inset-left)); bottom: calc(30px + env(safe-area-inset-bottom));
+  width: var(--full, 112px); height: var(--full, 112px); border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(22, 32, 44, .3); background: rgba(223, 231, 239, .35); touch-action: none;
+}
+.stick[hidden] { display: none; }
+.stick i {
+  position: absolute; left: 50%; top: 50%; width: var(--quiet, 52px); height: var(--quiet, 52px); margin: calc(var(--quiet, 52px) / -2) 0 0 calc(var(--quiet, 52px) / -2);
+  border-radius: 50%; box-sizing: border-box; border: 2px dashed rgba(47, 125, 58, .65); background: rgba(47, 125, 58, .08);
+}
+.stick b {
+  position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%;
+  background: rgba(22, 32, 44, .26);
+}
+.stick b.held { background: rgba(22, 32, 44, .4); }
+.stick b.quiet { background: rgba(47, 125, 58, .6); }
+
+/* a piece the player has moved: it leaves its place in the page and sits where it was dropped */
+.ed.free { position: fixed; margin: 0; transform: none; }
+.hudBars.ed.free { width: min(64vw, 380px); }
+.fixbar.ed.free { top: auto; }
+
+/* pause menu and settings: a card over the stopped game */
+.menu {
+  position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  background: rgba(22, 32, 44, .42);
+}
+.menu.on { display: flex; }
+.menuCard {
+  width: min(360px, 100%); max-height: 100%; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px;
+  padding: 20px 18px 16px; border-radius: 16px; background: #f4f8fb; border: 3px solid #16202c; color: #16202c;
+  box-shadow: 0 12px 40px rgba(10, 20, 35, .35); text-align: center;
+}
+.menuCard h2 { margin: 0 0 4px; font-size: clamp(24px, 7vw, 34px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.mbtn {
+  flex: none; padding: 13px 22px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
+  background: #16202c; color: #f4f8fb; font: inherit; font-size: 16px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase;
+}
+.mbtn.ghost { background: transparent; color: #16202c; }
+.mbtn:active { background: #d83a2e; border-color: #d83a2e; color: #fff; }
+.mlink {
+  pointer-events: auto; border: 0; background: none; cursor: pointer; padding: 10px 8px; color: #16202c; font: inherit;
+  font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px;
+}
+#title .startbar { align-items: center; gap: 6px; flex-wrap: wrap; }
+#title:not(.on) .mlink { pointer-events: none; }
+
+.set { display: flex; flex-direction: column; gap: 14px; text-align: left; margin: 2px 0 6px; }
+.set label { display: block; font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; opacity: .65; margin: 0 0 6px; }
+.set-note { margin: 6px 0 0; font-size: 13px; font-weight: 600; opacity: .8; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.tabs { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(22, 32, 44, .1); }
+.tab { flex: 1; border: 0; border-radius: 999px; padding: 9px; background: none; color: #16202c; opacity: .6; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.tab.on { background: #16202c; color: #f4f8fb; opacity: 1; }
+
+/* the layout editor: every control gets a dashed outline; drag to move, pinch or slide to resize */
+body.editing .ed { pointer-events: auto; cursor: grab; touch-action: none; outline: 2px dashed rgba(22, 32, 44, .45); outline-offset: 5px; border-radius: 14px; }
+body.editing .ed.sel { outline: 3px solid #d83a2e; box-shadow: 0 0 20px rgba(216, 58, 46, .35); }
+body.editing .stick.ed, body.editing .boost.ed, body.editing .throw.ed { border-radius: 50%; }
+body.editing .ed * { pointer-events: none; }
+body.editing .freeze, body.editing .chill, body.editing .note { display: none; }
+.hud-edit {
+  position: fixed; left: 50%; top: 34%; translate: -50% 0; width: min(340px, calc(100vw - 28px)); box-sizing: border-box; z-index: 95; display: none;
+  padding: 12px 14px; border-radius: 14px; background: #f4f8fb; border: 3px solid #16202c; color: #16202c; box-shadow: 0 12px 40px rgba(10, 20, 35, .35);
+}
+.hud-edit.on { display: block; }
+.hud-edit.low { top: auto; bottom: calc(env(safe-area-inset-bottom) + 124px); }
+.he-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.he-head b { font-size: 17px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.he-head span { flex: 1; color: #b3261e; font-size: 13px; font-weight: 800; text-align: right; }
+.he-flip { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(22, 32, 44, .3); background: none; color: #16202c; cursor: pointer; font-size: 15px; }
+.he-row { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+.he-row span { width: 58px; }
+.he-row input { flex: 1; min-width: 0; accent-color: #d83a2e; }
+.he-row b { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.he-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.hbtn { padding: 8px 14px; border-radius: 999px; border: 2px solid #16202c; background: #16202c; color: #f4f8fb; font: inherit; font-size: 13px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.hbtn.ghost { background: transparent; color: #16202c; }
+.he-hint { margin: 8px 0 0; font-size: 12px; font-weight: 600; opacity: .7; text-align: center; }
+
+/* measures the notch and home-bar insets for the layout's clamping */
+#safeProbe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+/* a very narrow phone: the fixed joystick sits above the row of buttons so they don't overlap */
+@media (max-width: 339px) { .stick { bottom: calc(118px + env(safe-area-inset-bottom)); } }

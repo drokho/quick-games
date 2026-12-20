@@ -24,6 +24,8 @@ The rescue game is split into ES modules under `src/`. Nothing about how it play
 | `core/fx.js` | snow puffs, crust slabs, rings, pops, snowflakes, dusk |
 | `core/loop.js` | `frame`, pause, `startLoop()` |
 | `core/render.js` | `draw()`: the flat pass, then the upright pass sorted by `y` |
+| `core/settings.js` | pause menu, settings screen, joystick mode (`opts.stick`), the fixed stick, `uiOpen()`, `escKey()`, `window.__ui` |
+| `core/layout.js` | the layout editor: `PIECES`, `openEdit`, `closeEdit`, `placeLayout`, `resetLayout` |
 | `core/test.js` | `window.__G`, `__T`, `__C`, `__P`, `__L`, `__F`, `__PULL`, `__test` |
 | `world/map.js` | `MAP_W`, `MAP_H`, `setMapSize`, `makeMap()` |
 | `world/buildings.js` | huts, doors, `canStep`, chests, `pickLoot` / `giveLoot` |
@@ -151,6 +153,25 @@ The flow is title → map → briefing → mission → result → map. A first-t
 **Not in this build:** saving in the middle of a mission (leave and that run is gone); a way to wipe the save from the game (`__test.meta.wipe()` does it).
 **Hooks in shared files:** `setFlowHooks({ start, again })` in `level.js` (what Start on the title and "go again" do), `G.bonus`, the `benefit` on the four kinds of people, and `LEVELS` now imports one file per level.
 **Tests:** `__test.meta`: `setLevels(list)`, `fake(fn)` (`fn(levelDef)` returns a result instead of playing), `play(id)`, `openMap()`, `openBase()`, `openBriefing(id)`, `status()`, `bonuses()`, `save()`, `wipe()`, `open()`, `mapState()`, `lastChange()`.
+## Controls standard (fixed joystick, layout editing, pause menu)
+The user wants this to be standard across the F12 games. It was built here on branch `claude/saga-controls`; copy `src/core/layout.js`, `src/core/settings.js` and `src/controls.css` to bring it to another game.
+
+**Where the standard came from.** Only Lumen had any of it (`lumen/src/main.js`, "screen layout": `HUD_EL`, `placeHud`, `openEdit`; its notes say it follows Stillness of Giants). The layout editor here is the same in every way that shows: Settings has a "Screen layout" block with an **Edit layout** button and a **Reset to default** link; in the editor every control gets a dashed outline, a tap selects one (its name shows in the panel), a drag moves it, a pinch or the **Size** slider resizes it (60% to 180%, steps of 5), the **Opacity** slider fades it (25% to 100%), and the panel has **Reset**, **Cancel**, **Done** and a ⇅ button that moves the panel out of the way. No game had a fixed joystick, a pause menu of this shape or a left-handed switch, so the first two are new here and the third was left out (the editor does that job).
+
+**What's saved** (through `store` in `run.js`, so RUN, F12 and the demo all keep it):
+- `hud`: `{ tall: {...}, wide: {...} }`, one layout for portrait and one for landscape, as in Lumen. Each piece keeps `x`, `y` (its centre as a fraction of the screen), `s` (size) and `a` (opacity), all optional; a piece nobody has touched has no entry and stays where the stylesheet puts it.
+- `stick`: `'float'` (default) or `'fixed'`.
+- `muted`: unchanged, owned by `core/audio.js`; the Sound tabs in Settings press the mute button.
+
+**Joystick (`opts.stick`, Settings > Joystick: Floating / Fixed).** Floating is the old behaviour: wherever you touch becomes the stick (drawn on the canvas by `drawStickUI`). Fixed is a control that stays put (`#stick`, bottom left by default; above the buttons on phones narrower than 340px): an outer ring for a full walk and the dashed inner ring for the quiet zone, drawn by the page so the layout editor can move it. Only a touch within `STICK_REACH` (1.3) stick-radii of its centre takes hold of it; touches elsewhere do nothing (they still skip the parachute or the ending). Pace works the same in both: the push is measured in stick units (`inp.k` undoes the layout's scaling), so a bigger stick has a bigger quiet ring.
+
+**Layout editor (`core/layout.js`).** `PIECES` maps a piece id to `[element id, name]`: `stick`, `boost`, `throw`, `radio` (skipped until a `#radio` element exists; give the Radio button that id and it becomes editable), `bars` (`#hudBars`), `icons` (`#hudBtns`: sound and pause), `party`, `fix` (`#fixbar`). Positions are clamped so the whole piece stays on the screen and clear of the safe-area insets (`keepOn`, read from `#safeProbe`), and the thumb controls can't go into the top `TOP_KEEP` (96) pixels where the bars live. Opacity is applied with `filter: opacity()` so it stacks with a button's own dimmed state. The game stands still while the editor is open.
+
+**Pause menu (`#pause`, `openPause`).** The ❚❚ button beside the sound button, or Esc / P: Resume, Restart mission, Settings, Quit to map. It stops the game the way a message card does (`uiOpen()` is checked in `core/loop.js`; sound is suspended). The pause button is disabled while a message card is open, and a card that arrives while the menu is open sits on top of it; dismissing it leaves the game paused. Restart and Quit go through `quitMission(restart)` in `level.js`: the mission resolves `{ outcome: 'quit', restart: true }` for Restart and `{ outcome: 'quit' }` for Quit. By default Restart plays the same level again and Quit returns to the title screen; an overworld takes that over with `setQuitHandler((result, levelDef) => ...)`.
+
+**Settings (`#settings`, `openSettings('title' | 'pause')`).** Joystick, Screen layout, Sound. Reached from the Settings link beside Start and from the pause menu; Done goes back to wherever it was opened from.
+
+**Tests.** `window.__ui`: `opts`, `uiOpen()`, `openPause()`, `closePause()`, `openSettings(from)`, `setStick(mode)`, `stickGeom()`, `state()`. Bots (`__test.setMove`) bypass the stick in either mode.
 
 ## Rescue test (branch `claude/under-the-snow-rescue`)
 This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.
