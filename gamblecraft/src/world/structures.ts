@@ -37,7 +37,11 @@ interface KindDef {
 }
 
 // ---------------------------------------------------------------- helpers
-const LOOT = { pyramid: 1, ruins: 2, mineshaft: 3, portal: 4, shrine: 5, hut: 6, treasure: 7 } as const;
+/** Loot kinds kept in a generated chest's meta (>> 4, so at most 15). 8-13 are the village houses' (villages.ts). */
+export const LOOT = {
+  pyramid: 1, ruins: 2, mineshaft: 3, portal: 4, shrine: 5, hut: 6, treasure: 7,
+  v_farmhouse: 8, v_smithy: 9, v_library: 10, v_cottage: 11, v_hut: 12, v_fishery: 13,
+} as const;
 const DIR4: [number, number][] = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 const dirIndex = (dx: number, dz: number) => DIR4.findIndex(([a, b]) => a === dx && b === dz);
 /** Turn a local (dx, dz) by the site's quarter-turns. */
@@ -72,7 +76,8 @@ function groundAt(get: Get, x: number, z: number, from: number) {
 }
 /** Is this local column outside the chunk being built? */
 const outside = (s: Site, get: Get, dx: number, dz: number) => { const [a, b] = turn(s.rot, dx, dz); return get(s.x + a, 1, s.z + b) === -1; };
-const chestMeta = (face: number, loot: number) => face | (loot << 4);
+/** A generated chest's meta: its facing (0-3) and its loot kind (filled by fillLootChest when first opened). */
+export const chestMeta = (face: number, loot: number) => face | (loot << 4);
 const hasKey = (k: string) => B[k] !== undefined;
 const blk = (...keys: string[]) => { for (const k of keys) if (hasKey(k)) return B[k]; return B.stone; };
 
@@ -573,6 +578,13 @@ const TABLES: Record<number, Roll[]> = {
   [LOOT.portal]: [['glimmer_block', 2, 2], ['glimmer', 2, 4], ['sparkdust', 3, 6], ['gold_bar', 1, 3, 0.5], ['iron_bar', 1, 3, 0.4], ['bread', 1, 3, 0.5]],
   [LOOT.shrine]: [['sparkdust', 5, 12], ['starlite', 2, 5], ['glimmer', 1, 3], ['crystal_cluster', 2, 4, 0.5], ['starlite_block', 1, 1, 0.2]],
   [LOOT.hut]: [['emberite', 3, 8], ['glowshroom', 3, 6], ['bread', 1, 3, 0.6], ['mushroom_stew', 1, 2, 0.5], ['glimmer', 1, 1, 0.25], ['emberite_block', 1, 1, 0.2]],
+  // village chests (villages.ts puts these loot kinds in the chests of its houses)
+  [LOOT.v_farmhouse]: [['bread', 1, 4, 0.9], ['seeds', 3, 8, 0.9], ['wheat_item', 2, 6, 0.7], ['apple', 1, 3, 0.6], ['pumpkin', 1, 1, 0.25], ['stone_hoe', 1, 1, 0.3], ['melon_slice', 2, 4, 0.4]],
+  [LOOT.v_smithy]: [['iron_bar', 1, 4, 0.9], ['coal', 2, 6, 0.85], ['bread', 1, 2, 0.5], ['iron_pick', 1, 1, 0.2], ['stone_pick', 1, 1, 0.3], ['iron_sword', 1, 1, 0.15], ['iron_helmet', 1, 1, 0.12], ['iron_ore', 1, 3, 0.4]],
+  [LOOT.v_library]: [['paper', 2, 6, 0.9], ['book', 1, 3, 0.8], ['apple', 1, 2, 0.4], ['feather', 1, 3, 0.5], ['torch', 2, 5, 0.4]],
+  [LOOT.v_cottage]: [['bread', 1, 3, 0.7], ['apple', 1, 3, 0.6], ['seeds', 2, 5, 0.5], ['torch', 2, 6, 0.5], ['stick', 2, 6, 0.4], ['wool_white', 1, 3, 0.3], ['stone_axe', 1, 1, 0.15], ['cookie', 2, 4, 0.3]],
+  [LOOT.v_hut]: [['wool_white', 2, 4, 0.9], ['wheat_item', 2, 5, 0.6], ['string', 1, 3, 0.5], ['bread', 1, 2, 0.4]],
+  [LOOT.v_fishery]: [['cooked_meat', 1, 3, 0.7], ['string', 2, 4, 0.7], ['bucket', 1, 1, 0.25], ['bread', 1, 2, 0.5], ['lily', 1, 3, 0.4]],
 };
 
 function rollLoot(loot: number, seed: number, x: number, y: number, z: number): ChestState {

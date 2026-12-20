@@ -42,6 +42,8 @@ export interface WorldSave {
   home?: [number, number, number];
   /** Where you arrived in each realm (where you come back after a fall or a faint there). */
   realmSpots?: Record<string, [number, number, number]>;
+  /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
+  villagers?: Record<string, { p: [number, number, number] }[]>;
 }
 
 export interface Settings {

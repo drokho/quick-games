@@ -21,6 +21,7 @@ import { saveWorld, Settings, WorldSave } from './save';
 import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
+import { Villagers } from './villagers';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -45,6 +46,8 @@ export interface GameUI {
   charge(p: number): void;
   /** A little screen shake (a blow caught on the shield). */
   shake(): void;
+  /** Swapping things with village folk (villagers.ts). */
+  openTrade?(m: Mob): void;
 }
 
 export class Game {
@@ -105,6 +108,8 @@ export class Game {
   stats = { show: false };
   /** Portals to the other worlds (portal.ts). */
   portals: Portals;
+  /** Village folk (villagers.ts). */
+  villagers: Villagers;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -119,6 +124,7 @@ export class Game {
     this.inv.onChange.push(() => this.ui?.hud());
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
     this.portals = new Portals(this);
+    this.villagers = new Villagers(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -229,8 +235,9 @@ export class Game {
       const daylight = this.dayLevel();
       const cap = this.peaceful || this.dim ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
-      const targets = [me, ...this.netTargets()];
-      this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
+      this.villagers.tick(dt);
+      const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
+      this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
       this.arrows.update(dt, me, daylight, (m, d, a) => this.arrowHit(m, d, a), () => sfx.thunk(), () => this.pickupArrow());
     }
@@ -707,6 +714,8 @@ export class Game {
   private attack(m: Mob) {
     this.attackCd = 0.45;
     this.swing = 1; sfx.whoosh();
+    // village folk are never hurt: just a sad face and a little push
+    if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; }
     this.input.haptic('medium'); // once per hit (attackCd keeps a held finger to about 2 a second)
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
@@ -742,6 +751,7 @@ export class Game {
   }
   /** One of your arrows hit a creature: hurt it and push it along the arrow's way. */
   private arrowHit(m: Mob, dmg: number, a: Arrow) {
+    if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; } // village folk are never hurt
     sfx.mobHurt(m.kind);
     m.hurt = 0.3;
     if (this.net?.isGuest && this.ents.puppet) { this.net.hitMob(m, dmg); return; } // the host decides, as for a hit
@@ -768,6 +778,7 @@ export class Game {
   }
   /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
   mobDamaged(m: Mob, by: string | null) {
+    if (this.villagers.isVillager(m)) { m.hp = MOBS[m.kind].hp; return; }
     if (m.hp <= 0) {
       if (by) this.net?.loot(by, m);
       else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z, !!m.shorn);
@@ -816,7 +827,7 @@ export class Game {
     if (!id || block(id).hardness < 0) return;
     sfx.brk(matOf(id));
     // spill a chest or furnace
-    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z);
+    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z); // generated chests (structures and villages) fill now
     if (ent && !this.creative) {
       const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
       for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
@@ -870,6 +881,7 @@ export class Game {
     const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
     const { hit, mob } = this.target(held?.id === I.bucket);
     if (mob) {
+      if (this.villagers.isVillager(mob) && this.ui.openTrade) { this.input.release(); this.input.exitLock(); this.ui.openTrade(mob); return; }
       if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
       if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk
       if (this.attackCd <= 0) this.attack(mob);

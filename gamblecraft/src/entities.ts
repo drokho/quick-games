@@ -11,7 +11,9 @@ import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug';
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind;
+/** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
+export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
 export const MOBS: Record<MobKind, MobDef> = {
   sheep: { name: 'Sheep', hp: 8, w: 0.85, h: 1.25, speed: 1.1, hostile: false, drops: [['wool_white', 1, 2], ['raw_meat', 1, 1]] },
@@ -23,6 +25,13 @@ export const MOBS: Record<MobKind, MobDef> = {
   // the other worlds' own creatures (both friendly)
   twinkit: { name: 'Twinkit', hp: 6, w: 0.55, h: 0.85, speed: 1.4, hostile: false, drops: [['sparkdust', 1, 2]] },
   lanternbug: { name: 'Lanternbug', hp: 8, w: 0.75, h: 0.6, speed: 0.9, hostile: false, drops: [['glowshroom', 1, 1]] },
+  // village folk: never hurt, never drop anything (villagers.ts runs them)
+  farmer: { name: 'Farmer', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  smith: { name: 'Smith', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  librarian: { name: 'Librarian', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  shepherd: { name: 'Shepherd', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  fisher: { name: 'Fisher', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  builder: { name: 'Builder', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
 };
 
 export interface Mob {
@@ -37,9 +46,12 @@ export interface Mob {
   tx?: number; ty?: number; tz?: number; tyaw?: number;
   /** Sheep: sheared (a thin pale body) until the wool grows back; regrow counts down the seconds. */
   shorn?: boolean; regrow?: number;
+  /** Village folk: their own mind (villagers.ts) picks where to go; returns the speed. */
+  brain?: (m: Mob, dt: number) => number;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug'];
+// (new kinds go at the end: guests get creatures by their index here)
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -196,7 +208,7 @@ export function skinMaterial(tex: THREE.Texture) {
 
 // ---- painting helpers
 /** Base colour with random pixels of other colours: [colour, chance] pairs. */
-const speckle = (base: number, spots: [number, number][] = []): Paint => p => {
+export const speckle = (base: number, spots: [number, number][] = []): Paint => p => {
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
     const r = p.rnd(); let c = base, acc = 0;
     for (const [col, pr] of spots) { acc += pr; if (r < acc) { c = col; break; } }
@@ -204,7 +216,7 @@ const speckle = (base: number, spots: [number, number][] = []): Paint => p => {
   }
 };
 /** Soft round blobs (patches, spots, moss). */
-function blobs(p: Pen, n: number, rMin: number, rMax: number, inner: number, edge?: number) {
+export function blobs(p: Pen, n: number, rMin: number, rMax: number, inner: number, edge?: number) {
   for (let i = 0; i < n; i++) {
     const bx = p.rnd() * p.w, by = p.rnd() * p.h, r = rMin + p.rnd() * (rMax - rMin);
     for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
@@ -213,9 +225,9 @@ function blobs(p: Pen, n: number, rMin: number, rMax: number, inner: number, edg
     }
   }
 }
-const both = (...ps: Paint[]): Paint => p => { for (const f of ps) f(p); };
+export const both = (...ps: Paint[]): Paint => p => { for (const f of ps) f(p); };
 /** Rows top to bottom: [colour or paint, rows] (the last one fills the rest). */
-const bands = (...bs: [number | Paint, number][]): Paint => p => {
+export const bands = (...bs: [number | Paint, number][]): Paint => p => {
   let y = 0;
   bs.forEach(([c, n], i) => {
     const rows = i === bs.length - 1 ? p.h - y : n;
@@ -225,16 +237,17 @@ const bands = (...bs: [number | Paint, number][]): Paint => p => {
   });
 };
 /** Two little eyes on a face: a white glint over a dark pupil. */
-const eyesAt = (x0: number, x1: number, y: number, pupil = 0x1a1416, glint = 0xf6f1e8): Paint => p => {
+export const eyesAt = (x0: number, x1: number, y: number, pupil = 0x1a1416, glint = 0xf6f1e8): Paint => p => {
   for (const x of [x0, x1 < 0 ? p.w + x1 : x1]) { p.px(x, y, glint); p.px(x, y + 1, pupil); }
 };
 
-interface KitPart { name: string; geo: THREE.BufferGeometry; at: number[]; rot?: number[]; parent?: string }
-interface Kit { tex: THREE.Texture; parts: KitPart[] }
+export interface KitPart { name: string; geo: THREE.BufferGeometry; at: number[]; rot?: number[]; parent?: string }
+export interface Kit { tex: THREE.Texture; parts: KitPart[] }
 /** The parts that move, for the little animations. */
 export interface MobParts { model: THREE.Object3D; body?: THREE.Object3D; head?: THREE.Object3D; tail?: THREE.Object3D; arms: THREE.Object3D[]; headZ: number; shorn?: THREE.Object3D }
 
-const KITS: Record<MobKind, () => Kit> = {
+/** Each kind's looks, made the first time one is seen (villagers.ts adds the village folk's). */
+export const KITS: Partial<Record<MobKind, () => Kit>> = {
   sheep() {
     const S = new Skin(128, 11);
     const W = 0xeee8dc, WL = 0xfcf9f2, WD = 0xd5ccbc, WDD = 0xbdb2a0;
@@ -546,13 +559,14 @@ const kits = new Map<MobKind, Kit>();
 
 function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[]; parts: MobParts } {
   let kit = kits.get(kind);
-  if (!kit) { kit = KITS[kind](); kits.set(kind, kit); }
+  if (!kit) { kit = KITS[kind]!(); kits.set(kind, kit); }
   const group = new THREE.Group(), g = new THREE.Group(); // g faces +z
   group.add(g);
   const m = skinMaterial(kit.tex);
   const by: Record<string, THREE.Object3D> = {};
   for (const p of kit.parts) {
     const mesh = new THREE.Mesh(p.geo, m);
+    mesh.name = p.name;
     mesh.position.fromArray(p.at);
     if (p.rot) mesh.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
     (p.parent ? by[p.parent] : g).add(mesh);
@@ -567,10 +581,14 @@ function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: TH
   };
 }
 
+/** Animations for kinds made elsewhere (villagers.ts). */
+export const EXTRA_ANIM: Partial<Record<MobKind, (m: Mob, sp: number, t: number) => void>> = {};
 /** Small motions that make them feel alive: a few sines each, from values the update already has. */
 function animate(m: Mob, sp: number, t: number) {
   const P = m.parts;
   if (!P) return;
+  const extra = EXTRA_ANIM[m.kind];
+  if (extra) { extra(m, sp, t); return; }
   const mv = Math.min(1, sp), still = 1 - mv, ph = t + m.id * 1.7;
   const head = P.head, tail = P.tail;
   switch (m.kind) {
@@ -795,8 +813,8 @@ export class Entities {
     this.spawnTimer -= dt;
     if (!this.puppet && this.spawnTimer <= 0) {
       this.spawnTimer = 2.5;
-      const passive = this.mobs.filter(m => !MOBS[m.kind].hostile).length;
-      const hostile = this.mobs.length - passive;
+      const passive = this.mobs.filter(m => !MOBS[m.kind].hostile && !m.brain).length;
+      const hostile = this.mobs.filter(m => MOBS[m.kind].hostile).length;
       if (this.realm) { if (passive < 6) this.trySpawnRealm(player); } else if (passive < 10) this.trySpawnPassive(player);
       if (hostile < hostileCap) this.trySpawnHostile(player, daylight);
     }
@@ -831,6 +849,9 @@ export class Entities {
         } else if (m.timer <= 0) { m.timer = 2 + Math.random() * 4; m.moving = Math.random() < 0.5; m.dir = Math.random() * Math.PI * 2; }
         if (!m.moving && dist >= 18) speed = 0;
         else if (speed === 0 && m.moving && m.kind !== 'gloomling') speed = d.speed * 0.5;
+      } else if (m.brain) {
+        speed = m.brain(m, dt);
+        m.moving = speed > 0;
       } else {
         const tempting = player.alive && dist0 < 9 && dist0 > 1.8 && dist < 9 && dist > 1.8 && ((m.kind === 'chicken' && player.heldId === I.seeds) || (m.kind !== 'chicken' && player.heldId === I.wheat_item));
         if (m.flee > 0) { speed = d.speed * 2; m.moving = true; }

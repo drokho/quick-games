@@ -4,6 +4,7 @@
 import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
 import { placeStructures } from './structures';
+import { villageChunk, villageNoTree } from './villages';
 
 export const CS = 16;
 export const H = 80;
@@ -349,6 +350,7 @@ export class Generator {
       const density = bio === 'forest' ? 0.045 : bio === 'birch' ? 0.04 : bio === 'snowy' ? 0.012 : bio === 'mountains' ? 0.008 : bio === 'plains' ? 0.003
         : bio === 'jungle' ? 0.11 : bio === 'cherry' ? 0.022 : bio === 'swamp' ? 0.02 : bio === 'savanna' ? 0.007 : 0;
       if (!density || tr >= density) continue;
+      if (villageNoTree(this, wx, wz)) continue; // no trees in villages
       if (bio === 'jungle' || bio === 'cherry' || bio === 'swamp' || bio === 'savanna') {
         const kind = bio === 'jungle' ? (hash3(wx, 9, wz, s) < 0.45 ? 'jungle' : 'jungle_bush') : bio === 'cherry' ? 'blossom' : bio === 'savanna' ? 'sunwood' : 'swamp';
         if (far && (kind === 'jungle_bush' || kind === 'swamp')) continue;
@@ -375,6 +377,7 @@ export class Generator {
       const kind = bio === 'birch' ? 'birch' : bio === 'snowy' || bio === 'mountains' ? 'pine' : hash3(wx, 9, wz, s) < 0.15 ? 'birch' : 'oak';
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
+    villageChunk(this, cx, cz, blocks, meta); // villages (villages.ts), which keep clear of the structures
     placeStructures(this, s, 0, cx, cz, blocks, meta); // pyramids, ruins, mineshafts, ruined portals (structures.ts)
   }
 
