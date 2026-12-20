@@ -2254,6 +2254,20 @@ for (const inner of [false, true]) ptile(inner ? 'cake_inner' : 'cake_side', r =
   });
 }
 
+// the clock face of a city's Town Hall: a cream dial in a gold rim, twelve marks, the hands at ten to two
+tile('clock_face', (g, r) => {
+  speckle(g, r, '#3a4258', 0.06);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d < 6.2) px(g, x, y, shade('#f4ecd4', (r() - 0.5) * 0.06 - d * 0.008));
+    else if (d < 7.6) px(g, x, y, shade('#d8a838', (r() - 0.5) * 0.12 + (y < 8 ? 0.08 : -0.08)));
+  }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; px(g, Math.round(7.5 + Math.sin(a) * 5.2 - 0.5), Math.round(7.5 - Math.cos(a) * 5.2 - 0.5), i % 3 ? '#8a7a68' : '#2a2a3a'); }
+  for (let k = 0; k <= 3; k++) px(g, Math.round(7 - k * 0.9), Math.round(7 - k * 0.5), '#20202c'); // hour hand (toward ten)
+  for (let k = 0; k <= 4; k++) px(g, Math.round(8 + k * 0.8), Math.round(7 - k * 0.6), '#20202c'); // minute hand (toward two)
+  px(g, 7, 7, '#c03030'); px(g, 8, 7, '#c03030');
+});
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
   stick: { tool: true, rows: ['', '', '............h', '...........h', '..........h', '.........h', '........h', '.......h', '......h', '.....h', '....h', '...h', '..h'] },

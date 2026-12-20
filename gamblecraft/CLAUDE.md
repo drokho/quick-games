@@ -17,14 +17,32 @@ Minecraft names, textures, mobs or exact recipes.
   `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`
   switches. In multiplayer everyone travels on their own: messages carry the dim (none = overworld), the host
   keeps friends' other worlds as edit-only "side" worlds (net.ts) and saves them. Dev: `__gc.game.goDimension(n)`.
-- **Villages:** `world/villages.ts` plans at most one village per 384-block region from the seed (flat plains,
-  savanna or desert; about one every 400-600 blocks) and each chunk builds its own part (hook at the end of
-  `Generator.chunk`, before `placeStructures`; trees skip village areas; a spot that `structuresNear` reports a
-  structure at is skipped, so villages never overlap structures). Savanna villages are Sunwood on golden grass.
-  Village chests are loot chests like the structures' (house loot kinds 8-13 in the chest meta, tables in
-  structures.ts, filled by `fillLootChest`). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
-  host), their outfits, daily trades (`openTrade` in menus.ts, existing items only) and `save.villagers`.
-  Dev: `__gc.game.villagers.goVillage(dx, dy, dz, 'desert'|'plains'|'savanna'|'water')`, `.debug()`.
+- **Villages and cities:** `world/villages.ts` plans at most one settlement per 288-block region from the seed
+  (about one every 300 blocks; villages alone ~335 apart). One region in five is a city region,
+  `isCityRegion`: `(rx + 2 rz) mod 5` = a seeded k, so cities never touch; that gives ~1 city per 4 villages
+  (a city region whose land won't do stays empty; villages keep 150 from cities). Settlements stay inside their
+  region, skip spots `structuresNear` reports, and each chunk builds only the pieces whose box reaches into it
+  (`world/vbuild.ts drawSettlement`, hook at the end of `Generator.chunk` before `placeStructures`; trees skip
+  settlement areas). Every overworld biome has a style (`world/vcommon.ts styleMats`: materials, roof kind,
+  stilts `lift`, allowed slope/water; plains villages are cottages or timber-framed); paths cut slopes with steps
+  and cross water on planks. Every village has a two-storey **Mansion** (4 bedrooms upstairs, each with a bed
+  and a `LOOT.mansion_bedroom` chest). **Cities** (`world/city.ts`): walled, 6x6 lots on a street grid, the 4
+  middle lots a plaza with a fountain; ~38 buildings (Town Hall with a `clock_face` block (id 158), Library
+  Tower, Hotel, apartment blocks, towers: 4-5 storeys, switchback stairs `House.stair`/`climb`), ~95 folk, a
+  name and a "Welcome to ..." toast. Loot kinds 8-14 in the chest meta (tables in structures.ts, filled by
+  `fillLootChest`; every house table has the everyday `CLOTHES_ROWS`, the Mansion bedroom table `FANCY_CLOTHES_ROWS`;
+  `lootKeyProblems()` lists any table key that isn't an item, and dev builds warn about them at start). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
+  host; `FOLK` is exported for castle.ts, whose conquered towns get random looks). Every village and city has one
+  **hairdresser** (`world/salon.ts addHairdresser`, called last when planning): a village's lives in a cottage made into a
+  salon (`furnishSalon`: chair + mirror), a city's in a shop whose ground floor is a salon (`furnishCitySalon`: two chairs,
+  two mirrors); `House.salon`, and its `work`/`face` are behind the first chair. Only folk within 44 blocks are brought out, nearest first, at most 16 (weak devices) or 20 at once
+  (`Villagers.cap`); the rest are their saved spots in `save.villagers` (keys `s<rx>,<rz>`; older keys are
+  dropped). Routes: stairs, door, stoop, then village paths round the well or city streets round the fountain.
+  `folklooks.ts`: each folk's look number (`Folk.look`, from the seed and their home: woman or man about half
+  and half in every job, hair style and colour, skin tone, dress versions) is a kit per look
+  (`entities.ts LOOK_KITS`, same meshes); it goes to guests as the 14th number (index 13) in the host's mob list (see **Mob list** below).
+  Dev: `__gc.game.villagers.goVillage(dx, dy, dz, want)` (want: a style, 'city', 'village', 'water'),
+  `.nearest(want)`, `.plan()`, `.stats(x, z, regions)`, `.debug()`.
 - **Candy house + Good Witch:** `world/candyhouse.ts` is one more structure kind (`addStructureKind` in structures.ts puts it
   last, so it keeps clear of the rest; cherry grove only, region 224, about 300-450 blocks of grove per house). Its blocks
   are ids 243-253 (`candy_*`; sugar glass is pink tinted glass); breaking one sometimes drops a candy (`candyCrumb`). The
@@ -130,8 +148,8 @@ Minecraft names, textures, mobs or exact recipes.
   plains/savanna/forest/cherry/swamp, `wildCotton` in gen.ts) drops cotton seeds like tall grass drops wheat seeds;
   seeds grow on farmland into the cotton crop (block 63, meta 0-3 like wheat). The **Loom** (65) opens the recipe book
   on the Clothes group (recipes with `loom: true` need a Loom within 4 blocks); the **Sink** (66) dyes clothes
-  (ui/wardrobe.ts `openSink`). Village chests roll `@clothes` rows (structures.ts); `FANCY_CLOTHES_ROWS` (`@fancy`) is
-  for mansion bedrooms (no mansion loot table uses it yet). Block ids 67-69 are still free. Items: cotton seeds 430,
+  (ui/wardrobe.ts `openSink`). Village and city house chests roll `@clothes` rows (structures.ts); the Mansion bedroom
+  table (`LOOT.mansion_bedroom`, also a hotel's top floor) adds `FANCY_CLOTHES_ROWS` (`@fancy`). Block ids 67-69 are still free. Items: cotton seeds 430,
   cotton 431, clothes 432-466 (after the horses' 428-429).
 - **avatar.ts**: everyone's body. `avatar(appearance | colour)` → a group of six meshes (head, body, armL/R, legL/R,
   `userData.mat`); hair, hats, skirts, capes and feet are extra boxes merged into those meshes, painted into one 256 px
@@ -140,10 +158,16 @@ Minecraft names, textures, mobs or exact recipes.
   `ui/wardrobe.ts myAppearance(game)` is your own look. Friends get it in the `me` message (`look`, sent again when it changes).
 - **ui/wardrobe.ts**: the bag's 👗 Wardrobe tab (a small separate three.js preview that only runs while shown; boy/girl,
   skin, six slots; tap clothes to wear them), the Sink, and the hairdresser's chair (`openSalon`: 12 styles, 12 colours,
-  free). Every village has a **hairdresser** (job `hairdresser`, `MOB_KINDS` index 19, after `horse`; conquered castle
-  towns get one too, as castle.ts spawns every `FOLK` kind): `world/salon.ts` `addHairdresser`
-  (planning) and `furnishSalon` (a cottage with a chair facing a mirror), hooked in villages.ts; `openTrade` sends
-  hairdressers to `openSalon`.
+  free). Every village and city has a **hairdresser** (job `hairdresser`, `MOB_KINDS` index 19, after `horse`; a woman
+  or a man like the other folk; conquered castle towns get one too, as castle.ts spawns every `FOLK` kind): `world/salon.ts`
+  `addHairdresser` (planning, called from villages.ts and city.ts) and `furnishSalon` / `furnishCitySalon` (called from
+  vbuild.ts); `openTrade` sends hairdressers to `openSalon`.
+- **Mob list (host -> guests, entities.ts `mobList` / `mobRow`, read by `applyMobs`):** every row is 14 numbers
+  `[id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look]`. 10-12 are the kind's `MOB_SYNC` extras
+  (horses: seed, flags, trust) and zeros for every other kind, so the folk look is always at 13. Guests unpack
+  `r.slice(10, 13)` only for kinds with a `MOB_SYNC` entry (horses), so older guests (which read `r.slice(10)` for horses
+  only) still work, and rows from older hosts (7, 8, 10 or 13 numbers) give no look (default outfit). Only creatures within
+  64 blocks of a player are sent (`Game.playerSpots()`). `MOB_KINDS` is append-only (guests get kinds by index).
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is

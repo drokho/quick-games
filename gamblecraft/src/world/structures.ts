@@ -38,10 +38,12 @@ export interface KindDef {
 }
 
 // ---------------------------------------------------------------- helpers
-/** Loot kinds kept in a generated chest's meta (>> 4, so at most 15). 8-13 are the village houses' (villages.ts). */
+/** Loot kinds kept in a generated chest's meta (>> 4, so at most 15). 8-14 are the settlements' (vbuild.ts). */
 export const LOOT = {
   pyramid: 1, ruins: 2, mineshaft: 3, portal: 4, shrine: 5, hut: 6, treasure: 7,
   v_farmhouse: 8, v_smithy: 9, v_library: 10, v_cottage: 11, v_hut: 12, v_fishery: 13,
+  /** A Mansion's bedroom (villages.ts / vbuild.ts): diamonds, gold, food and good things. */
+  mansion_bedroom: 14,
   /** The bunker's chests: one loot kind, with which table in bits 2-3 of the meta (BL below; tables 16-19). */
   bunker: 15,
 } as const;
@@ -1295,8 +1297,22 @@ const TABLES: Record<number, Roll[]> = {
     ['iron_helmet', 1, 1, 0.25], ['iron_chestplate', 1, 1, 0.2], ['iron_boots', 1, 1, 0.25], ['gold_bar', 1, 4, 0.5], ['glimmer', 1, 2, 0.3]],
   19: [['glimmer', 4, 9], ['gold_bar', 6, 14], ['golden_apple', 2, 4], ['starlite', 1, 3, 0.5], ['gold_block', 1, 2, 0.5], ['glimmer_block', 1, 1, 0.35],
     ['glimmer_pick', 1, 1, 0.5], ['glimmer_sword', 1, 1, 0.5], ['glimmer_axe', 1, 1, 0.3], ['glimmer_chestplate', 1, 1, 0.2], ['bread', 3, 6]],
+  [LOOT.mansion_bedroom]: [['glimmer', 1, 3], ['gold_bar', 2, 6], ['bread', 2, 5], ['cooked_meat', 1, 3, 0.6], ['apple', 1, 3, 0.5], ['cookie', 2, 6, 0.4],
+    ['golden_apple', 1, 1, 0.25], ['book', 1, 3, 0.6], ['iron_bar', 2, 5, 0.7], ['torch', 4, 10, 0.7], ['iron_pick', 1, 1, 0.25], ['iron_sword', 1, 1, 0.2], ['arrow', 4, 10, 0.3], ...FANCY_CLOTHES_ROWS],
   [LOOT.v_fishery]: [['cooked_meat', 1, 3, 0.7], ['string', 2, 4, 0.7], ['bucket', 1, 1, 0.25], ['bread', 1, 2, 0.5], ['lily', 1, 3, 0.4], ...CLOTHES_ROWS],
 };
+
+/** Loot table keys that aren't items (a typo like 'iron_pickaxe' just never rolls): "table: key" each.
+ *  Dev builds warn about these at start (main.ts); the merge test calls it too. */
+export function lootKeyProblems(): string[] {
+  const out: string[] = [];
+  for (const [t, rows] of Object.entries(TABLES)) for (const [key] of rows) {
+    if (key === '@clothes' || key === '@fancy') continue;
+    if (I[key] === undefined) out.push(`${t}: ${key}`);
+  }
+  for (const k of [...NORMAL_CLOTHES, ...FANCY_CLOTHES]) if (I[k] === undefined) out.push(`clothes: ${k}`);
+  return out;
+}
 
 function rollLoot(loot: number, seed: number, x: number, y: number, z: number): ChestState {
   const items: ChestState['items'] = new Array(27).fill(null);

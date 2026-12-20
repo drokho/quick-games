@@ -1,116 +1,111 @@
-// Villages: little hamlets of cottages and workshops round a well, with paths, lamp posts, fenced
-// wheat plots and flower beds. A village is planned from the seed for one 384-block region at a
-// time (so it's the same for everyone), and each chunk builds only the part of the plan inside it,
-// so no chunk needs another one to be loaded. Villagers (villagers.ts) live in the houses.
+// Settlements: villages (a hamlet of houses round a well, a Mansion among them) and cities (walled,
+// with a street grid, a plaza and a fountain, tall buildings). The world is cut into 288-block
+// regions, and each has at most one settlement, planned from the seed (so it's the same for
+// everyone). One region in five is a city region, set out so no two touch: (rx + 2 rz) mod 5 picks
+// them. Each chunk builds only the part of a plan inside it (vbuild.ts), so no chunk needs another.
 //
-// Where: only on fairly flat plains, savanna or desert ground, at most one per region, so about one
-// village every 400-600 blocks. Desert villages are sandstone; the others are wood and cobble.
+// Every overworld biome has its own building style (vcommon.ts). Villagers (villagers.ts) live in the
+// houses; a city has 50 or more of them, but only the ones near a player are brought out.
 
-import { B, DIR4 } from '../blocks';
+import { B } from '../blocks';
 import { hash3, rng } from '../noise';
 import type { Generator } from './gen';
 import { CS, H, SEA } from './gen';
-import { LOOT as LOOT_KIND, chestMeta, structuresNear } from './structures';
-import { addHairdresser, furnishSalon } from './salon';
+import { structuresNear } from './structures';
+import {
+  Farm, FARM_D, FARM_W, Folk, House, HouseKind, Job, JOBS, Mats, Place, SIZES, Style, Village, XZ,
+  facing, floorOf, frame, styleFor, styleMats, topOf,
+} from './vcommon';
+import { planCity } from './city';
+import { drawSettlement } from './vbuild';
+import { addHairdresser } from './salon';
 
-export type Job = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder' | 'hairdresser';
-export const JOBS: Job[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
-export type HouseKind = 'cottage' | 'farmhouse' | 'smithy' | 'library' | 'hut' | 'fishery';
-export type XZ = [number, number];
+export type { Farm, House, HouseKind, Job, Place, Style, Village, XZ } from './vcommon';
+export { JOBS, houseFrame } from './vcommon';
 
-/** Somewhere with one way in: a house's door or a farm's gate. y is its floor block. */
-export interface Place { minX: number; maxX: number; minZ: number; maxZ: number; y: number; door: XZ; porch: XZ; inside: XZ; dir: number }
-export interface House extends Place {
-  kind: HouseKind; w: number; d: number;
-  /** Where its owner stands at night, and at work (and the block they face there). */
-  bed: XZ; work: XZ | null; face: XZ | null;
-  furnace: [number, number, number] | null;
-  jobs: Job[];
-  /** The hairdresser's salon (a chair and a mirror inside: furnishSalon). */
-  salon?: boolean;
-  /** Walls and roof as built ([x, y, z, id, meta] in a row): the builder puts back missing ones. */
-  solid: number[];
+export const REGION = 288;
+/** Save keys of the settlements (villagers.ts): the "s" sets them apart from the first villages' keys. */
+export const settleKey = (rx: number, rz: number) => `s${rx},${rz}`;
+
+/** Is this a city region? One in five, never side by side or corner to corner. */
+export function isCityRegion(seed: number, rx: number, rz: number) {
+  const k = Math.floor(hash3(5, 77, 9, seed) * 5);
+  return (((rx + 2 * rz) % 5) + 5) % 5 === k;
 }
-export interface Farm extends Place { crops: XZ[] }
-export interface Village {
-  key: string; x: number; z: number; y: number; desert: boolean; seed: number;
-  /** The biome at its well: 'plains', 'savanna' or 'desert'. */
-  bio: string;
-  houses: House[]; farms: Farm[];
-  /** A dry spot by open water and the water cell it looks at (the fisher's), if there's water near. */
-  water: { x: number; y: number; z: number; fx: number; fz: number } | null;
-  /** Who lives here: their job and the house they live in. */
-  folk: { job: Job; house: number }[];
-  minX: number; maxX: number; minZ: number; maxZ: number;
-  /** Built blocks per chunk "cx,cz": [lx, y, lz, id, meta, ...]. Made the first time a chunk asks. */
-  cells?: Map<string, number[]>;
-}
-
-export const REGION = 384;
-const SIZES: Record<HouseKind, [number, number]> = { cottage: [5, 5], farmhouse: [7, 5], smithy: [7, 6], library: [7, 7], hut: [5, 5], fishery: [5, 5] };
-const FARM_W = 9, FARM_D = 7;
 
 // ---------------------------------------------------------------- planning
 const plans = new WeakMap<Generator, Map<string, Village | null>>();
 
-/** The village planned for a region (or null), cached per generator. */
+/** The settlement planned for a region (or null), cached per generator. */
 export function regionVillage(gen: Generator, rx: number, rz: number): Village | null {
   let m = plans.get(gen);
   if (!m) { m = new Map(); plans.set(gen, m); }
   const key = `${rx},${rz}`;
-  if (m.has(key)) {
-    const v = m.get(key)!;
-    // most recently used last, so the oldest built layouts can be forgotten
-    m.delete(key); m.set(key, v);
-    return v;
-  }
-  const v = gen.flat ? null : plan(gen, rx, rz);
+  const got = m.get(key);
+  if (got !== undefined) return got;
+  const v = gen.flat ? null : isCityRegion(gen.seed, rx, rz) ? planCity(gen, rx, rz) : plan(gen, rx, rz);
   m.set(key, v);
-  // keep memory small: forget the built blocks of villages used longest ago (the plan stays)
-  let built = 0;
-  for (const x of [...m.values()].reverse()) if (x?.cells && ++built > 6) x.cells = undefined;
+  if (m.size > 400) m.delete(m.keys().next().value as string);
   return v;
 }
-/** The village whose area holds this column, if any. */
+/** The settlement whose area holds this column, if any. (Settlements stay inside their own region.) */
 export function villageAt(gen: Generator, x: number, z: number, pad = 0): Village | null {
   const v = regionVillage(gen, Math.floor(x / REGION), Math.floor(z / REGION));
   return v && x >= v.minX - pad && x <= v.maxX + pad && z >= v.minZ - pad && z <= v.maxZ + pad ? v : null;
 }
 
 function plan(gen: Generator, rx: number, rz: number): Village | null {
-  // a few seeded spots in the region; the first that's flat, dry plains, savanna or desert wins
+  const M = 58; // a village reaches at most ~46 from its centre: keep it well inside the region
   for (let k = 0; k < 24; k++) {
-    const cx = rx * REGION + 80 + Math.floor(hash3(rx, 901 + k * 7, rz, gen.seed) * (REGION - 160));
-    const cz = rz * REGION + 80 + Math.floor(hash3(rx, 902 + k * 7, rz, gen.seed) * (REGION - 160));
-    if (!suits(gen, cx, cz)) continue;
-    const v = planAt(gen, rx, rz, cx, cz);
-    // keep clear of the generated structures (pyramids, ruins, mineshafts, ruined portals: structures.ts)
-    if (v && !structuresNear(gen, gen.seed, 0, v.minX - 6, v.minZ - 6, v.maxX + 6, v.maxZ + 6).length) return v;
+    const cx = rx * REGION + M + Math.floor(hash3(rx, 901 + k * 7, rz, gen.seed) * (REGION - 2 * M));
+    const cz = rz * REGION + M + Math.floor(hash3(rx, 902 + k * 7, rz, gen.seed) * (REGION - 2 * M));
+    const bio = gen.biome(cx, cz) as string;
+    const style = styleFor(bio, hash3(rx, 905, rz, gen.seed));
+    const mats = styleMats(style, 0);
+    if (!suits(gen, cx, cz, mats)) continue;
+    if (nearCity(gen, rx, rz, cx, cz)) continue;
+    const v = planAt(gen, rx, rz, cx, cz, bio, style);
+    if (!v) continue;
+    // inside its region, and clear of the generated structures (pyramids, ruins, mineshafts, ruined portals)
+    const x0 = rx * REGION, z0 = rz * REGION;
+    if (v.minX < x0 + 8 || v.maxX > x0 + REGION - 9 || v.minZ < z0 + 8 || v.maxZ > z0 + REGION - 9) continue;
+    if (structuresNear(gen, gen.seed, 0, v.minX - 6, v.minZ - 6, v.maxX + 6, v.maxZ + 6).length) continue;
+    return v;
   }
   return null;
 }
-function suits(gen: Generator, cx: number, cz: number) {
-  const bio = gen.biome(cx, cz) as string;
-  if (bio !== 'plains' && bio !== 'savanna' && bio !== 'desert') return false;
-  if (gen.height(cx, cz) <= SEA) return false;
-  // fairly flat, and mostly dry
+/** Villages keep well away from the cities in the regions round them (cities don't look at villages). */
+function nearCity(gen: Generator, rx: number, rz: number, x: number, z: number) {
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if (!isCityRegion(gen.seed, rx + dx, rz + dz)) continue;
+    const c = regionVillage(gen, rx + dx, rz + dz);
+    if (c && Math.hypot(c.x - x, c.z - z) < 150) return true;
+  }
+  return false;
+}
+function suits(gen: Generator, cx: number, cz: number, m: Mats) {
+  const c = gen.height(cx, cz);
+  if (c < SEA || c > H - 26) return false;
+  // even enough (each style says how much), and mostly dry (stilt villages may stand in water)
   let lo = 999, hi = -999, wet = 0;
   for (let dz = -24; dz <= 24; dz += 6) for (let dx = -24; dx <= 24; dx += 6) {
     const h = gen.height(cx + dx, cz + dz);
-    if (h <= SEA) { if (++wet > 8) return false; continue; }
+    if (h <= SEA) { if (++wet > m.wet) return false; continue; }
     lo = Math.min(lo, h); hi = Math.max(hi, h);
-    if (hi - lo > 6) return false;
+    if (hi - lo > m.slope + 1) return false;
   }
   return true;
 }
-function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number): Village | null {
+
+function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number, bio: string, style: Style): Village | null {
   const s = gen.seed;
-  const bio = gen.biome(cx, cz) as string;
   const rnd = rng(Math.floor(hash3(rx, 903, rz, s) * 0x7fffffff));
-  const desert = bio === 'desert';
+  const m = styleMats(style, 0);
   const v: Village = {
-    key: `${rx},${rz}`, x: cx, z: cz, y: gen.height(cx, cz), desert, bio, seed: Math.floor(hash3(rx, 904, rz, s) * 0x7fffffff),
-    houses: [], farms: [], water: null, folk: [], minX: cx - 6, maxX: cx + 6, minZ: cz - 6, maxZ: cz + 6,
+    key: settleKey(rx, rz), x: cx, z: cz, y: Math.max(SEA + 1, gen.height(cx, cz)), desert: style === 'desert', bio, style, city: false, name: '',
+    seed: Math.floor(hash3(rx, 904, rz, s) * 0x7fffffff),
+    houses: [], farms: [], water: null, folk: [], minX: cx - 7, maxX: cx + 7, minZ: cz - 7, maxZ: cz + 7,
+    ringR: style === 'cherry' || style === 'mesa' || style === 'swamp' ? 4.6 : 3.6, paths: [], lamps: [], grid: null,
   };
 
   // open water nearby? (the fisher's spot)
@@ -120,7 +115,6 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number):
     for (let r = 12; r <= 34 && r < waterR; r += 2) {
       const x = Math.round(cx + ca * r), z = Math.round(cz + sa * r);
       if (gen.height(x, z) >= SEA - 1) continue;
-      // step back to the last dry cell
       for (let k = r; k > 6; k--) {
         const lx = Math.round(cx + ca * k), lz = Math.round(cz + sa * k);
         const h = gen.height(lx, lz);
@@ -135,9 +129,9 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number):
     }
   }
 
-  // which houses
+  // which houses: a Mansion, the workshops, and cottages
   const kinds: HouseKind[] = ['farmhouse', 'smithy', 'library', 'hut'];
-  const n = Math.max(5, 4 + Math.floor(rnd() * 5));
+  const n = 5 + Math.floor(rnd() * 4);
   while (kinds.length < n) kinds.push('cottage');
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   const nFarms = 1 + Math.floor(rnd() * 3);
@@ -145,19 +139,24 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number):
   const items: Item[] = kinds.map(k => ({ kind: k }));
   for (let f = 0; f < nFarms; f++) items.splice(Math.floor(rnd() * (items.length + 1)), 0, { kind: 'farm' });
 
-  const rects: number[][] = [[cx - 5, cz - 5, cx + 5, cz + 5]];
-  const free = (r: number[]) => rects.every(o => r[2] + 2 < o[0] || r[0] - 2 > o[2] || r[3] + 2 < o[1] || r[1] - 2 > o[3]);
-  /** Try to put a w x d thing (door side toward the well) at this angle and distance. */
-  const tryPlace = (ang: number, r0: number, w: number, d: number): { hx: number; hz: number; dir: number } | null => {
-    for (let r = r0; r <= 32; r += 2) {
+  const rects: number[][] = [[cx - 6, cz - 6, cx + 6, cz + 6]];
+  const free = (r: number[], gap: number) => rects.every(o => r[2] + gap < o[0] || r[0] - gap > o[2] || r[3] + gap < o[1] || r[1] - gap > o[3]);
+  const lift = m.lift, gap = 2 + (m.garden ? 2 : 0);
+  /** Try to put a w x d thing (door side toward the centre) at this angle and distance; front = cells kept clear before it. */
+  const tryPlace = (ang: number, r0: number, w: number, d: number, front: number, wetOk: boolean): { hx: number; hz: number; dir: number } | null => {
+    for (let r = r0; r <= 34; r += 2) {
       const hx = Math.round(cx + Math.cos(ang) * r), hz = Math.round(cz + Math.sin(ang) * r);
       const dir = facing(cx - hx, cz - hz);
       const t = frame(hx, hz, dir, w, d);
-      const rect = [t.minX, t.minZ, t.maxX, t.maxZ];
-      if (!free(rect)) continue;
-      // not into water or up a cliff
+      const f0 = t.at(0, -front), f1 = t.at(w - 1, -front);
+      const rect = [Math.min(t.minX, f0[0], f1[0]), Math.min(t.minZ, f0[1], f1[1]), Math.max(t.maxX, f0[0], f1[0]), Math.max(t.maxZ, f0[1], f1[1])];
+      if (!free(rect, gap)) continue;
+      // not into deep water or up a cliff
       let ok = true;
-      for (const [x, z] of [[t.minX, t.minZ], [t.maxX, t.minZ], [t.minX, t.maxZ], [t.maxX, t.maxZ]]) { const h = gen.height(x, z); if (h < SEA - 1 || Math.abs(h - v.y) > 6) ok = false; }
+      for (const [x, z] of [[t.minX, t.minZ], [t.maxX, t.minZ], [t.minX, t.maxZ], [t.maxX, t.maxZ], [hx, hz]]) {
+        const h = gen.height(x, z);
+        if ((!wetOk && h < SEA) || h < SEA - 4 || Math.abs(h - v.y) > m.slope) ok = false;
+      }
       if (!ok) continue;
       rects.push(rect);
       return { hx, hz, dir };
@@ -165,85 +164,171 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number):
     return null;
   };
 
-  // the fisher's hut goes by the water first
+  const a0 = rnd() * Math.PI * 2;
+  // the Mansion first, with its front garden
+  {
+    const [w, d] = SIZES.mansion;
+    for (const da of [0, 0.6, -0.6, 1.2, -1.2, 2, -2, Math.PI]) {
+      const p = tryPlace(a0 + da, 13, w, d, 4 + lift, lift > 0);
+      if (p) { v.houses.push(makeHouse(gen, v, 'mansion', p.hx, p.hz, p.dir, m)); break; }
+    }
+    if (!v.houses.length) return null;
+  }
+  // the fisher's hut goes by the water
   if (v.water && waterR > 12) {
     for (const da of [0, 0.25, -0.25, 0.5, -0.5]) {
-      const p = tryPlace(waterAng + da, Math.max(10, waterR - 5), 5, 5);
-      if (p) { v.houses.push(makeHouse(gen, v, 'fishery', p.hx, p.hz, p.dir, rnd)); break; }
+      const p = tryPlace(waterAng + da, Math.max(10, waterR - 5), 5, 5, lift + 1, true);
+      if (p) { v.houses.push(makeHouse(gen, v, 'fishery', p.hx, p.hz, p.dir, m)); break; }
     }
   }
-  const a0 = rnd() * Math.PI * 2;
   items.forEach((it, i) => {
-    const ang = a0 + (i / items.length) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
+    const ang = a0 + Math.PI / Math.max(3, items.length) + (i / items.length) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
     if (it.kind === 'farm') {
-      const p = tryPlace(ang, 12 + rnd() * 3, FARM_W, FARM_D);
+      const p = tryPlace(ang, 12 + rnd() * 3, FARM_W, FARM_D, 1, false);
       if (p) v.farms.push(makeFarm(gen, v, p.hx, p.hz, p.dir));
     } else {
       const [w, d] = SIZES[it.kind];
-      const p = tryPlace(ang, 9 + Math.max(w, d) / 2 + rnd() * 3, w, d);
-      if (p) v.houses.push(makeHouse(gen, v, it.kind, p.hx, p.hz, p.dir, rnd));
+      const p = tryPlace(ang, 9 + Math.max(w, d) / 2 + rnd() * 3, w, d, lift + 1, lift > 0);
+      if (p) v.houses.push(makeHouse(gen, v, it.kind, p.hx, p.hz, p.dir, m));
     }
   });
-  if (v.houses.length < 3) return null;
+  if (v.houses.length < 4) return null;
 
-  // who lives where: each house 1 or 2 folk; make sure every job is someone's
+  // who lives where: each house 1 or 2 folk, the Mansion 3 or 4; every job is someone's
   const have = new Set<Job>();
+  const add = (job: Job, hi: number) => { const h = v.houses[hi]; h.jobs.push(job); have.add(job); v.folk.push(folkFor(v, job, hi, h.jobs.length - 1)); };
   v.houses.forEach((h, i) => {
-    const main: Job = h.kind === 'farmhouse' ? 'farmer' : h.kind === 'smithy' ? 'smith' : h.kind === 'library' ? 'librarian' : h.kind === 'hut' ? 'shepherd' : h.kind === 'fishery' ? 'fisher' : 'builder';
-    h.jobs.push(main);
-    if (rnd() < 0.45) h.jobs.push(h.kind === 'cottage' ? (['farmer', 'shepherd', 'builder'] as Job[])[Math.floor(rnd() * 3)] : main);
-    for (const j of h.jobs) { have.add(j); v.folk.push({ job: j, house: i }); }
+    const main = mainJob(h.kind) ?? (['farmer', 'shepherd', 'builder'] as Job[])[Math.floor(rnd() * 3)];
+    add(main, i);
+    if (h.kind === 'mansion') { add(JOBS[Math.floor(rnd() * 6)], i); add(JOBS[Math.floor(rnd() * 6)], i); if (rnd() < 0.5) add(JOBS[Math.floor(rnd() * 6)], i); }
+    else if (rnd() < 0.45) add(h.kind === 'cottage' ? (['farmer', 'shepherd', 'builder'] as Job[])[Math.floor(rnd() * 3)] : main, i);
   });
   for (const j of JOBS) if (!have.has(j)) {
-    const hi = v.houses.findIndex(h => h.kind === 'cottage' && h.jobs.length < 2) >= 0 ? v.houses.findIndex(h => h.kind === 'cottage' && h.jobs.length < 2) : v.houses.findIndex(h => h.jobs.length < 2);
-    const k = hi >= 0 ? hi : 0;
-    v.houses[k].jobs.push(j); v.folk.push({ job: j, house: k });
+    let k = v.houses.findIndex(h => h.kind === 'cottage' && h.jobs.length < 2);
+    if (k < 0) k = v.houses.findIndex(h => h.jobs.length < h.rests.length);
+    add(j, k >= 0 ? k : 0);
   }
   addHairdresser(v);
 
-  for (const p of [...v.houses, ...v.farms]) {
-    v.minX = Math.min(v.minX, p.minX - 2); v.maxX = Math.max(v.maxX, p.maxX + 2);
-    v.minZ = Math.min(v.minZ, p.minZ - 2); v.maxZ = Math.max(v.maxZ, p.maxZ + 2);
-  }
+  for (const p of [...v.houses, ...v.farms]) grow(v, p, p === v.houses[0] ? 6 : 3 + (m.garden ? 2 : 0));
+  routes(gen, v);
   return v;
 }
 
-/** The DIR4 index closest to a direction. */
-function facing(dx: number, dz: number): number {
-  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 3 : 1) : (dz > 0 ? 0 : 2);
+export function mainJob(kind: HouseKind): Job | null {
+  return kind === 'farmhouse' ? 'farmer' : kind === 'smithy' ? 'smith' : kind === 'library' || kind === 'libtower' ? 'librarian' : kind === 'hut' ? 'shepherd' : kind === 'fishery' ? 'fisher' : null;
 }
-/** A w x d footprint centred near (hx, hz) whose front (v = 0) faces DIR4[dir]: local (u, v) to world. */
-function frame(hx: number, hz: number, dir: number, w: number, d: number) {
-  const [nx, nz] = DIR4[dir];
-  const ix = -nx, iz = -nz, tx = nz !== 0 ? 1 : 0, tz = nx !== 0 ? 1 : 0;
-  const ox = hx - tx * Math.floor((w - 1) / 2) - ix * Math.floor((d - 1) / 2);
-  const oz = hz - tz * Math.floor((w - 1) / 2) - iz * Math.floor((d - 1) / 2);
-  const at = (u: number, v: number): XZ => [ox + tx * u + ix * v, oz + tz * u + iz * v];
-  const a = at(0, 0), b = at(w - 1, d - 1);
-  return { at, nx, nz, minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]), minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]) };
+/** One of the folk: their spot at home and their looks (half are women and girls), from the seed and their home. */
+export function folkFor(v: Village, job: Job, house: number, n: number): Folk {
+  const h = v.houses[house];
+  const rest = h.rests[n % h.rests.length];
+  const look = Math.floor(hash3(house * 7 + n, v.folk.length, 3, v.seed) * 0x10000) & 0xffff;
+  return { job, house, rest: [rest[0], rest[1], rest[2]], look };
 }
-/** The floor level for a footprint: the middle of the ground heights at its corners and centre. */
-function floorOf(gen: Generator, minX: number, minZ: number, maxX: number, maxZ: number) {
-  const hs = [[minX, minZ], [maxX, minZ], [minX, maxZ], [maxX, maxZ], [(minX + maxX) >> 1, (minZ + maxZ) >> 1]].map(([x, z]) => gen.height(x, z)).sort((a, b) => a - b);
-  return Math.max(SEA + 1, hs[2]);
+/** Widen a settlement's bounds to take in a place (with room round it for roofs and gardens). */
+export function grow(v: Village, p: Place, pad: number) {
+  v.minX = Math.min(v.minX, p.minX - pad); v.maxX = Math.max(v.maxX, p.maxX + pad);
+  v.minZ = Math.min(v.minZ, p.minZ - pad); v.maxZ = Math.max(v.maxZ, p.maxZ + pad);
+  for (const c of [p.porch, ...(p.stoop ?? [])]) {
+    v.minX = Math.min(v.minX, c[0] - 2); v.maxX = Math.max(v.maxX, c[0] + 2);
+    v.minZ = Math.min(v.minZ, c[1] - 2); v.maxZ = Math.max(v.maxZ, c[1] + 2);
+  }
 }
 
-function makeHouse(gen: Generator, v: Village, kind: HouseKind, hx: number, hz: number, dir: number, rnd: () => number): House {
+/** Paths from every porch to the centre, and lamp posts beside the longer ones. */
+function routes(gen: Generator, v: Village) {
+  const places: Place[] = [...v.houses, ...v.farms];
+  for (const p of places) {
+    const [px, pz] = p.porch;
+    v.paths.push({ x0: px, z0: pz, x1: v.x, z1: v.z });
+    const len = Math.hypot(v.x - px, v.z - pz);
+    if (len > 9 && hash3(px, 7, pz, v.seed) < 0.8) {
+      const sx = (v.x - px) / len, sz = (v.z - pz) / len, t = len * 0.45, side = hash3(px, 8, pz, v.seed) < 0.5 ? 2.6 : -2.6;
+      const lx = Math.round(px + sx * t - sz * side), lz = Math.round(pz + sz * t + sx * side);
+      if (places.some(q => lx >= q.minX - 2 && lx <= q.maxX + 2 && lz >= q.minZ - 2 && lz <= q.maxZ + 2)) continue;
+      if (gen.height(lx, lz) <= SEA) continue;
+      v.lamps.push([lx, lz]);
+    }
+  }
+  // not on (or right beside) any path
+  v.lamps = v.lamps.filter(([x, z]) => v.paths.every(s => segDist(s, x, z) > 1.8));
+  void B;
+}
+export function segDist(s: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number) {
+  const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez || 1;
+  const t = Math.max(0, Math.min(1, ((x - s.x0) * ex + (z - s.z0) * ez) / l2));
+  return Math.hypot(s.x0 + ex * t - x, s.z0 + ez * t - z);
+}
+
+/** A house of the village's style. Stilt houses get a landing and stairs down from the door (the stoop). */
+export function makeHouse(gen: Generator, v: Village, kind: HouseKind, hx: number, hz: number, dir: number, m: Mats, yAt?: number, garden = 4): House {
   const [w, d] = SIZES[kind];
   const f = frame(hx, hz, dir, w, d), mid = Math.floor(w / 2);
   const door = f.at(mid, 0), inside = f.at(mid, 1);
-  const y = floorOf(gen, f.minX, f.minZ, f.maxX, f.maxZ);
+  let y = yAt ?? floorOf(gen, f.minX, f.minZ, f.maxX, f.maxZ);
+  if (yAt === undefined && m.lift) y = topOf(gen, f.minX, f.minZ, f.maxX, f.maxZ) + m.lift;
+  const fh = kind === 'mansion' ? 5 : 4;
+  const floors = kind === 'mansion' || kind === 'townhouse' || kind === 'shop' || kind === 'market' ? 2
+    : kind === 'tower' || kind === 'libtower' || kind === 'townhall' || kind === 'hotel' ? 5 : kind === 'apartment' ? 4 + ((hx + hz) & 1) : 1;
   const h: House = {
-    kind, w, d, dir, y, minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ,
-    door, inside, porch: [door[0] + f.nx, door[1] + f.nz], bed: f.at(1, d - 2), work: null, face: null, furnace: null, jobs: [], solid: [],
+    kind, w, d, dir, y, style: v.style, minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ,
+    door, inside, porch: [door[0] + f.nx, door[1] + f.nz], bed: f.at(1, d - 2), work: null, face: null, furnace: null, jobs: [],
+    floorY: Array.from({ length: floors }, (_, i) => y + i * fh), climb: [], stair: null, rests: [],
   };
-  void rnd; void v;
-  // where the owner works inside (the others work outdoors)
-  if (kind === 'smithy') { h.work = f.at(1, d - 3); h.face = f.at(1, d - 2); h.furnace = [h.face[0], y + 1, h.face[1]]; h.bed = f.at(w - 2, 1); }
-  if (kind === 'library') { h.work = f.at(3, d - 3); h.face = f.at(3, d - 2); h.bed = f.at(1, 1); }
+  const at = f.at;
+  // stilt houses: a landing, then steps down to the ground (or the water's surface)
+  if (yAt === undefined && m.lift) {
+    const stoop: XZ[] = [at(mid, -1)];
+    let k = 1;
+    for (; k <= m.lift + 4; k++) {
+      const c = at(mid, -1 - k), g = Math.max(SEA, gen.height(c[0], c[1]));
+      if (y - k + 1 <= g) break;
+      stoop.push(c);
+    }
+    h.stoop = stoop;
+    h.porch = at(mid, -1 - k);
+  }
+  // the Mansion's front garden: a walk from the porch through it
+  if (kind === 'mansion') {
+    const g0 = h.stoop?.length ?? 0;
+    const walk: XZ[] = h.stoop ?? [];
+    for (let k = 1; k <= garden - 1; k++) walk.push(at(mid, -g0 - k));
+    h.stoop = walk;
+    h.porch = at(mid, -g0 - garden);
+  }
+  // where folk rest, and the stairs
+  const R = (u: number, vv: number, fl = 0): [number, number, number] => { const c = at(u, vv); return [c[0], fl, c[1]]; };
+  switch (kind) {
+    case 'mansion':
+      h.climb = [[at(6, 2), at(6, 7), at(6, 8)]];
+      h.rests = [R(3, 4), R(9, 4), R(3, 7), R(9, 7), R(2, 3, 1), R(10, 3, 1)];
+      break;
+    case 'smithy': h.work = at(1, d - 3); h.face = at(1, d - 2); h.furnace = [h.face[0], y + 1, h.face[1]]; h.bed = at(w - 2, 1); h.rests = [R(mid, d - 2), R(mid, d - 3)]; break;
+    case 'library': h.work = at(3, d - 3); h.face = at(3, d - 2); h.bed = at(1, 1); h.rests = [R(mid, d - 3), R(mid + 1, d - 3)]; break;
+    case 'cottage': case 'farmhouse': case 'hut': case 'fishery': h.rests = [R(mid, d - 2), R(mid, d - 3)]; break;
+    case 'townhouse':
+      h.rests = [R(2, 2), R(4, 3)];
+      break;
+    default: {
+      // tall buildings: switchback stairs up the back, folk on the upper floors
+      const a = 2, r0 = d - 2, r1 = d - 3;
+      h.stair = { a, r0, r1 };
+      const roof = kind === 'apartment' || kind === 'hotel' || kind === 'tower' ? 1 : 0;
+      for (let fl = 0; fl < floors - 1 + roof; fl++) {
+        h.climb.push(fl % 2 === 0 ? [at(a - 1, r0), at(a + 3, r0), at(a + 4, r0)] : [at(a + 4, r1), at(a, r1), at(a - 1, r1)]);
+      }
+      const up = floors > 1 ? floors - 1 : 1;
+      for (let i = 0; i < 10; i++) {
+        const fl = floors === 1 ? 0 : 1 + (i % up), side = Math.floor(i / up) % 2;
+        h.rests.push(R(side ? w - 4 : 3, 3 + (i % 2), fl));
+      }
+      if (kind === 'libtower') { h.work = at(3, 3); h.face = at(3, 2); }
+      if (kind === 'market' || kind === 'shop') h.rests.unshift(R(mid, 3));
+    }
+  }
   return h;
 }
-function makeFarm(gen: Generator, v: Village, hx: number, hz: number, dir: number): Farm {
+export function makeFarm(gen: Generator, v: Village, hx: number, hz: number, dir: number, yAt?: number): Farm {
   void v;
   const f = frame(hx, hz, dir, FARM_W, FARM_D);
   const gate = f.at(4, 0);
@@ -251,274 +336,21 @@ function makeFarm(gen: Generator, v: Village, hx: number, hz: number, dir: numbe
   // a water channel across the middle row, with dry ends to walk round it
   for (let u = 1; u < FARM_W - 1; u++) for (let vv = 1; vv < FARM_D - 1; vv++) if (vv !== 3 || u === 1 || u === FARM_W - 2) crops.push(f.at(u, vv));
   return {
-    dir, y: floorOf(gen, f.minX, f.minZ, f.maxX, f.maxZ), minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ,
+    dir, y: yAt ?? floorOf(gen, f.minX, f.minZ, f.maxX, f.maxZ), minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ,
     door: gate, inside: f.at(4, 1), porch: [gate[0] + f.nx, gate[1] + f.nz], crops,
   };
 }
 
-// ---------------------------------------------------------------- building
-interface Mats { wall: number; corner: number; base: number; floor: number; steps: number; roof: number; top: number; ground: number; fill: number; path: number[]; found: number }
-function matsFor(v: Village, r: number): Mats {
-  if (v.desert) return { wall: B.sandstone, corner: B.sandstone, base: B.sandstone, floor: B.sandstone, steps: B.sandstone_steps, roof: B.sandstone, top: B.sandstone, ground: B.sand, fill: B.sand, path: [B.sandstone, B.gravel], found: B.sandstone };
-  const savanna = v.bio === 'savanna';
-  const woods = savanna ? [[B.sunwood_planks, B.sunwood_log, B.sunwood_steps]]
-    : [[B.oak_planks, B.oak_log, B.oak_steps], [B.birch_planks, B.birch_log, B.birch_steps], [B.pine_planks, B.pine_log, B.pine_steps]];
-  const [planks, log, steps] = woods[Math.floor(r * woods.length)];
-  return { wall: planks, corner: log, base: B.cobble, floor: planks, steps, roof: planks, top: planks === B.oak_planks ? B.plank_slab : planks, ground: savanna ? B.golden_grass : B.grass, fill: B.dirt, path: [B.gravel, B.dirt, B.gravel], found: B.cobble };
-}
-
-/** Every block of a village, sorted into chunks (done once, the first time one of its chunks is made). */
-function build(gen: Generator, v: Village) {
-  const cells = new Map<number, number>();
-  const bx = v.minX - 4, bz = v.minZ - 4, SPAN = 256;
-  const key = (x: number, y: number, z: number) => ((x - bx) * SPAN + (z - bz)) * H + y;
-  const set = (x: number, y: number, z: number, id: number, meta = 0) => { if (y >= 0 && y < H && id !== undefined) cells.set(key(x, y, z), id | (meta << 8)); };
-  const s = v.seed;
-  const mat0 = matsFor(v, 0);
-
-  // a column's ground brought to height y (filled or cut), clear above it
-  const level = (x: number, z: number, y: number, top: number, fill: number, clear: number) => {
-    const g = gen.height(x, z);
-    for (let k = Math.min(g + 1, y); k < y; k++) set(x, k, z, fill);
-    set(x, y, z, top);
-    for (let k = y + 1; k <= Math.max(g + 1, y + clear); k++) set(x, k, z, 0);
-  };
-
-  // ---- paths from every door and gate to the well, and a little plaza round it
-  const paths = new Set<string>();
-  const pathAt = (x: number, z: number) => {
-    paths.add(`${x},${z}`);
-    const g = gen.height(x, z);
-    if (g <= SEA) return;
-    set(x, g, z, mat0.path[Math.floor(hash3(x, 5, z, s) * mat0.path.length)]);
-    set(x, g + 1, z, 0); set(x, g + 2, z, 0);
-  };
-  for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (dx * dx + dz * dz <= 11) pathAt(v.x + dx, v.z + dz);
-  const places: Place[] = [...v.houses, ...v.farms];
-  const lamps: XZ[] = [];
-  for (const p of places) {
-    const [px, pz] = p.porch;
-    const len = Math.hypot(v.x - px, v.z - pz), sx = (v.x - px) / len, sz = (v.z - pz) / len;
-    for (let t = 0; t <= len - 2.5; t += 0.5) {
-      const x = Math.round(px + sx * t), z = Math.round(pz + sz * t);
-      pathAt(x, z);
-      if (hash3(x, 6, z, s) < 0.4) pathAt(x + Math.round(-sz), z + Math.round(sx)); // a wobbly edge
-    }
-    if (len > 9 && hash3(px, 7, pz, s) < 0.75) {
-      const t = len * 0.45, side = hash3(px, 8, pz, s) < 0.5 ? 3 : -3;
-      lamps.push([Math.round(px + sx * t - sz * side), Math.round(pz + sz * t + sx * side)]);
-    }
-  }
-
-  // ---- houses
-  v.houses.forEach((h, hi) => {
-    const m = matsFor(v, hash3(h.minX, 9, h.minZ, s));
-    const y = h.y;
-    // ground round it (a ring one wide), cut or filled to the floor
-    for (let x = h.minX - 1; x <= h.maxX + 1; x++) for (let z = h.minZ - 1; z <= h.maxZ + 1; z++) {
-      if (x >= h.minX && x <= h.maxX && z >= h.minZ && z <= h.maxZ) continue;
-      level(x, z, y, m.ground, m.fill, 3);
-    }
-    // foundation, floor and clear insides
-    for (let x = h.minX; x <= h.maxX; x++) for (let z = h.minZ; z <= h.maxZ; z++) {
-      const g = gen.height(x, z);
-      for (let k = Math.min(g + 1, y - 1); k < y; k++) set(x, k, z, m.found);
-      set(x, y, z, h.kind === 'smithy' ? B.cobble : m.floor);
-      for (let k = y + 1; k <= Math.max(g + 2, y + 9); k++) set(x, k, z, 0);
-    }
-    const solid: number[] = [];
-    const put = (x: number, yy: number, z: number, id: number, meta = 0) => { set(x, yy, z, id, meta); solid.push(x, yy, z, id, meta); };
-    // walls with windows, corner posts and a cobble (or sandstone) footing
-    const local = houseFrame(h);
-    for (let u = 0; u < h.w; u++) for (let vv = 0; vv < h.d; vv++) {
-      const edgeU = u === 0 || u === h.w - 1, edgeV = vv === 0 || vv === h.d - 1;
-      if (!edgeU && !edgeV) continue;
-      const [x, z] = local(u, vv);
-      const corner = edgeU && edgeV;
-      for (let k = 1; k <= 3; k++) {
-        let id = corner ? m.corner : k === 1 ? m.base : m.wall;
-        const isDoor = vv === 0 && u === Math.floor(h.w / 2) && k <= 2;
-        if (isDoor) continue;
-        const along = edgeV && !edgeU ? u : vv, span = edgeV && !edgeU ? h.w : h.d;
-        if (!corner && k === 2 && along > 0 && along < span - 1 && (span <= 5 ? along === Math.floor(span / 2) : along % 2 === 1) && !(vv === 0 && Math.abs(u - Math.floor(h.w / 2)) <= 1)) id = B.window_pane;
-        put(x, y + k, z, id);
-      }
-    }
-    // the door, open (villagers come and go); meta: facing out, bit 4 open, bit 8 top half
-    const dm = h.dir | 4;
-    set(h.door[0], y + 1, h.door[1], B.door, dm); set(h.door[0], y + 2, h.door[1], B.door, dm | 8);
-    // the roof
-    roof(h, m, put);
-    // a lamp inside, hanging from the ceiling
-    const c = local(Math.floor(h.w / 2), Math.floor(h.d / 2));
-    set(c[0], y + 3, c[1], B.hanging_lamp, 1);
-    // inside, by kind
-    furnish(v, h, hi, local, m, set);
-    // a flower bed in front (and on the sides) on grass
-    if (!v.desert) for (let u = 0; u < h.w; u++) {
-      if (Math.abs(u - Math.floor(h.w / 2)) <= 1) continue;
-      const [x, z] = local(u, -1);
-      if (hash3(x, 10, z, s) < 0.7) set(x, y + 1, z, [B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy][Math.floor(hash3(x, 11, z, s) * 6)]);
-    } else if (hash3(h.minX, 12, h.minZ, s) < 0.6) { const [x, z] = local(0, -1); set(x, y + 1, z, B.dead_bush); }
-    // the porch: path up to the door
-    set(h.porch[0], y, h.porch[1], mat0.path[0]);
-    h.solid = solid;
-  });
-
-  // ---- farms: fenced farmland with a water channel and wheat at every stage
-  for (const f of v.farms) {
-    const y = f.y;
-    for (let x = f.minX - 1; x <= f.maxX + 1; x++) for (let z = f.minZ - 1; z <= f.maxZ + 1; z++) {
-      const inner = x > f.minX && x < f.maxX && z > f.minZ && z < f.maxZ;
-      const edge = !inner && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
-      const g = gen.height(x, z);
-      for (let k = Math.min(g + 1, y); k < y; k++) set(x, k, z, mat0.fill);
-      for (let k = y + 1; k <= Math.max(g + 1, y + 4); k++) set(x, k, z, 0);
-      set(x, y, z, inner ? B.farmland : mat0.ground);
-      if (edge && !(x === f.door[0] && z === f.door[1])) set(x, y + 1, z, B.fence);
-    }
-    for (const [x, z] of f.crops) set(x, y + 1, z, B.wheat, Math.min(3, Math.floor(hash3(x, 13, z, s) * 5)));
-    // the water channel down the middle (the crop cells skip it)
-    const crop = new Set(f.crops.map(c => `${c[0]},${c[1]}`));
-    for (let x = f.minX + 1; x < f.maxX; x++) for (let z = f.minZ + 1; z < f.maxZ; z++) if (!crop.has(`${x},${z}`)) { set(x, y, z, B.water); set(x, y - 1, z, B.dirt); }
-    set(f.porch[0], gen.height(f.porch[0], f.porch[1]), f.porch[1], mat0.path[0]);
-  }
-
-  // ---- the well in the middle
-  {
-    const y = v.y, x0 = v.x, z0 = v.z;
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const x = x0 + dx, z = z0 + dz, rim = dx || dz;
-      for (let k = y - 4; k <= y; k++) set(x, k, z, rim ? mat0.found : k === y - 4 ? mat0.found : B.water);
-      if (rim) set(x, y + 1, z, v.desert ? B.sandstone : B.cobble); else set(x, y + 1, z, 0);
-      for (let k = y + 2; k <= y + 3; k++) set(x, k, z, dx && dz ? (v.desert ? B.sandstone : B.fence) : 0);
-      set(x, y + 4, z, v.desert ? B.sandstone : B.cobble_slab);
-    }
-    set(x0, y + 3, z0, B.hanging_lamp, 1);
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) === 2 || Math.abs(dz) === 2) { set(x0 + dx, y, z0 + dz, mat0.path[0]); for (let k = y + 1; k <= y + 4; k++) set(x0 + dx, k, z0 + dz, 0); }
-  }
-
-  // ---- lamp posts by the paths
-  for (const [x, z] of lamps) {
-    if (places.some(p => x >= p.minX - 1 && x <= p.maxX + 1 && z >= p.minZ - 1 && z <= p.maxZ + 1)) continue;
-    if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => paths.has(`${x + dx},${z + dz}`))) continue; // never in the way
-    const g = gen.height(x, z);
-    if (g <= SEA) continue;
-    if (v.desert) { set(x, g + 1, z, B.sandstone); set(x, g + 2, z, B.sandstone); set(x, g + 3, z, B.torch); }
-    else { set(x, g + 1, z, B.fence); set(x, g + 2, z, B.fence); set(x, g + 3, z, B.hanging_lamp, 0); }
-  }
-
-  // ---- sort into chunks
-  const out = new Map<string, number[]>();
-  for (const [k, val] of cells) {
-    const y = k % H, xz = Math.floor(k / H), z = (xz % SPAN) + bz, x = Math.floor(xz / SPAN) + bx;
-    const ccx = Math.floor(x / CS), ccz = Math.floor(z / CS), ck = `${ccx},${ccz}`;
-    let a = out.get(ck);
-    if (!a) { a = []; out.set(ck, a); }
-    a.push(x - ccx * CS, y, z - ccz * CS, val & 255, val >> 8);
-  }
-  v.cells = out;
-}
-
-/** Local (u, v) -> world for a house: u along the front wall, v from the front (0) to the back. */
-export function houseFrame(h: House): (u: number, v: number) => XZ {
-  const [nx, nz] = DIR4[h.dir];
-  const ix = -nx, iz = -nz, tx = nz !== 0 ? 1 : 0, tz = nx !== 0 ? 1 : 0;
-  // the door is at u = w/2 on the front wall
-  const mid = Math.floor(h.w / 2), ox = h.door[0] - tx * mid, oz = h.door[1] - tz * mid;
-  return (u: number, v: number): XZ => [ox + tx * u + ix * v, oz + tz * u + iz * v];
-}
-
-/** A hipped roof of steps (low sides outward) for wooden houses; a flat one with a step rim in the desert. */
-function roof(h: House, m: Mats, put: (x: number, y: number, z: number, id: number, meta?: number) => void) {
-  let x0 = h.minX - 1, x1 = h.maxX + 1, z0 = h.minZ - 1, z1 = h.maxZ + 1, y = h.y + 4;
-  const ring = (x: number, z: number) => (x === x0 ? 1 : x === x1 ? 3 : z === z0 ? 2 : 0);
-  if (m.steps === B.sandstone_steps) {
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
-      const edge = x === x0 || x === x1 || z === z0 || z === z1;
-      put(x, y, z, edge ? m.steps : m.roof, edge ? ring(x, z) : 0);
-    }
-    return;
-  }
-  while (x1 - x0 >= 0 && z1 - z0 >= 0) {
-    if (x1 - x0 <= 1 || z1 - z0 <= 1) {
-      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) put(x, y, z, m.top);
-      break;
-    }
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
-      const edge = x === x0 || x === x1 || z === z0 || z === z1;
-      put(x, y, z, edge ? m.steps : m.roof, edge ? ring(x, z) : 0);
-    }
-    x0++; x1--; z0++; z1--; y++;
-  }
-}
-
-/** Beds, chests, workbenches and the things that say who lives there. */
-function furnish(v: Village, h: House, hi: number, at: (u: number, v: number) => XZ, m: Mats, set: (x: number, y: number, z: number, id: number, meta?: number) => void) {
-  const y = h.y + 1, w = h.w, d = h.d, s = v.seed, out = h.dir;
-  const put = (u: number, vv: number, id: number, meta = 0, k = 0) => { const [x, z] = at(u, vv); set(x, y + k, z, id, meta); };
-  // the house's loot kind goes in the chest's meta: structures.ts fillLootChest fills it the first time it's opened or broken
-  const chest = (u: number, vv: number) => { const [x, z] = at(u, vv); set(x, y, z, B.chest, chestMeta(out, LOOT_KIND[`v_${h.kind}`])); };
-  // everyone's bed (at h.bed)
-  set(h.bed[0], y, h.bed[1], B.bed, out);
-  const r = hash3(h.minX, 20 + hi, h.minZ, s);
-  if (h.salon) { furnishSalon(h, at, set); return; }
-  switch (h.kind) {
-    case 'cottage':
-      if (r < 0.65) chest(w - 2, d - 2);
-      put(w - 2, 1, B.planter, 1 + Math.floor(r * 6));
-      break;
-    case 'farmhouse':
-      chest(2, d - 2);
-      put(w - 2, d - 2, B.hay); put(w - 2, d - 3, B.hay); put(w - 3, d - 2, B.workbench);
-      put(w - 2, d - 2, B.hay, 0, 1);
-      break;
-    case 'smithy':
-      // two furnaces at the back, an anvil-like workbench on an iron block, tools on the wall
-      put(1, d - 2, B.furnace, out); put(2, d - 2, B.furnace, out);
-      put(w - 2, d - 2, B.iron_block); put(w - 3, d - 2, B.workbench);
-      chest(w - 2, d - 3);
-      break;
-    case 'library':
-      for (let u = 1; u < w - 1; u++) { put(u, d - 2, B.bookshelf); put(u, d - 2, B.bookshelf, 0, 1); }
-      for (let vv = 2; vv < d - 2; vv++) { put(1, vv, B.bookshelf); put(w - 2, vv, B.bookshelf); }
-      put(4, 2, B.workbench);
-      if (r < 0.6) chest(w - 2, 1);
-      break;
-    case 'hut':
-      put(w - 2, d - 2, B.hay); put(w - 2, d - 3, B.hay);
-      put(1, 1, [B.wool_white, B.wool_yellow, B.wool_pink, B.wool_lime][Math.floor(r * 4)]);
-      break;
-    case 'fishery':
-      chest(w - 2, d - 2);
-      put(w - 2, 1, B.planter, 0);
-      break;
-  }
-  void m;
-}
-
-/** Called for every new overworld chunk: build the part of any village that falls inside it. */
+// ---------------------------------------------------------------- building (vbuild.ts does the blocks)
+/** Called for every new overworld chunk: build the part of any settlement that falls inside it. */
 export function villageChunk(gen: Generator, cx: number, cz: number, blocks: Uint8Array, meta: Uint8Array) {
   if (gen.flat) return;
   const x0 = cx * CS, z0 = cz * CS;
   const v = regionVillage(gen, Math.floor(x0 / REGION), Math.floor(z0 / REGION));
   if (!v || x0 + CS < v.minX - 4 || x0 > v.maxX + 4 || z0 + CS < v.minZ - 4 || z0 > v.maxZ + 4) return;
-  if (!v.cells) build(gen, v);
-  // fill cave holes just under the village's ground, so nobody falls through a path into a cave
-  const ground = matsFor(v, 0).ground, under = v.desert ? B.sand : B.dirt;
-  for (let z = Math.max(z0, v.minZ); z <= Math.min(z0 + CS - 1, v.maxZ); z++) for (let x = Math.max(x0, v.minX); x <= Math.min(x0 + CS - 1, v.maxX); x++) {
-    const g = gen.height(x, z);
-    if (g <= SEA) continue;
-    for (let y = g - 5; y <= g; y++) { const j = (y * CS + (z - z0)) * CS + (x - x0); if (blocks[j] === 0) blocks[j] = y === g ? ground : y > g - 3 ? under : B.stone; }
-  }
-  const a = v.cells!.get(`${cx},${cz}`);
-  if (!a) return;
-  for (let i = 0; i < a.length; i += 5) {
-    const j = (a[i + 1] * CS + a[i + 2]) * CS + a[i];
-    blocks[j] = a[i + 3]; meta[j] = a[i + 4];
-  }
+  drawSettlement(gen, v, cx, cz, blocks, meta);
 }
-/** Trees don't grow in villages (gen.ts asks before planting one). */
+/** Trees don't grow in settlements (gen.ts asks before planting one). */
 export function villageNoTree(gen: Generator, x: number, z: number) {
   return !gen.flat && !!villageAt(gen, x, z, 5); // (the savanna's sunwood trees reach 5 out)
 }

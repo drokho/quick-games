@@ -315,7 +315,8 @@ export class Castles {
       for (let k = 0; k < 10; k++) {
         const [x, z] = spots[(k * 3) % spots.length];
         if (!g.world.isLoaded(Math.floor(x), Math.floor(z))) continue;
-        const m = g.ents.spawnMob(FOLK[k % FOLK.length], x, L.plan.y0 + 1.05, z);
+        // each with their own looks (folklooks.ts: women and men, hair, skin)
+        const m = g.ents.spawnMob(FOLK[k % FOLK.length], x, L.plan.y0 + 1.05, z, undefined, Math.floor(Math.random() * 0x10000));
         m.keep = true;
         this.folkMinds.set(m, { live: L, goal: null, wait: Math.random() * 4, stuck: 0, lastD: 99, check: 0 });
         m.brain = (mm, dt) => this.wander(mm, dt);

@@ -225,6 +225,8 @@ def(154, 'chalkstone', 'Chalkstone', 'chalkstone', deco);
 def(155, 'polished_chalkstone', 'Polished Chalkstone', 'polished_chalkstone', deco);
 def(156, 'cracked_stone_bricks', 'Cracked Stone Bricks', 'cracked_stone_bricks', deco);
 def(157, 'mossy_stone_bricks', 'Mossy Stone Bricks', 'mossy_stone_bricks', deco);
+// a clock face for the Town Halls of cities (world/vbuild.ts)
+def(158, 'clock_face', 'Clock Face', 'clock_face', { hardness: 2, tool: 'pick', tier: 1 });
 // ---- the other worlds (ids 180-229): portals, the Glimmer Realm and the Underglow (see world/realms.ts, portal.ts)
 const portalBlock = { shape: 'portal' as Shape, solid: false, opaque: false, cutout: true, light: 11, hardness: -1, drop: null, creative: false };
 def(180, 'glimmer_portal', 'Glimmer Portal', 'glimmer_portal', portalBlock);

@@ -219,7 +219,7 @@ export class Net {
     }
     if (!this.isGuest) {
       if (this.timeT > 4) { this.timeT = 0; this.send('time', [g.time, g.day, g.save.info.mode, g.save.info.difficulty, ...g.weather.toJSON()]); }
-      if (this.mobT > 0.25 && this.count > 1) { this.mobT = 0; this.send('mobs', g.dim ? { d: g.dim, m: g.ents.mobList() } : g.ents.mobList()); }
+      if (this.mobT > 0.25 && this.count > 1) { this.mobT = 0; const near = g.playerSpots(); this.send('mobs', g.dim ? { d: g.dim, m: g.ents.mobList(near) } : g.ents.mobList(near)); }
     } else if (this.stateT > 8) {
       this.stateT = 0;
       this.send('state', g.snapshot().player, this.hostId || undefined);

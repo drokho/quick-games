@@ -12,6 +12,7 @@ import { loadEdits, loadSettings, loadWorld, Settings, WorldInfo, WorldSave } fr
 import { setVolume, unlockAudio } from './audio';
 import { el } from './ui/hud';
 import { Net, applyEdits } from './net';
+import { lootKeyProblems } from './world/structures';
 
 const app = document.getElementById('ui')!;
 let settings: Settings;
@@ -22,6 +23,7 @@ let menus: Menus | null = null;
 async function boot() {
   settings = await loadSettings();
   setVolume(settings.volume);
+  if (import.meta.env.DEV) { const bad = lootKeyProblems(); if (bad.length) console.warn('GambleCraft: loot keys that are not items:', bad); }
   showTitle();
   addEventListener('resize', () => game?.resize());
   // save when the app is hidden or closed

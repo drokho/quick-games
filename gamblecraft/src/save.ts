@@ -46,7 +46,7 @@ export interface WorldSave {
   home?: [number, number, number];
   /** Where you arrived in each realm (where you come back after a fall or a faint there). */
   realmSpots?: Record<string, [number, number, number]>;
-  /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
+  /** Village folk by settlement ("s<rx>,<rz>" of its 288-block region): where each one is (villagers.ts). */
   villagers?: Record<string, { p: [number, number, number] }[]>;
   /** The Good Witch's potions sold today, by candy house (witch.ts restocks them each day). */
   witch?: Record<string, { day: number; sold: Record<string, number> }>;
