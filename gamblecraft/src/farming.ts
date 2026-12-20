@@ -19,7 +19,7 @@ import { sfx } from './audio';
 // ---------------------------------------------------------------- blocks that grow
 /** Blocks world.ts keeps in its `growing` set (the crop tick calls farmTick for them). */
 const GROWS = new Uint8Array(256);
-for (const id of [B.wheat, B.carrots, B.potatoes, B.pumpkin_stem, B.melon_stem, B.sugar_cane, B.berry_bush, B.farmland]) GROWS[id] = 1;
+for (const id of [B.wheat, B.cotton_plant, B.carrots, B.potatoes, B.pumpkin_stem, B.melon_stem, B.sugar_cane, B.berry_bush, B.farmland]) GROWS[id] = 1;
 export const growsAlone = (id: number) => GROWS[id] === 1;
 export const isStem = (id: number) => id === B.pumpkin_stem || id === B.melon_stem;
 const fruitOf = (stem: number) => (stem === B.pumpkin_stem ? B.pumpkin : B.melon);
@@ -29,6 +29,7 @@ export function cropTile(id: number, m: number): string {
   if (id === B.carrots) return `carrots_${m & 3}`;
   if (id === B.potatoes) return `potatoes_${m & 3}`;
   if (isStem(id)) return `stem_${m & 3}`;
+  if (id === B.cotton_plant) return `cotton_${Math.min(3, m & 3)}`; // the wardrobe's cotton (avatar.ts, clothesData.ts)
   return `wheat_${Math.min(3, m & 3)}`;
 }
 /** Tile of a cross-shaped farm plant that changes with meta (mesher.ts), or null for the block's own tile. */
@@ -84,7 +85,7 @@ export function farmTick(w: World, x: number, y: number, z: number, id: number):
     w.set(x, y, z, B.berry_bush, m + 1);
     return m + 1 < 3;
   }
-  if (id !== B.wheat && id !== B.carrots && id !== B.potatoes && !isStem(id)) return false;
+  if (id !== B.wheat && id !== B.cotton_plant && id !== B.carrots && id !== B.potatoes && !isStem(id)) return false;
   // crops: twice as fast on wet farmland (dry farmland skips half the steps)
   const wet = w.get(x, y - 1, z) === B.farmland && updateFarmland(w, x, y - 1, z);
   if (!wet && Math.random() < 0.5) return true;

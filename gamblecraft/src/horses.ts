@@ -24,7 +24,8 @@ import { Mob, KITS, EXTRA_ANIM, MOB_SYNC, Kit, Skin, Shape, Paint, Paints, Pen, 
 import { move, stuck, hasFloor, Body } from './physics';
 import { lightAt } from './world/mesher';
 import { Generator } from './world/gen';
-import { avatar, COLORS } from './net';
+import { avatar, restyle } from './avatar';
+import { myAppearance } from './ui/wardrobe';
 import { sfx, voice, synthNoise, synthTone, IDLE_CALLS } from './audio';
 import { addItemArt } from './textures';
 import type { Game } from './game';
@@ -374,7 +375,7 @@ export class Horses {
   private labels: { el: HTMLDivElement; text: string }[] = [];
   private chip: HTMLDivElement | null = null; private chipText = '';
   /** Your own legs, seen when you look down from the saddle. */
-  private legs: THREE.Group | null = null; private legsColor = -1;
+  private legs: THREE.Group | null = null; private legsKey = '';
   private tipShown = false;
   /** Guests: owners of tamed horses, from the host. */
   private owners = new Map<number, string>();
@@ -837,14 +838,13 @@ export class Horses {
   }
   /** Your legs either side of the saddle, for when you look down. */
   private drawLegs(m: Mob, br: number) {
-    const g = this.game, color = g.settings.color;
-    if (!this.legs || this.legsColor !== color) {
-      if (this.legs) g.renderer.scene.remove(this.legs);
-      this.legs = avatar(COLORS[color] ?? COLORS[0]);
+    const g = this.game, look = myAppearance(g), key = look.join(',');
+    if (!this.legs) {
+      this.legs = avatar(look);
       for (const c of this.legs.children) c.visible = c.name === 'legL' || c.name === 'legR';
       g.renderer.scene.add(this.legs);
-      this.legsColor = color;
-    }
+    } else if (this.legsKey !== key) restyle(this.legs, look); // your trousers and shoes (avatar.ts)
+    this.legsKey = key;
     const L = this.legs;
     L.visible = g.view === 0; // in the third-person views your whole body sits on the horse instead (seatSelf)
     L.position.set(g.body.x, g.body.y, g.body.z);

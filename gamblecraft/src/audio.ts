@@ -134,7 +134,7 @@ export { tone as synthTone, noise as synthNoise };
 /** Calls of creatures with no recorded clip, by kind (horses.ts adds the horse's). */
 export const IDLE_CALLS: Record<string, (dist: number) => void> = {};
 
-const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250, witch: 420 };
+const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250, witch: 420, hairdresser: 360 };
 export const sfx = {
   dig(m: Mat) { if (!clip(`dig_${m}`, 0.55)) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); } },
   brk(m: Mat) { if (!clip(`break_${m}`, 0.8)) { const p = MAT[m]; noise(p.f, p.q, p.len * 2.2, p.g); noise(p.f * 0.6, p.q, p.len * 1.5, p.g * 0.6, 0.03); } },

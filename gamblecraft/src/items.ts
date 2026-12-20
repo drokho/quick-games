@@ -1,6 +1,7 @@
 // Everything you can hold. Blocks are items 1..255 (see blocks.ts); these are the rest (256+).
 
 import { BLOCKS, B, block, WOOL_COLORS } from './blocks';
+import { CLOTHES, ClothSlot } from './clothesData';
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | 'shears' | 'bow' | 'shield';
 export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
@@ -23,6 +24,8 @@ export interface ItemDef {
   /** Uses before it's empty (paint buckets): worn like a tool, shown with the same bar. */
   uses?: number;
   tint?: string;
+  /** Clothing (clothesData.ts): which wardrobe slot, and its index in CLOTHES. A stack's `d` is its colour. */
+  cloth?: { slot: ClothSlot; i: number };
 }
 
 export const ITEMS: ItemDef[] = [];
@@ -185,6 +188,11 @@ ITEMS[I.baked_potato].food = { hunger: 6 };
 // ---- horses (horses.ts): a saddle to ride a tamed horse, and iron armour for it. Appended last so every older id stays put.
 item('saddle', 'Saddle', 'saddle', { stack: 1 });
 item('horse_armor', 'Horse Armour', 'horse_armor', { stack: 1 });
+// ---- the wardrobe (clothesData.ts, avatar.ts, ui/wardrobe.ts): cotton, and clothes made from it at the Loom.
+// Appended last so every older id stays put. Clothes don't stack: `d` holds each one's colour.
+item('cotton_seeds', 'Cotton Seeds', 'cotton_seeds', { places: B.cotton_plant });
+item('cotton', 'Cotton', 'cotton_ball');
+CLOTHES.forEach((c, i) => item(c.key, c.name, `cloth_${c.look}`, { stack: 1, cloth: { slot: c.slot, i } }));
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
@@ -200,4 +208,7 @@ export const TAGS: Record<string, number[]> = {
   wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
   cobbles: [B.cobble, B.mossy_cobble],
   meat_raw: [I.raw_meat, I.raw_chicken],
+  flower: [B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy],
 };
+/** Clothing items, by their index in CLOTHES. */
+export const CLOTH_ITEMS: number[] = CLOTHES.map(c => I[c.key]);

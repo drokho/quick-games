@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { Game } from './game';
-import { Mob, MOB_KINDS, MOBS, Skin, Shape, Paint, Paints, Pen, tone, setShorn, REGROW } from './entities';
+import { Mob, MOB_KINDS, MOBS, setShorn, REGROW } from './entities';
+import { avatar, restyle, appearanceOf, cleanAppearance, Appearance } from './avatar';
 import { itemCanvas } from './textures';
 import { I } from './items';
 import { packEdits, unpackEdits, BlockEntity, World } from './world/world';
@@ -65,74 +66,8 @@ const asMsg = (m: unknown): Msg | null => {
 };
 
 // ---------------------------------------------------------------- a friend's blocky body
-// Six meshes (head, body, arms, legs) sharing one small pixel-art texture per shirt colour, with
-// faces shaded like the world. A friend faces -z; game.ts swings the parts by name.
-const avatarKits = new Map<string, { mat: THREE.MeshBasicMaterial; head: THREE.BufferGeometry; body: THREE.BufferGeometry; arm: THREE.BufferGeometry; leg: THREE.BufferGeometry }>();
-function avatarKit(color: string) {
-  let kit = avatarKits.get(color);
-  if (kit) return kit;
-  const S = new Skin(128, 7);
-  const SH = new THREE.Color(color).getHex(), SHD = tone(SH, 0.74), SHL = tone(SH, 1.18);
-  const SK = 0xf0c8a0, SKD = 0xdcae86, HAIR = 0x5a3a22, HAIRL = 0x6e4a2c;
-  const fill = (base: number, spots: [number, number][] = []): Paint => p => {
-    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-      const r = p.rnd(); let c = base, acc = 0;
-      for (const [col, pr] of spots) { acc += pr; if (r < acc) { c = col; break; } }
-      p.px(x, y, c);
-    }
-  };
-  const skin = fill(SK, [[SKD, 0.05]]), hair = fill(HAIR, [[HAIRL, 0.25]]), cloth = fill(SH, [[SHL, 0.06], [SHD, 0.08]]);
-  const face: Paint = p => {
-    skin(p);
-    for (let x = 0; x < p.w; x++) { p.px(x, 0, HAIR); p.px(x, 1, x % 3 === 1 ? SK : HAIR); } // fringe
-    p.px(1, 4, 0xffffff); p.px(2, 4, 0x2a2438); p.px(5, 4, 0x2a2438); p.px(6, 4, 0xffffff); // eyes
-    p.px(1, 5, 0xf2a890); p.px(6, 5, 0xf2a890); // cheeks
-    p.px(3, 6, 0xb0605a); p.px(4, 6, 0xb0605a); // smile
-  };
-  // sides: the face is toward -z (right on +x, left on -x), hair over the back
-  const side = (front: 'left' | 'right'): Paint => p => {
-    skin(p);
-    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-      const back = front === 'right' ? x < p.w - 3 : x > 2;
-      if (y < 2 || (back && y < 5)) p.px(x, y, (x + y) % 4 ? HAIR : HAIRL);
-    }
-    p.px(front === 'right' ? p.w - 4 : 3, 4, SKD); // ear
-  };
-  const cap: Paints = { all: cloth, py: p => { cloth(p); p.rect(p.w / 2 - 1, p.h / 2 - 1, 2, 2, SHL); } };
-  const head = new Shape(S)
-    .box(0.5, 0.5, 0.5, 0, 0.25, 0, { all: skin, nz: face, px: side('right'), nx: side('left'), pz: (p: Pen) => { skin(p); p.rect(0, 0, p.w, p.h - 2, HAIR); }, py: hair })
-    .box(0.54, 0.14, 0.54, 0, 0.5, 0, cap)
-    .box(0.5, 0.04, 0.2, 0, 0.45, -0.34, fill(SHD))
-    .build();
-  const shirt: Paint = p => {
-    cloth(p);
-    p.rect(0, 4, p.w, 1, SHL); // a stripe across the chest
-    p.rect(0, p.h - 2, p.w, 2, 0x3a2a20); // belt
-    if (p.face === 'nz') { p.px(3, 0, SK); p.px(4, 0, SK); p.px(3, p.h - 2, 0xe0c060); p.px(4, p.h - 2, 0xe0c060); }
-  };
-  const body = new Shape(S).box(0.5, 0.75, 0.28, 0, 1.12, 0, { all: shirt, py: cloth, ny: fill(0x3a4a8a) }).build();
-  const sleeve: Paint = p => { cloth(p); p.rect(0, 5, p.w, 1, SHD); p.rect(0, 6, p.w, p.h - 6, SK); p.rect(0, p.h - 1, p.w, 1, SKD); };
-  const arm = new Shape(S).box(0.24, 0.7, 0.24, 0, -0.35, 0, { all: sleeve, py: cloth, ny: skin }).build();
-  const jeans = fill(0x3a4a8a, [[0x46579a, 0.1], [0x2e3c72, 0.1]]);
-  const trousers: Paint = p => { jeans(p); p.rect(0, p.h - 2, p.w, 2, 0x2a2a30); p.rect(0, p.h - 3, p.w, 1, 0x2e3c72); };
-  const leg = new Shape(S).box(0.24, 0.75, 0.24, 0, -0.375, 0, { all: trousers, py: jeans, ny: fill(0x1e1e24) }).build();
-  kit = { mat: new THREE.MeshBasicMaterial({ map: S.tex, vertexColors: true }), head, body, arm, leg };
-  avatarKits.set(color, kit);
-  return kit;
-}
-export function avatar(color: string): THREE.Group {
-  // each friend gets their own copy of the material, so they can be lit by where they stand
-  const k = avatarKit(color), g = new THREE.Group(), mat = k.mat.clone();
-  g.userData.mat = mat;
-  const part = (geo: THREE.BufferGeometry, name: string, x: number, y: number) => {
-    const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, 0); g.add(m);
-  };
-  part(k.head, 'head', 0, 1.5);
-  part(k.body, 'body', 0, 0);
-  part(k.arm, 'armL', -0.37, 1.48); part(k.arm, 'armR', 0.37, 1.48);
-  part(k.leg, 'legL', -0.13, 0.75); part(k.leg, 'legR', 0.13, 0.75);
-  return g;
-}
+// avatar.ts draws it (six meshes, dressed in their look); kept exported here for older callers.
+export { avatar };
 
 let shieldTex: THREE.Texture | null = null;
 /** A friend's shield: the item sprite on a board strapped to the outside of their left arm. */
@@ -148,14 +83,14 @@ function heldShield(): THREE.Mesh {
   return m;
 }
 
-export interface Me { name: string; color: number }
+export interface Me { name: string; color: number; look?: Appearance }
 
 export class Net {
   room: Room;
   isGuest: boolean;
   game: Game | null = null;
   me: Me;
-  names = new Map<string, { name: string; color: number }>();
+  names = new Map<string, { name: string; color: number; look?: Appearance }>();
   private edits: number[] = [];
   private editT = 0; private posT = 0; private timeT = 0; private mobT = 0; private stateT = 0;
   private lastPos = '';
@@ -200,7 +135,7 @@ export class Net {
       onPlayerLeft: id => this.gone(id),
       onDisconnect: () => this.end('lost'),
     });
-    this.send('me', { name: me.name, color: me.color });
+    this.send('me', this.meMsg());
   }
 
   // ---------------------------------------------------------------- starting
@@ -240,7 +175,16 @@ export class Net {
     game.world.isGuest = this.isGuest;
     game.ents.puppet = this.isGuest;
     for (const m of this.early.splice(0)) this.recv(m);
+    this.lookKey = ''; // the outfit goes out on the next tick
   }
+  /** Who we are: name, colour and (newer games) what we look like; older games ignore the look. */
+  private meMsg(): Me {
+    const g = this.game;
+    const look = g ? appearanceOf(g.settings.look, COLORS[this.me.color] ?? COLORS[0], g.inv.wear, g.inv.armor) : this.me.look;
+    return look ? { name: this.me.name, color: this.me.color, look } : { name: this.me.name, color: this.me.color };
+  }
+  private lookKey = '';
+  private lookT = 0;
 
   get code() { return this.room.roomCode; }
   get count() { return this.room.players.length; }
@@ -256,6 +200,13 @@ export class Net {
     if (!g || this.ended) return;
     this.editT += dt; this.posT += dt; this.timeT += dt; this.mobT += dt; this.stateT += dt;
     if (this.edits.length && this.editT > 0.1) this.flush();
+    // a change of clothes, hair or armour: tell everyone
+    this.lookT += dt;
+    if (this.lookT > 1) {
+      this.lookT = 0;
+      const me = this.meMsg(), key = me.look?.join(',') ?? '';
+      if (key !== this.lookKey) { this.lookKey = key; this.send('me', me); }
+    }
     // a friend in another world than the host runs that world's creatures themselves
     if (this.isGuest) { const host = g.dim === this.hostDim; if (g.ents.puppet !== host) { g.ents.clear(); g.ents.puppet = host; } }
     if (this.posT > 0.15) {
@@ -312,15 +263,16 @@ export class Net {
     switch (m.kind) {
       case 'me': {
         const o = d as Me;
-        this.names.set(m.from, { name: cleanName(o?.name), color: num(o?.color, 0, COLORS.length - 1) ?? 0 });
+        const look = cleanAppearance((o as Me)?.look) ?? undefined;
+        this.names.set(m.from, { name: cleanName(o?.name), color: num(o?.color, 0, COLORS.length - 1) ?? 0, look });
         const other = g?.others.get(m.from);
-        if (other) other.label.textContent = this.names.get(m.from)!.name;
+        if (other) { other.label.textContent = this.names.get(m.from)!.name; if (look) restyle(other.group, look); }
         this.onStatus?.();
         break;
       }
       case 'hello':
         // someone new: tell them who we are and where we stand
-        this.lastPos = ''; this.send('me', { name: this.me.name, color: this.me.color });
+        this.lastPos = ''; this.send('me', this.meMsg());
         if (!this.isGuest && g) {
           const who: Me = { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, 7) ?? 0 };
           this.names.set(m.from, who);
@@ -490,7 +442,7 @@ export class Net {
     let o = g.others.get(from);
     if (!o) {
       const info = this.names.get(from) ?? { name: 'Friend', color: 0 };
-      const group = avatar(COLORS[info.color] ?? COLORS[0]);
+      const group = avatar(info.look ?? COLORS[info.color] ?? COLORS[0]);
       g.renderer.scene.add(group);
       const label = document.createElement('div');
       label.className = 'nametag';

@@ -4,6 +4,7 @@
 
 import { TERRACOTTA, WOOL_COLORS } from './blocks';
 import { I, TAGS, TIERS, itemDef } from './items';
+import { CLOTHES } from './clothesData';
 
 export interface Recipe {
   id: number;
@@ -13,7 +14,9 @@ export interface Recipe {
   /** letter -> item key, or #tag */
   key: Record<string, string>;
   bench: boolean;
-  group: 'Basics' | 'Tools' | 'Armor' | 'Building' | 'Food' | 'Colors' | 'Useful' | 'Home';
+  group: 'Basics' | 'Tools' | 'Armor' | 'Building' | 'Food' | 'Colors' | 'Useful' | 'Home' | 'Clothes';
+  /** Made at a Loom (clothes): the Loom has to be close by instead of a workbench. */
+  loom?: boolean;
 }
 export interface Smelt { input: number; out: number }
 
@@ -195,6 +198,15 @@ r('sugar', 1, 'Food', ['C'], { C: 'sugar_cane' });
 r('paper', 3, 'Useful', ['CCC'], { C: 'sugar_cane' });
 r('cake', 1, 'Food', ['SES', 'WWW'], { S: 'sugar', E: 'egg', W: 'wheat_item' });
 r('cookie', 8, 'Food', ['WSW', ' E '], { W: 'wheat_item', S: 'sugar', E: 'egg' });
+
+// ---- the wardrobe: a Loom weaves clothes from cotton (and wool, leather, string, gold for the fancy ones); the Sink dyes them
+r('loom', 1, 'Useful', ['SSS', 'WWW', 'PPP'], { S: 'stick', W: 'string', P: '#planks' });
+r('sink', 1, 'Useful', ['CIC', 'CCC'], { C: '#cobbles', I: 'iron_bar' });
+r('string', 2, 'Basics', ['CC'], { C: 'cotton' });
+for (const c of CLOTHES) {
+  r(c.key, 1, 'Clothes', c.grid, c.ing);
+  RECIPES[RECIPES.length - 1].loom = true;
+}
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],

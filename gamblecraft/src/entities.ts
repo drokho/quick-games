@@ -18,7 +18,7 @@ export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlu
 /** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
 export type RaiderKind = 'raider_footman' | 'raider_archer' | 'raider_captain';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
-export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder';
+export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder' | 'hairdresser';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
 export const MOBS: Record<MobKind, MobDef> = {
   sheep: { name: 'Sheep', hp: 8, w: 0.85, h: 1.25, speed: 1.1, hostile: false, drops: [['wool_white', 1, 2], ['raw_meat', 1, 1]] },
@@ -43,6 +43,7 @@ export const MOBS: Record<MobKind, MobDef> = {
   raider_captain: { name: 'Grimwood Captain', hp: 60, w: 0.7, h: 2.05, speed: 2.3, hostile: true, drops: [['gold_bar', 3, 5], ['iron_bar', 2, 4], ['glimmer', 1, 2], ['golden_apple', 1, 1]] },
   // horses (horses.ts): never hurt by players, never drop anything
   horse: { name: 'Horse', hp: 30, w: 1.1, h: 1.6, speed: 1.6, hostile: false, drops: [] },
+  hairdresser: { name: 'Hairdresser', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
 };
 
 export interface Mob {
@@ -72,7 +73,7 @@ export interface Mob {
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -790,7 +791,7 @@ export class Entities {
     if (!id || n <= 0) return;
     // join a nearby pile of the same thing
     for (const o of this.drops) {
-      if (o.id === id && !itemDef(id).tool && !itemDef(id).armor && Math.abs(o.body.x - x) < 0.8 && Math.abs(o.body.y - y) < 0.8 && Math.abs(o.body.z - z) < 0.8 && o.n + n <= 64) { o.n += n; return; }
+      if (o.id === id && !itemDef(id).tool && !itemDef(id).armor && !itemDef(id).cloth && Math.abs(o.body.x - x) < 0.8 && Math.abs(o.body.y - y) < 0.8 && Math.abs(o.body.z - z) < 0.8 && o.n + n <= 64) { o.n += n; return; }
     }
     const { mesh, mats } = itemMesh(id, this.atlasTex);
     const r = () => (Math.random() - 0.5) * 2;

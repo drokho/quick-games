@@ -3,6 +3,7 @@
 
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { CastleSave } from './castle';
+import type { Look } from './clothesData';
 import { packEdits, Slot, unpackEdits, World, BlockEntity } from './world/world';
 
 const store = RundotGameAPI.appStorage;
@@ -27,7 +28,7 @@ export interface WorldInfo {
 }
 export interface PlayerSave {
   x: number; y: number; z: number; yaw: number; pitch: number; health: number; hunger: number; flying: boolean;
-  inv: { slots: Slot[]; armor: Slot[]; sel: number }; spawn: [number, number, number] | null;
+  inv: { slots: Slot[]; armor: Slot[]; sel: number; wear?: Slot[] }; spawn: [number, number, number] | null;
   /** The world they're in (absent: the overworld) and the overworld portal they left through (friends' saves). */
   dim?: number; home?: [number, number, number];
   /** Active potion boosts (boosts.ts): [kind, seconds left] and golden hearts left. */
@@ -64,6 +65,8 @@ export interface Settings {
   weather: boolean;
   /** Camera: 0 first person, 1 over the shoulder, 2 front view (looking at you). */
   view: number;
+  /** Boy or girl, skin, hair style and colour (clothesData.ts Look; the wardrobe and the hairdresser change it). */
+  look?: Look;
 }
 export const defaultSettings = (): Settings => {
   const touch = matchMedia('(pointer: coarse)').matches;

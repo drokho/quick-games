@@ -10,6 +10,8 @@ import { Renderer } from './render';
 import { World, ck, pk, FurnaceState, ChestState, BlockEntity } from './world/world';
 import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
 import { COLORS, avatar } from './net';
+import { restyle } from './avatar';
+import { myAppearance } from './ui/wardrobe';
 import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm, setShorn, REGROW } from './entities';
@@ -39,7 +41,9 @@ export interface GameUI {
   /** Brightens the crosshair when it's over something in reach. */
   setAim(on: boolean): void;
   toast(text: string): void;
-  openInventory(kind: 'bag' | 'bench'): void;
+  openInventory(kind: 'bag' | 'bench' | 'loom'): void;
+  /** The Sink: dye a piece of clothing (ui/wardrobe.ts). */
+  openSink?(): void;
   /** Chests, and furniture with storage (title and look from the block: cupboard, fridge...). */
   openChest(key: string, c: ChestState, id?: number): void;
   openFurnace(key: string, f: FurnaceState): void;
@@ -781,21 +785,24 @@ export class Game {
     }
     return Math.max(0.15, d);
   }
-  /** Your body as friends see it (net.ts avatar). One small helper, so a wardrobe look can replace it later. */
+  /** Your body as friends see it: your wardrobe look (boy/girl, skin, hair, clothes, armour; avatar.ts). */
   private selfModel(): { group: THREE.Group; key: string } {
-    const key = String(this.settings.color);
-    return { group: avatar(COLORS[this.settings.color] ?? COLORS[0]), key };
+    const a = myAppearance(this);
+    return { group: avatar(a), key: a.join(',') };
   }
   /** Draws and animates your own body in the third-person views (hidden in first person). */
   private updateSelf(dt: number, view: number) {
     const show = view !== 0 && this.alive;
     if (!show) { if (this.self) this.self.group.visible = false; return; }
     const b = this.body;
-    if (!this.self || this.self.key !== String(this.settings.color)) {
-      if (this.self) this.dropSelf();
+    if (!this.self) {
       const m = this.selfModel();
       this.renderer.scene.add(m.group);
       this.self = { ...m, held: -1, heldMats: [], walk: 0 };
+    } else if ((this.fpsN & 3) === 0) {
+      // new clothes, hair, colour or armour: re-dress the same model (what you hold stays in your hand)
+      const a = myAppearance(this), key = a.join(',');
+      if (key !== this.self.key) { restyle(this.self.group, a); this.self.key = key; }
     }
     const me = this.self, g = me.group;
     // squeezed right up against you by a wall, the camera would be inside your body: hide it
@@ -845,13 +852,6 @@ export class Game {
       (g.userData.mat as THREE.MeshBasicMaterial | undefined)?.color.setScalar(br);
       for (const m of me.heldMats) (m as THREE.MeshBasicMaterial).color.setScalar(br);
     }
-  }
-  private dropSelf() {
-    if (!this.self) return;
-    this.renderer.scene.remove(this.self.group);
-    for (const m of this.self.heldMats) m.dispose();
-    (this.self.group.userData.mat as THREE.Material | undefined)?.dispose();
-    this.self = null;
   }
 
   // ---------------------------------------------------------------- mining, building, using
@@ -1125,6 +1125,17 @@ export class Game {
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
     if (spec === 'self') { this.ents.drop(itemOfBlock(id, meta), 1, cx, cy, cz); return; }
     if (spec === 'farm') { for (const [it, n] of farmDrops(id, meta)) this.ents.drop(it, n, cx, cy, cz); return; }
+    if (spec === 'cotton_crop') {
+      if ((meta & 3) >= 3) { this.ents.drop(I.cotton, 1 + Math.floor(Math.random() * 2), cx, cy, cz); this.ents.drop(I.cotton_seeds, 1 + Math.floor(Math.random() * 2), cx, cy, cz); }
+      else this.ents.drop(I.cotton_seeds, 1, cx, cy, cz);
+      return;
+    }
+    if (spec === 'wild_cotton') {
+      // seeds as often as tall grass gives wheat seeds, and now and then a fluffy boll of cotton
+      if (Math.random() < 0.15) this.ents.drop(I.cotton_seeds, 1, cx, cy, cz);
+      if (Math.random() < 0.1) this.ents.drop(I.cotton, 1, cx, cy, cz);
+      return;
+    }
     if (spec === 'crop') {
       if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
       else this.ents.drop(I.seeds, 1, cx, cy, cz);
@@ -1163,6 +1174,8 @@ export class Game {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
       if (this.castles.tap(hit.x, hit.y, hit.z)) return; // a castle's great banner, or its locked treasure (castle.ts)
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
+      if (id === B.loom) { this.input.release(); this.input.exitLock(); this.ui.openInventory('loom'); return; }
+      if (id === B.sink && this.ui.openSink) { sfx.splash(); this.input.release(); this.input.exitLock(); this.ui.openSink(); return; }
       if (id === B.chest) {
         let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t)) ?? fillCandyChest(w, hit.x, hit.y, hit.z) ?? this.castles.fillChest(hit.x, hit.y, hit.z)) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
@@ -1258,8 +1271,9 @@ export class Game {
       if (hit.id === B.water) { w.set(hit.x, hit.y, hit.z, 0); this.replaceOne(I.water_bucket); sfx.splash(); }
       return;
     }
-    if (held.id === I.seeds) {
-      if (hit.id === B.farmland && w.get(hit.x, hit.y + 1, hit.z) === 0) { w.set(hit.x, hit.y + 1, hit.z, B.wheat, 0); this.takeOne(); sfx.place('plant'); }
+    if (held.id === I.seeds || held.id === I.cotton_seeds) {
+      if (hit.id === B.farmland && w.get(hit.x, hit.y + 1, hit.z) === 0) { w.set(hit.x, hit.y + 1, hit.z, held.id === I.seeds ? B.wheat : B.cotton_plant, 0); this.takeOne(); sfx.place('plant'); }
+      else this.say('Seeds grow on farmland: dig grass with a hoe first.');
       return;
     }
     const place = def.places ?? (isBlockItem(held.id) ? held.id : 0);
@@ -1414,7 +1428,7 @@ export class Game {
     const { hit } = this.target();
     if (!hit) return;
     let id = hit.id;
-    if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds;
+    if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds; else if (id === B.cotton_plant) id = I.cotton_seeds;
     else id = itemOfBlock(id, this.world.getMeta(hit.x, hit.y, hit.z));
     const at = this.inv.slots.findIndex(s => s?.id === id);
     if (at >= 0 && at < 9) this.inv.sel = at;

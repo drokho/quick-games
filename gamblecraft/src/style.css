@@ -154,7 +154,7 @@ button { font-family: inherit; font-weight: 600; touch-action: manipulation; }
 .sub { font-size: 18px; opacity: 0.85; margin-top: 4px; }
 .baghelp { font-size: 15px; opacity: 0.8; line-height: 1.35; }
 .tabs { display: flex; gap: 8px; }
-.tab { flex: 1; appearance: none; border: 0; border-radius: 12px; min-height: 52px; font-size: 20px; color: #fff; background: #3a4660; }
+.tab { flex: 1; align-items: center; justify-content: center; appearance: none; border: 0; border-radius: 12px; min-height: 52px; font-size: 20px; color: #fff; background: #3a4660; }
 .tab.on { background: #e0a020; }
 .cols { display: flex; gap: 16px; align-items: flex-start; }
 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -319,3 +319,42 @@ p.warn { flex: none; }
   border-radius: calc(var(--b) * 0.4); font-size: calc(var(--b) * 0.24); font-weight: 700; }
 .riding .tbtn.getoff { display: flex; }
 .riding .tbtn.sneak, .riding .tbtn.fdown { display: none; }
+/* ---- the wardrobe (ui/wardrobe.ts): Wardrobe tab, Sink, hairdresser */
+.only-wide { display: flex; }
+@media (max-width: 819px) { .only-wide { display: none; } }
+.col.ward { display: none; }
+.cols.wd > .col:not(.ward) { display: none !important; }
+.cols.wd > .col.ward { display: flex !important; flex: 1; }
+.needloom::after { content: '🧶'; position: absolute; left: 1px; top: -2px; font-size: 13px; }
+.wtop { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: center; align-items: flex-start; }
+.wprev { position: relative; flex: none; width: clamp(130px, 34vw, 220px); aspect-ratio: 0.72; border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 85%, #4a5a80 0%, #2c3854 55%, #1e2840 100%); border: 3px solid #3a4a6a; overflow: hidden; }
+.wcanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.wspin { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 12px; opacity: 0.55; pointer-events: none; }
+.wprev.nogl::after { content: 'Your look'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0.6; }
+.wside { flex: 1 1 200px; min-width: 0; max-width: 420px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.wgender { justify-content: center; }
+.wskin .swatch { width: 34px; height: 34px; border-radius: 50%; }
+.wslots { display: grid; grid-template-columns: repeat(3, var(--slot)); gap: 4px 6px; justify-content: center; }
+.wslot::before { content: attr(data-icon); position: absolute; font-size: calc(var(--slot) * 0.36); opacity: 0.22; }
+.wslot:has(img)::before { content: ''; }
+.wbag { grid-template-columns: repeat(auto-fill, var(--slot)); }
+.wbag .slot { cursor: pointer; }
+.wbag .slot.worn::after { content: '👕'; position: absolute; right: 1px; top: -2px; font-size: 12px; }
+.sinkmid { display: flex; align-items: center; gap: 12px; justify-content: center; font-size: 19px; }
+.sinkinfo small { display: block; font-size: 15px; opacity: 0.75; }
+.sinkcols .swatch { width: 40px; height: 40px; }
+.swatch.cant { opacity: 0.45; }
+.hairstyles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; width: 100%; }
+.hairbtn { min-height: 46px; font-size: 15px; padding: 4px 6px; display: flex; align-items: center; gap: 6px; justify-content: flex-start; }
+.hairbtn span { font-size: 20px; }
+.hairbtn.on { background: #e0a020; }
+.salon .swatches .swatch { width: 38px; height: 38px; border-radius: 50%; }
+.tab { white-space: nowrap; font-size: clamp(15px, 4.4vw, 20px); }
+.ward { --wslot: clamp(46px, calc(var(--slot) * 1.25), 66px); }
+.wslots { grid-template-columns: repeat(3, var(--wslot)); }
+.wslots .slot { width: var(--wslot); height: var(--wslot); }
+.wslot.armorslot::after { font-size: 10px; bottom: 1px; }
+.salon .swatches { max-width: 300px; }
+.hairstyles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+@media (max-width: 480px) { .wprev { width: 120px; } .wside { flex-basis: 170px; } }

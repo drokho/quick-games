@@ -134,6 +134,11 @@ def(59, 'lamp', 'Spark Lamp', 'lamp', { hardness: 0.9, light: 15 });
 def(60, 'bounce', 'Bounce Block', 'bounce', { hardness: 0.3 });
 def(61, 'hay', 'Hay Bale', { t: 'hay_top', s: 'hay' }, { hardness: 1, tool: 'hoe', fuel: 30 });
 def(62, 'polished_slate', 'Polished Slate', 'polished_slate', { hardness: 9, tool: 'pick', tier: 1 });
+// ---- the wardrobe (ids 63-69): cotton grows like wheat (meta 0-3); clothes are made at the Loom and dyed at the Sink
+def(63, 'cotton_plant', 'Cotton Plant', 'cotton_3', { shape: 'crop', solid: false, opaque: false, cutout: true, hardness: 0, replaceable: false, needsFloor: true, drop: 'cotton_crop', creative: false });
+def(64, 'wild_cotton', 'Wild Cotton', 'wild_cotton', { ...plant, drop: 'wild_cotton' });
+def(65, 'loom', 'Loom', { t: 'loom_top', s: 'loom_side', b: 'oak_planks', f: 'loom_front' }, { ...wood, facing: true });
+def(66, 'sink', 'Sink', { t: 'sink_top', s: 'sink_side', b: 'cobble', f: 'sink_front' }, { hardness: 6, tool: 'pick', tier: 1, facing: true });
 // ---- things you use
 def(70, 'workbench', 'Workbench', { t: 'bench_top', s: 'bench_side', b: 'oak_planks' }, { ...wood });
 def(71, 'furnace', 'Furnace', { t: 'furnace_top', s: 'furnace_side', b: 'furnace_top', f: 'furnace_front' }, { hardness: 10, tool: 'pick', tier: 1, facing: true });
