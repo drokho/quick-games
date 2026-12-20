@@ -1,4 +1,5 @@
 // The bars and buttons over the game, and the tracker arrows at the edge of the screen.
+import { paintControls } from './settings.js';
 import { G } from './state.js';
 import { $, clamp } from './util.js';
 import { H, W, ctx, onScreen } from './view.js';
@@ -36,6 +37,7 @@ export function hud() {
   $('fixTxt').textContent = fx.ready ? 'Fixed: get back to it' : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`;
   const play = G.mode === 'play';
   $('throw').hidden = !play; $('boost').hidden = !play;
+  paintControls();            // the fixed joystick, if that's the one in use
   $('throw').classList.toggle('none', G.lures + G.sticks < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
   // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
   $('throw').classList.toggle('stick', G.sticks > 0);

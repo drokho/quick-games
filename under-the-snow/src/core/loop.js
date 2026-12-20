@@ -4,6 +4,7 @@ import { AC } from './audio.js';
 import { inp } from './input.js';
 import { msgs, pumpMsgs } from './messages.js';
 import { draw } from './render.js';
+import { uiOpen, uiTick } from './settings.js';
 import { update } from '../level.js';
 
 // The game stops while it's hidden or RUN covers it, and picks up where it left off.
@@ -22,7 +23,9 @@ export function frame(now) {
   if (!paused) {
     pumpMsgs();
     // a message card stops everything: the picture stays up, nothing moves
-    if (!msgs.open) for (let i = Math.max(1, window.__test.speed | 0); i > 0 && !msgs.open; i--) { update(dt); pumpMsgs(); }
+    // (so do the pause menu, the settings and the layout editor)
+    uiTick();
+    if (!msgs.open && !uiOpen()) for (let i = Math.max(1, window.__test.speed | 0); i > 0 && !msgs.open; i--) { update(dt); pumpMsgs(); }
     draw();
   }
   requestAnimationFrame(frame);

@@ -10,6 +10,7 @@ import { initAudio } from './core/audio.js';
 import { initInput } from './core/input.js';
 import { startLoop } from './core/loop.js';
 import { initMessages } from './core/messages.js';
+import { initSettings } from './core/settings.js';
 import { G } from './core/state.js';
 import { initTest } from './core/test.js';
 import { rand } from './core/util.js';
@@ -21,6 +22,7 @@ initTest();
 initInput();
 initAudio();
 initMessages();
+initSettings();
 
 G.player = null;
 resize();

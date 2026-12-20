@@ -25,6 +25,7 @@ import { makeMap, setMapSize } from './world/map.js';
 const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL });
 let shipped = null;
 let current = null, next = null, resolveResult = null, showResult = true, applied = null;
+let lastOpts = {}, quitHandler = null;
 
 function applyLevel(def) {
   // (a level's overrides are laid over the shipped values each time, so one level can't leak into the next;
@@ -65,6 +66,7 @@ export function reset() {
 export function prepareMission(def) { applyLevel(def); next = def; reset(); }
 function launch(opts = {}) {
   if (resolveResult) endMission('quit');
+  lastOpts = opts;
   showResult = opts.showResult !== false;
   G.mode = 'play'; show('title', false); show('over', false);
   if (opts.drop !== false) startDrop();
@@ -78,15 +80,32 @@ let lastRun = null;
 export const missionResult = () => lastRun;      // the promise for the run in progress (or the last one)
 // which level Start and "go again" play
 export function setNextLevel(def) { next = def; }
-function endMission(outcome) {
+function endMission(outcome, extra) {
   const everyone = G.roles.map(r => r.id);
   const result = {
     levelId: current.id, outcome, method: outcome === 'escaped' ? G.escape.id : null, time: G.time,
     saved: outcome === 'escaped' ? everyone : [],     // today everyone gets out, or nobody does
-    lost: []                                          // nobody can be lost yet
+    lost: [],                                         // nobody can be lost yet
+    ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
   if (r) r(result);
+  return result;
+}
+
+// The pause menu's Restart mission and Quit to map. The mission resolves as 'quit' (with
+// restart: true for Restart). By default Restart plays the same level again and Quit goes back to
+// the title screen; whatever runs the missions (an overworld) can take that over with
+// setQuitHandler((result, levelDef) => ...), and then decides what happens next itself.
+export function setQuitHandler(f) { quitHandler = f; }
+export function quitMission(restart) {
+  if (G.mode === 'title') return null;
+  const def = current, opts = lastOpts;
+  stopEngine();
+  const result = endMission('quit', restart ? { restart: true } : null);
+  if (quitHandler) { quitHandler(result, def); return result; }
+  if (restart) startMission(def, opts);
+  else { prepareMission(next || def); G.mode = 'title'; show('over', false); show('title', true); hud(); }
   return result;
 }
 
