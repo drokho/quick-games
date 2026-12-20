@@ -42,6 +42,7 @@ export function settingsPanel(box: HTMLElement, s: Settings, changed: () => void
   slider('Sharpness', 'Lower draws fewer pixels: much faster', 0.5, 1, 0.05, () => s.scale, v => { s.scale = v; }, v => `${Math.round(v * 100)}%`);
   seg('Auto-smooth', 'Lowers sharpness by itself if the game gets slow', [[true, 'On'], [false, 'Off']], () => s.autoScale, v => { s.autoScale = v; });
   slider('Field of view', '', 55, 95, 5, () => s.fov, v => { s.fov = v; }, v => `${v}°`);
+  seg('Weather', 'Rain, snow and storms. Off keeps the sky clear', [[true, 'On'], [false, 'Off']], () => s.weather, v => { s.weather = v; });
   seg('Show speed (FPS)', '', [[false, 'Off'], [true, 'On']], () => s.showFps, v => { s.showFps = v; });
   el('h3', 'sethead', box, 'Controls');
   slider('Look speed', '', 0.3, 2.5, 0.1, () => s.sensitivity, v => { s.sensitivity = v; }, v => `${v.toFixed(1)}×`);

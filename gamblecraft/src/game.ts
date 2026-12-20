@@ -15,6 +15,7 @@ import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm } from './entities';
 import { sfx, matOf, unlockAudio } from './audio';
 import { saveWorld, Settings, WorldSave } from './save';
+import { Weather } from './weather';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 
@@ -41,6 +42,8 @@ export class Game {
   input: Input;
   inv = new Inventory();
   ents: Entities;
+  /** Clouds, rain, snow and storms (weather.ts). */
+  weather: Weather;
   ui!: GameUI;
   save: WorldSave;
   body: Body = { x: 0.5, y: 40, z: 0.5, vx: 0, vy: 0, vz: 0, w: 0.6, h: 1.8, onGround: false, hitWall: false };
@@ -84,6 +87,7 @@ export class Game {
     this.save = save;
     this.input = new Input(canvas, layer);
     this.ents = new Entities(world, this.renderer.scene, this.renderer.tex);
+    this.weather = new Weather(this.renderer, world, save.weather);
     this.world.onBreak = (x, y, z, id) => this.dropsFor(id, x, y, z, 0, true);
     this.world.onEdit.push((x, y, z, id, meta) => this.net?.edit(x, y, z, id, meta));
     this.inv.onChange.push(() => this.ui?.hud());
@@ -111,6 +115,7 @@ export class Game {
     this.renderer.scale = s.scale;
     this.renderer.setEffects(s.effects);
     this.renderer.setWind(s.fancy);
+    this.weather.on = s.weather !== false; this.weather.quality(s.fancy);
     this.renderer.camera.fov = s.fov;
     this.renderer.setFog(s.renderDist * CS);
     this.resize();
@@ -159,6 +164,7 @@ export class Game {
     this.running = false;
     this.input.enabled = false;
     this.input.exitLock();
+    this.weather.stop();
   }
 
   // ---------------------------------------------------------------- per frame
@@ -186,6 +192,7 @@ export class Game {
     this.updateCamera(dt);
     const under = this.world.get(Math.floor(this.body.x), Math.floor(this.renderer.camera.position.y), Math.floor(this.body.z)) === B.water;
     this.renderer.setTime(this.time, under);
+    this.weather.frame(dt, under, !this.net?.isGuest, this.renderer.camera.position);
     this.renderer.render(dt);
     this.input.endFrame();
     this.measure(dt);
@@ -930,7 +937,7 @@ export class Game {
   // ---------------------------------------------------------------- saving
   snapshot(): WorldSave {
     const s = this.save;
-    s.time = this.time; s.day = this.day;
+    s.time = this.time; s.day = this.day; s.weather = this.weather.toJSON();
     s.player = {
       x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
       flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn,

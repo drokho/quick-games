@@ -20,11 +20,15 @@ export interface WorldSave {
   info: WorldInfo; time: number; day: number; player: PlayerSave | null; entities: [string, BlockEntity][]; regions: string[];
   /** Friends who played here (by their name), so they get their things back next time. */
   guests?: Record<string, PlayerSave>;
+  /** [kind, seconds left] (weather.ts); old saves have none and start clear. */
+  weather?: [number, number];
 }
 
 export interface Settings {
   renderDist: number; fancy: boolean; effects: boolean; scale: number; autoScale: boolean; controlSize: number; sensitivity: number;
   invertY: boolean; volume: number; showFps: boolean; autoJump: boolean; fov: number; name: string; color: number;
+  /** Off: always clear skies. */
+  weather: boolean;
 }
 export const defaultSettings = (): Settings => {
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -32,7 +36,7 @@ export const defaultSettings = (): Settings => {
   return {
     // sun shadows and glow cost a second drawing of the world: computers only, unless switched on
     renderDist: weak ? 3 : touch ? 4 : 6, fancy: !weak, effects: !touch, scale: weak ? 0.75 : 1, autoScale: true, controlSize: 1, sensitivity: 1,
-    invertY: false, volume: 0.7, showFps: false, autoJump: touch, fov: 72, name: '', color: 0,
+    invertY: false, volume: 0.7, showFps: false, autoJump: touch, fov: 72, name: '', color: 0, weather: true,
   };
 };
 
