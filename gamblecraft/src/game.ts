@@ -562,11 +562,11 @@ export class Game {
     if (inp.hotbarPick >= 0) { this.inv.sel = inp.hotbarPick; this.inv.changed(); }
     this.mineCd -= dt; this.attackCd -= dt; this.useCd -= dt;
 
-    // outline the block you're pointing at: where a finger is holding (touch), otherwise what the
-    // crosshair at the screen centre points at. Mining below still only happens while inp.mine is held.
+    // outline the block the crosshair at the screen centre points at (a touch hold mines there too).
+    // Mining below still only happens while inp.mine is held.
     const look = this.target(inp.mine?.sx ?? null, inp.mine?.sy ?? null);
     // brighten the crosshair over something in reach (Hud.setAim only touches the DOM when it changes)
-    if (!(inp.touch && inp.mine)) this.ui.setAim(!!(look.hit || look.mob));
+    if (inp.mine?.sx == null) this.ui.setAim(!!(look.hit || look.mob));
     if (look.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
     else this.renderer.hideTarget();
 
@@ -608,6 +608,7 @@ export class Game {
   private attack(m: Mob) {
     this.attackCd = 0.45;
     this.swing = 1; sfx.whoosh();
+    this.input.haptic('medium'); // once per hit (attackCd keeps a held finger to about 2 a second)
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
     if (this.net?.isGuest) {
@@ -663,6 +664,7 @@ export class Game {
     if (m.snd <= 0) { m.snd = 0.22; sfx.dig(matOf(m.id)); }
     if (m.t >= m.need) {
       this.breakBlock(h.x, h.y, h.z);
+      this.input.haptic('light'); // every block broken buzzes, also when a hold keeps mining
       this.mining = null;
       this.mineCd = this.creative ? 0.18 : 0.05;
     }
