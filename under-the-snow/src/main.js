@@ -11,7 +11,7 @@ const WARM_LOSS = 9;          // warmth lost a second while standing still outsi
 const WARM_GAIN = 13;         // warmth gained a second at a normal walk (pace 1); see PACE for the rest
 const WARM_MAX_GAIN = 18;     // warmth a second while a speed boost is on
 const FREEZE_AT = 15;         // below this much warmth the screen warns you that you're freezing
-const INSIDE_LOSS = 0.5;      // inside a building you lose warmth at this share of WARM_LOSS, moving or not
+const INSIDE_LOSS = 0.5;      // inside a building, standing still (or creeping slower than the quiet pace) costs this share of the usual warmth
 const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
 const PRINT_LIFE = 9;         // seconds a footprint stays visible
 const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
@@ -90,6 +90,20 @@ const PILOT_EDGE = 1.06;      // ...and how much of that the leviathan matches (
 const SUPPLY_HUTS = 14;       // supply buildings on the map (besides the four the team is in)
 const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
 const PAD_R = 60;             // the helipad's radius
+// Bumps: small half-round mounds of snow dotted over the map. Stand on one and keep still to dig
+// it up. It might be supplies, a stick, a squirrel, or nothing at all.
+const BUMPS = 40;             // how many are on the map
+const DIG_TIME = 1.5;         // seconds of standing still on one to dig it up
+const DIG_R = 18;             // how close to its middle you have to stand
+const DIG_HEAR = 70;          // digging scrapes: a leviathan this close hears it
+const DIG_ODDS = { item: 0.40, stick: 0.20, squirrel: 0.15 };   // the rest of the time there's nothing there
+const MAX_STICKS = 3;         // sticks you can carry
+const STICK_TIME = 1.5;       // a thrown stick clatters for this long (a noisemaker rattles for LURE_TIME)...
+const STICK_RANGE = 110;      // ...flies this far (a noisemaker: THROW_RANGE)...
+const STICK_HEAR = 260;       // ...and only leviathans this close go for it
+const SQ_TIME = 3.5;          // seconds a squirrel scampers about chattering before it's down a hole
+const SQ_SPEED = 170;         // how fast it runs (faster than any leviathan, so it always gets away)
+const SQ_HEAR = 420;          // leviathans this close go after the squirrel and not you
 
 // The team. Each waits in a building of their own and has one skill that works by itself.
 const ROLES = [
@@ -199,6 +213,7 @@ const G = {
   prints: [], parts: [], rings: [], flakes: [], zaps: [],
   lures: 0, boosts: 0, boost: 0, boostOf: 1, lure: null, shot: null, inside: null, medicCd: 0, mechCd: 0, padNote: 0,
   fix: null, atPad: false, drop: null,
+  bumps: [], holes: [], dig: null, digging: false, dug: 0, sticks: 0, sq: null, finds: [],
   pace: 0, loud: 0, end: null, coldT: 0,
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
@@ -220,6 +235,8 @@ window.__test = {
   },
   hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), walkSpeed: p => walkSpeed(p),
   win: () => startEnding(),
+  digNext: kind => { forceDig = kind; },   // 'boost' | 'lure' | 'kit' | 'drink' | 'stick' | 'squirrel' | 'none'
+  digUp: b => digUp(b),
   // start a run at the helipad with the whole team, the leviathans `far` away (the last fight)
   toPad: (hp, far) => {
     window.__test.startWith(['sci', 'mech', 'pilot', 'medic']);
@@ -234,7 +251,7 @@ window.__test = {
     });
     aimCamera(1); hud();
   },
-  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME }
+  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME, DIG_TIME, DIG_R, DIG_HEAR, STICK_TIME, STICK_RANGE, STICK_HEAR, SQ_TIME, BUMPS, WARM_LOSS, INSIDE_LOSS }
 };
 
 // ---------- the map ----------
@@ -266,11 +283,19 @@ function makeMap() {
     const s = place((x, y) => far(x, y, 420) && Math.hypot(x - start.x, y - start.y) > 320 && Math.hypot(x - G.pad.x, y - G.pad.y) > 260);
     G.huts.push({ ...s, kind: KINDS[i % KINDS.length], chest: true, open: false, see: 0 });
   }
+  // bumps to dig up: one right by where you land, the rest spread over the map, clear of the
+  // buildings and the helipad and of each other
+  G.bumps = [{ x: clamp(start.x + (first.x > start.x ? -1 : 1) * rand(50, 80), 60, MAP_W - 60), y: start.y - rand(95, 125), v: Math.random() }];
+  const clearOf = (x, y, d) => G.bumps.every(b => Math.hypot(b.x - x, b.y - y) >= d);
+  for (let i = 0; i < 4000 && G.bumps.length < BUMPS; i++) {
+    const x = rand(90, MAP_W - 90), y = rand(360, MAP_H - 200);
+    if (far(x, y, 125) && clearOf(x, y, i < 2500 ? 380 : 200) && Math.hypot(x - G.pad.x, y - G.pad.y) > PAD_GUARD + 60 && Math.hypot(x - start.x, y - start.y) > 150) G.bumps.push({ x, y, v: Math.random() });
+  }
   // trees and rocks: landmarks, nothing more (you walk straight through them)
   G.scenery = [];
   for (let i = 0; i < 1150; i++) {
     const x = rand(20, MAP_W - 20), y = rand(40, MAP_H - 20);
-    if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70) continue;
+    if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70 || !clearOf(x, y, 30)) continue;
     G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
   }
   return start;
@@ -314,6 +339,7 @@ function reset() {
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
   G.lures = START_LURES; G.boosts = START_BOOSTS; G.lure = null; G.shot = null;
+  G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = 0; G.sq = null; G.finds = []; G.digLog = [];
   G.beasts.push(makeBeast(1400));
   aimCamera(1);
   hud();
@@ -339,10 +365,12 @@ function makeBeast(far) {
 // ---------- things you carry ----------
 // Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
 function throwLure() {
-  if (G.mode !== 'play' || G.lures < 1 || G.shot || dropping()) return;
+  if (G.mode !== 'play' || G.lures + G.sticks < 1 || G.shot || dropping()) return;
   const p = G.player;
-  G.lures--;
-  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, MAP_W - 16), y1: clamp(p.y + p.fy * THROW_RANGE, 16, MAP_H - 16), t: 0 };
+  // a stick goes first if you have one: it's a weaker noisemaker (shorter throw, shorter clatter, heard from less far)
+  const stick = G.sticks > 0, far = stick ? STICK_RANGE : THROW_RANGE;
+  if (stick) G.sticks--; else G.lures--;
+  G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * far, 16, MAP_W - 16), y1: clamp(p.y + p.fy * far, 16, MAP_H - 16), t: 0, stick };
   sfx.throw(); buzz('light'); hud();
 }
 // A speed boost: the whole party moves BOOST_SPEED times faster for a few seconds. It's the only
@@ -394,24 +422,57 @@ function mechThrow(b) {
 const heliSpot = () => ({ x: G.pad.x + 22, y: G.pad.y - 2 });
 const mechanic = () => G.party.find(f => f.role.id === 'mech');
 
-// What's in a supply chest: whatever you're shortest of is likeliest.
-function openChest(h) {
-  h.open = true;
+// Supplies, from a chest or from under a bump: whatever you're shortest of is likeliest.
+function pickLoot(boostOdds) {
   const pool = [];
   const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
   add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 5 : 3) : 1);
   if (G.lures < MAX_LURES) add('lure', 2);
-  if (G.boosts < MAX_BOOSTS) add('boost', 2);
+  if (G.boosts < MAX_BOOSTS) add('boost', boostOdds);
   add('drink', G.warm < 50 ? 3 : 1);
-  const kind = pool[Math.floor(Math.random() * pool.length)];
-  let text;
-  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); text = '+ HEALTH KIT'; }
-  else if (kind === 'lure') { G.lures++; text = '+ NOISEMAKER'; }
-  else if (kind === 'boost') { G.boosts++; text = '+ SPEED BOOST'; }
-  else { G.warm = 100; text = '+ HOT DRINK'; }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function giveLoot(kind) {
+  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); return '+ HEALTH KIT'; }
+  if (kind === 'lure') { G.lures = Math.min(MAX_LURES, G.lures + 1); return '+ NOISEMAKER'; }
+  if (kind === 'boost') { G.boosts = Math.min(MAX_BOOSTS, G.boosts + 1); return '+ SPEED BOOST'; }
+  G.warm = 100; return '+ HOT DRINK';
+}
+function openChest(h) {
+  h.open = true;
+  const kind = pickLoot(2), text = giveLoot(kind);
   h.loot = kind;
   G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
   sfx.pickup(); buzz('light'); hud();
+}
+
+// Digging up a bump. Most often it's supplies; sometimes a stick you can throw, sometimes a
+// squirrel that bolts and takes the leviathan's attention with it, sometimes nothing at all.
+let forceDig = null;   // tests can say what the next bump holds
+function digUp(b) {
+  const p = G.player;
+  b.dug = true; G.dig = null; G.dug++;
+  puff(b.x, b.y, 12, 80, 0.5); crack(b.x, b.y, 5, 70);
+  const r = Math.random();
+  let kind = forceDig || (r < DIG_ODDS.item ? pickLoot(1) : r < DIG_ODDS.item + DIG_ODDS.stick ? 'stick' : r < DIG_ODDS.item + DIG_ODDS.stick + DIG_ODDS.squirrel ? 'squirrel' : 'none');
+  forceDig = null;
+  let text;
+  if (kind === 'stick') { G.sticks = Math.min(MAX_STICKS, G.sticks + 1); text = 'A STICK!'; sfx.pickup(); }
+  else if (kind === 'squirrel') {
+    // it runs from the nearest leviathan (or just away from you), zigzagging, and they go after it
+    let from = p, nd = 520;
+    for (const q of G.beasts) { const d = dist(q, b); if (d < nd) { nd = d; from = q; } }
+    const a = Math.atan2(b.y - from.y, b.x - from.x) + rand(-0.5, 0.5);
+    G.sq = { x: b.x, y: b.y, a, left: SQ_TIME, t: 0, tick: 0 };
+    G.lure = { x: b.x, y: b.y, left: SQ_TIME, tick: 0, sq: G.sq, r: SQ_HEAR };
+    text = 'A SQUIRREL!'; sfx.squeak();
+  }
+  else if (kind === 'none') { text = 'NOTHING HERE'; sfx.door(); }
+  else { text = giveLoot(kind); sfx.pickup(); }
+  G.digLog.push(kind);
+  if (kind !== 'none' && kind !== 'squirrel') G.finds.push({ x: b.x, y: b.y, kind, t: G.t });
+  G.pops.push({ x: b.x, y: b.y - 6, t: G.t, text, gold: kind !== 'none', long: true });
+  buzz('light'); hud();
 }
 
 // A second leviathan wakes once enough of the team has been found.
@@ -594,6 +655,9 @@ const sfx = {
   wrench: () => { tone(740, 520, 0.2, 0.1, 'square'); noiseHit(3200, 7, 0.25, 0.08); },
   clank: v => { v = v === undefined ? 1 : v; tone(rand(820, 1150), rand(500, 700), 0.2 * v, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3 * v, 0.09); },
   ready: () => tone(1320, 0, 0.1, 0.12, 'triangle'),
+  scrape: () => noiseHit(rand(700, 1300), 1.4, 0.07, 0.13),
+  clack: () => { tone(rand(380, 460), 0, 0.12, 0.05, 'square'); noiseHit(rand(1500, 2100), 4, 0.1, 0.05); },
+  squeak: () => { tone(rand(2300, 2900), rand(3200, 3800), 0.07, 0.06, 'square'); tone(rand(2600, 3100), 0, 0.05, 0.05, 'square', 0.08); },
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
   growl: () => tone(95, 55, 0.4, 0.4, 'sawtooth'),
   lunge: () => { tone(70, 240, 0.4, 0.3, 'sawtooth'); noiseHit(700, 0.6, 0.4, 0.35, 'lowpass'); },
@@ -646,13 +710,17 @@ function hud() {
   $('fixTxt').textContent = fx.ready ? 'Fixed: get back to it' : fx.paused ? `${Math.floor(fx.done)} of ${FIX_TIME}s · paused` : `${Math.floor(fx.done)} of ${FIX_TIME}s`;
   const play = G.mode === 'play';
   $('throw').hidden = !play; $('boost').hidden = !play;
-  $('throw').classList.toggle('none', G.lures < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
+  $('throw').classList.toggle('none', G.lures + G.sticks < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
+  // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
+  $('throw').classList.toggle('stick', G.sticks > 0);
+  $('throwLbl').textContent = G.sticks > 0 ? 'Stick' : 'Throw';
+  $('lureBadge').textContent = G.lures; $('lureBadge').hidden = G.sticks < 1;
   $('boost').classList.toggle('going', G.boost > 0);
-  $('lures').textContent = G.lures; $('boosts').textContent = G.boosts;
+  $('lures').textContent = G.sticks > 0 ? G.sticks : G.lures; $('boosts').textContent = G.boosts;
   // freezing: big blue words and the sides of the screen pulsing
   const cold = play && G.started && G.warm <= FREEZE_AT;
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
-  if (cold) $('freezeTxt').textContent = G.inside ? "Get out and move, or you'll freeze to death" : "Move, or you'll freeze to death";
+  if (cold) $('freezeTxt').textContent = "Move, or you'll freeze to death";
 }
 
 // ---------- update ----------
@@ -796,6 +864,39 @@ function update(dt) {
     moved = p.x !== ox || p.y !== oy;
     p.moving = true;   // pushing against a wall still counts as walking: it keeps you warm and makes noise
   }
+  // digging: stand on a bump and keep still
+  G.digging = false;
+  if (playing && !dropping() && !dir && G.started) {
+    const bmp = G.bumps.find(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < DIG_R);
+    if (bmp) {
+      if (!G.dig || G.dig.b !== bmp) G.dig = { b: bmp, t: 0, tick: 0 };
+      const dg = G.dig;
+      dg.t += dt; dg.tick -= dt; G.digging = true;
+      if (dg.tick <= 0) {
+        dg.tick = 0.17; sfx.scrape();
+        for (let i = 0; i < 3; i++) { const a = rand(-2.6, -0.5); G.parts.push({ x: bmp.x + rand(-5, 5), y: bmp.y, vx: Math.cos(a) * rand(30, 70), vy: rand(-12, 12), life: 0.4, max: 0.4, r: rand(1.2, 2.6), z: rand(4, 14) }); }
+      }
+      if (dg.t >= DIG_TIME) digUp(bmp);
+    } else G.dig = null;
+  } else G.dig = null;
+  if (playing && !G.digHint && G.started && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
+    G.digHint = true; note('A bump in the snow. Stand on it and keep still to dig it up');
+  }
+  // a squirrel you dug up: it scampers off chattering, then it's gone down a hole
+  if (G.sq) {
+    const s = G.sq;
+    s.t += dt; s.left -= dt; s.tick -= dt;
+    s.a += Math.sin(s.t * 7) * 2.2 * dt;
+    let nx = s.x + Math.cos(s.a) * SQ_SPEED * dt, ny = s.y + Math.sin(s.a) * SQ_SPEED * dt;
+    if (nx < 40 || nx > MAP_W - 40 || ny < 80 || ny > MAP_H - 40 || hutAt(nx, ny)) { s.a += 2.2; nx = s.x; ny = s.y; }
+    s.x = nx; s.y = ny;
+    if (s.tick <= 0) { s.tick = rand(0.14, 0.26); if (Math.hypot(s.x - p.x, s.y - p.y) < 700) sfx.squeak(); }
+    if (s.left <= 0 || !playing) {
+      G.holes.push({ x: s.x, y: s.y }); puff(s.x, s.y, 8, 60, 0.4);
+      if (G.lure && G.lure.sq === s) G.lure = null;
+      G.sq = null;
+    }
+  }
   const was = G.inside;
   G.inside = hutAt(p.x, p.y);
   if (G.inside !== was && playing) sfx.door();
@@ -829,7 +930,10 @@ function update(dt) {
 
   if (playing && G.started) {
     // warmth follows your pace (see PACE): still is coldest, a walk is warm, a boosted dash warmest
-    const rate = G.inside ? -WARM_LOSS * INSIDE_LOSS : !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
+    // Inside a building the same rules hold (creeping keeps you level, walking warms you), and
+    // whatever you'd lose by standing still, or by barely moving, is halved.
+    let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
+    if (G.inside && rate < 0) rate *= INSIDE_LOSS;
     G.warm = clamp(G.warm + rate * dt, 0, 100);
     // freezing: a shiver every second or so while the warning is up
     if (G.warm <= FREEZE_AT) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
@@ -854,6 +958,9 @@ function update(dt) {
   if (playing && G.atPad && all && !fx.started) {
     fx.started = true; mechanic().atHeli = true;
     note('The mechanic is fixing the helicopter. Keep them away from it!'); sfx.wrench(); buzz('medium');
+    // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none
+    // (the "repair paused" message waits its turn, so this one can be read)
+    if (G.boosts < 1) { fx.noteT = G.t + 8; setTimeout(() => { if (G.mode === 'play' && G.boosts < 1) note('No speed boosts! Supply buildings and bumps have them'); }, 3600); }
   }
   if (playing && fx.started && !fx.ready) {
     // he works whenever he's at the helicopter and no leviathan is inside the ring
@@ -888,13 +995,14 @@ function update(dt) {
   if (G.shot) {
     G.shot.t += dt / 0.45;
     if (G.shot.t >= 1) {
-      G.lure = { x: G.shot.x1, y: G.shot.y1, left: LURE_TIME, tick: 0 };
+      G.lure = G.shot.stick ? { x: G.shot.x1, y: G.shot.y1, left: STICK_TIME, tick: 0, stick: true, r: STICK_HEAR } : { x: G.shot.x1, y: G.shot.y1, left: LURE_TIME, tick: 0 };
       puff(G.lure.x, G.lure.y, 8, 60, 0.4); G.shot = null;
     }
   }
   if (G.lure) {
     G.lure.left -= dt; G.lure.tick -= dt;
-    if (G.lure.tick <= 0) { G.lure.tick = 0.16; sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); }
+    if (G.lure.sq) { G.lure.x = G.lure.sq.x; G.lure.y = G.lure.sq.y; }   // the squirrel is the noise, and it's moving
+    if (G.lure.tick <= 0) { G.lure.tick = G.lure.sq ? 0.3 : 0.16; if (G.lure.stick) sfx.clack(); else if (!G.lure.sq) sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); }
     if (G.lure.left <= 0 || !playing) G.lure = null;
   }
 
@@ -913,7 +1021,8 @@ function update(dt) {
     // it hears you on the snow within hearR, which grows with how fast you're going. At the quiet
     // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
     b.rest = Math.max(0, (b.rest || 0) - dt);
-    const hearsYou = playing && !dropping() && G.loud > 0 && !G.lure && G.safe <= 0 && b.rest <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
+    // (digging scrapes: one that's close hears that too)
+    const hearsYou = playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
     // The last fight. Fixing the helicopter is loud: it hears that from a long way off. If it can
     // hear you as well, it goes for you only if you're the nearer, louder noise (see PULL). Once it
     // has gone for the pad it stays on it (b.camp), fixing or not, until you pull it off.
@@ -944,7 +1053,7 @@ function update(dt) {
         crack(b.x, b.y, 10, 120); puff(b.x, b.y, 12, 110, 0.6);
       }
     }
-    else if (G.lure && Math.hypot(G.lure.x - b.x, G.lure.y - b.y) < lureR) {
+    else if (G.lure && Math.hypot(G.lure.x - b.x, G.lure.y - b.y) < (G.lure.r || lureR)) {
       // the rattle drowns you out: it goes for the noise and sits on it
       const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
       b.a += clamp(angDiff(b.a, Math.atan2(G.lure.y - b.y, G.lure.x - b.x)), -ht * 1.3 * dt, ht * 1.3 * dt);
@@ -1094,6 +1203,7 @@ function update(dt) {
   G.pops = G.pops.filter(q => G.t - q.t < (q.long ? 1.8 : 0.9));
   G.rings = G.rings.filter(r => G.t - r.t < 0.9);
   G.zaps = G.zaps.filter(z => G.t - z.t < (z.small ? 0.16 : 0.4));
+  G.finds = G.finds.filter(q => G.t - q.t < 1.1);
   while (G.prints.length && G.t - G.prints[0].t > PRINT_LIFE) G.prints.shift();
   if (G.prints.length > 400) G.prints.splice(0, G.prints.length - 400);
   G.shake = Math.max(0, G.shake - dt * 22);
@@ -1323,6 +1433,65 @@ function drawJaws(j) {
 }
 
 // the noisemaker: a small teal can, `up` above the snow
+// A stick, lying or flying.
+function drawStick(x, y, up, spin) {
+  const cy = Y(y) - 3 - up, c = Math.cos(spin) * 9, s = Math.sin(spin) * 9 * (up > 2 ? 1 : K);
+  ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - c, cy - s); ctx.lineTo(x + c, cy + s); ctx.stroke();
+  ctx.strokeStyle = '#8d6841'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x - c * 0.6, cy - s * 0.6 - 1); ctx.lineTo(x + c * 0.5, cy + s * 0.5 - 1); ctx.stroke();
+}
+
+// A bump: a small half-round mound of snow, still and smooth (the leviathan's back is long, low
+// and broken). It shakes and sinks as you dig it out.
+function drawBump(b) {
+  const dg = G.dig && G.dig.b === b ? G.dig.t / DIG_TIME : 0;
+  const R = 11.5 * (1 - dg * 0.45), x = b.x + (dg > 0 ? rand(-0.8, 0.8) : 0), gy = Y(b.y);
+  ctx.beginPath();
+  ctx.arc(x, gy, R, Math.PI, Math.PI * 2);                   // the half circle
+  ctx.ellipse(x, gy, R, R * 0.3, 0, 0, Math.PI);             // its flat base, seen from a little above
+  ctx.closePath();
+  const g = ctx.createLinearGradient(x - R * 0.8, gy - R, x + R * 0.8, gy + R * 0.3);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#edf2f7'); g.addColorStop(1, '#93a9c4');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(70,98,138,.7)'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.ellipse(x, gy, R, R * 0.3, 0, 0.2, Math.PI - 0.5); ctx.stroke();
+}
+
+// The squirrel, bounding along.
+function drawSquirrel(s) {
+  const hop = Math.abs(Math.sin(s.t * 16)) * 7, x = s.x, y = Y(s.y) - 4 - hop, d = Math.cos(s.a) >= 0 ? 1 : -1;
+  ctx.fillStyle = '#8a4f24';                                  // tail, up and curled behind it
+  ctx.beginPath(); ctx.ellipse(x - d * 6, y - 5, 3.6, 6.5, d * 0.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#a8662f';
+  ctx.beginPath(); ctx.ellipse(x, y, 5.5, 3.6, 0, 0, 7); ctx.fill();   // body
+  ctx.beginPath(); ctx.arc(x + d * 5, y - 2.5, 2.8, 0, 7); ctx.fill();  // head
+  ctx.fillStyle = '#1d2a3a'; ctx.beginPath(); ctx.arc(x + d * 6, y - 3, 0.8, 0, 7); ctx.fill();
+}
+
+// What you just dug up, rising out of the hole for a moment.
+function drawFind(q) {
+  const k = (G.t - q.t) / 1.1, x = q.x, y = Y(q.y) - 8 - Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * 22;
+  ctx.save(); ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; ctx.translate(x, y);
+  if (q.kind === 'stick') { ctx.restore(); ctx.save(); ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; drawStick(x, (y + 3) / K, 0, 0.5 + k * 3); ctx.restore(); return; }
+  ctx.fillStyle = '#1d2a3a'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fill();
+  if (q.kind === 'boost') {
+    ctx.fillStyle = '#ffc93c';
+    ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(-5, 1.5); ctx.lineTo(-0.5, 1.5); ctx.lineTo(-2, 8); ctx.lineTo(5, -1.5); ctx.lineTo(0.5, -1.5); ctx.closePath(); ctx.fill();
+  } else if (q.kind === 'lure') {
+    ctx.fillStyle = '#2fc4b4'; ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7fe3d6'; ctx.beginPath(); ctx.arc(-1.2, -1.2, 1.6, 0, 7); ctx.fill();
+  } else if (q.kind === 'kit') {
+    ctx.fillStyle = '#f4f8fb'; ctx.fillRect(-6, -5, 12, 10);
+    ctx.fillStyle = '#d83a2e'; ctx.fillRect(-1.5, -3.5, 3, 7); ctx.fillRect(-3.5, -1.5, 7, 3);
+  } else {
+    ctx.fillStyle = '#f4f8fb'; ctx.fillRect(-4.5, -3.5, 8, 8);                      // a mug
+    ctx.strokeStyle = '#f4f8fb'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(4.2, 0.5, 2.6, -1.3, 1.3); ctx.stroke();
+    ctx.strokeStyle = '#f2a516'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-2, -5.5); ctx.lineTo(-1, -8); ctx.moveTo(1.5, -5.5); ctx.lineTo(2.5, -8); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawCan(x, y, up) {
   const cy = Y(y) - 5 - up;
   ctx.fillStyle = '#12827a';
@@ -1662,6 +1831,19 @@ function draw() {
   ctx.fillStyle = 'rgba(52,74,108,.22)';
   for (const o of G.scenery) if (vis(o.x, o.y, 40)) { ctx.beginPath(); ctx.ellipse(o.x + 7 * o.s, o.y + 5 * o.s, (o.rock ? 14 : 15) * o.s, 7 * o.s, 0.3, 0, 7); ctx.fill(); }
 
+  // holes: where a bump was dug out, or a squirrel went to ground
+  for (const b of G.bumps) if (b.dug && vis(b.x, b.y, 30)) { ctx.fillStyle = 'rgba(52,74,108,.42)'; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(250,253,255,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 11, 0, 7); ctx.stroke(); }
+  for (const q of G.holes) if (vis(q.x, q.y, 30)) { ctx.fillStyle = 'rgba(40,58,90,.55)'; ctx.beginPath(); ctx.arc(q.x, q.y, 4.5, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(52,74,108,.36)';
+  for (const b of G.bumps) if (!b.dug && vis(b.x, b.y, 30)) { ctx.beginPath(); ctx.ellipse(b.x + 7, b.y + 4, 13, 7, 0.3, 0, 7); ctx.fill(); }
+  if (G.sq) { ctx.beginPath(); ctx.ellipse(G.sq.x + 2, G.sq.y + 2, 6, 4, 0, 0, 7); ctx.fill(); }
+  if (G.dig && G.mode === 'play') {
+    // digging: a ring round the bump fills as you go
+    const b = G.dig.b;
+    ctx.strokeStyle = 'rgba(22,32,44,.2)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(b.x, b.y, 22, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#12827a'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(G.dig.t / DIG_TIME, 0, 1)); ctx.stroke();
+  }
   for (const b of beasts) drawTrail(b);
   // a thump in the snow where it thinks you are
   for (const r of G.rings) {
@@ -1671,7 +1853,7 @@ function draw() {
   }
   // shadows under the things that stand up
   ctx.fillStyle = 'rgba(52,74,108,.35)';
-  if (G.lure) { ctx.beginPath(); ctx.arc(G.lure.x + 2, G.lure.y + 3, 6, 0, 7); ctx.fill(); }
+  if (G.lure && !G.lure.sq) { ctx.beginPath(); ctx.arc(G.lure.x + 2, G.lure.y + 3, 6, 0, 7); ctx.fill(); }
   if (G.shot) {
     const s = G.shot;
     ctx.beginPath(); ctx.arc(s.x0 + (s.x1 - s.x0) * s.t, s.y0 + (s.y1 - s.y0) * s.t, 5, 0, 7); ctx.fill();
@@ -1729,8 +1911,14 @@ function draw() {
     put(h.y + HUT_D / 2, () => drawHutFront(h));
   }
   if (padOn) put(G.pad.y - 18 + (G.end ? G.end.z * 4 : 0), () => drawHeli(G.pad));
-  if (G.lure) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
-  if (G.shot) { const s = G.shot, k = s.t; put(s.y0 + (s.y1 - s.y0) * k, () => drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 44)); }
+  for (const b of G.bumps) if (!b.dug && vis(b.x, b.y, 30)) put(b.y, () => drawBump(b));
+  if (G.sq) put(G.sq.y, () => drawSquirrel(G.sq));
+  if (G.lure && G.lure.stick) put(G.lure.y, () => drawStick(G.lure.x + rand(-1, 1), G.lure.y, rand(0, 2.5), 0.4 + G.t * 9));
+  else if (G.lure && !G.lure.sq) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
+  if (G.shot) {
+    const s = G.shot, k = s.t, sx = s.x0 + (s.x1 - s.x0) * k, sy = s.y0 + (s.y1 - s.y0) * k;
+    put(sy, () => s.stick ? drawStick(sx, sy, Math.sin(k * Math.PI) * 34, k * 14) : drawCan(sx, sy, Math.sin(k * Math.PI) * 44));
+  }
   for (const [b, shape] of shapes) for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s));
   for (const q of G.slabs) {
     const t = clamp(1 - q.life / q.l0, 0, 1);
@@ -1754,6 +1942,7 @@ function draw() {
     ctx.fillText(you ? '!' : 'H', tx, ty + 0.5); ctx.textBaseline = 'alphabetic';
   }
   for (const z of G.zaps) drawZap(z);
+  for (const q of G.finds) drawFind(q);
   for (const q of G.parts) {
     const k = q.life / q.max, y = Y(q.y) - 3 - (q.z || 0);
     ctx.fillStyle = `rgba(96,126,164,${0.35 * k})`;

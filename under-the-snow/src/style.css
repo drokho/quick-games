@@ -174,3 +174,13 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .fixbar.stopped { border-color: #b3261e; }
 .fixbar.stopped .bar b { background: #b3261e; }
 .fixbar.ready .bar b { background: #2f7d3a; }
+
+/* a stick in hand: the Throw button turns brown, with your noisemakers counted in the corner */
+.throw { position: fixed; }
+.throw.stick { border-color: #6b4a2c; }
+.throw.stick i { width: 22px; height: 5px; border-radius: 3px; background: #6b4a2c; box-shadow: inset 0 2px 0 #8d6841; transform: rotate(-24deg); margin: 5px 0 6px; }
+.throw em {
+  position: absolute; top: -4px; left: -4px; min-width: 24px; height: 24px; border-radius: 12px; padding: 0 5px; box-sizing: border-box;
+  background: #12827a; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 24px; text-align: center;
+}
+.throw em[hidden] { display: none; }
