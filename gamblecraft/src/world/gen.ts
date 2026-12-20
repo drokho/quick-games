@@ -3,6 +3,7 @@
 
 import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
+import { villageChunk, villageNoTree } from './villages';
 
 export const CS = 16;
 export const H = 80;
@@ -183,6 +184,7 @@ export class Generator {
       if (!density || hash3(wx, 5, wz, s + 11) >= density) continue;
       // keep trees apart a little
       if (hash3(wx >> 1, 6, wz >> 1, s) < 0.3) continue;
+      if (villageNoTree(this, wx, wz)) continue;
       const h = tx >= 0 && tx < CS && tz >= 0 && tz < CS ? heights[tz * CS + tx] : this.height(wx, wz);
       if (h <= SEA || h > H - 12) continue;
       if (tx >= 0 && tx < CS && tz >= 0 && tz < CS) {
@@ -192,6 +194,7 @@ export class Generator {
       const kind = bio === 'birch' ? 'birch' : bio === 'snowy' || bio === 'mountains' ? 'pine' : hash3(wx, 9, wz, s) < 0.15 ? 'birch' : 'oak';
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
+    villageChunk(this, cx, cz, blocks, meta);
   }
 
   /** Tulips, daisies and sunflowers, in patches like the other flowers (sunflowers are two blocks tall). */

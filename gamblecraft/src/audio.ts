@@ -109,6 +109,7 @@ function tone(f: number, len: number, g: number, type: OscillatorType = 'sine', 
   o.start(t); o.stop(t + len + 0.02);
 }
 
+const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250 };
 export const sfx = {
   dig(m: Mat) { if (!clip(`dig_${m}`, 0.55)) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); } },
   brk(m: Mat) { if (!clip(`break_${m}`, 0.8)) { const p = MAT[m]; noise(p.f, p.q, p.len * 2.2, p.g); noise(p.f * 0.6, p.q, p.len * 1.5, p.g * 0.6, 0.03); } },
@@ -119,7 +120,15 @@ export const sfx = {
   hurt() { if (!clip('hurt', 0.8)) tone(330, 0.16, 0.25, 'square', -160); },
   mobHurt(kind: string) { if (!clip(`${kind}_hurt`, 0.55)) { const hi = kind === 'chicken' || kind === 'sheep'; tone(hi ? 700 : 260, 0.14, 0.2, 'triangle', hi ? -300 : -100); } },
   /** A creature's call, quieter the further away it is. */
-  mobIdle(kind: string, dist: number) { clip(`${kind}_idle`, Math.max(0, 0.45 * (1 - dist / 18)), 1, 0.1); },
+  mobIdle(kind: string, dist: number) {
+    // village folk hum a friendly "hm-hmm" (no recorded clips for them)
+    if (FOLK_HUM[kind]) { const g = Math.max(0, 0.12 * (1 - dist / 18)), f = FOLK_HUM[kind] * (0.95 + Math.random() * 0.1); if (g > 0.01) { tone(f, 0.14, g, 'sine', f * 0.15); tone(f * 1.25, 0.18, g, 'sine', -f * 0.1, 0.16); } return; }
+    clip(`${kind}_idle`, Math.max(0, 0.45 * (1 - dist / 18)), 1, 0.1);
+  },
+  /** A swap with village folk: a happy little "thank you" tune. */
+  thanks() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 0.13, 'triangle', 0, i * 0.075)); tone(1568, 0.3, 0.05, 'sine', 0, 0.3); },
+  /** Village folk bumped: a sad little "aww". */
+  aww() { tone(392, 0.32, 0.12, 'triangle', -120); },
   crunch() { if (!clip('crunch', 0.6, 1, 0.12)) noise(650 + Math.random() * 300, 1, 0.05, 0.22, 0); },
   eat() { if (!clip('gulp', 0.7)) for (let i = 0; i < 3; i++) noise(700, 1, 0.06, 0.3, i * 0.11); },
   whoosh() { clip('whoosh', 0.35, 1, 0.15); },

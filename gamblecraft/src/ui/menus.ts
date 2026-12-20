@@ -12,6 +12,8 @@ import type { Game, GameUI } from '../game';
 import { el, Hud, slotHTML } from './hud';
 import { settingsPanel } from './settingsPanel';
 import { Net, PHRASES, COLORS, randomPlayerName } from '../net';
+import type { Mob } from '../entities';
+import { JOB_ICON, JOB_NAME } from '../villagers';
 
 type Group = Recipe['group'];
 const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful'];
@@ -573,6 +575,60 @@ export class Menus implements GameUI {
     // no answer in a minute: the joiner gives up, so does the card
     setTimeout(() => { if (card.isConnected) { done(); n.asking.delete(id); } }, 58000);
   }
+  // ---------------------------------------------------------------- swapping with village folk
+  openTrade(m: Mob) {
+    const g = this.game, info = g.villagers.info(m);
+    if (!info) return;
+    g.villagers.faceTo(m, g.body.x, g.body.z);
+    const body = this.panel(`${JOB_ICON[info.job]} ${info.name} the ${JOB_NAME[info.job]}`, 'trade');
+    const HELLO: Record<string, string> = {
+      farmer: 'Hello! Got any wheat? I bake lovely bread.', smith: 'Hi there! Bring me iron and coal and I\'ll make you something.',
+      librarian: 'Welcome! Paper in, books out.', shepherd: 'Hello! My sheep have the softest wool.',
+      fisher: 'Ahoy! Hungry? I\'ve got tasty things.', builder: 'Hiya! Need building blocks?',
+    };
+    el('div', 'baghelp', body, `${HELLO[info.job]} <small>(My swaps change every day.)</small>`);
+    const list = el('div', 'trades', body);
+    const draw = () => {
+      list.innerHTML = '';
+      for (const t of info.trades) {
+        const row = el('div', 'trow', list);
+        const can = t.give.every(([id, n]) => g.inv.count([id]) >= n);
+        for (const [id, n] of t.give) {
+          const s = el('div', 'slot' + (g.inv.count([id]) >= n ? '' : ' short'), row, slotHTML({ id, n }, true));
+          s.title = `${n} ${itemName(id)}`;
+        }
+        el('div', 'tarrow', row, '➜');
+        const out = el('div', 'slot big', row, slotHTML({ id: t.get[0], n: t.get[1] }, true));
+        out.title = `${t.get[1]} ${itemName(t.get[0])}`;
+        const b = el('button', 'btn ' + (can ? 'green' : ''), row, can ? 'Swap!' : 'Need more') as HTMLButtonElement;
+        b.disabled = !can;
+        b.onclick = () => {
+          if (!t.give.every(([id, n]) => g.inv.count([id]) >= n)) return;
+          for (const [id, n] of t.give) g.inv.remove([id], n);
+          const d = itemDef(t.get[0]).tool || itemDef(t.get[0]).armor ? 0 : undefined;
+          let left = 0;
+          for (let k = 0; k < t.get[1]; k++) left += g.inv.add(t.get[0], 1, d);
+          if (left) g.ents.drop(t.get[0], left, g.body.x, g.body.y + 1.2, g.body.z, d);
+          sfx.thanks();
+          g.villagers.cheer(m);
+          const r = b.getBoundingClientRect();
+          for (let k = 0; k < 5; k++) {
+            const h = el('div', 'heartpop', this.layer, '❤');
+            h.style.left = `${r.left + r.width / 2 + (Math.random() - 0.5) * 60}px`; h.style.top = `${r.top}px`;
+            h.style.animationDelay = `${k * 0.08}s`;
+            setTimeout(() => h.remove(), 1400);
+          }
+          const thx = el('div', 'thanks', row, 'Thank you! 😊');
+          setTimeout(() => { thx.remove(); draw(); }, 900);
+          g.inv.changed();
+        };
+      }
+    };
+    draw();
+    const bye = el('button', 'btn big', body, 'Bye! 👋');
+    bye.onclick = () => { sfx.click(); this.closeMenu(); };
+  }
+
   openEmotes() {
     const net = this.game.net as Net | null;
     if (!net) return;

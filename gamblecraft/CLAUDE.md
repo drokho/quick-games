@@ -16,6 +16,12 @@ Minecraft names, textures, mobs or exact recipes.
   `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`
   switches. In multiplayer everyone travels on their own: messages carry the dim (none = overworld), the host
   keeps friends' other worlds as edit-only "side" worlds (net.ts) and saves them. Dev: `__gc.game.goDimension(n)`.
+- **Villages:** `world/villages.ts` plans at most one village per 384-block region from the seed (flat plains,
+  savanna or desert; about one every 400-600 blocks) and each chunk builds its own part (hook at the end of
+  `Generator.chunk`; trees skip village areas). Village chests fill lazily from the seed (`villageChest`) the first
+  time they're opened. `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
+  host), their outfits, daily trades (`openTrade` in menus.ts, existing items only) and `save.villagers`.
+  Dev: `__gc.game.villagers.goVillage(dx, dy, dz, 'desert'|'plains'|'water')`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
