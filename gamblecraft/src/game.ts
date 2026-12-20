@@ -12,6 +12,7 @@ import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
 import { COLORS } from './net';
 import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
+import { fillLootChest, findStructure, StructureKind } from './world/structures';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm } from './entities';
 import { sfx, matOf, unlockAudio } from './audio';
 import { saveWorld, Settings, WorldSave } from './save';
@@ -127,6 +128,8 @@ export class Game {
   }
   /** Dev builds only (window.__gc.game.goDimension(n)): jump straight to a world for testing. */
   goDimension(n: number) { if (import.meta.env.DEV) return this.portals.travelTo(n); }
+  /** Dev builds only (window.__gc.game.findStructure('pyramid')): the nearest generated structure of a kind. */
+  findStructure(kind: StructureKind) { if (import.meta.env.DEV) return findStructure(this.world.gen, this.world.seed, kind, Math.floor(this.body.x), Math.floor(this.body.z)); }
   get peaceful() { return this.save.info.difficulty === 'peaceful'; }
 
   applySettings() {
@@ -700,7 +703,7 @@ export class Game {
     if (!id || block(id).hardness < 0) return;
     sfx.brk(matOf(id));
     // spill a chest or furnace
-    const ent = w.entities.get(pk(x, y, z));
+    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z);
     if (ent && !this.creative) {
       const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
       for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
@@ -757,7 +760,7 @@ export class Game {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
       if (id === B.chest) {
-        let e = w.entities.get(key) as ChestState | undefined;
+        let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t))) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
         sfx.chest(); this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
       }

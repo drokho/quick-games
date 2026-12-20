@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
 import { Biome, CS, Generator, H, idx } from './gen';
+import { placeStructures } from './structures';
 
 export interface ChunkGen {
   chunk(cx: number, cz: number, blocks: Uint8Array, meta: Uint8Array): void;
@@ -99,6 +100,7 @@ export class GlimmerGen implements ChunkGen {
       if (inside && blocks[idx(tx, h, tz)] !== B.starmoss) continue;
       this.tree(blocks, tx, h + 1, tz, hash3(wx, 10, wz, s));
     }
+    placeStructures(this, s, 1, cx, cz, blocks, meta); // crystal shrines (structures.ts)
   }
 
   private tree(blocks: Uint8Array, x: number, y: number, z: number, r: number) {
@@ -182,6 +184,7 @@ export class UnderglowGen implements ChunkGen {
       const h = Math.min(c - f - 6, 5 + Math.floor(hash3(wx, 7, wz, s) * 7));
       this.shroom(blocks, tx, f + 1, tz, h, hash3(wx, 8, wz, s) < 0.5 ? B.teal_cap : B.amber_cap, hash3(wx, 9, wz, s) < 0.4 ? 2 : 3);
     }
+    placeStructures(this, s, 2, cx, cz, blocks, meta); // mushroom huts (structures.ts)
   }
 
   private shroom(blocks: Uint8Array, x: number, y: number, z: number, h: number, cap: number, R: number) {
