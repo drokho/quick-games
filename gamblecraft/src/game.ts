@@ -22,6 +22,7 @@ import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 import { Villagers } from './villagers';
+import { Castles } from './castle';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -110,6 +111,8 @@ export class Game {
   portals: Portals;
   /** Village folk (villagers.ts). */
   villagers: Villagers;
+  /** Castles and the Grimwood Raiders (castle.ts). */
+  castles: Castles;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -125,6 +128,7 @@ export class Game {
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
     this.portals = new Portals(this);
     this.villagers = new Villagers(this);
+    this.castles = new Castles(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -154,6 +158,8 @@ export class Game {
   goDimension(n: number) { if (import.meta.env.DEV) return this.portals.travelTo(n); }
   /** Dev builds only (window.__gc.game.findStructure('pyramid')): the nearest generated structure of a kind. */
   findStructure(kind: StructureKind) { if (import.meta.env.DEV) return findStructure(this.world.gen, this.world.seed, kind, Math.floor(this.body.x), Math.floor(this.body.z)); }
+  /** Dev builds only (window.__gc.game.findCastle()): the nearest castle (castles.go('gate'|'town'|'hall'|'roof'|'sky') jumps there). */
+  findCastle() { if (import.meta.env.DEV) return this.castles.find(); }
   get peaceful() { return this.save.info.difficulty === 'peaceful'; }
 
   applySettings() {
@@ -236,6 +242,7 @@ export class Game {
       const cap = this.peaceful || this.dim ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
       this.villagers.tick(dt);
+      this.castles.tick(dt); // castle raiders and town folk
       const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
@@ -780,6 +787,7 @@ export class Game {
   mobDamaged(m: Mob, by: string | null) {
     if (this.villagers.isVillager(m)) { m.hp = MOBS[m.kind].hp; return; }
     if (m.hp <= 0) {
+      this.castles.defeated(m); // a raider poofs and stays beaten (castle.ts)
       if (by) this.net?.loot(by, m);
       else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z, !!m.shorn);
       this.ents.removeMob(m);
@@ -825,9 +833,10 @@ export class Game {
   breakBlock(x: number, y: number, z: number) {
     const w = this.world, id = w.get(x, y, z), meta = w.getMeta(x, y, z);
     if (!id || block(id).hardness < 0) return;
+    if (this.castles.locked(x, y, z)) { this.say('🔒 Defeat the Raider Captain first!'); return; } // a castle's treasure
     sfx.brk(matOf(id));
     // spill a chest or furnace
-    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z); // generated chests (structures and villages) fill now
+    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z) ?? this.castles.fillChest(x, y, z); // generated chests (structures and villages) fill now
     if (ent && !this.creative) {
       const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
       for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
@@ -890,9 +899,10 @@ export class Game {
     // tapping a useful block opens it (unless sneaking to build against it)
     if (hit && !this.input.sneak) {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
+      if (this.castles.tap(hit.x, hit.y, hit.z)) return; // a castle's great banner, or its locked treasure (castle.ts)
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
       if (id === B.chest) {
-        let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t))) as ChestState | undefined;
+        let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t)) ?? this.castles.fillChest(hit.x, hit.y, hit.z)) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
         sfx.chest(); this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
       }

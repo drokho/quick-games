@@ -2,6 +2,7 @@
 // Each world keeps: its info (seed, mode, the player), and the blocks you changed, grouped by region.
 
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
+import type { CastleSave } from './castle';
 import { packEdits, Slot, unpackEdits, World, BlockEntity } from './world/world';
 
 const store = RundotGameAPI.appStorage;
@@ -44,6 +45,8 @@ export interface WorldSave {
   realmSpots?: Record<string, [number, number, number]>;
   /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
   villagers?: Record<string, { p: [number, number, number] }[]>;
+  /** Castles by key (castle.ts): which raiders are beaten for good, and who conquered it. */
+  castles?: Record<string, CastleSave>;
 }
 
 export interface Settings {

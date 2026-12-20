@@ -16,7 +16,7 @@ export interface Arrow {
 
 let kit: { geo: THREE.BufferGeometry; tex: THREE.Texture } | null = null;
 /** A stick with a stone tip and two crossed feathers, pointing along +z (Object3D.lookAt aims +z). */
-function arrowKit() {
+export function arrowKit() {
   if (kit) return kit;
   const S = new Skin(64, 5);
   const fill = (c: number): Paint => p => p.rect(0, 0, p.w, p.h, c);

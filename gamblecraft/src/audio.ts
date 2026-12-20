@@ -148,6 +148,13 @@ export const sfx = {
   fade() { if (!clip('poof', 0.6)) tone(500, 0.5, 0.12, 'sine', -380); },
   /** A portal opening, and the shimmer of stepping through one (portal.ts). */
   portal() { [392, 523, 659, 880].forEach((f, i) => tone(f, 0.5, 0.08, 'sine', f * 0.5, i * 0.09)); noise(2400, 2, 0.9, 0.05, 0.05, 'highpass'); },
+  /** Castles (castle.ts): a raider horn when they spot you (`low` for the Captain's fall), and the fanfare when you win one. */
+  horn(low = false) { const f = low ? 110 : 147; tone(f, 0.9, 0.12, 'sawtooth', f * 0.06); tone(f * 1.5, 0.7, 0.06, 'sawtooth', -f * 0.1, 0.1); },
+  fanfare() {
+    const n: [number, number, number][] = [[392, 0, 0.14], [523, 0.15, 0.14], [659, 0.3, 0.14], [784, 0.45, 0.32], [659, 0.8, 0.14], [784, 0.95, 0.6]];
+    for (const [f, t, l] of n) { tone(f, l, 0.1, 'square', 0, t); tone(f * 2, l, 0.04, 'triangle', 0, t); tone(f / 2, l, 0.06, 'sawtooth', 0, t); }
+    tone(1568, 0.8, 0.05, 'sine', 0, 1.0); noise(3000, 1, 0.6, 0.06, 0.95, 'highpass');
+  },
   levelUp() { if (!clip('chime', 0.6, 1, 0)) [523, 659, 784].forEach((f, i) => tone(f, 0.16, 0.14, 'triangle', 0, i * 0.08)); },
 };
 
