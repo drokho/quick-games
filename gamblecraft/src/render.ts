@@ -206,10 +206,19 @@ void main() {
   vec3 light = max(max(vSkyA + vSkyS * sunShadow(), vBlk), minLight);
   vec3 col = mix(c.rgb * light, vFogCol, vFog);
   // alpha marks what glows (read by the glow pass; ignored on the screen)
+#ifdef GLASS
+  // blended glass: the texture's alpha says how much of it shows (the blend keeps the glow mark below)
+  gl_FragColor = vec4(col, c.a);
+#else
   float glow = vGlow * smoothstep(0.55, 0.85, dot(c.rgb, vec3(0.3, 0.59, 0.11)));
   gl_FragColor = vec4(col, 1.0 - glow * (1.0 - vFog));
+#endif
+#else
+#ifdef GLASS
+  gl_FragColor = vec4(c.rgb * vMul + vAdd, c.a);
 #else
   gl_FragColor = vec4(c.rgb * vMul + vAdd, 1.0);
+#endif
 #endif
 }`;
 
@@ -419,7 +428,9 @@ export class Renderer {
   tex: THREE.CanvasTexture;
   solidMat: THREE.ShaderMaterial;
   waterMat: THREE.ShaderMaterial;
-  meshes = new Map<string, { solid?: THREE.Mesh; water?: THREE.Mesh }>();
+  /** Glass, panes and tinted glass: see-through and blended, drawn after the water. */
+  glassMat: THREE.ShaderMaterial;
+  meshes = new Map<string, { solid?: THREE.Mesh; water?: THREE.Mesh; glass?: THREE.Mesh }>();
   outline: THREE.LineSegments;
   cracks: THREE.Mesh;
   crackTex: THREE.CanvasTexture[] = [];
@@ -489,6 +500,14 @@ export class Renderer {
       blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
+    this.glassMat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, defines: { GLASS: 1 },
+      uniforms: { ...common, map: { value: this.tex }, opacity: { value: 1 }, cut: { value: 0 }, shadowMap: u.shadowMap, shadowMatrix: u.shadowMatrix, shadowOn: u.shadowOn, shadowTexel: u.shadowTexel },
+      transparent: true, depthWrite: false,
+      // like the water: normal blending for colour, and the glow mark of what's behind is kept
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    });
     this.depthMat = new THREE.ShaderMaterial({ vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, uniforms: { time: u.time, daylight: u.daylight, sunDir: u.sunDir, map: { value: this.tex } } });
 
     // sky: a big ball around the camera, drawn after the world so only the pixels where sky really
@@ -541,7 +560,7 @@ export class Renderer {
 
   /** Leaves and plants sway in the wind (Fancy graphics). */
   setWind(on: boolean) {
-    for (const m of [this.solidMat, this.depthMat]) {
+    for (const m of [this.solidMat, this.glassMat, this.depthMat]) {
       if (on === !!m.defines.WIND) continue;
       if (on) m.defines.WIND = 1; else delete m.defines.WIND;
       m.needsUpdate = true;
@@ -552,9 +571,9 @@ export class Renderer {
   setEffects(on: boolean) {
     if (on === this.effects) return;
     this.effects = on;
-    if (on) { this.solidMat.defines.SHADOWS = 1; this.waterMat.defines.RIPPLES = 1; }
-    else { delete this.solidMat.defines.SHADOWS; delete this.waterMat.defines.RIPPLES; }
-    this.solidMat.needsUpdate = true; this.waterMat.needsUpdate = true;
+    if (on) { this.solidMat.defines.SHADOWS = 1; this.glassMat.defines.SHADOWS = 1; this.waterMat.defines.RIPPLES = 1; }
+    else { delete this.solidMat.defines.SHADOWS; delete this.glassMat.defines.SHADOWS; delete this.waterMat.defines.RIPPLES; }
+    this.solidMat.needsUpdate = true; this.glassMat.needsUpdate = true; this.waterMat.needsUpdate = true;
     if (!on) {
       for (const rt of [this.shadowRT, this.sceneRT, this.glowA, this.glowB]) rt?.dispose();
       this.shadowRT = this.sceneRT = this.glowA = this.glowB = null;
@@ -648,7 +667,7 @@ export class Renderer {
 
   setChunk(key: string, cx: number, cz: number, m: ChunkMesh) {
     this.dropChunk(key);
-    const entry: { solid?: THREE.Mesh; water?: THREE.Mesh } = {};
+    const entry: { solid?: THREE.Mesh; water?: THREE.Mesh; glass?: THREE.Mesh } = {};
     const make = (d: MeshData, mat: THREE.Material) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -663,12 +682,14 @@ export class Renderer {
     };
     if (m.solid) { entry.solid = make(m.solid, this.solidMat); entry.solid.layers.enable(1); }
     if (m.water) { entry.water = make(m.water, this.waterMat); entry.water.renderOrder = 1; }
+    // glass is sorted per chunk (three.js orders transparent meshes far to near), not per face
+    if (m.glass) { entry.glass = make(m.glass, this.glassMat); entry.glass.renderOrder = 2; }
     this.meshes.set(key, entry);
   }
   dropChunk(key: string) {
     const e = this.meshes.get(key);
     if (!e) return;
-    for (const m of [e.solid, e.water]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
+    for (const m of [e.solid, e.water, e.glass]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
     this.meshes.delete(key);
   }
   /** How many triangles are drawn (for the stats corner). */

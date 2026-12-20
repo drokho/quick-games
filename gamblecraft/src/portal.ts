@@ -1,6 +1,6 @@
 // Portals to GambleCraft's other worlds (the generators are in world/realms.ts).
 //
-//  - Glimmer Realm: a ring of Glimmer blocks around an empty space (at least 1 wide and 2 tall, up to
+//  - Glimmer Realm: a ring of Diamond blocks around an empty space (at least 1 wide and 2 tall, up to
 //    6 x 6 inside, corners not needed), opened by tapping the ring with Spark Dust.
 //  - Underglow: a ring of Glowcap Bricks (polished slate + a glowshroom), opened by planting a
 //    glowshroom on the inside bottom of the ring.
@@ -105,7 +105,7 @@ export class Portals {
   }
 
   // ---------------------------------------------------------------- opening a portal
-  /** A tap with the held item on a block: Spark Dust on a Glimmer ring opens it. True if it did something. */
+  /** A tap with the held item on a block: Spark Dust on a Diamond ring opens it. True if it did something. */
   tap(hit: Hit, heldId: number): boolean {
     if (heldId !== I.sparkdust || hit.id !== B.glimmer_block) return false;
     const g = this.g;
@@ -113,7 +113,7 @@ export class Portals {
       if (!g.creative) { const s = g.inv.held!; if (--s.n <= 0) g.inv.slots[g.inv.sel] = null; g.inv.changed(); }
       return true;
     }
-    this.hint('Make a ring of Glimmer blocks around an empty space (at least 1 wide and 2 tall), then tap the ring with Spark Dust.');
+    this.hint('Make a ring of Diamond blocks around an empty space (at least 1 wide and 2 tall), then tap the ring with Spark Dust.');
     return true;
   }
   private hint(t: string) { const now = performance.now(); if (now - this.hintT > 3000) { this.hintT = now; this.g.ui.toast(t); } }
@@ -159,7 +159,7 @@ export class Portals {
     for (const [x, y, z] of cells) this.g.world.set(x, y, z, portal, ax);
     this.quiet = false;
     sfx.portal();
-    this.g.ui.toast(portal === B.glimmer_portal ? '✨ The Glimmer portal is open! Step in to visit the Glimmer Realm.' : '🍄 The Underglow portal is open! Step in to go down to the Underglow.');
+    this.g.ui.toast(portal === B.glimmer_portal ? '✨ The portal is open! Step in to visit the Glimmer Realm.' : '🍄 The Underglow portal is open! Step in to go down to the Underglow.');
   }
 
   /** Every local block change: a ring that loses a block closes; a glowshroom planted in a Glowcap ring opens it. */

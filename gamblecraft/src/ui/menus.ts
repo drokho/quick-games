@@ -671,7 +671,11 @@ export function helpContent(): HTMLElement {
   <h3>Creatures</h3>
   <p>Sheep, pigs, cows and chickens are friendly. Hold wheat (or seeds for chickens) and they follow you.
   At night <b>Gloomlings</b> hop around and <b>Mudlumps</b> shuffle about. They fade away in the morning sun.
-  Choose <b>Peaceful</b> in the pause menu if you'd rather not meet them.</p>`;
+  Choose <b>Peaceful</b> in the pause menu if you'd rather not meet them.</p>
+  <h3>Other worlds</h3>
+  <p>Build a ring of <b>Blocks of Diamond</b> around an empty space (at least 1 wide and 2 tall), then tap the ring
+  with <b>Spark Dust</b> to open a portal to the <b>Glimmer Realm</b>. A ring of <b>Glowcap Bricks</b> opens to the
+  <b>Underglow</b> when you plant a <b>glowshroom</b> on its inside bottom.</p>`;
   return box;
 }
 

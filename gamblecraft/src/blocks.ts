@@ -23,7 +23,7 @@ export interface BlockDef {
   /** Seconds to break by hand; -1 can't be broken. */
   hardness: number;
   tool: Tool;
-  /** Lowest tool tier that gets a drop (0 = anything, 1 wood, 2 stone, 3 iron, 4 glimmer). */
+  /** Lowest tool tier that gets a drop (0 = anything, 1 wood, 2 stone, 3 iron, 4 diamond; keys still say glimmer). */
   tier: number;
   /** What breaking it gives: an item key (or keys with counts / chance), or 'self'. */
   drop: string | null;
@@ -99,11 +99,11 @@ def(34, 'peeled_pine_log', 'Peeled Pine Log', { t: 'peeled_pine_log_top', s: 'pe
 def(35, 'coal_ore', 'Coal Ore', 'coal_ore', { ...ore(10, 1), drop: 'coal' });
 def(36, 'iron_ore', 'Iron Ore', 'iron_ore', ore(10, 2));
 def(37, 'gold_ore', 'Gold Ore', 'gold_ore', ore(10, 3));
-def(38, 'glimmer_ore', 'Glimmer Ore', 'glimmer_ore', { ...ore(12, 3), drop: 'glimmer' });
+def(38, 'glimmer_ore', 'Diamond Ore', 'glimmer_ore', { ...ore(12, 3), drop: 'glimmer' });
 def(39, 'spark_ore', 'Sparkstone Ore', 'spark_ore', { ...ore(10, 2), drop: 'sparkdust*3', light: 6 });
 def(40, 'iron_block', 'Block of Iron', 'iron_block', ore(15, 2));
 def(41, 'gold_block', 'Block of Gold', 'gold_block', ore(15, 3));
-def(42, 'glimmer_block', 'Block of Glimmer', 'glimmer_block', ore(15, 3));
+def(42, 'glimmer_block', 'Block of Diamond', 'glimmer_block', ore(15, 3));
 def(43, 'coal_block', 'Block of Coal', 'coal_block', { ...ore(15, 1), fuel: 800 });
 def(44, 'sparkstone', 'Sparkstone', 'sparkstone', { hardness: 1.5, light: 15, drop: 'sparkdust*4' });
 // ---- building

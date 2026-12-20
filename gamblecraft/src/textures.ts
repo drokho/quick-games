@@ -605,7 +605,8 @@ function oreTile(name: string, o: OreLook) {
 oreTile('coal_ore', { ramp: [[22, 22, 28], [36, 36, 44], [54, 54, 64], [92, 94, 108]], shape: 'lump', n: 6, sparkle: 0 });
 oreTile('iron_ore', { ramp: [[112, 62, 40], [164, 104, 72], [204, 148, 108], [228, 184, 146], [246, 222, 196]], shape: 'lump', n: 5, sparkle: 1 });
 oreTile('gold_ore', { ramp: [[150, 84, 16], [208, 140, 26], [244, 196, 48], [255, 228, 112], [255, 248, 200]], shape: 'lump', n: 7, sparkle: 3 });
-oreTile('glimmer_ore', { ramp: [[18, 88, 136], [34, 150, 200], [80, 210, 240], [160, 240, 255], [235, 255, 255]], shape: 'crystal', n: 6, sparkle: 3 });
+// diamond (key glimmer_ore): icy pale cyan crystals with white facets
+oreTile('glimmer_ore', { ramp: [[40, 120, 150], [90, 196, 222], [150, 232, 246], [205, 248, 255], [250, 255, 255]], shape: 'crystal', n: 6, sparkle: 4 });
 oreTile('spark_ore', { ramp: [[168, 62, 10], [232, 120, 24], [255, 176, 58], [255, 220, 120], [255, 250, 210]], shape: 'fleck', n: 9, sparkle: 3 });
 function metalTile(name: string, c: string) {
   tile(name, (g, r) => {
@@ -617,7 +618,19 @@ function metalTile(name: string, c: string) {
 }
 metalTile('iron_block', '#d8d8e0');
 metalTile('gold_block', '#f8c830');
-metalTile('glimmer_block', '#5ad0e8');
+// Block of Diamond (key glimmer_block): pale icy cyan cut into bevelled facets, with white glints
+tile('glimmer_block', (g, r) => {
+  const c = '#9ae6f2';
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    // diamond-shaped facets: each one lit on its upper-left half, shaded on its lower-right
+    const u = (x + y) & 7, v = (x - y + 16) & 7;
+    const k = (u < 4 ? 0.22 : -0.08) + (v < 4 ? 0.1 : -0.1) + (u === 0 || v === 0 ? 0.3 : 0) + (r() - 0.5) * 0.05;
+    px(g, x, y, shade(c, k));
+  }
+  g.fillStyle = shade(c, 0.6); g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
+  g.fillStyle = shade(c, -0.35); g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16);
+  for (const [x, y] of [[4, 3], [11, 6], [6, 11], [13, 12]]) { px(g, x, y, '#ffffff'); px(g, x - 1, y, '#e8fcff'); px(g, x + 1, y, '#e8fcff'); px(g, x, y - 1, '#e8fcff'); px(g, x, y + 1, '#e8fcff'); }
+});
 metalTile('coal_block', '#2a2a32');
 tile('sparkstone', (g, r) => { speckle(g, r, '#ffcf4a', 0.15); blobs(g, r, '#fff2a8', 8, 2); blobs(g, r, '#e08a20', 5, 1); });
 tile('lamp', (g, r) => {
@@ -678,10 +691,25 @@ ptile('stone_bricks', r => {
   tweak(im, 6, 6, -0.3); tweak(im, 5, 6, -0.15); tweak(im, 6, 5, -0.15);
   return im;
 });
+/** Glass is drawn see-through and blended (render.ts glassMat): the alpha here is how much of the
+ *  glass you see, so a clear pane is mostly empty with a frosty rim and a soft streak of light. */
+function rgba(c: string, a: number, k = 0) {
+  const [r, g, b] = hex(c);
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return `rgba(${f(r)},${f(g)},${f(b)},${a})`;
+}
+/** A soft diagonal streak of reflected light across a glass tile. */
+function glassStreak(g: P, a: number) {
+  for (let x = 2; x <= 11; x++) { const y = 13 - x; if (y >= 1 && y <= 14) px(g, x, y, `rgba(255,255,255,${a})`); }
+  for (let x = 2; x <= 9; x++) { const y = 11 - x; if (y >= 1) px(g, x, y, `rgba(255,255,255,${a * 0.55})`); }
+  px(g, 12, 12, `rgba(255,255,255,${a * 1.4})`); px(g, 3, 3, `rgba(255,255,255,${a * 1.6})`);
+}
 tile('glass', g => {
-  g.fillStyle = 'rgba(200,235,255,0.18)'; g.fillRect(1, 1, 14, 14);
-  g.fillStyle = '#d8f0ff'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16);
-  g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(3, 4, 1, 1); g.fillRect(4, 3, 1, 1); g.fillRect(10, 11, 1, 1);
+  g.fillStyle = 'rgba(205,238,255,0.1)'; g.fillRect(1, 1, 14, 14);
+  g.fillStyle = 'rgba(232,248,255,0.85)'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
+  g.fillStyle = 'rgba(176,214,232,0.85)'; g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16);
+  g.fillStyle = 'rgba(220,244,255,0.3)'; g.fillRect(1, 1, 14, 1); g.fillRect(1, 1, 1, 14);
+  glassStreak(g, 0.32);
 });
 ptile('bookshelf', r => {
   const im = copyOf('oak_planks');
@@ -907,13 +935,16 @@ for (let s = 0; s < 5; s++) tile(`crack_${s}`, (g, r) => {
     g.fillStyle = '#6a4e30'; g.fillRect(1, 14, 14, 1); g.fillRect(14, 1, 1, 14);
     g.fillStyle = '#d8f0ff'; g.fillRect(1, 1, 13, 1); g.fillRect(1, 1, 1, 13);
   });
-  // tinted glass: a coloured rim, a dithered tint inside (the game draws see-through pixels on/off) and a glint
-  for (const [k, c] of Object.entries(W)) tile(`tinted_glass_${k}`, g => {
+  // tinted glass: a see-through wash of colour (blended in its own pass), a firmer coloured rim and a streak of light
+  for (const [k, c] of Object.entries(W)) tile(`tinted_glass_${k}`, (g, r) => {
     clear(g);
-    g.fillStyle = shade(c, 0.25); g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
-    g.fillStyle = shade(c, -0.25); g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16);
-    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) if ((x + y) % 2 === 0 && (x * 7 + y * 3) % 5 !== 0) px(g, x, y, shade(c, ((x + y) % 4 ? 0.05 : -0.08)));
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(3, 4, 1, 1); g.fillRect(4, 3, 1, 1); g.fillRect(5, 2, 1, 1); g.fillRect(11, 11, 1, 1);
+    const a = k === 'black' ? 0.55 : k === 'white' ? 0.32 : 0.42;
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) px(g, x, y, rgba(c, a + (r() - 0.5) * 0.04, (r() - 0.5) * 0.06));
+    g.fillStyle = rgba(c, 0.9, 0.3); g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
+    g.fillStyle = rgba(c, 0.92, -0.3); g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16);
+    g.fillStyle = rgba(c, Math.min(1, a + 0.18), 0.15); g.fillRect(1, 1, 14, 1); g.fillRect(1, 1, 1, 14);
+    g.fillStyle = rgba(c, Math.min(1, a + 0.15), -0.15); g.fillRect(1, 14, 14, 1); g.fillRect(14, 1, 1, 14);
+    glassStreak(g, 0.4);
   });
   // hatch: planks with two iron straps and a few holes to see through
   tile('hatch', (g, r) => {

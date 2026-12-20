@@ -6,7 +6,7 @@ import { B, block } from './blocks';
 import { I, isBlockItem, itemDef } from './items';
 import { Body, move, rayBox } from './physics';
 import { faceTiles, itemCanvas, tileUV } from './textures';
-import { lightAt } from './world/mesher';
+import { isGlass, lightAt } from './world/mesher';
 import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
@@ -687,7 +687,9 @@ export function itemMesh(id: number, atlasTex: THREE.Texture): { mesh: THREE.Obj
         uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
       }
     }
-    const m = new THREE.MeshBasicMaterial({ map: atlasTex, alphaTest: 0.5 });
+    // glass is see-through and tinted in the world, so its dropped block is too
+    const m = isGlass[id] ? new THREE.MeshBasicMaterial({ map: atlasTex, transparent: true, alphaTest: 0.02, depthWrite: false })
+      : new THREE.MeshBasicMaterial({ map: atlasTex, alphaTest: 0.5 });
     const mesh = new THREE.Mesh(g, m);
     mesh.scale.setScalar(0.28);
     return { mesh, mats: [m] };

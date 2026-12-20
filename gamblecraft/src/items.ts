@@ -45,7 +45,7 @@ item('coal', 'Coal', 'coal', { fuel: 80 });
 item('charcoal', 'Charcoal', 'charcoal', { fuel: 80 });
 item('iron_bar', 'Iron Bar', 'bar', { tint: '#d8d8e0' });
 item('gold_bar', 'Gold Bar', 'bar', { tint: '#ffd23d' });
-item('glimmer', 'Glimmer Gem', 'gem', { tint: '#8ae8ff' });
+item('glimmer', 'Diamond', 'gem', { tint: '#a8f0ff' });
 item('sparkdust', 'Spark Dust', 'dust', { tint: '#ffcf4a' });
 item('clay_ball', 'Clay Ball', 'ball', { tint: '#a8b0c0' });
 item('brick', 'Brick', 'brick_item');
@@ -81,13 +81,13 @@ item('pumpkin_pie', 'Pumpkin Pie', 'pie', { food: { hunger: 8 } });
 item('cookie', 'Cookie', 'cookie', { food: { hunger: 2 } });
 item('baked_potato', 'Toasted Mushroom', 'mushroom_item', { food: { hunger: 4 } });
 
-// ---- tools: wood, stone, iron, gold (fast but weak), glimmer
+// ---- tools: wood, stone, iron, gold (fast but weak), diamond (key 'glimmer', kept for saves)
 export const TIERS = [
   { key: 'wood', name: 'Wooden', tier: 1, speed: 2, damage: 0, uses: 60, color: '#b08850' },
   { key: 'stone', name: 'Stone', tier: 2, speed: 4, damage: 1, uses: 130, color: '#9a9aa2' },
   { key: 'iron', name: 'Iron', tier: 3, speed: 6, damage: 2, uses: 250, color: '#e4e4ec' },
   { key: 'gold', name: 'Golden', tier: 1, speed: 12, damage: 0, uses: 32, color: '#ffd23d' },
-  { key: 'glimmer', name: 'Glimmer', tier: 4, speed: 8, damage: 3, uses: 1500, color: '#6ad8f0' },
+  { key: 'glimmer', name: 'Diamond', tier: 4, speed: 8, damage: 3, uses: 1500, color: '#6ad8f0' },
 ];
 const KINDS: { kind: ToolKind; name: string; dmg: number }[] = [
   { kind: 'pick', name: 'Pickaxe', dmg: 2 }, { kind: 'axe', name: 'Axe', dmg: 3 }, { kind: 'shovel', name: 'Shovel', dmg: 1 },
@@ -102,7 +102,7 @@ const ARMOR: { key: string; name: string; color: string; mult: number; uses: num
   { key: 'leather', name: 'Leather', color: '#a0683b', mult: 1, uses: 60 },
   { key: 'iron', name: 'Iron', color: '#e4e4ec', mult: 2, uses: 180 },
   { key: 'gold', name: 'Golden', color: '#ffd23d', mult: 1.5, uses: 90 },
-  { key: 'glimmer', name: 'Glimmer', color: '#6ad8f0', mult: 3, uses: 450 },
+  { key: 'glimmer', name: 'Diamond', color: '#6ad8f0', mult: 3, uses: 450 },
 ];
 const PIECES: { slot: ArmorSlot; key: string; name: string; pts: number }[] = [
   { slot: 'head', key: 'helmet', name: 'Helmet', pts: 1 }, { slot: 'chest', key: 'chestplate', name: 'Chestplate', pts: 3 },
@@ -115,7 +115,7 @@ for (const a of ARMOR) for (const p of PIECES) {
 // ---- from the other worlds (portal.ts, world/realms.ts). Added after everything else so older items keep their ids.
 item('starlite', 'Starlite Shard', 'gem', { tint: '#f2b8ff' });
 item('emberite', 'Emberite Chunk', 'gem', { tint: '#ff8a3a', fuel: 400 });
-// Starlite tools: the best there are (faster, tougher and harder-hitting than Glimmer), from the Glimmer Realm
+// Starlite tools: the best there are (faster, tougher and harder-hitting than Diamond), from the Glimmer Realm
 for (const k of KINDS) {
   item(`starlite_${k.kind}`, `Starlite ${k.name}`, k.kind, { stack: 1, tint: '#e8a8ff',
     tool: { kind: k.kind, tier: 4, speed: 11, damage: k.dmg + 4, uses: 2600 } });

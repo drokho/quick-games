@@ -9,7 +9,8 @@ import { ck, World } from './world';
 export interface MeshData {
   pos: Float32Array; uv: Float32Array; light: Uint8Array; index: Uint32Array | Uint16Array;
 }
-export interface ChunkMesh { solid: MeshData | null; water: MeshData | null }
+/** solid: everything drawn with cut-out pixels; water and glass: blended see-through passes (render.ts). */
+export interface ChunkMesh { solid: MeshData | null; water: MeshData | null; glass: MeshData | null }
 
 export const settings = { fancyLeaves: true };
 
@@ -81,7 +82,13 @@ class Buf {
     return { pos: this.pos.slice(0, this.v * 3), uv: this.uv.slice(0, this.v * 2), light: this.light.slice(0, this.v * 4), index: idx };
   }
 }
-const solidBuf = new Buf(), waterBuf = new Buf();
+const solidBuf = new Buf(), waterBuf = new Buf(), glassBuf = new Buf();
+/** Blocks drawn truly see-through and tinted, blended over the world after water: glass, panes, tinted glass. */
+export const isGlass = new Uint8Array(256);
+for (let id = 1; id < 256; id++) {
+  const k = BLOCKS[id]?.key;
+  if (k && (k === 'glass' || k === 'window_pane' || k.startsWith('tinted_glass_'))) isGlass[id] = 1;
+}
 
 // ---------------------------------------------------------------- the region around a chunk
 const M = 14, R = CS + 2 * M, RR = R * R;
@@ -173,7 +180,7 @@ function spread(L: Uint8Array, qh: number, qt: number, yMax: number) {
 export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
   const yMax = fillRegion(world, cx, cz);
   light(yMax);
-  solidBuf.reset(); waterBuf.reset();
+  solidBuf.reset(); waterBuf.reset(); glassBuf.reset();
   const fancy = settings.fancyLeaves;
   const ox = cx * CS, oz = cz * CS;
 
@@ -205,7 +212,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         const n = N[f], j = ri(x + n[0], y + n[1], z + n[2]);
         if (y + n[1] < 0) continue;
         if (!show(id, ids[j])) continue;
-        cubeFace(solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0);
+        cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0);
       }
     } else if (d.shape === 'liquid') {
       const above = ids[ri(x, y + 1, z)];
@@ -217,7 +224,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
       }
     } else shape(d.shape, id, i, x, y, z, wx, wz);
   }
-  return { solid: solidBuf.out(), water: waterBuf.out() };
+  return { solid: solidBuf.out(), water: waterBuf.out(), glass: glassBuf.out() };
 }
 
 const AO = [140, 178, 216, 255];
@@ -395,6 +402,7 @@ function moreShapes(s: string, id: number, m: number, i: number, x: number, y: n
       return;
     }
     case 'pane': {
+      const b = isGlass[id] ? glassBuf : solidBuf;
       const arms = paneArms((ax, ay, az) => ids[ri(ax, ay, az)], x, y, z), lo = 7 / 16, hi = 9 / 16;
       const up = ids[ri(x, y + 1, z)] === id, down = ids[ri(x, y - 1, z)] === id;
       const t = tiles[0];
