@@ -1,4 +1,8 @@
-// THE LEVELS. A level is plain data; startMission(level) in level.js plays it. This file imports nothing.
+// THE LEVELS. A level is plain data; startMission(level) in level.js plays it. This file imports only
+// other level files, which are plain data too and import nothing.
+import { LEVEL_2 } from './level2.js';
+import { LEVEL_3 } from './level3.js';
+export { LEVEL_2, LEVEL_3 };
 
 // Level 1: the rescue test as it has been played so far.
 export const LEVEL_1 = {
@@ -22,4 +26,8 @@ export const LEVEL_1 = {
   // overrides for the tunable tables, by name (CURVE, TUNE, PACE, LURK, FIGHT, PULL): e.g. { CURVE: { speed: [...] } }
   tuning: {}
 };
-export const LEVELS = [LEVEL_1];
+// Levels 2 and 3 (their own files) also carry:
+//   overworld: { order, zone, needs }   where it sits on the map of levels, and the survivors needed to unlock it
+//   briefing: { text }                  two or three sentences shown before it starts
+//   and on each person: id (unique in the whole game), name, kind: 'useful' | 'rescue', family (a relative's id)
+export const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3];

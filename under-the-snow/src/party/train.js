@@ -41,7 +41,7 @@ export function join(h) {
   if (wakeIfDue()) {
     sfx.wake(); G.shake = 8;
     setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
-  } else if (allFound()) setTimeout(() => { if (G.mode === 'play') note('Everyone found: get to the helipad'); }, 2600);
+  } else if (allFound()) setTimeout(() => { if (G.mode === 'play') note(G.escape.goText || 'Everyone found: get to the helipad'); }, 2600);
   hud();
 }
 
