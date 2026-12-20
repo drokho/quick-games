@@ -16,6 +16,9 @@ import { MEDIC_BURST, MEDIC_EVERY, MEDIC_RANGE } from '../party/people/medic.js'
 import { DROP_TIME, FREEZE_AT, INSIDE_LOSS, PACE, PLAYER_SPEED, WARM_LOSS, grab, loudness, walkSpeed, warmRate } from '../party/player.js';
 import { FOLLOW_GAP } from '../party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from '../registry.js';
+import { hitMini } from '../escapes/minigame.js';
+import { RADIO_TIME, askRadio, startRadio } from '../escapes/radio.js';
+import { DECOY_HEAR, MARK_R, SAVE_R, SEIZE_TIME, TAIL_R, catchWho, tail, toggleDecoy } from '../party/losses.js';
 import { DOOR, HUT_D, HUT_W } from '../world/buildings.js';
 import { DIG_HEAR, DIG_R, DIG_TIME, SQ_TIME, STICK_HEAR, STICK_RANGE, STICK_TIME, digUp, setForceDig } from '../world/bumps.js';
 import { BOOST_SPEED, BOOST_TIME, throwLure, useBoost } from '../world/items.js';
@@ -41,6 +44,11 @@ export function initTest() {
     },
     hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), walkSpeed: p => walkSpeed(p),
     win: () => startEnding(),
+    // losing people (party/losses.js): have a monster seize someone; send out / recall a decoy; the minigame; the radio
+    seize: (id, i) => { const f = G.party.find(q => q.role.id === id), b = G.beasts[i || 0]; b.x = f.x; b.y = f.y; b.hist = []; grab(b, f); return !!f.seized; },
+    tail: () => { const t = tail(); return t ? t.role.id : null; }, catchWho: (i, r) => { const w = catchWho(G.beasts[i || 0], r || 14); return w ? (w === G.player ? 'you' : w.role.id) : null; },
+    decoy: id => toggleDecoy(id), hitMini: () => hitMini(), askRadio: () => askRadio(), startRadio: () => startRadio(),
+    lossConsts: { SEIZE_TIME, SAVE_R, MARK_R, TAIL_R, DECOY_HEAR, RADIO_TIME },
     digNext: kind => setForceDig(kind),   // 'boost' | 'lure' | 'kit' | 'drink' | 'stick' | 'squirrel' | 'none'
     digUp: b => digUp(b),
     // start a run at the helipad with the whole team, the leviathans `far` away (the last fight)

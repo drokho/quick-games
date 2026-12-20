@@ -5,6 +5,7 @@ import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx } from '../core/view.js';
 import { prefersPlayer } from './noise.js';
+import { catchWho } from '../party/losses.js';
 import { NEAR_R, PLAYER_SPEED, closeCall, dropping, grab } from '../party/player.js';
 import { monsterNear, partyEdge, partyShows } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
@@ -121,6 +122,16 @@ function update(b, dt, heard) {
     want = d < 16 ? 0 : hs; if (d < 16) grip = 9;
     b.state = 'listen'; b.st = 0; b.dazed = true; b.camp = false;   // when the noise stops it listens, then wanders
   }
+  else if (b.prey) {
+    // something is making a noise it can't ignore: a decoy, or you with the radio on (party/losses.js,
+    // escapes/radio.js). It goes straight for them, after a beat to work out where the sound is.
+    if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(); }
+    b.react -= dt; b.camp = false; b.hunting = false;
+    // (whoever set the prey can make it keener: b.preyEdge multiplies its speed, b.preyTurn how sharply it turns)
+    const pt = ht * (b.preyTurn || 1);
+    b.a += clamp(angDiff(b.a, Math.atan2(b.prey.y - b.y, b.prey.x - b.x)), -pt * dt, pt * dt);
+    want = b.react > 0 ? b.sp : hs * (b.preyEdge || 1); grip = TUNE.grip;
+  }
   else if (b.camp) {
     // it's going for the helipad, or sitting on it: the work has stopped and it prowls the pad,
     // waiting for the noise to start again
@@ -230,7 +241,8 @@ function update(b, dt, heard) {
   // way, so they would be hits you couldn't avoid. And only when it's after something (hunting,
   // charging, lunging): one that's wandering or listening can pass right under you.
   if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
-    const who = !G.inside && dp < CATCH_R ? p : null;
+    // (you, a decoy it was after, or the last person in the line: see catchWho in party/losses.js)
+    const who = catchWho(b, CATCH_R);
     if (who) { grab(b, who); return; }
   }
   if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && !G.inside) b.close = true;

@@ -197,3 +197,61 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .msgOk { flex: none; align-self: center; min-width: 150px; padding: 13px 30px; border-radius: 999px; border: 0; cursor: pointer;
   background: #16202c; color: #f4f8fb; font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .16em; }
 .msgOk:active { background: #d83a2e; }
+
+/* ---- losing people, decoys, doing the job yourself, the radio (party/losses.js, escapes/minigame.js, escapes/radio.js) ---- */
+/* someone eaten: their slot goes dark, with a cross through it */
+.party i.lost { background: #20262f; color: #7c8794; border: 2px solid #20262f; opacity: .95; }
+.party i.lost::after { content: ''; position: absolute; left: 3px; right: 3px; top: 50%; height: 3px; margin-top: -1.5px; background: #c8281f; transform: rotate(-45deg); border-radius: 2px; }
+.party i.lost u { display: none; }
+/* someone it has hold of: flashing red */
+.party i.held { animation: heldFlash .28s steps(2) infinite; }
+@keyframes heldFlash { 50% { box-shadow: 0 0 0 3px #c8281f; } }
+/* decoys: while you're doing the job yourself, the slots are buttons */
+.party.pick i.on { pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #12827a; }
+.party.pick { gap: 11px; }
+.party i.decoy { background: #12827a; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #12827a, 0 0 10px 3px #12827a; }
+
+/* the Radio button, after the party slots */
+.radio {
+  pointer-events: auto; margin-left: 4px; padding: 5px 11px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
+  background: rgba(223, 231, 239, .85); color: #16202c; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; touch-action: none;
+}
+.radio[hidden] { display: none; }
+.radio:active { background: #f3c6c2; }
+/* the pickup counting down: the same look as the repair bar, and under it when both are showing */
+.radiobar {
+  position: fixed; left: 50%; top: calc(100px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(320px, 84vw);
+  padding: 7px 10px 9px; border-radius: 10px; background: rgba(223, 231, 239, .9); border: 2px solid #b3261e;
+  pointer-events: none; display: none;
+}
+.radiobar.on { display: block; }
+.fixbar.on ~ .radiobar { top: calc(160px + env(safe-area-inset-top)); }
+.radiobar small { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; }
+.radiobar .bar { height: 14px; border-radius: 7px; background: rgba(22, 32, 44, .16); overflow: hidden; }
+.radiobar .bar b { display: block; height: 100%; width: 0; background: #c8281f; border-radius: 7px; }
+.radiobar.stopped { border-color: #7d8a98; }
+.radiobar.stopped .bar b { background: #7d8a98; }
+
+/* doing the job yourself: one wide bar at the bottom of the screen; tap it when the marker is in the green */
+.mini {
+  position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(350px, 92vw);
+  padding: 9px 12px 12px; border-radius: 14px; border: 3px solid #16202c; background: rgba(244, 248, 251, .95); color: #16202c;
+  font: inherit; cursor: pointer; touch-action: none; display: block; text-align: left;
+}
+.mini[hidden] { display: none; }
+.mini small { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 7px; }
+.mini .track { display: block; position: relative; height: 30px; border-radius: 8px; background: #c9d3de; overflow: hidden; }
+.mini .track i { position: absolute; top: 0; bottom: 0; background: #2f9a48; border-left: 2px solid #1c6a30; border-right: 2px solid #1c6a30; box-sizing: border-box; }
+.mini .track b { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #16202c; border-radius: 3px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .8); }
+.mini.off { opacity: .6; }
+.mini.off .track i { background: #9aa7b5; border-color: #7d8a98; }
+.mini.good { border-color: #2f9a48; box-shadow: 0 0 0 4px rgba(47, 154, 72, .4); }
+.mini.bad { border-color: #c8281f; box-shadow: 0 0 0 4px rgba(200, 40, 31, .45); background: #fbe1df; }
+
+/* a question card's second button */
+.msgNo { flex: none; align-self: center; min-width: 150px; padding: 11px 26px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
+  background: transparent; color: #16202c; font: inherit; font-size: 16px; font-weight: 900; letter-spacing: .12em; margin-top: -6px; }
+.msgNo[hidden] { display: none; }
+.msgNo:active { background: #c9d3de; }
+.mini small span:last-child { white-space: nowrap; }
+.mini small span:first-child { min-width: 0; }

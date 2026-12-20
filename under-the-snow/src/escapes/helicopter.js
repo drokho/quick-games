@@ -8,6 +8,8 @@ import { F, G } from '../core/state.js';
 import { clamp, dist, rand } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
 import { runJob } from './job.js';
+import { beginJob } from './minigame.js';
+import { lost } from '../party/losses.js';
 import { finish } from '../level.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
@@ -32,15 +34,23 @@ function update(dt) {
   const all = allFound(), fx = G.fix;
   G.atPad = playing && dist(p, G.pad) < PAD_R;
   if (G.atPad && !all && G.t > G.padNote) {
-    const missing = G.roles.filter(r => !has(r.id)).map(r => r.the);
+    const missing = G.roles.filter(r => !has(r.id) && !lost(r.id)).map(r => r.the);
     // a card the first time (and whenever the list has changed); after that just a passing line
     const text = 'Still missing: ' + missing.join(', ');
     if (G.missTold !== text) { G.missTold = text; note(text); } else toast(text);
     G.padNote = G.t + 6;
   }
-  if (playing && G.atPad && all && !fx.started) {
-    fx.started = true; member(fx.performer).atJob = true;
-    note('The mechanic is fixing the helicopter. Keep them away from it!'); sfx.wrench(); buzz('medium');
+  // someone the helicopter can't do without is dead (nobody else can fly it): the radio is the only way out
+  const grounded = (helicopter.needsAlive || []).filter(lost);
+  if (playing && G.atPad && all && grounded.length && G.missTold !== 'grounded') {
+    G.missTold = 'grounded';
+    note(`${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} is gone, and nobody else can fly it. Call for a pickup on the radio.`.replace(/^t/, 'T'));
+  }
+  if (playing && G.atPad && all && !grounded.length && !fx.started) {
+    // the mechanic gets on with it; or, if he's dead, you do it yourself (minigame.js)
+    if (beginJob(fx) === 'performer') note('The mechanic is fixing the helicopter. Keep them away from it!');
+    else note("The mechanic is gone, so you'll have to fix it yourself. Stand at the helicopter and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
+    sfx.wrench(); buzz('medium');
     // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none
     // (the "repair paused" message waits its turn, so this one can be read)
     if (G.boosts < 1) { setTimeout(() => { if (G.mode === 'play' && G.boosts < 1) note('No speed boosts! Supply buildings and bumps have them'); }, 3600); }
@@ -49,7 +59,7 @@ function update(dt) {
     // he works whenever he's at the helicopter and no monster is inside the ring
     const m = member(fx.performer);
     runJob(fx, dt, {
-      inPlace: () => dist(m, heliSpot()) < 6,
+      inPlace: () => !!m && dist(m, heliSpot()) < 6,
       onPause(first) {
         sfx.door();
         // a card the first time it happens in a run; after that the red bar and ring say it without stopping the fight
@@ -129,8 +139,8 @@ export function drawPadFlat(pd) {
 }
 // The helicopter. It sits on the pad switched off, rotor still, until it's fixed; in the ending
 // the rotor winds up and it lifts off (G.end: spin 0 to 1, z = how high, dx = how far it has drifted).
-export function drawHeli(pd) {
-  const e = G.end, z = e ? e.z : 0, spin = e ? e.spin : 0;
+export function drawHeli(pd, end) {
+  const e = end || G.end, z = e ? e.z : 0, spin = e ? e.spin : 0;
   const x = pd.x + (e ? e.dx : 0), gy = Y(pd.y - 18) - z;
   ctx.save();
   if (z > 0) { ctx.translate(x, gy - 20); ctx.rotate(-Math.min(0.16, z * 0.002)); ctx.translate(-x, -(gy - 20)); }   // nose down as it goes
@@ -155,9 +165,12 @@ export function drawHeli(pd) {
 export const helicopter = {
   id: 'helicopter', name: 'Helicopter',
   requires: ['mech'],               // who has to be there for the job (today everyone must be found as well)
+  needsAlive: ['pilot'],            // who it can't leave without: if they've been eaten, only the radio is left
   winText: 'Everyone is on the helicopter.',
   // the loud job (see job.js)
-  job: { label: 'Helicopter repair', total: FIX_TIME, hear: FIX_HEAR, guard: PAD_GUARD, performer: 'mech' },
+  job: { label: 'Helicopter repair', total: FIX_TIME, hear: FIX_HEAR, guard: PAD_GUARD, performer: 'mech',
+    // doing it yourself if the mechanic is dead (see minigame.js)
+    minigame: { kind: 'timing', prompt: 'Tighten the bolts', hits: 10, zone: 0.22, speed: 1.2 }, selfHarder: 1.5 },
   place: () => ({ x: clamp(MAP_W / 2 + rand(-1500, 1500), 300, MAP_W - 300), y: 560 }),   // where it is on the map
   workSpot: heliSpot,               // where the performer stands to work
   update,                           // every frame; returns 'ending' when the way out begins

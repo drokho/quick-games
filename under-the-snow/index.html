@@ -23,11 +23,16 @@
 
 <div class="hud2">
   <span class="party" id="party" aria-label="The team you've found"></span>
+  <button class="radio" id="radio" aria-label="Call for a pickup on the radio" hidden>Radio</button>
 </div>
 
 <div class="fixbar" id="fixbar"><small><span id="fixLbl">Helicopter repair</span> <span id="fixTxt">0 of 30s</span></small><div class="bar"><b id="fixFill"></b></div></div>
 
 <div class="stick" id="stick" hidden aria-hidden="true"><i></i><b id="stickKnob"></b></div>
+<div class="radiobar" id="radiobar"><small><span>Radio</span> <span id="radioTxt">Pickup in 1:00</span></small><div class="bar"><b id="radioFill"></b></div></div>
+
+<button class="mini" id="mini" aria-label="Do the job: tap when the marker is in the green" hidden><small><span id="miniTxt">Tighten the bolts</span> <span id="miniCount">0 / 15</span></small><span class="track"><i id="miniZone"></i><b id="miniMark"></b></span></button>
+
 <button class="boost" id="boost" aria-label="Use a speed boost" hidden><i aria-hidden="true"></i><b id="boosts">2</b><span>Boost</span></button>
 <button class="throw" id="throw" aria-label="Throw a noisemaker or a stick" hidden><em id="lureBadge" title="Noisemakers" hidden>2</em><i aria-hidden="true"></i><b id="lures">2</b><span id="throwLbl">Throw</span></button>
 
@@ -40,6 +45,7 @@
   <div class="msgCard">
     <p id="msgText"></p>
     <button class="msgOk" id="msgOk">OK</button>
+    <button class="msgNo" id="msgNo" hidden></button>
   </div>
 </div>
 

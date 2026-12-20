@@ -4,6 +4,7 @@
 // and steps it with runJob().
 import { G } from '../core/state.js';
 import { dist, rand } from '../core/util.js';
+import { runSelfJob } from './minigame.js';
 export function makeJob(spec, site) {
   return {
     label: spec.label,          // what the bar on the screen says
@@ -16,11 +17,14 @@ export function makeJob(spec, site) {
     on: false,                  // they're working right now
     paused: false,              // a monster is too close
     ready: false,               // done
-    done: 0, tick: 0, pauses: 0, pauseTold: false
+    done: 0, tick: 0, pauses: 0, pauseTold: false,
+    // doing it yourself when the performer is dead (minigame.js): the game's data, how much worse you are, and its state
+    minigame: spec.minigame || null, selfHarder: spec.selfHarder || 0, self: false, mini: null, loudT: 0, hearFull: spec.hear
   };
 }
 // One frame of a job that has started. h: { inPlace(): the performer is there; onPause(first); onTick(); onDone() }
 export function runJob(job, dt, h) {
+  if (job.self) return runSelfJob(job, dt, h);   // the performer is dead: you're doing it (minigame.js)
   const was = job.paused;
   job.paused = G.beasts.some(b => !b.fed && dist(b, job) < job.guard);
   if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold); job.pauseTold = true; }

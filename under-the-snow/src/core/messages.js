@@ -24,19 +24,30 @@ export function note(text) {
   if (msgs.open === text || msgs.queue.includes(text)) return;
   msgs.queue.push(text);
 }
+// A question: the same card with two buttons. onYes runs if the first is pressed; the game is
+// stopped either way until one is. (Enter / Space answer "no": a question is never agreed to by accident.)
+export function ask(text, yes, no, onYes) {
+  if (window.__test && window.__test.autoDismiss) { msgs.log.push(text); onYes(); return; }
+  if (msgs.open && msgs.open.text === text) return;
+  msgs.queue.push({ text, yes, no, onYes });
+}
 export const msgReady = () => G.mode === 'play' && !dropping();
 export function openMsg() {
   msgs.open = msgs.queue.shift(); msgs.at = performance.now();
   inp.active = false; inp.keys.clear(); inp.shift = false;
-  $('msgText').textContent = msgs.open; show('msg', true);
-  $('msgOk').focus({ preventScroll: true });
+  const q = typeof msgs.open === 'object' ? msgs.open : null;
+  $('msgText').textContent = q ? q.text : msgs.open; show('msg', true);
+  $('msgOk').textContent = q ? q.yes : 'OK'; $('msgNo').textContent = q ? q.no : ''; $('msgNo').hidden = !q;
+  (q ? $('msgNo') : $('msgOk')).focus({ preventScroll: true });
   if (AC && !paused) AC.suspend().catch(() => {});   // the rumble and the engine stop with everything else
 }
-export function dismissMsg(force) {
+export function dismissMsg(force, yes) {
   if (!msgs.open || (!force && performance.now() - msgs.at < MSG_GUARD)) return false;
+  const q = typeof msgs.open === 'object' ? msgs.open : null;
   msgs.open = null; show('msg', false);
   inp.active = false; inp.keys.clear();   // the press that closed the card is not a step, a throw or a boost
   resetClock();
+  if (q && yes) q.onYes();
   if (msgs.queue.length && msgReady()) openMsg();
   else if (AC && !paused) AC.resume().catch(() => {});
   return true;
@@ -49,5 +60,6 @@ export function pumpMsgs() {
 }
 
 export function initMessages() {
-$('msgOk').addEventListener('click', () => dismissMsg());
+$('msgOk').addEventListener('click', () => dismissMsg(false, true));
+$('msgNo').addEventListener('click', () => dismissMsg(false, false));
 }
