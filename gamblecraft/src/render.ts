@@ -610,6 +610,17 @@ export class Renderer {
     return daylight;
   }
 
+  /** The shared light and sky values (weather.ts greys and darkens them after `setTime`). */
+  get uniforms() { return this.u; }
+  /** Weather: clouds hide the sun, moon and stars (k = 1 shows them as `setTime` left them). */
+  fadeLights(k: number) {
+    const sun = this.sun.material, moon = this.moon.material;
+    sun.opacity *= k; this.sun.visible = this.sun.visible && sun.opacity > 0.01;
+    moon.opacity *= k; this.moon.visible = this.moon.visible && moon.opacity > 0.01;
+    const sm = this.stars.material as THREE.PointsMaterial;
+    sm.opacity *= k; this.stars.visible = this.stars.visible && sm.opacity > 0.01;
+  }
+
   setChunk(key: string, cx: number, cz: number, m: ChunkMesh) {
     this.dropChunk(key);
     const entry: { solid?: THREE.Mesh; water?: THREE.Mesh } = {};

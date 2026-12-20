@@ -145,7 +145,7 @@ export class Net {
   /** Guests: messages that came in while the world was still loading. */
   private early: Msg[] = [];
   private worldParts: string[] = [];
-  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number]; you: PlayerSave | null; total: number } | null = null;
+  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number]; you: PlayerSave | null; total: number; weather?: [number, number] } | null = null;
   private worldDone: ((s: { save: WorldSave; edits: Record<string, string> } | null) => void) | null = null;
   ended = false;
   /** Host: shown in other players' "Worlds on your Wi-Fi" list. */
@@ -234,7 +234,7 @@ export class Net {
       if (s !== this.lastPos) { this.lastPos = s; this.send('pos', p); }
     }
     if (!this.isGuest) {
-      if (this.timeT > 4) { this.timeT = 0; this.send('time', [g.time, g.day, g.save.info.mode, g.save.info.difficulty]); }
+      if (this.timeT > 4) { this.timeT = 0; this.send('time', [g.time, g.day, g.save.info.mode, g.save.info.difficulty, ...g.weather.toJSON()]); }
       if (this.mobT > 0.25 && this.count > 1) { this.mobT = 0; this.send('mobs', g.ents.mobList()); }
     } else if (this.stateT > 8) {
       this.stateT = 0;
@@ -307,6 +307,8 @@ export class Net {
           if (day !== null) g.day = day;
           if (d[2] === 'creative' || d[2] === 'survival') { if (g.save.info.mode !== d[2]) g.setMode(d[2]); }
           if (d[3] === 'peaceful' || d[3] === 'easy' || d[3] === 'normal') g.save.info.difficulty = d[3];
+          const wk = num(d[4], 0, 2), wl = num(d[5], 0, 3600);
+          if (wk !== null) g.weather.set(wk, wl ?? undefined);
         }
         break;
       case 'mobs': if (this.isGuest && Array.isArray(d) && g) g.ents.applyMobs(d as number[][]); break;
@@ -443,7 +445,7 @@ export class Net {
     if (!parts.length) parts.push('{}');
     const name = this.nameOf(to);
     const you = g.save.guests?.[name] ?? null;
-    const head = { info: g.save.info, time: g.time, day: g.day, ents: [...g.world.entities.entries()], host: [g.body.x, g.body.y, g.body.z], you, total: parts.length };
+    const head = { info: g.save.info, time: g.time, day: g.day, ents: [...g.world.entities.entries()], host: [g.body.x, g.body.y, g.body.z], you, total: parts.length, weather: g.weather.toJSON() };
     this.send('world', { head }, to);
     parts.forEach((p, i) => this.send('world', { i, p }, to));
   }
@@ -459,7 +461,7 @@ export class Net {
     const info: WorldInfo = { ...h.info, id: 'guest' };
     const [hx, hy, hz] = h.host;
     const player: PlayerSave = h.you ?? { x: hx + 1, y: hy + 0.5, z: hz, yaw: 0, pitch: 0, health: 20, hunger: 20, flying: false, inv: { slots: [], armor: [], sel: 0 }, spawn: [Math.floor(hx), Math.floor(hy), Math.floor(hz)] };
-    const save: WorldSave = { info, time: h.time, day: h.day, player, entities: h.ents, regions: [] };
+    const save: WorldSave = { info, time: h.time, day: h.day, player, entities: h.ents, regions: [], weather: h.weather };
     this.worldDone?.({ save, edits });
     this.worldDone = null;
   }

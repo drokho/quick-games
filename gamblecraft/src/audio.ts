@@ -147,3 +147,62 @@ export function matOf(id: number): Mat {
   if (d.tool === 'axe') return 'wood';
   return 'stone';
 }
+
+// ---------------------------------------------------------------- weather (weather.ts)
+// Rain is a looping, filtered hiss made here (no recorded clip); thunder is a long low rumble.
+let rainNodes: { gain: GainNode; hi: BiquadFilterNode } | null = null;
+let rainBuf: AudioBuffer | null = null;
+/** 3 seconds of soft noise with little random patters in it, looped for the rain. */
+function makeRainBuf(c: AudioContext) {
+  const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    // a little smoothed (softer than plain hiss) plus the odd louder drop
+    last = last * 0.55 + (Math.random() * 2 - 1) * 0.45;
+    d[i] = last * (Math.random() < 0.0008 ? 3 : 1);
+  }
+  // fade the ends together so the loop has no click
+  const f = Math.floor(c.sampleRate * 0.05);
+  for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
+  return b;
+}
+/** How loud the rain is (0 = silent); `muffled` when there's a roof over you. Cheap to call every frame. */
+export function rainLevel(v: number, muffled = false) {
+  if (!ctx || !master) return;
+  if (!rainNodes) {
+    if (v <= 0.001) return;
+    rainBuf ??= makeRainBuf(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = rainBuf; src.loop = true;
+    const hi = ctx.createBiquadFilter(); hi.type = 'lowpass'; hi.frequency.value = 5000;
+    const lo = ctx.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 400;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    src.connect(lo); lo.connect(hi); hi.connect(gain); gain.connect(master);
+    src.start();
+    rainNodes = { gain, hi };
+  }
+  const t = ctx.currentTime;
+  rainNodes.gain.gain.setTargetAtTime(Math.max(0, v) * (muffled ? 0.3 : 0.5), t, 0.4);
+  rainNodes.hi.frequency.setTargetAtTime(muffled ? 900 : 5000, t, 0.4);
+}
+/** A thunder rumble; `near` (0..1) makes it louder and sharper. */
+export function thunder(near: number) {
+  if (!ctx || !master || !noiseBuf || audio.volume <= 0) return;
+  const t = ctx.currentTime, len = 2.5 + (1 - near) * 2;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf; src.loop = true;
+  src.playbackRate.value = 0.5;
+  const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 0.7;
+  fl.frequency.setValueAtTime(260 + near * 500, t);
+  fl.frequency.exponentialRampToValueAtTime(70, t + len);
+  const gn = ctx.createGain();
+  const peak = 0.35 + near * 0.45;
+  gn.gain.setValueAtTime(0.001, t);
+  gn.gain.exponentialRampToValueAtTime(peak, t + 0.08 + (1 - near) * 0.4);
+  gn.gain.setTargetAtTime(peak * 0.5, t + 0.5, 0.3);
+  gn.gain.exponentialRampToValueAtTime(0.001, t + len);
+  src.connect(fl); fl.connect(gn); gn.connect(master);
+  src.start(t, Math.random() * 0.5); src.stop(t + len + 0.1);
+  // a second roll a moment later
+  noise(90, 0.7, len * 0.7, peak * 0.5, 0.4 + Math.random() * 0.5, 'lowpass');
+}

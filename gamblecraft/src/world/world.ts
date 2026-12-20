@@ -36,6 +36,8 @@ export class World {
   /** Chunks whose edits changed since the last save. */
   dirtyEdits = new Set<string>();
   entities = new Map<string, BlockEntity>();
+  /** Plants grow a little faster in the rain (set by weather.ts). */
+  growth = 1;
   /** Crops and saplings that grow over time. */
   growing = new Set<string>();
   /** Called after every block change (the renderer remeshes, multiplayer shares it). */
@@ -199,7 +201,7 @@ export class World {
     }
     // growing things: each gets a small chance every tick (the host's game grows them for everyone)
     if (!this.isGuest) for (const p of this.growing) {
-      if (rand() > dt * 0.02) continue;
+      if (rand() > dt * 0.02 * this.growth) continue;
       const [x, y, z] = p.split(',').map(Number);
       if (!this.isLoaded(x, z)) continue;
       const id = this.get(x, y, z);
