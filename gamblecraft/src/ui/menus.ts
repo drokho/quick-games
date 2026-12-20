@@ -14,6 +14,7 @@ import { settingsPanel } from './settingsPanel';
 import { Net, PHRASES, COLORS, randomPlayerName } from '../net';
 import type { Mob } from '../entities';
 import { JOB_ICON, JOB_NAME } from '../villagers';
+import { witchTrade } from '../witch';
 
 type Group = Recipe['group'];
 const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful'];
@@ -47,9 +48,12 @@ const CREATIVE: Record<string, number[]> = (() => {
   nature.push(...by(['red_sand', 'mud', 'swamp_grass', 'golden_grass', ...woods.flatMap(k => [`${k}_log`, `${k}_leaves`, `${k}_sapling`]),
     'reed', 'vines', 'fern', 'pink_petals', 'terracotta']));
   colors.push(...BLOCKS.filter(b => b && (b.key.startsWith('terracotta') || b.key.startsWith('glazed_terracotta'))).map(b => b.id));
-  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms]);
+  // the candy house's blocks (world/candyhouse.ts) get a tab of their own; potions and candy go under Food
+  const candy = BLOCKS.filter(b => b && b.key.startsWith('candy_')).map(b => b.id).concat(by(['tinted_glass_pink']));
+  food.push(...ITEMS.filter(d => d && d.key.startsWith('potion_')).map(d => d.id));
+  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms, ...candy]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
-  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms };
+  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms, Candy: candy };
 })();
 
 export class Menus implements GameUI {
@@ -635,6 +639,12 @@ export class Menus implements GameUI {
     draw();
     const bye = el('button', 'btn big', body, 'Bye! 👋');
     bye.onclick = () => { sfx.click(); this.closeMenu(); };
+  }
+
+  // ---------------------------------------------------------------- swapping with the Good Witch (witch.ts)
+  openWitch(m: Mob) {
+    const g = this.game;
+    witchTrade(g, m, this.panel(`🧙‍♀️ ${g.witches.nameOf(m)} the Good Witch`, 'trade'), this.layer, () => this.closeMenu());
   }
 
   openEmotes() {

@@ -233,6 +233,19 @@ def(239, 'pink_petals', 'Pink Petals', 'pink_petals', { ...plant, drop: 'self' }
 steps(240, 'jungle_steps', 'Jungle Steps', 'jungle_planks', wood);
 steps(241, 'sunwood_steps', 'Sunwood Steps', 'sunwood_planks', wood);
 steps(242, 'blossom_steps', 'Blossom Steps', 'blossom_planks', wood);
+// ---- the Good Witch's candy house (ids 243-255; world/candyhouse.ts, witch.ts). Breaking one sometimes gives a candy too.
+const candy = { hardness: 1.2, tool: 'pick' as Tool };
+def(243, 'candy_gingerbread', 'Gingerbread Block', { t: 'candy_gingerbread_top', s: 'candy_gingerbread' }, { hardness: 1.5, tool: 'axe' });
+def(244, 'candy_frosting', 'Frosting Block', { t: 'candy_frosting_top', s: 'candy_frosting' }, { hardness: 0.8, tool: 'shovel' });
+def(245, 'candy_cane_block', 'Candy Cane Block', { t: 'candy_cane_top', s: 'candy_cane' }, candy);
+def(246, 'candy_chocolate', 'Chocolate Block', 'candy_chocolate', { hardness: 1.2, tool: 'axe' });
+def(247, 'candy_gumdrop', 'Gumdrop Block', 'candy_gumdrop', { hardness: 0.6 });
+def(248, 'candy_lollipop', 'Lollipop Plant', 'candy_lollipop', { ...plant, replaceable: false, drop: 'self' });
+def(249, 'candy_cotton', 'Cotton Candy', 'candy_cotton', { hardness: 0.4, fuel: 5 });
+def(250, 'candy_pot', 'Bubbling Pot', { t: 'candy_pot_top', s: 'candy_pot', b: 'candy_chocolate' }, { hardness: 4, tool: 'pick', light: 12 });
+def(251, 'candy_jar_shelf', 'Candy Jar Shelf', { t: 'blossom_planks', s: 'candy_jar_shelf' }, { hardness: 2, tool: 'axe' });
+def(252, 'candy_peppermint', 'Peppermint Block', 'candy_peppermint', candy);
+def(253, 'candy_wafer', 'Wafer Block', { t: 'candy_wafer_top', s: 'candy_wafer' }, { hardness: 1, tool: 'axe' });
 /** Every sapling, and the tree kind it grows into (world.ts growTree, gen.ts growTreeShape). */
 export const SAPLING_KIND: Record<number, string> = {
   [B.oak_sapling]: 'oak', [B.birch_sapling]: 'birch', [B.pine_sapling]: 'pine',
@@ -317,4 +330,4 @@ export function paneArms(get: (x: number, y: number, z: number) => number, x: nu
 /** Plants that fit in a planter (meta = index; 0 is empty). */
 export const POT_PLANTS: number[] = [0, B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy,
   B.oak_sapling, B.birch_sapling, B.pine_sapling, B.red_mushroom, B.brown_mushroom, B.dead_bush, B.glowshroom,
-  B.jungle_sapling, B.sunwood_sapling, B.blossom_sapling, B.fern];
+  B.jungle_sapling, B.sunwood_sapling, B.blossom_sapling, B.fern, B.candy_lollipop];

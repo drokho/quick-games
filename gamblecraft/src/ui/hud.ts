@@ -30,6 +30,9 @@ const ICONS = {
   heart: pix(HEART, { k: '#2a0a0a', r: '#ff3040', w: '#ffb0b0' }),
   half: pix(HALF, { k: '#2a0a0a', r: '#ff3040', w: '#ffb0b0', e: '#4a1a1a' }),
   heart0: pix(HEART, { k: '#2a0a0a', r: '#4a1a1a', w: '#4a1a1a' }),
+  // Hearty potion's extra hearts (boosts.ts)
+  gold: pix(HEART, { k: '#3a2400', r: '#ffc828', w: '#fff4b0' }),
+  goldh: pix(HALF, { k: '#3a2400', r: '#ffc828', w: '#fff4b0', e: '#4a3410' }),
   food: pix(FOOD, { k: '#2a140a', b: '#f0e8d8', m: '#c8783a', w: '#f0b070' }),
   foodh: pix(FOODH, { k: '#2a140a', b: '#f0e8d8', m: '#c8783a', e: '#3a2414' }),
   food0: pix(FOOD, { k: '#2a140a', b: '#5a4a3a', m: '#3a2414', w: '#3a2414' }),
@@ -51,6 +54,8 @@ export class Hud {
   slots: HTMLDivElement[] = [];
   bars: HTMLDivElement;
   hearts: HTMLDivElement; food: HTMLDivElement; air: HTMLDivElement; armor: HTMLDivElement;
+  /** Golden hearts (Hearty) and the potion boosts with their timers (boosts.ts). */
+  gold: HTMLDivElement; boosts: HTMLDivElement; private boostKey = '';
   cross: HTMLDivElement;
   msg: HTMLDivElement;
   flashEl: HTMLDivElement;
@@ -105,7 +110,9 @@ export class Hud {
     this.bars = el('div', 'bars', bottom);
     const left = el('div', 'barl', this.bars);
     this.armor = el('div', 'row', left);
+    this.gold = el('div', 'row', left);
     this.hearts = el('div', 'row', left);
+    this.boosts = el('div', 'row boosts', left);
     const right = el('div', 'barr', this.bars);
     this.air = el('div', 'row', right);
     this.food = el('div', 'row', right);
@@ -196,10 +203,16 @@ export class Hud {
       this.food.innerHTML = row(g.hunger, ICONS.food, ICONS.foodh, ICONS.food0, true);
       const ap = inv.armorPoints();
       this.armor.innerHTML = ap ? row(ap, ICONS.armor, ICONS.armor, '', false, true) : '';
+      const gold = g.boosts.gold;
+      this.gold.innerHTML = gold > 0 ? row(gold, ICONS.gold, ICONS.goldh, '', false, true) : '';
       const air = Math.ceil(g.air);
       this.air.innerHTML = g.air < 10 ? new Array(Math.max(0, air)).fill(`<img src="${ICONS.bubble}">`).join('') : '';
     }
     this.bars.style.display = g.creative ? 'none' : '';
+    // boosts: rebuilt only when a second ticks over
+    const bh = g.boosts.html();
+    if (bh !== this.boostKey) { this.boostKey = bh; this.boosts.innerHTML = bh; }
+    this.root.classList.toggle('starshine', g.boosts.has('star'));
     this.talk.style.display = g.net ? '' : 'none';
     this.stats.style.display = g.settings.showFps || g.stats.show ? 'block' : 'none';
     if (g.settings.showFps || g.stats.show) {

@@ -1577,6 +1577,183 @@ for (const [k, w] of Object.entries(NEW_WOODS)) {
   ptile(`peeled_${k}_log_top`, r => logTopImg(r, toneH(inner, -0.24, WARM_SH), inner, true));
 }
 
+// ---------------------------------------------------------------- the Good Witch's candy house (world/candyhouse.ts)
+{
+  const GINGER: RGB = [176, 104, 52], ICING: RGB = [252, 248, 244], CHOC: RGB = [104, 60, 38], PINK: RGB = [246, 150, 190];
+  /** Baked dough: warm and soft, with crumbs and a few darker baked spots. */
+  const dough = (r: () => number, c: RGB) => {
+    const im = newImg(), lo = fbm(r, [[4, 0.6], [8, 0.4]]);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH(c, lo[y * T + x] * 0.07 + (r() - 0.5) * 0.06, WARM_SH));
+    for (let i = 0; i < 10; i++) tweak(im, Math.floor(r() * T), Math.floor(r() * T), r() > 0.5 ? -0.16 : 0.1);
+    return im;
+  };
+  // gingerbread: dough with a wavy line of white icing along the top and bottom and icing dots in the middle
+  ptile('candy_gingerbread', r => {
+    const im = dough(r, GINGER);
+    for (let x = 0; x < T; x++) { const y = 1 + (Math.floor(x / 2) % 2); setp(im, x, y, toneH(ICING, -0.04 * (x % 2))); setp(im, x, 15 - y, toneH(ICING, -0.08)); }
+    for (const [x, y] of [[4, 6], [11, 6], [7, 9], [4, 11], [11, 11]]) { setp(im, x, y, ICING); setp(im, x + 1, y, toneH(ICING, -0.12)); setp(im, x, y + 1, toneH(ICING, -0.15)); }
+    return im;
+  });
+  ptile('candy_gingerbread_top', r => {
+    const im = dough(r, tone(GINGER, 0.05));
+    // a square of icing with little candy buttons on the corners
+    for (let k = 2; k <= 13; k++) { setp(im, k, 2, ICING); setp(im, k, 13, toneH(ICING, -0.1)); setp(im, 2, k, ICING); setp(im, 13, k, toneH(ICING, -0.1)); }
+    const btn: RGB[] = [[230, 60, 70], [80, 180, 90], [70, 130, 230], [250, 200, 60]];
+    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y], i) => setp(im, x, y, btn[i]));
+    return im;
+  });
+  // frosting: thick and creamy on top with sprinkles, dripping down the sides over pink cake
+  ptile('candy_frosting_top', r => {
+    const im = newImg(), sw = vnoise(r, 4);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const s = Math.sin((x + y) * 0.9 + sw[y * T + x] * 3); setp(im, x, y, toneH(ICING, s * 0.05 - 0.04 + (r() - 0.5) * 0.03, COOL_SH)); }
+    const spr: RGB[] = [[240, 80, 120], [90, 190, 240], [250, 210, 70], [130, 210, 110], [180, 120, 230]];
+    for (let i = 0; i < 12; i++) setp(im, Math.floor(r() * T), Math.floor(r() * T), spr[i % spr.length]);
+    return im;
+  });
+  ptile('candy_frosting', r => {
+    const im = dough(r, PINK);
+    for (let x = 0; x < T; x++) {
+      const drip = 4 + Math.floor(Math.abs(Math.sin(x * 1.7 + 1)) * 5 * (x % 3 === 0 ? 1 : 0.5));
+      for (let y = 0; y < drip; y++) setp(im, x, y, toneH(ICING, (y === drip - 1 ? -0.12 : 0) + (r() - 0.5) * 0.03 - x * 0.002, COOL_SH));
+    }
+    for (let x = 0; x < T; x++) tweak(im, x, 15, -0.15);
+    return im;
+  });
+  // candy cane: red and white stripes on a slant (a pinwheel on the ends), glossy
+  const stripes = (r: () => number, top: boolean) => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const band = top ? Math.floor(Math.atan2(y - 7.5, x - 7.5) / (Math.PI / 4) + 8) % 2 : Math.floor((x + y) / 4) % 2;
+      const c: RGB = band ? [226, 40, 52] : [250, 246, 242];
+      const sheen = top ? (Math.hypot(x - 7.5, y - 7.5) < 2 ? 0.15 : 0) : (x === 4 || x === 5 ? 0.18 : x >= 13 ? -0.12 : 0);
+      setp(im, x, y, toneH(c, sheen + (r() - 0.5) * 0.04, WARM_SH));
+    }
+    return im;
+  };
+  ptile('candy_cane', r => stripes(r, false));
+  ptile('candy_cane_top', r => stripes(r, true));
+  // chocolate: a bar of four squares with bevelled edges
+  ptile('candy_chocolate', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const lx = x % 8, ly = y % 8;
+      let k = (r() - 0.5) * 0.04;
+      if (lx === 0 || ly === 0) k = -0.32; else if (lx === 1 || ly === 1) k = 0.16; else if (lx === 7 || ly === 7) k = -0.16;
+      setp(im, x, y, toneH(CHOC, k, WARM_SH));
+    }
+    for (const [x, y] of [[3, 3], [11, 11]]) { tweak(im, x, y, 0.2); tweak(im, x + 1, y, 0.12); }
+    return im;
+  });
+  // gumdrops: sugar-coated jelly sweets in bright colours, packed together
+  ptile('candy_gumdrop', r => {
+    const im = newImg(), v = voronoi(r, 7);
+    const cols: RGB[] = [[90, 200, 80], [240, 70, 90], [250, 190, 40], [150, 90, 220], [60, 170, 230], [250, 120, 40], [240, 110, 190]];
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const k = y * T + x, c = cols[v.id[k] % cols.length];
+      let kk = v.gap[k] < 0.9 ? -0.35 : (-v.dx[k] - v.dy[k]) * 0.05;
+      if (r() < 0.12) kk += 0.3; // sugar crystals
+      setp(im, x, y, toneH(c, kk));
+    }
+    return im;
+  });
+  // a lollipop on a stick (a plant card): a swirl of two colours
+  ptile('candy_lollipop', rzCard((im, r) => {
+    for (let y = 9; y < 16; y++) { setp(im, 7, y, [246, 242, 232]); setp(im, 8, y, [210, 204, 194]); }
+    for (let y = 0; y < 10; y++) for (let x = 2; x < 14; x++) {
+      const dx = x - 7.5, dy = y - 4.5, d = Math.hypot(dx, dy);
+      if (d > 5) continue;
+      const sw = Math.floor((Math.atan2(dy, dx) + d * 0.9) / (Math.PI / 3) + 12) % 2;
+      const c: RGB = sw ? [240, 70, 140] : [250, 220, 90];
+      setp(im, x, y, toneH(c, d > 4.2 ? -0.2 : dx < -1 && dy < -1 ? 0.18 : (r() - 0.5) * 0.04));
+    }
+    setp(im, 5, 2, [255, 255, 255]);
+  }));
+  // cotton candy: soft pink and blue puffs
+  ptile('candy_cotton', r => {
+    const im = newImg(), n = fbm(r, [[2, 0.5], [4, 0.35], [8, 0.15]]), m = vnoise(r, 2);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const k = y * T + x;
+      setp(im, x, y, toneH(lerpc(PINK, [150, 200, 250], clamp01(m[k] * 0.8 + 0.5)), n[k] * 0.12 + 0.12 + (r() - 0.5) * 0.05));
+    }
+    return im;
+  });
+  // the Bubbling Pot: a round-bellied pot with a band of candy stripes; its brew glows and bubbles
+  ptile('candy_pot', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const curve = Math.abs(x - 7.5) / 8, k = -curve * curve * 0.45 + (r() - 0.5) * 0.05;
+      setp(im, x, y, toneH([120, 104, 168], k + (y < 2 ? 0.25 : y > 13 ? -0.2 : 0), COOL_SH));
+    }
+    for (let x = 0; x < T; x++) for (const y of [4, 5]) setp(im, x, y, Math.floor((x + y) / 2) % 2 ? [230, 60, 90] : [250, 240, 240]);
+    for (let x = 3; x < 13; x += 3) setp(im, x, 9, [250, 210, 80]); // little gold stars round the belly
+    for (let i = 0; i < 4; i++) { setp(im, 2 + i * 4, 0, [180, 120, 240]); setp(im, 2 + i * 4, 1, [160, 100, 230]); } // drips of brew over the rim
+    return im;
+  });
+  ptile('candy_pot_top', r => {
+    const im = newImg(), sw = vnoise(r, 4);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const rim = x < 2 || y < 2 || x > 13 || y > 13;
+      if (rim) { setp(im, x, y, toneH([90, 80, 118], x < 1 || y < 1 ? 0.2 : -0.1, COOL_SH)); continue; }
+      setp(im, x, y, toneH(lerpc([190, 110, 250], [120, 230, 220], clamp01(sw[y * T + x] * 0.7 + 0.5)), (r() - 0.5) * 0.06 + 0.1));
+    }
+    // bubbles: little bright rings with a glint
+    for (const [x, y, rr] of [[5, 5, 1.6], [10, 8, 1.2], [7, 11, 1], [11, 4, 0.8]] as [number, number, number][]) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d <= rr + 0.3 && d > rr - 0.7) setp(im, x + dx, y + dy, [250, 240, 255]);
+      }
+      setp(im, x - 1, y - 1, [255, 255, 255]);
+    }
+    return im;
+  });
+  // jar shelf: blossom-wood shelves with jars of sweets on them
+  ptile('candy_jar_shelf', r => {
+    const im = copyOf('blossom_planks');
+    const sweets: RGB[] = [[240, 70, 100], [90, 200, 90], [250, 200, 60], [120, 150, 250], [230, 120, 220]];
+    for (const y0 of [1, 9]) {
+      for (let y = y0; y < y0 + 6; y++) for (let x = 1; x < 15; x++) setp(im, x, y, toneH([70, 40, 44], y === y0 ? -0.3 : (r() - 0.5) * 0.08, WARM_SH));
+      for (let j = 0; j < 3; j++) {
+        const x0 = 1 + j * 5, c = sweets[Math.floor(r() * sweets.length)];
+        for (let y = y0 + 1; y < y0 + 6; y++) for (let x = x0; x < x0 + 4; x++) {
+          const glass = x === x0 || x === x0 + 3 || y === y0 + 5;
+          if (y === y0 + 1) setp(im, x, y, toneH([200, 140, 90], x === x0 ? 0.1 : -0.1)); // the lid
+          else setp(im, x, y, glass ? toneH([200, 230, 240], x === x0 ? 0.3 : -0.1) : toneH(r() < 0.6 ? c : sweets[Math.floor(r() * sweets.length)], (r() - 0.5) * 0.3 + 0.08));
+        }
+      }
+      for (let x = 1; x < 15; x++) tweak(im, x, y0 + 6, -0.25);
+    }
+    return im;
+  });
+  // peppermint: a big red and white swirl
+  ptile('candy_peppermint', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+      const sw = Math.floor((Math.atan2(dy, dx) + d * 0.18) / (Math.PI / 4) + 16) % 2;
+      const c: RGB = d > 7.2 ? [236, 230, 226] : sw ? [220, 40, 50] : [252, 248, 246];
+      setp(im, x, y, toneH(c, (dx + dy < -6 ? 0.1 : 0) + (r() - 0.5) * 0.04));
+    }
+    return im;
+  });
+  // wafer: crisp biscuit with a diamond grid on top and creamy layers on the side
+  ptile('candy_wafer_top', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const g = (x + y) % 4 === 0 || (x - y + 16) % 4 === 0;
+      setp(im, x, y, toneH([222, 168, 96], (g ? -0.22 : 0.05) + (r() - 0.5) * 0.05, WARM_SH));
+    }
+    return im;
+  });
+  ptile('candy_wafer', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const cream = y % 4 === 2;
+      setp(im, x, y, cream ? toneH(PINK, 0.25 + (r() - 0.5) * 0.04) : toneH([222, 168, 96], (y % 4 === 3 ? -0.12 : 0.02) + (x % 4 === 0 ? -0.08 : 0) + (r() - 0.5) * 0.05, WARM_SH));
+    }
+    return im;
+  });
+}
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
   stick: { tool: true, rows: ['', '', '............h', '...........h', '..........h', '.........h', '........h', '.......h', '......h', '.....h', '....h', '...h', '..h'] },
@@ -1714,6 +1891,86 @@ const GEAR_ART: Record<string, Art> = {
   shield: { rows: shieldRows(), pal: { i: '#e2e4ec', I: '#8a90a2', a: '#b47c42', A: '#d29a5c', b: '#9a6434', c: '#6e4422', j: '#a4aab8', r: '#e8eaf2', y: '#ffd84a', Y: '#d89a1c', z: '#fff6c0' }, outline: '#2a1a0c' },
 };
 Object.assign(ITEM_ART, GEAR_ART);
+// ---- candy and the Good Witch's boost potions (witch.ts, boosts.ts), drawn on grids like the gear
+/** A round flask with a cork; the liquid (m/L/M, the item's tint) fills its belly. `fill` false: an empty bottle. */
+function flaskRows(fill: boolean): string[] {
+  const g = grid();
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.hypot(x + 0.5 - 8, y + 0.5 - 10.5);
+    if (d < 4.9) {
+      const edge = d > 3.9;
+      if (edge) g[y][x] = 'g';
+      else if (fill && y >= 8) g[y][x] = x + y < 15 ? 'L' : x - y > -2 ? 'M' : 'm';
+      else g[y][x] = 'e';
+    }
+  }
+  for (let y = 3; y <= 6; y++) { plot(g, 6, y, 'g'); plot(g, 9, y, 'g'); plot(g, 7, y, 'e'); plot(g, 8, y, 'e'); }
+  for (let x = 6; x <= 9; x++) { plot(g, x, 1, 'c'); plot(g, x, 2, x < 8 ? 'c' : 'C'); }
+  plot(g, 5, 9, 'w'); plot(g, 5, 10, 'w'); plot(g, 6, 8, 'w'); // a glint on the glass
+  if (fill) { plot(g, 9, 11, 'w'); plot(g, 7, 13, 'w'); } // little bubbles in the brew
+  return rowsOf(g);
+}
+const FLASK_PAL = { g: '#d8eef6', e: '#9cc4d4', c: '#c8925a', C: '#8a5a30', w: '#ffffff' };
+function caneRows(): string[] {
+  const g = grid();
+  // the hook at the top, then a straight stem down to the left
+  const pts: [number, number][] = [];
+  for (let a = Math.PI; a >= -0.2; a -= 0.12) pts.push([9.5 + Math.cos(a) * 3, 5 - Math.sin(a) * 3]);
+  for (let t = 0; t <= 1; t += 0.06) pts.push([6.5 - t * 3.5, 5 + t * 9.5]);
+  pts.forEach(([x, y], i) => { const ch = Math.floor(i / 3) % 2 ? 'r' : 'w'; plot(g, x, y, ch); plot(g, x + 1, y, ch === 'r' ? 'R' : 'W'); });
+  return rowsOf(g);
+}
+function lollyRows(): string[] {
+  const g = grid();
+  line(g, 9, 9, 13, 14, 's');
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const dx = x + 0.5 - 6.5, dy = y + 0.5 - 6.5, d = Math.hypot(dx, dy);
+    if (d > 5.2) continue;
+    g[y][x] = Math.floor((Math.atan2(dy, dx) + d * 0.9) / (Math.PI / 3) + 12) % 2 ? 'p' : 'y';
+  }
+  plot(g, 4, 3, 'w'); plot(g, 3, 4, 'w');
+  return rowsOf(g);
+}
+function chocRows(): string[] {
+  const g = grid();
+  for (let y = 3; y <= 12; y++) for (let x = 2; x <= 13; x++) {
+    if (x >= 8) { g[y][x] = y === 3 || x === 8 ? 'B' : (y === 7 || y === 8) ? 'y' : 'b'; continue; } // the wrapper with a gold band
+    const lx = (x - 2) % 3, ly = (y - 3) % 3;
+    g[y][x] = lx === 0 || ly === 0 ? 'K' : lx === 1 && ly === 1 ? 'H' : 'k';
+  }
+  return rowsOf(g);
+}
+function gumRows(): string[] {
+  const g = grid();
+  for (let y = 4; y <= 13; y++) for (let x = 2; x <= 13; x++) {
+    const dx = (x + 0.5 - 8) / 5.6, dy = (y + 0.5 - 13) / 8.6;
+    if (dx * dx + dy * dy > 1 || y > 13) continue;
+    g[y][x] = y === 13 ? 'M' : x < 6 && y < 9 ? 'L' : x > 10 ? 'M' : 'm';
+  }
+  for (const [x, y] of [[6, 7], [9, 6], [8, 10], [11, 9], [5, 11], [10, 12]]) plot(g, x, y, 'w'); // sugar
+  return rowsOf(g);
+}
+function cupcakeRows(): string[] {
+  const g = grid();
+  for (let y = 9; y <= 14; y++) for (let x = 3 + (y - 9) * 0.4; x <= 12 - (y - 9) * 0.4; x++) plot(g, x, y, Math.round(x) % 2 ? 'a' : 'A'); // the paper case
+  for (let y = 3; y <= 8; y++) for (let x = 2; x <= 13; x++) {
+    const dx = (x + 0.5 - 8) / 6, dy = (y + 0.5 - 9) / 6;
+    if (dx * dx + dy * dy <= 1) g[y][x] = x + y < 10 ? 'F' : 'f';
+  }
+  for (const [x, y, c] of [[4, 6, 'b'], [7, 5, 'y'], [10, 6, 'g'], [6, 7, 'g'], [11, 8, 'b'], [9, 4, 'y']] as [number, number, string][]) plot(g, x, y, c);
+  plot(g, 8, 1, 'r'); plot(g, 7, 2, 'r'); plot(g, 8, 2, 'R'); plot(g, 9, 0, 's'); // a cherry on top
+  return rowsOf(g);
+}
+const CANDY_ART: Record<string, Art> = {
+  potion: { rows: flaskRows(true), pal: FLASK_PAL, outline: '#24303a' },
+  bottle: { rows: flaskRows(false), pal: FLASK_PAL, outline: '#24303a' },
+  candy_cane: { rows: caneRows(), pal: { r: '#e0303c', R: '#a81e2a', w: '#fbf6f2', W: '#d8d0cc' }, outline: '#3a1418' },
+  lollipop: { rows: lollyRows(), pal: { p: '#f0468c', y: '#fad85a', w: '#ffffff', s: '#f4f0e6' }, outline: '#3a1830' },
+  chocolate_bar: { rows: chocRows(), pal: { k: '#6c3c24', K: '#4a2614', H: '#8e5634', b: '#d03a4a', B: '#f06070', y: '#ffd24a' }, outline: '#24120a' },
+  gumdrop: { rows: gumRows(), pal: { w: '#ffffff' }, outline: '#1e2a14' },
+  cupcake: { rows: cupcakeRows(), pal: { a: '#f4a8c8', A: '#d87ea6', f: '#fff6fa', F: '#ffffff', b: '#5ab4f0', y: '#ffd24a', g: '#7ad068', r: '#e8283a', R: '#a8141e', s: '#4a8a2a' }, outline: '#3a1e2a' },
+};
+Object.assign(ITEM_ART, CANDY_ART);
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
