@@ -7,7 +7,7 @@ import { I, isBlockItem, itemDef, ITEMS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
 import { Renderer } from './render';
-import { World, ck, pk, FurnaceState, ChestState } from './world/world';
+import { World, ck, pk, FurnaceState, ChestState, BlockEntity } from './world/world';
 import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
 import { COLORS } from './net';
 import { CS, H, SEA } from './world/gen';
@@ -15,6 +15,8 @@ import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm } from './entities';
 import { sfx, matOf, unlockAudio } from './audio';
 import { saveWorld, Settings, WorldSave } from './save';
+import { Portals } from './portal';
+import { realmDaylight, realmSky } from './world/realms';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 
@@ -74,9 +76,15 @@ export class Game {
   net: {
     tick(dt: number): void; edit(x: number, y: number, z: number, id: number, meta: number): void; isGuest: boolean;
     hurtOther(id: string, dmg: number, m: Mob): void; hitMob(m: Mob, dmg: number): void; entity(key: string): void; loot(to: string, m: Mob): void;
+    /** Portals (portal.ts): send unsent edits now; host: save friends' other worlds; guest: ask the host for another world. */
+    flush(): void; saveSides(): Promise<void>; worldOf(dim: number): Promise<{ edits: Record<string, string>; ents: [string, BlockEntity][] } | null>;
+    /** Host: you're moving between worlds (friends may still be in the old one). */
+    hostMoving(from: number, to: number): void;
   } | null = null;
-  others = new Map<string, { group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement }>();
+  others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement }>();
   stats = { show: false };
+  /** Portals to the other worlds (portal.ts). */
+  portals: Portals;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -88,6 +96,8 @@ export class Game {
     this.world.onEdit.push((x, y, z, id, meta) => this.net?.edit(x, y, z, id, meta));
     this.inv.onChange.push(() => this.ui?.hud());
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
+    this.portals = new Portals(this);
+    this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
     if (p) {
@@ -102,6 +112,18 @@ export class Game {
   }
 
   get creative() { return this.save.info.mode === 'creative'; }
+  /** Which world you're in: 0 the overworld, 1 the Glimmer Realm, 2 the Underglow (world/realms.ts). */
+  get dim() { return this.world.dim; }
+  /** How bright the sky is right now (realms have their own fixed light). */
+  dayLevel() { return this.dim ? realmDaylight(this.dim) : Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5)); }
+  /** Puts you somewhere at once (portals), with no fall damage from where you were. */
+  teleport(x: number, y: number, z: number, yaw?: number) {
+    Object.assign(this.body, { x, y, z, vx: 0, vy: 0, vz: 0 });
+    if (yaw !== undefined) { this.yaw = yaw; this.pitch = -0.1; }
+    this.fallStart = null;
+  }
+  /** Dev builds only (window.__gc.game.goDimension(n)): jump straight to a world for testing. */
+  goDimension(n: number) { if (import.meta.env.DEV) return this.portals.travelTo(n); }
   get peaceful() { return this.save.info.difficulty === 'peaceful'; }
 
   applySettings() {
@@ -163,6 +185,8 @@ export class Game {
 
   // ---------------------------------------------------------------- per frame
   private frame(dt: number) {
+    // going through a portal: the old world is being saved and the new one loaded
+    if (this.portals.busy) { this.net?.tick(dt); this.renderer.render(dt); return; }
     const menu = this.ui.menuOpen();
     this.input.enabled = !menu && this.alive;
     this.input.pollPad(dt);
@@ -175,8 +199,9 @@ export class Game {
       if (this.time < dt / DAY_LEN) this.day++;
       this.world.tick(dt, Math.random);
       if (!menu || this.net) this.updatePlayer(menu ? 0 : dt, menu);
-      const daylight = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
-      const cap = this.peaceful ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
+      this.portals.tick(dt);
+      const daylight = this.dayLevel();
+      const cap = this.peaceful || this.dim ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
       const targets = [me, ...this.netTargets()];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
@@ -185,7 +210,8 @@ export class Game {
     this.updateOthers(dt);
     this.updateCamera(dt);
     const under = this.world.get(Math.floor(this.body.x), Math.floor(this.renderer.camera.position.y), Math.floor(this.body.z)) === B.water;
-    this.renderer.setTime(this.time, under);
+    if (this.dim) this.renderer.setRealmSky(realmSky(this.dim, performance.now() / 1000));
+    else this.renderer.setTime(this.time, under);
     this.renderer.render(dt);
     this.input.endFrame();
     this.measure(dt);
@@ -441,7 +467,9 @@ export class Game {
     this.alive = true;
     this.health = 20; this.hunger = 20; this.air = 10; this.fallStart = null;
     this.body.vx = this.body.vy = this.body.vz = 0;
-    if (this.spawn) {
+    const realmSpot = this.dim ? this.save.realmSpots?.[this.dim] : undefined;
+    if (realmSpot) this.teleport(realmSpot[0] + 0.5, realmSpot[1], realmSpot[2] + 0.5); // in a realm: back at its portal
+    else if (this.spawn) {
       const [x, y, z] = this.spawn;
       this.body.x = x + 0.5; this.body.z = z + 0.5; this.body.y = y + 0.6;
     } else this.findSpawn();
@@ -504,8 +532,8 @@ export class Game {
     }
     if (this.handMats.length) {
       const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
-      const dl = Math.max(0, Math.min(1, Math.sin(this.time * Math.PI * 2) * 2.2 + 0.5));
-      const br = Math.max(0.2, Math.max(sky * (0.2 + 0.8 * dl), bl));
+      const dl = this.dayLevel();
+      const br = Math.max(this.dim === 2 ? 0.4 : 0.2, Math.max(sky * (0.2 + 0.8 * dl), bl));
       for (const m of this.handMats) (m as THREE.MeshBasicMaterial).color.setScalar(br);
     }
     this.renderer.hand.visible = this.alive;
@@ -595,7 +623,7 @@ export class Game {
     this.swing = 1; sfx.whoosh();
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
-    if (this.net?.isGuest) {
+    if (this.net?.isGuest && this.ents.puppet) {
       // the host's game decides what happens to creatures
       m.hurt = 0.3;
       this.net.hitMob(m, this.creative ? 100 : dmg);
@@ -745,6 +773,7 @@ export class Game {
       return;
     }
     if (!hit || !held || !def) return;
+    if (this.portals.tap(hit, held.id)) { this.swing = 1; return; }
     this.useBlockOrItem(hit, held, def);
   }
 
@@ -897,7 +926,7 @@ export class Game {
   private netTargets() {
     const out: { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }[] = [];
     if (this.save.info.mode === 'creative') return out;
-    for (const [id, o] of this.others) out.push({ id, x: o.tx, y: o.ty, z: o.tz, heldId: 0, alive: true });
+    for (const [id, o] of this.others) if ((o.dim ?? 0) === this.dim) out.push({ id, x: o.tx, y: o.ty, z: o.tz, heldId: 0, alive: true });
     return out;
   }
   private updateOthers(dt: number) {
@@ -921,7 +950,10 @@ export class Game {
       for (const [n, k] of [['legL', 1], ['legR', -1], ['armL', -1], ['armR', 1]] as const) { const l = o.group.getObjectByName(n); if (l) l.rotation.x = sw * k; }
       // name tag
       const p = new THREE.Vector3(o.x, o.y + 2.2, o.z).project(this.renderer.camera);
-      const vis = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+      // friends in another world (through a portal) aren't drawn here
+      const here = (o.dim ?? 0) === this.dim;
+      o.group.visible = here;
+      const vis = here && p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
       o.label.style.display = vis ? 'block' : 'none';
       if (vis) o.label.style.transform = `translate(-50%,-100%) translate(${(p.x + 1) / 2 * innerWidth}px, ${(1 - p.y) / 2 * innerHeight}px)`;
     }
@@ -934,12 +966,15 @@ export class Game {
     s.player = {
       x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
       flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn,
+      ...(this.dim ? { dim: this.dim } : {}), ...(s.home ? { home: s.home } : {}),
     };
     return s;
   }
   async persist(): Promise<boolean> {
-    if (this.net?.isGuest) return true;
+    if (this.net?.isGuest || this.portals.busy) return true;
     const ok = await saveWorld(this.snapshot(), this.world);
+    // as host: the realms (or overworld) friends are in while you're elsewhere
+    if (ok && this.net) await this.net.saveSides();
     if (!ok) this.ui.toast('Could not save: this device is out of room. Delete an old world to free some.');
     return ok;
   }

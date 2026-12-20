@@ -12,6 +12,10 @@ Minecraft names, textures, mobs or exact recipes.
   day/night (`DAY_LEN`), chunk streaming, other players' avatars, `persist` (skipped for guests).
 - **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`), `world.ts` (blocks,
   edits as diffs, water, falling, crops, furnaces), `mesher.ts` (faces, AO, flood-fill light).
+- **Other worlds:** `world/realms.ts` (Glimmer Realm = dim 1, Underglow = dim 2: generators and sky palettes) and
+  `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`
+  switches. In multiplayer everyone travels on their own: messages carry the dim (none = overworld), the host
+  keeps friends' other worlds as edit-only "side" worlds (net.ts) and saves them. Dev: `__gc.game.goDimension(n)`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
@@ -30,7 +34,8 @@ Minecraft names, textures, mobs or exact recipes.
 ## Rules
 
 - Storage only through `RundotGameAPI.appStorage` (save.ts). Worlds are `w:<id>`, edits per 8x8-chunk
-  region `w:<id>:r:<rx>,<rz>`.
+  region `w:<id>:r:<rx>,<rz>`. Realm edits use `w:<id>:d<dim>:r:<rx>,<rz>` (their region lists and chests in
+  `save.realms[dim]`); `info.dim` is the world the player is in.
 - Keep tablets smooth: weak devices default to render distance 3, fast leaves and 0.75 scale
   (`defaultSettings`), and the renderer drops resolution when FPS stays low. Menus are big-button DOM.
 - **Rendering tiers (render.ts):** all light, fog and water reflection is worked out per corner in the

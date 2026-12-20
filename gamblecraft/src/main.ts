@@ -50,7 +50,7 @@ async function joinWorld(code: string, nearby = false) {
   }
   const { net, save, edits } = got;
   save.info = { ...save.info, id: 'guest' };
-  const world = new World(save.info.seed, save.info.flat);
+  const world = new World(save.info.seed, save.info.flat, save.info.dim ?? 0);
   applyEdits(world, edits);
   runWorld(save, world, false, net);
 }
@@ -59,7 +59,7 @@ async function startWorld(info: WorldInfo, isNew: boolean) {
   unlockAudio();
   let save: WorldSave | null = isNew ? null : await loadWorld(info.id);
   if (!save) save = { info, time: 0.04, day: 1, player: null, entities: [], regions: [] };
-  const world = new World(save.info.seed, save.info.flat);
+  const world = new World(save.info.seed, save.info.flat, save.info.dim ?? 0);
   if (!isNew) await loadEdits(info.id, save, world);
   runWorld(save, world, isNew, null);
 }
@@ -96,6 +96,7 @@ async function quit(why?: string) {
   g.stop();
   g.input.destroy();
   g.ents.clear();
+  g.portals.destroy();
   for (const k of [...g.renderer.meshes.keys()]) g.renderer.dropChunk(k);
   g.renderer.three.dispose();
   g.renderer.three.forceContextLoss();

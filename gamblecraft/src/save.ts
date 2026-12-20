@@ -6,20 +6,40 @@ import { packEdits, Slot, unpackEdits, World, BlockEntity } from './world/world'
 
 const store = RundotGameAPI.appStorage;
 
+/** Storage key of a region's edits: the overworld keeps the old `w:<id>:r:<rx>,<rz>`; realms add `:d<dim>`. */
+const regionKey = (id: string, dim: number, r: string) => (dim ? `w:${id}:d${dim}:r:${r}` : `w:${id}:r:${r}`);
+/** The region list and chests of the dimension a world is in (made on first use for a realm). */
+function dimRecord(save: WorldSave, dim: number): { regions: string[]; entities: [string, BlockEntity][] } {
+  if (!dim) return save;
+  if (!save.realms) save.realms = {};
+  return save.realms[dim] ?? (save.realms[dim] = { regions: [], entities: [] });
+}
+
 export type Mode = 'survival' | 'creative';
 export type Difficulty = 'peaceful' | 'easy' | 'normal';
 export interface WorldInfo {
   id: string; name: string; seed: number; mode: Mode; difficulty: Difficulty; flat: boolean;
   created: number; played: number; keepInventory: boolean;
+  /** Which world the player is in: absent or 0 the overworld, 1 the Glimmer Realm, 2 the Underglow (realms.ts).
+   *  Kept here so friends who join get the same world. */
+  dim?: number;
 }
 export interface PlayerSave {
   x: number; y: number; z: number; yaw: number; pitch: number; health: number; hunger: number; flying: boolean;
   inv: { slots: Slot[]; armor: Slot[]; sel: number }; spawn: [number, number, number] | null;
+  /** The world they're in (absent: the overworld) and the overworld portal they left through (friends' saves). */
+  dim?: number; home?: [number, number, number];
 }
 export interface WorldSave {
   info: WorldInfo; time: number; day: number; player: PlayerSave | null; entities: [string, BlockEntity][]; regions: string[];
   /** Friends who played here (by their name), so they get their things back next time. */
   guests?: Record<string, PlayerSave>;
+  /** The realms' own edited regions and chests, by dimension ("1", "2"). `regions` and `entities` are the overworld's. */
+  realms?: Record<string, { regions: string[]; entities: [string, BlockEntity][] }>;
+  /** The overworld portal you last left through (to come back out of it). */
+  home?: [number, number, number];
+  /** Where you arrived in each realm (where you come back after a fall or a faint there). */
+  realmSpots?: Record<string, [number, number, number]>;
 }
 
 export interface Settings {
@@ -62,12 +82,13 @@ export async function loadWorld(id: string): Promise<WorldSave | null> {
 }
 /** Put a world's saved edits back into a fresh World. */
 export async function loadEdits(id: string, save: WorldSave, world: World) {
-  for (const r of save.regions) {
-    const reg = await getJSON<Record<string, string>>(`w:${id}:r:${r}`);
+  const rec = dimRecord(save, world.dim);
+  for (const r of rec.regions) {
+    const reg = await getJSON<Record<string, string>>(regionKey(id, world.dim, r));
     if (!reg) continue;
     for (const [ck, b64] of Object.entries(reg)) world.edits.set(ck, unpackEdits(b64));
   }
-  for (const [k, e] of save.entities) world.entities.set(k, e);
+  for (const [k, e] of rec.entities) world.entities.set(k, e);
 }
 
 const regionOf = (ck: string) => { const [x, z] = ck.split(',').map(Number); return `${Math.floor(x / 8)},${Math.floor(z / 8)}`; };
@@ -75,19 +96,19 @@ const regionOf = (ck: string) => { const [x, z] = ck.split(',').map(Number); ret
 /** Save the world. Returns false if the device ran out of room. */
 export async function saveWorld(save: WorldSave, world: World, all = false): Promise<boolean> {
   try {
-    const id = save.info.id;
-    const regions = new Set(save.regions);
+    const id = save.info.id, dim = world.dim, rec = dimRecord(save, dim);
+    const regions = new Set(rec.regions);
     const touched = new Set<string>();
     for (const ck of all ? world.edits.keys() : world.dirtyEdits) touched.add(regionOf(ck));
     for (const r of touched) {
       const reg: Record<string, string> = {};
       for (const [ck, m] of world.edits) if (regionOf(ck) === r && m.size) reg[ck] = packEdits(m);
-      await setJSON(`w:${id}:r:${r}`, reg);
+      await setJSON(regionKey(id, dim, r), reg);
       regions.add(r);
     }
     world.dirtyEdits.clear();
-    save.regions = [...regions];
-    save.entities = [...world.entities.entries()];
+    rec.regions = [...regions];
+    rec.entities = [...world.entities.entries()];
     save.info.played = Date.now();
     await setJSON(`w:${id}`, save);
     const ids = (await getJSON<string[]>('worlds')) ?? [];
@@ -100,7 +121,8 @@ export async function saveWorld(save: WorldSave, world: World, all = false): Pro
 
 export async function deleteWorld(id: string) {
   const save = await loadWorld(id);
-  if (save) for (const r of save.regions) await store.removeItem(`w:${id}:r:${r}`);
+  if (save) for (const r of save.regions) await store.removeItem(regionKey(id, 0, r));
+  if (save?.realms) for (const [d, rec] of Object.entries(save.realms)) for (const r of rec.regions) await store.removeItem(regionKey(id, Number(d), r));
   await store.removeItem(`w:${id}`);
   const ids = ((await getJSON<string[]>('worlds')) ?? []).filter(x => x !== id);
   await setJSON('worlds', ids);

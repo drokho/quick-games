@@ -619,6 +619,228 @@ export function faceTiles(id: number): string[] {
   return [t.s, t.s, t.t, t.b ?? t.t, t.f ?? t.s, t.s];
 }
 
+// ---------------------------------------------------------------- the other worlds (portals, Glimmer Realm, Underglow)
+// Their own tiles, built only from the pixel helpers above so they don't depend on other tiles' looks.
+/** Stone-like base: soft blotches, faint layers and grain in one colour family. */
+function rzStone(r: () => number, base: RGB, lit: RGB, dark: RGB, layers = 0.05): Img {
+  const im = newImg(), lo = fbm(r, [[4, 0.6], [8, 0.4]]), hue = vnoise(r, 2), strata = vnoise(r, 2, 8);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, h = hue[k];
+    const c = h > 0 ? lerpc(base, lit, h * 0.55) : lerpc(base, dark, -h * 0.55);
+    setp(im, x, y, tone(c, lo[k] * 0.06 + strata[k] * layers + (r() - 0.5) * 0.07));
+  }
+  return im;
+}
+/** Faceted nodules of a mineral set into a stone image (like the ores above, on any stone). */
+function rzOre(r: () => number, base: Img, c: RGB, glint: boolean): Img {
+  const im = Float32Array.from(base), mask = new Uint8Array(T * T);
+  for (let i = 0; i < 5; i++) {
+    const x = i < 4 ? (i % 2) * 8 + Math.floor(r() * 6) : Math.floor(r() * T), y = i < 4 ? (i >> 1) * 8 + Math.floor(r() * 6) : Math.floor(r() * T);
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]]) if (r() > 0.2 || (a === 0 && b === 0)) mask[wrap(y + b) * T + wrap(x + a)] = 1;
+  }
+  const m = (x: number, y: number) => mask[wrap(y) * T + wrap(x)] === 1;
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    if (m(x, y)) {
+      let kk = (r() - 0.5) * 0.08;
+      if (!m(x, y - 1) && !m(x - 1, y)) kk += 0.4; else if (!m(x, y - 1) || !m(x - 1, y)) kk += 0.1;
+      if (!m(x, y + 1) && !m(x + 1, y)) kk -= 0.24; else if (!m(x, y + 1) || !m(x + 1, y)) kk -= 0.08;
+      setp(im, x, y, tone(c, kk));
+    } else if (m(x - 1, y - 1) || m(x, y - 1) || m(x - 1, y)) tweak(im, x, y, -0.22);
+  }
+  if (glint) for (let i = 0; i < 4; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); if (m(x, y)) setp(im, x, y, tone(c, 0.75)); }
+  return im;
+}
+/** Cut-stone bricks in two staggered rows per half, lit top edges and dark mortar. */
+function rzBricks(r: () => number, stone: RGB, mortar: RGB): Img {
+  const im = newImg(), fine = vnoise(r, 16), lo = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, row = y >> 2, off = row % 2 ? 4 : 0, bx = (x + off) % 8;
+    if (y % 4 === 3 || bx === 7) { setp(im, x, y, tone(mortar, fine[k] * 0.05)); continue; }
+    let kk = lo[k] * 0.05 + fine[k] * 0.05 + (((x + off) >> 3) + row) % 3 * 0.025;
+    if (y % 4 === 0) kk += 0.1; else if (y % 4 === 2) kk -= 0.06;
+    if (bx === 0) kk += 0.05; else if (bx === 6) kk -= 0.06;
+    setp(im, x, y, tone(stone, kk));
+  }
+  return im;
+}
+/** A glowing gem face: diamond facets with bright edges (alpha kept 255; the block glows by light). */
+function rzCrystal(r: () => number, base: RGB, hi: RGB): Img {
+  const im = newImg(), v = voronoi(r, 6);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, f = (v.id[k] * 37 % 7) / 7;
+    let c = lerpc(base, hi, f * 0.55);
+    const shade = -(v.dx[k] * 0.6 + v.dy[k]) / 5;
+    c = tone(c, shade * 0.18 + (r() - 0.5) * 0.04);
+    if (v.gap[k] < 0.7) c = tone(hi, 0.35);
+    setp(im, x, y, c);
+  }
+  for (let i = 0; i < 5; i++) setp(im, Math.floor(r() * T), Math.floor(r() * T), [255, 255, 255]);
+  return im;
+}
+/** The shimmering surface of a portal: a soft spiral of two colours with sparkles and a few see-through gaps. */
+function rzPortal(r: () => number, a: RGB, b: RGB, spark: RGB): Img {
+  const im = newImg(), n = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, dx = x - 7.5, dy = y - 7.5, d = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
+    const s = Math.sin(ang * 2 + d * 0.9 + n[k] * 1.4);
+    const c = lerpc(a, b, clamp01(s * 0.5 + 0.5));
+    const alpha = s < -0.82 && r() < 0.7 ? 0 : 255; // gaps you can just see through
+    setp(im, x, y, tone(c, (r() - 0.5) * 0.1 + (s > 0.85 ? 0.25 : 0)), alpha);
+  }
+  for (let i = 0; i < 9; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); setp(im, x, y, spark); }
+  return im;
+}
+/** A plant card drawn into an empty (see-through) tile. */
+function rzCard(paint: (im: Img, r: () => number) => void) { return (r: () => number) => { const im = newImg(); paint(im, r); return im; }; }
+
+// portals
+ptile('glimmer_portal', r => rzPortal(r, [120, 60, 220], [70, 220, 230], [255, 250, 255]));
+ptile('underglow_portal', r => rzPortal(r, [230, 120, 40], [60, 200, 170], [255, 240, 190]));
+// the Underglow portal frame: polished slate bricks with glowshroom light in the joints
+ptile('glowcap_bricks', r => {
+  const im = rzBricks(r, [84, 88, 104], [40, 80, 80]);
+  for (let i = 0; i < 6; i++) { const x = Math.floor(r() * T), y = (Math.floor(r() * 4) * 4 + 3); setp(im, x, y, [120, 240, 220]); setp(im, x + 1, y, [80, 200, 190]); }
+  return im;
+});
+// Glimmer Realm
+const PALE: RGB = [206, 200, 222];
+ptile('palestone', r => { const im = rzStone(r, PALE, [226, 220, 236], [176, 172, 200], 0.04); cracks(im, r, 1, 4, -0.16, 0.06); return im; });
+const STARMOSS: RGB = [104, 196, 196];
+ptile('starmoss_top', r => {
+  const im = newImg(), lo = fbm(r, [[2, 0.5], [4, 0.5]]), hue = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    setp(im, x, y, tone(lerpc(STARMOSS, [150, 140, 220], clamp01(hue[k] * 0.6 + 0.3)), lo[k] * 0.08 + (r() - 0.5) * 0.1));
+  }
+  for (let i = 0; i < 7; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); setp(im, x, y, [250, 246, 255]); tweak(im, x + 1, y + 1, -0.15); } // tiny star flowers
+  return im;
+});
+ptile('starmoss_side', r => {
+  const im = Float32Array.from(imgs.get('palestone')!), top = imgs.get('starmoss_top')!, edge = vnoise(r, 8, 1);
+  for (let x = 0; x < T; x++) {
+    const d = Math.round(3 + edge[x] * 1.5);
+    for (let y = 0; y < d; y++) setp(im, x, y, tone(getp(top, x, y + 4), y === d - 1 ? -0.18 : 0));
+    tweak(im, x, d, -0.25);
+  }
+  return im;
+});
+ptile('crystal_cluster', rzCard((im, r) => {
+  // three pointed crystals of different heights
+  for (const [cx, h, w, c] of [[4, 9, 2, [180, 130, 255]], [8, 14, 3, [110, 230, 240]], [12, 7, 2, [240, 160, 240]]] as [number, number, number, RGB][]) {
+    for (let y = 0; y < h; y++) {
+      const half = Math.max(0, Math.round(w * Math.min(1, (h - y) / 3)) - 1);
+      for (let x = cx - half; x <= cx + half; x++) setp(im, x, 15 - y, tone(c, (x < cx ? 0.25 : x > cx ? -0.15 : 0.05) + (r() - 0.5) * 0.05));
+    }
+    setp(im, cx, 16 - h, [255, 255, 255]);
+  }
+}));
+const CWOOD: RGB = [150, 140, 196];
+ptile('crystalwood_log', r => {
+  const im = newImg(), lo = vnoise(r, 8, 2), fine = vnoise(r, 16);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const k = y * T + x; setp(im, x, y, tone(CWOOD, lo[k] * 0.1 + fine[k] * 0.05)); }
+  // shiny streaks of crystal running up the trunk
+  for (let i = 0; i < 4; i++) { const x = Math.floor((i * T) / 4 + r() * 3); for (let y = 0; y < T; y++) if (r() > 0.15) { setp(im, x, y, tone([170, 236, 246], (r() - 0.5) * 0.1)); tweak(im, x + 1, y, -0.18); } }
+  return im;
+});
+ptile('crystalwood_log_top', r => {
+  const im = newImg(), n = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, cheb = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), d = Math.hypot(x - 7.5, y - 7.5) + n[k] * 0.4;
+    if (cheb > 6.5) { setp(im, x, y, tone(CWOOD, n[k] * 0.1 - 0.1)); continue; }
+    setp(im, x, y, tone(lerpc([210, 236, 250], [176, 160, 226], clamp01(d / 6.5)), (d % 1.6 < 0.5 ? -0.12 : 0.03)));
+  }
+  return im;
+});
+ptile('crystalwood_planks', r => {
+  const im = newImg(), fine = vnoise(r, 16);
+  for (let p = 0; p < 4; p++) {
+    const grain = vnoise(r, 2, 16), pt = (r() - 0.5) * 0.1, seam = p % 2 ? 4 : 12;
+    for (let y = p * 4; y < p * 4 + 4; y++) for (let x = 0; x < T; x++) {
+      const k = y * T + x;
+      let kk = pt + grain[k] * 0.08 + fine[k] * 0.03;
+      if (y % 4 === 3) kk = -0.3; else if (y % 4 === 0) kk += 0.08;
+      if (x === seam && y % 4 !== 3) kk = -0.25;
+      setp(im, x, y, tone([186, 176, 224], kk));
+    }
+  }
+  return im;
+});
+ptile('crystal_leaves', r => {
+  const im = newImg();
+  for (let i = 0; i < 24; i++) {
+    const cx = r() * T, cy = r() * T, rad = 1.6 + r() * 1.2, col: RGB = r() < 0.5 ? [150, 120, 240] : [110, 220, 236];
+    for (let y = Math.floor(cy - rad); y <= Math.ceil(cy + rad); y++) for (let x = Math.floor(cx - rad); x <= Math.ceil(cx + rad); x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > rad) continue;
+      let kk = -(dx * 0.5 + dy * 0.8) / rad * 0.2 + (r() - 0.5) * 0.15;
+      if (d > rad - 1) kk += dx + dy < 0 ? 0.22 : -0.2;
+      setp(im, x, y, tone(col, kk));
+    }
+  }
+  for (let i = 0; i < 6; i++) setp(im, Math.floor(r() * T), Math.floor(r() * T), [255, 255, 255]);
+  return im;
+});
+ptile('starlite_ore', r => rzOre(r, imgs.get('palestone')!, [236, 150, 255], true));
+ptile('starlite_block', r => rzCrystal(r, [214, 130, 250], [255, 214, 255]));
+ptile('glimmer_crystal', r => rzCrystal(r, [96, 200, 236], [196, 246, 255]));
+// Underglow
+const DUSK: RGB = [92, 78, 88];
+ptile('duskstone', r => { const im = rzStone(r, DUSK, [110, 92, 96], [72, 64, 80], 0.07); cracks(im, r, 2, 4, -0.3, 0.08); return im; });
+const MOSS: RGB = [70, 170, 130];
+ptile('glowmoss_top', r => {
+  const im = newImg(), lo = fbm(r, [[4, 0.6], [8, 0.4]]);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const k = y * T + x; setp(im, x, y, tone(MOSS, lo[k] * 0.12 + (r() - 0.5) * 0.12)); }
+  for (let i = 0; i < 10; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); setp(im, x, y, [190, 255, 220]); } // glowing specks
+  return im;
+});
+ptile('glowmoss_side', r => {
+  const im = Float32Array.from(imgs.get('duskstone')!), top = imgs.get('glowmoss_top')!, edge = vnoise(r, 8, 1), drip = vnoise(r, 16, 1);
+  for (let x = 0; x < T; x++) {
+    let d = Math.round(3 + edge[x] * 1.5);
+    if (drip[x] > 0.6) d += 3; // moss hanging down the side
+    for (let y = 0; y < d; y++) setp(im, x, y, tone(getp(top, x, y + 3), y === d - 1 ? -0.2 : 0));
+    tweak(im, x, d, -0.25);
+  }
+  return im;
+});
+ptile('shroom_stem', r => {
+  const im = newImg(), fine = vnoise(r, 16, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    setp(im, x, y, tone([226, 214, 190], fine[k] * 0.06 + (x % 4 === 0 ? -0.07 : 0) + (r() - 0.5) * 0.04));
+  }
+  return im;
+});
+ptile('shroom_stem_top', r => {
+  const im = newImg();
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    setp(im, x, y, tone(d > 6.5 ? [204, 190, 166] : [238, 228, 206], (d % 2 < 0.6 ? -0.05 : 0) + (r() - 0.5) * 0.05));
+  }
+  return im;
+});
+function rzCap(r: () => number, c: RGB, spot: RGB): Img {
+  const im = newImg(), lo = fbm(r, [[2, 0.5], [4, 0.5]]);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const k = y * T + x; setp(im, x, y, tone(c, lo[k] * 0.1 + (r() - 0.5) * 0.06)); }
+  for (let i = 0; i < 5; i++) {
+    const cx = r() * T, cy = r() * T, rad = 1.2 + r() * 1.1;
+    for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < rad) setp(im, x, y, tone(spot, (r() - 0.5) * 0.06));
+  }
+  return im;
+}
+ptile('teal_cap', r => rzCap(r, [40, 190, 186], [200, 255, 240]));
+ptile('amber_cap', r => rzCap(r, [236, 140, 40], [255, 232, 160]));
+ptile('glow_vine', rzCard((im, r) => {
+  for (const x0 of [4, 8, 11]) {
+    let x = x0;
+    for (let y = 0; y < 15; y++) { setp(im, x, y, tone([70, 170, 120], (r() - 0.5) * 0.15)); if (r() < 0.25) x += r() < 0.5 ? -1 : 1; if (y % 4 === 3) setp(im, x + 1, y, [200, 255, 210]); }
+    setp(im, x, 15, [230, 255, 200]);
+  }
+}));
+ptile('emberite_ore', r => rzOre(r, imgs.get('duskstone')!, [255, 130, 50], true));
+ptile('emberite_block', r => rzCrystal(r, [232, 104, 34], [255, 210, 120]));
+ptile('duskstone_bricks', r => rzBricks(r, [104, 88, 98], [50, 42, 50]));
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, { rows: string[]; pal?: Record<string, string> }> = {
   stick: { rows: ['', '............hh', '...........hH', '..........hH', '.........hH', '........hH', '.......hH', '......hH', '.....hH', '....hH', '...hH', '..hH', '.hH', '.h'] },

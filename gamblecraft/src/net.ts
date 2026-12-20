@@ -1,14 +1,18 @@
 // Playing together. One player hosts: their game owns the world (saving, creatures, time of day).
 // Friends join with a 6-letter room code. Everyone shares block changes, positions and chest contents
-// through the F12 relay. No typing to each other: names are picked from a list, and "talking" is a
+// through the F12 relay. Everyone can be in a different world (overworld, Glimmer Realm, Underglow:
+// portal.ts): positions, edits, chests and creatures carry which world they're in (none = overworld,
+// so older games still understand each other), and the host keeps and saves the edits of every world a
+// friend is in. Creatures: the host runs them in its own world; a friend in another world runs that
+// world's (friendly) creatures in their own game. No typing to each other: names are picked from a list, and "talking" is a
 // handful of ready-made phrases (it's a kids' game).
 
 import * as THREE from 'three';
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { Game } from './game';
 import { Mob, MOB_KINDS, MOBS, Skin, Shape, Paint, Paints, Pen, tone } from './entities';
-import { packEdits, unpackEdits, BlockEntity } from './world/world';
-import { WorldInfo, WorldSave, PlayerSave } from './save';
+import { packEdits, unpackEdits, BlockEntity, World } from './world/world';
+import { WorldInfo, WorldSave, PlayerSave, loadEdits, saveWorld } from './save';
 import { H } from './world/gen';
 import { sfx } from './audio';
 
@@ -145,7 +149,17 @@ export class Net {
   /** Guests: messages that came in while the world was still loading. */
   private early: Msg[] = [];
   private worldParts: string[] = [];
-  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number]; you: PlayerSave | null; total: number } | null = null;
+  private worldHead: { info: WorldInfo; time: number; day: number; ents: [string, BlockEntity][]; host: [number, number, number] | null; you: PlayerSave | null; total: number } | null = null;
+  /** Host: the worlds friends are in while you're somewhere else (their edits and chests only, no chunks). */
+  private sides = new Map<number, { world: World; ready: Promise<void> }>();
+  /** Host: which world each friend is in. */
+  private dims = new Map<string, number>();
+  /** Which world the unsent edits belong to. */
+  private editsDim = 0;
+  /** Guests: which world the host is in (its creatures are only shown there). */
+  hostDim = 0;
+  /** Guests: a world asked for through a portal, arriving in parts. */
+  private dimWant: { dim: number; done: (v: { edits: Record<string, string>; ents: [string, BlockEntity][] } | null) => void; head: { dim: number; ents: [string, BlockEntity][]; total: number } | null; parts: string[] } | null = null;
   private worldDone: ((s: { save: WorldSave; edits: Record<string, string> } | null) => void) | null = null;
   ended = false;
   /** Host: shown in other players' "Worlds on your Wi-Fi" list. */
@@ -225,29 +239,38 @@ export class Net {
     const g = this.game;
     if (!g || this.ended) return;
     this.editT += dt; this.posT += dt; this.timeT += dt; this.mobT += dt; this.stateT += dt;
-    if (this.edits.length && this.editT > 0.1) { this.send('edit', this.edits); this.edits = []; this.editT = 0; }
+    if (this.edits.length && this.editT > 0.1) this.flush();
+    // a friend in another world than the host runs that world's creatures themselves
+    if (this.isGuest) { const host = g.dim === this.hostDim; if (g.ents.puppet !== host) { g.ents.clear(); g.ents.puppet = host; } }
     if (this.posT > 0.15) {
       this.posT = 0;
       const r = (v: number) => Math.round(v * 100) / 100;
-      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0];
+      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0, g.dim];
       const s = p.join(',');
       if (s !== this.lastPos) { this.lastPos = s; this.send('pos', p); }
     }
     if (!this.isGuest) {
       if (this.timeT > 4) { this.timeT = 0; this.send('time', [g.time, g.day, g.save.info.mode, g.save.info.difficulty]); }
-      if (this.mobT > 0.25 && this.count > 1) { this.mobT = 0; this.send('mobs', g.ents.mobList()); }
+      if (this.mobT > 0.25 && this.count > 1) { this.mobT = 0; this.send('mobs', g.dim ? { d: g.dim, m: g.ents.mobList() } : g.ents.mobList()); }
     } else if (this.stateT > 8) {
       this.stateT = 0;
       this.send('state', g.snapshot().player, this.hostId || undefined);
     }
   }
   edit(x: number, y: number, z: number, id: number, meta: number) {
+    const dim = this.game?.dim ?? 0;
+    if (dim !== this.editsDim) { this.flush(); this.editsDim = dim; }
     if (this.edits.length < 6000) this.edits.push(x, y, z, id, meta);
+  }
+  /** Sends the unsent edits now (the overworld's as a plain list, as older games expect). */
+  flush() {
+    if (this.edits.length) this.send('edit', this.editsDim ? { d: this.editsDim, e: this.edits } : this.edits);
+    this.edits = []; this.editT = 0;
   }
   hurtOther(id: string, dmg: number, m: Mob) { this.send('hurt', [dmg, m.body.x, m.body.z], id); }
   hitMob(m: Mob, dmg: number) { this.send('hit', [m.id, dmg], this.hostId || undefined); }
   loot(to: string, m: Mob) { this.send('loot', [MOB_KINDS.indexOf(m.kind), m.body.x, m.body.y, m.body.z], to); }
-  entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e]); }
+  entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e, this.game?.dim ?? 0]); }
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
 
   // ---------------------------------------------------------------- incoming
@@ -286,20 +309,36 @@ export class Net {
       case 'world': this.gotWorld(m.from, d); break;
       case 'pos': this.gotPos(m.from, d); break;
       case 'edit': {
-        if (!Array.isArray(d) || !g) break;
-        for (let i = 0; i + 4 < d.length; i += 5) {
-          const x = num(d[i]), y = num(d[i + 1], 0, H - 1), z = num(d[i + 2]), id = num(d[i + 3], 0, 255), meta = num(d[i + 4], 0, 255);
-          if (x === null || y === null || z === null || id === null || meta === null) continue;
-          g.world.set(x, y, z, id, meta, true);
-        }
+        if (!g) break;
+        const o = d as { d?: number; e?: unknown };
+        const list = Array.isArray(d) ? d : Array.isArray(o?.e) ? o.e : null;
+        const dim = Array.isArray(d) ? 0 : num(o?.d, 0, 2);
+        if (!list || dim === null) break;
+        this.inWorld(dim, w => {
+          for (let i = 0; i + 4 < list.length; i += 5) {
+            const x = num(list[i]), y = num(list[i + 1], 0, H - 1), z = num(list[i + 2]), id = num(list[i + 3], 0, 255), meta = num(list[i + 4], 0, 255);
+            if (x === null || y === null || z === null || id === null || meta === null) continue;
+            w.applyEdit(x, y, z, id, meta);
+          }
+        });
         break;
       }
       case 'ent': {
         if (!Array.isArray(d) || typeof d[0] !== 'string' || !g) break;
-        const e = d[1] as BlockEntity | null;
-        if (e && (e.kind === 'chest' || e.kind === 'furnace')) g.world.entities.set(d[0], e); else g.world.entities.delete(d[0]);
+        const e = d[1] as BlockEntity | null, key = d[0], dim = num(d[2] ?? 0, 0, 2);
+        if (dim === null) break;
+        this.inWorld(dim, w => { if (e && (e.kind === 'chest' || e.kind === 'furnace')) w.entities.set(key, e); else w.entities.delete(key); });
         break;
       }
+      case 'go': {
+        // a friend stepped through a portal: send them that world
+        const dim = num(d, 0, 2);
+        if (this.isGuest || !g || dim === null) break;
+        this.dims.set(m.from, dim);
+        void this.sendDim(m.from, dim);
+        break;
+      }
+      case 'dimw': this.gotDim(d); break;
       case 'time':
         if (this.isGuest && Array.isArray(d) && g) {
           const t = num(d[0], 0, 1), day = num(d[1], 0);
@@ -309,7 +348,13 @@ export class Net {
           if (d[3] === 'peaceful' || d[3] === 'easy' || d[3] === 'normal') g.save.info.difficulty = d[3];
         }
         break;
-      case 'mobs': if (this.isGuest && Array.isArray(d) && g) g.ents.applyMobs(d as number[][]); break;
+      case 'mobs': {
+        if (!this.isGuest || !g) break;
+        const o = d as { d?: number; m?: unknown };
+        const list = Array.isArray(d) ? d : o?.m, dim = Array.isArray(d) ? 0 : num(o?.d, 0, 2);
+        if (Array.isArray(list) && dim === g.dim && g.ents.puppet) g.ents.applyMobs(list as number[][]);
+        break;
+      }
       case 'hit': {
         if (this.isGuest || !Array.isArray(d) || !g) break;
         const mob = g.ents.mobs.find(x => x.id === d[0]);
@@ -370,6 +415,7 @@ export class Net {
   private gone(id: string) {
     const g = this.game;
     this.welcomed.delete(id);
+    this.dims.delete(id);
     if (this.asking.delete(id)) this.onAsk?.(id, '');
     const o = g?.others.get(id);
     if (o && g) { g.renderer.scene.remove(o.group); o.label.remove(); g.others.delete(id); g.ui.toast(`${this.nameOf(id)} left.`); }
@@ -412,6 +458,12 @@ export class Net {
       g.others.set(from, o);
     }
     o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw;
+    // which world they're in (older games don't say: the overworld)
+    const dim = num(d[6] ?? 0, 0, 2) ?? 0;
+    if (o.dim !== dim && o.dim !== undefined) { o.x = x; o.y = y; o.z = z; }
+    o.dim = dim;
+    if (from === this.hostId) this.hostDim = dim;
+    if (!this.isGuest) this.dims.set(from, dim);
     const head = o.group.getObjectByName('head');
     const pitch = num(d[4]);
     if (head && pitch !== null) head.rotation.x = -pitch;
@@ -432,20 +484,112 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- sending and receiving the world
-  private sendWorld(to: string) {
-    const g = this.game!;
+  /** A world's edits cut into message-sized parts. */
+  private static parts(w: World): string[] {
     const edits: Record<string, string> = {};
-    for (const [k, m] of g.world.edits) if (m.size) edits[k] = packEdits(m);
-    const blob = JSON.stringify(edits);
-    const size = 40000;
-    const parts: string[] = [];
+    for (const [k, m] of w.edits) if (m.size) edits[k] = packEdits(m);
+    const blob = JSON.stringify(edits), size = 40000, parts: string[] = [];
     for (let i = 0; i < blob.length; i += size) parts.push(blob.slice(i, i + size));
     if (!parts.length) parts.push('{}');
+    return parts;
+  }
+  /** A friend joining comes back into the world they were in last; new friends start in the overworld
+   *  (next to you if you're there, at your bed or the portal you left by if you're not). */
+  private async sendWorld(to: string) {
+    const g = this.game!;
     const name = this.nameOf(to);
     const you = g.save.guests?.[name] ?? null;
-    const head = { info: g.save.info, time: g.time, day: g.day, ents: [...g.world.entities.entries()], host: [g.body.x, g.body.y, g.body.z], you, total: parts.length };
+    const dim = you ? (you.dim ?? 0) : 0;
+    const s = this.side(dim);
+    await s.ready;
+    if (this.ended || this.game !== g) return;
+    this.dims.set(to, dim);
+    const parts = Net.parts(s.world);
+    const spot = g.spawn ?? g.save.home ?? null;
+    const host = dim === g.dim ? [g.body.x, g.body.y, g.body.z] : dim === 0 && spot ? [spot[0] + 0.5, spot[1], spot[2] + 0.5] : null;
+    const info: WorldInfo = { ...g.save.info };
+    if (dim) info.dim = dim; else delete info.dim;
+    const head = { info, time: g.time, day: g.day, ents: [...s.world.entities.entries()], host, you, total: parts.length };
     this.send('world', { head }, to);
     parts.forEach((p, i) => this.send('world', { i, p }, to));
+  }
+
+  // ---------------------------------------------------------------- the other worlds (portal.ts)
+  /** Host: a world friends can be in. Your own is the game's; others are loaded from the save on first use. */
+  private side(dim: number): { world: World; ready: Promise<void> } {
+    const g = this.game!;
+    if (dim === g.dim) return { world: g.world, ready: Promise.resolve() };
+    let s = this.sides.get(dim);
+    if (!s) {
+      const w = new World(g.world.seed, g.save.info.flat, dim);
+      s = { world: w, ready: loadEdits(g.save.info.id, g.save, w).catch(() => undefined) };
+      this.sides.set(dim, s);
+    }
+    return s;
+  }
+  /** Does something to the world a message is about: yours now, a friend's (host) when it's loaded, or nothing. */
+  private inWorld(dim: number, f: (w: World) => void) {
+    const g = this.game!;
+    if (dim === g.dim) { f(g.world); return; }
+    if (this.isGuest) return; // a world you're not in: the host keeps it
+    const s = this.side(dim);
+    void s.ready.then(() => { if (this.sides.get(dim) === s) f(s.world); else if (this.game?.dim === dim) f(this.game.world); });
+  }
+  /** Host: save the worlds friends are in, and forget the ones nobody is in any more. */
+  async saveSides() {
+    const g = this.game;
+    if (!g || this.isGuest) return;
+    for (const [dim, s] of [...this.sides]) {
+      await s.ready;
+      await saveWorld(g.save, s.world);
+      if (![...this.dims.values()].includes(dim)) this.sides.delete(dim);
+    }
+  }
+  /** Host: you went through a portal; the world you arrive in may have friends' newer edits in it. */
+  hostMoving(from: number, to: number) {
+    const g = this.game;
+    if (!g) return;
+    void from;
+    const s = this.sides.get(to);
+    if (s) {
+      for (const [k, m] of s.world.edits) { g.world.edits.set(k, m); g.world.dirtyEdits.add(k); }
+      for (const [k, e] of s.world.entities) g.world.entities.set(k, e);
+      this.sides.delete(to);
+    }
+    this.lastPos = '';
+  }
+  /** Host: send one friend the edits and chests of a world (they went through a portal). */
+  private async sendDim(to: string, dim: number) {
+    const g = this.game!;
+    const s = this.side(dim);
+    await s.ready;
+    if (this.ended || this.game !== g) return;
+    const parts = Net.parts(s.world);
+    this.send('dimw', { head: { dim, ents: [...s.world.entities.entries()], total: parts.length } }, to);
+    parts.forEach((p, i) => this.send('dimw', { i, p }, to));
+  }
+  /** Guests: ask the host for another world (going through a portal). Null if it didn't come. */
+  worldOf(dim: number): Promise<{ edits: Record<string, string>; ents: [string, BlockEntity][] } | null> {
+    if (!this.isGuest) return Promise.resolve(null);
+    this.dimWant?.done(null);
+    return new Promise(res => {
+      const want = { dim, done: res, head: null, parts: [] as string[] };
+      this.dimWant = want;
+      this.send('go', dim, this.hostId || undefined);
+      setTimeout(() => { if (this.dimWant === want) { this.dimWant = null; res(null); } }, 20000);
+    });
+  }
+  private gotDim(d: unknown) {
+    const w = this.dimWant;
+    if (!this.isGuest || !w) return;
+    const o = d as { head?: { dim: number; ents: [string, BlockEntity][]; total: number }; i?: number; p?: string };
+    if (o?.head) { if (o.head.dim !== w.dim) return; w.head = o.head; w.parts = []; }
+    else if (typeof o?.i === 'number' && typeof o.p === 'string') w.parts[o.i] = o.p;
+    if (!w.head || w.parts.filter(x => x !== undefined).length < w.head.total) return;
+    let edits: Record<string, string> = {};
+    try { edits = JSON.parse(w.parts.join('')); } catch { edits = {}; }
+    this.dimWant = null;
+    w.done({ edits, ents: Array.isArray(w.head.ents) ? w.head.ents : [] });
   }
   private gotWorld(from: string, d: unknown) {
     if (!this.isGuest || this.game) return;
@@ -457,9 +601,12 @@ export class Net {
     let edits: Record<string, string> = {};
     try { edits = JSON.parse(this.worldParts.join('')); } catch { edits = {}; }
     const info: WorldInfo = { ...h.info, id: 'guest' };
-    const [hx, hy, hz] = h.host;
-    const player: PlayerSave = h.you ?? { x: hx + 1, y: hy + 0.5, z: hz, yaw: 0, pitch: 0, health: 20, hunger: 20, flying: false, inv: { slots: [], armor: [], sel: 0 }, spawn: [Math.floor(hx), Math.floor(hy), Math.floor(hz)] };
+    // next to the host, or where you were last time; with neither, the game finds a spot itself
+    const at = h.host;
+    const player: PlayerSave | null = h.you ?? (at ? { x: at[0] + 1, y: at[1] + 0.5, z: at[2], yaw: 0, pitch: 0, health: 20, hunger: 20, flying: false, inv: { slots: [], armor: [], sel: 0 }, spawn: [Math.floor(at[0]), Math.floor(at[1]), Math.floor(at[2])] } : null);
     const save: WorldSave = { info, time: h.time, day: h.day, player, entities: h.ents, regions: [] };
+    if (h.you?.home) save.home = h.you.home;
+    if (h.you && info.dim) save.realmSpots = { [info.dim]: [Math.floor(h.you.x), Math.floor(h.you.y), Math.floor(h.you.z)] };
     this.worldDone?.({ save, edits });
     this.worldDone = null;
   }

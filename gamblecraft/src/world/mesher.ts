@@ -318,6 +318,12 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
       }
       return;
     }
+    case 'portal': {
+      // a glowing pane across the middle of the cell, seen from both sides (meta 0: faces ±z, 1: faces ±x)
+      const fs = m & 1 ? [0, 1] : [4, 5];
+      for (const f of fs) if (m & 1) box(b, f, y, wx, wz, 0.5, 0, 0, 0.5, 1, 1, tiles[f], i); else box(b, f, y, wx, wz, 0, 0, 0.5, 1, 1, 0.5, tiles[f], i);
+      return;
+    }
     case 'slab':
       for (let f = 0; f < 6; f++) if (f === 2 || sideOpen(f)) box(b, f, y, wx, wz, 0, 0, 0, 1, 0.5, 1, tiles[f], i);
       return;

@@ -27,11 +27,14 @@ const CREATIVE: Record<string, number[]> = (() => {
     'coal_ore', 'iron_ore', 'gold_ore', 'glimmer_ore', 'spark_ore', 'water_bucket']);
   const colors = BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id).concat(by(['dye_red', 'dye_yellow', 'dye_blue', 'dye_white', 'dye_black']));
   const useful = by(['workbench', 'furnace', 'chest', 'torch', 'bed_item', 'door_item', 'bucket', 'water_bucket', 'seeds', 'wheat_item', 'stick', 'book', 'paper']);
+  // the other worlds' blocks (portal.ts, world/realms.ts) and how to get there
+  const realms = by(['glimmer_block', 'sparkdust', 'glowcap_bricks', 'glowshroom', 'palestone', 'starmoss', 'crystal_cluster', 'glimmer_crystal', 'crystalwood_log', 'crystalwood_planks',
+    'crystal_leaves', 'starlite_ore', 'starlite', 'starlite_block', 'duskstone', 'duskstone_bricks', 'glowmoss', 'shroom_stem', 'teal_cap', 'amber_cap', 'glow_vine', 'emberite_ore', 'emberite', 'emberite_block']);
   const tools = ITEMS.filter(d => d && (d.tool || d.armor)).map(d => d.id);
   const food = ITEMS.filter(d => d && d.food).map(d => d.id);
-  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food]);
+  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
-  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items };
+  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms };
 })();
 
 export class Menus implements GameUI {
