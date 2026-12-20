@@ -137,6 +137,7 @@ export function matOf(id: number): Mat {
   const k = block(id).key;
   if (id === B.glass || id === B.ice || id === B.lamp) return 'glass';
   if (k.startsWith('wool')) return 'wool';
+  if (k.startsWith('tinted_glass') || k === 'window_pane' || k === 'hanging_lamp') return 'glass';
   if (id === B.sand || id === B.gravel) return 'sand';
   if (id === B.snow || id === B.snowy_grass) return 'snow';
   if (id === B.grass || id === B.hay || id === B.farmland) return 'grass';

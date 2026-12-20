@@ -103,6 +103,22 @@ export class Generator {
       // fix grass left hanging over a cave: no problem, but dirt with nothing above becomes grass
     }
 
+    // rosestone, ashstone and chalkstone: round blobs in the stone, one per 8x8x8 cell at most
+    const DECO = [B.rosestone, B.ashstone, B.chalkstone];
+    for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+      const wx = x0 + x, wz = z0 + z;
+      for (let y = 2; y < heights[z * CS + x] - 4; y++) {
+        const i = idx(x, y, z);
+        if (blocks[i] !== B.stone) continue;
+        const gx = wx >> 3, gy = y >> 3, gz = wz >> 3;
+        if (hash3(gx, gy, gz, s + 90) > 0.3) continue;
+        const cx = gx * 8 + 2 + hash3(gx, gy, gz, s + 91) * 4, cy = gy * 8 + 2 + hash3(gx, gy, gz, s + 92) * 4, cz = gz * 8 + 2 + hash3(gx, gy, gz, s + 93) * 4;
+        const rad = 1.8 + hash3(gx, gy, gz, s + 95) * 1.8 + (hash3(wx, y, wz, s + 96) - 0.5) * 1.2;
+        const dx = wx + 0.5 - cx, dy = (y + 0.5 - cy) * 1.3, dz = wz + 0.5 - cz;
+        if (dx * dx + dy * dy + dz * dz < rad * rad) blocks[i] = DECO[Math.floor(hash3(gx, gy, gz, s + 94) * 3)];
+      }
+    }
+
     // ores
     for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
       const wx = x0 + x, wz = z0 + z;
@@ -146,10 +162,12 @@ export class Generator {
           else if (r < 0.17) blocks[above] = [B.red_flower, B.yellow_flower, B.blue_flower][Math.floor(hash3(wx >> 3, 0, wz >> 3, s) * 3)];
           else if (r < 0.1715) blocks[above] = B.pumpkin;
           else if (r < 0.1725) blocks[above] = B.melon;
+          else if (r < 0.19) this.newFlower(blocks, x, h, z, wx, wz, s);
         } else if (bio === 'forest' || bio === 'birch') {
           if (r < 0.08) blocks[above] = B.tall_grass;
           else if (r < 0.09) blocks[above] = hash3(wx, 2, wz, s) < 0.5 ? B.red_mushroom : B.brown_mushroom;
           else if (r < 0.1) blocks[above] = B.yellow_flower;
+          else if (r < 0.106) this.newFlower(blocks, x, h, z, wx, wz, s);
         } else if (r < 0.06) blocks[above] = B.tall_grass;
       } else if (top === B.sand && bio === 'desert') {
         if (r < 0.006 && h + 3 < H) { const n = 1 + Math.floor(hash3(wx, 3, wz, s) * 3); for (let k = 1; k <= n; k++) blocks[idx(x, h + k, z)] = B.cactus; }
@@ -174,6 +192,13 @@ export class Generator {
       const kind = bio === 'birch' ? 'birch' : bio === 'snowy' || bio === 'mountains' ? 'pine' : hash3(wx, 9, wz, s) < 0.15 ? 'birch' : 'oak';
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
+  }
+
+  /** Tulips, daisies and sunflowers, in patches like the other flowers (sunflowers are two blocks tall). */
+  private newFlower(blocks: Uint8Array, x: number, h: number, z: number, wx: number, wz: number, s: number) {
+    const k = [B.pink_tulip, B.orange_tulip, B.daisy, B.sunflower][Math.floor(hash3(wx >> 3, 4, wz >> 3, s) * 4)];
+    if (k === B.sunflower && (h + 2 >= H || blocks[idx(x, h + 2, z)] !== 0)) return;
+    blocks[idx(x, h + 1, z)] = k;
   }
 
   private tree(blocks: Uint8Array, x: number, y: number, z: number, kind: string, r: number) {

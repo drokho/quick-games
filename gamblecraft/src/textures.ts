@@ -600,6 +600,182 @@ for (let s = 0; s < 5; s++) tile(`crack_${s}`, (g, r) => {
   for (let i = 0; i <= s; i++) { g.beginPath(); let x = 8, y = 8; g.moveTo(x, y); for (let k = 0; k < 3 + s; k++) { x += (r() - 0.5) * 7; y += (r() - 0.5) * 7; g.lineTo(x, y); } g.stroke(); }
 });
 
+// ---------------------------------------------------------------- new building blocks (steps, ladder, panes, tinted glass,
+// hatch, hanging lamp, flowers, planter, decorative stones). Kept in one block, drawn after the tiles they build on.
+{
+  const W: Record<string, string> = {
+    white: '#f0f0f0', red: '#d8343a', orange: '#f08a2a', yellow: '#f8d838', lime: '#8ad83a', green: '#3a8a34',
+    cyan: '#3ab8c8', blue: '#3a5ad8', purple: '#8a4ac8', pink: '#f08ab8', brown: '#8a5a34', black: '#2a2a32',
+  };
+  const clear = (g: P) => g.clearRect(0, 0, T, T);
+  // ladder: two side rails with four rungs, see-through between them
+  tile('ladder', (g, r) => {
+    clear(g);
+    for (const x0 of [2, 12]) for (let y = 0; y < T; y++) { px(g, x0, y, shade('#a07a48', -0.05 + (r() - 0.5) * 0.12)); px(g, x0 + 1, y, shade('#7a5a30', (r() - 0.5) * 0.12)); }
+    for (const y0 of [1, 5, 9, 13]) for (let x = 2; x < 14; x++) { px(g, x, y0, shade('#b08a54', (r() - 0.5) * 0.14)); px(g, x, y0 + 1, shade('#6a4a28', (r() - 0.5) * 0.1)); }
+  });
+  // window pane: the glass with a wooden frame round the edge and a cross bar
+  tile('window_pane', g => {
+    clear(g);
+    g.drawImage(tileCanvases.get('glass')!, 0, 0);
+    g.fillStyle = '#8a6a44'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16);
+    g.fillStyle = '#6a4e30'; g.fillRect(1, 14, 14, 1); g.fillRect(14, 1, 1, 14);
+    g.fillStyle = '#d8f0ff'; g.fillRect(1, 1, 13, 1); g.fillRect(1, 1, 1, 13);
+  });
+  // tinted glass: a coloured rim, a dithered tint inside (the game draws see-through pixels on/off) and a glint
+  for (const [k, c] of Object.entries(W)) tile(`tinted_glass_${k}`, g => {
+    clear(g);
+    g.fillStyle = shade(c, 0.25); g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16);
+    g.fillStyle = shade(c, -0.25); g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16);
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) if ((x + y) % 2 === 0 && (x * 7 + y * 3) % 5 !== 0) px(g, x, y, shade(c, ((x + y) % 4 ? 0.05 : -0.08)));
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(3, 4, 1, 1); g.fillRect(4, 3, 1, 1); g.fillRect(5, 2, 1, 1); g.fillRect(11, 11, 1, 1);
+  });
+  // hatch: planks with two iron straps and a few holes to see through
+  tile('hatch', (g, r) => {
+    g.drawImage(tileCanvases.get('oak_planks')!, 0, 0);
+    g.fillStyle = '#6a4a28'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16);
+    g.fillStyle = '#4a4a52'; g.fillRect(1, 3, 14, 2); g.fillRect(1, 11, 14, 2);
+    g.fillStyle = '#7a7a84'; g.fillRect(1, 3, 14, 1); g.fillRect(1, 11, 14, 1);
+    for (const [x, y] of [[4, 7], [10, 7], [7, 8]]) g.clearRect(x, y, 2, 2);
+    void r;
+  });
+  // hanging lamp: a dark iron cage round a warm flame
+  tile('lantern', (g, r) => {
+    clear(g);
+    g.fillStyle = '#2e2e36'; g.fillRect(0, 0, 16, 16);
+    for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) {
+      const d = Math.hypot(x - 7.5, y - 8) / 7;
+      px(g, x, y, mix('#fff4c0', '#f0902a', Math.min(1, d * 1.1 + (r() - 0.5) * 0.1)));
+    }
+    g.fillStyle = '#2e2e36'; g.fillRect(7, 2, 2, 12);
+    g.fillStyle = '#4a4a56'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2);
+  });
+  tile('lantern_top', (g, r) => { speckle(g, r, '#3a3a44', 0.1); g.fillStyle = '#56565f'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16); });
+  tile('lantern_chain', g => { g.fillStyle = '#3a3a44'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6a6a76'; for (let y = 0; y < T; y += 4) g.fillRect(0, y, 16, 2); });
+  // flowers
+  const tulip = (name: string, petal: string) => tile(name, g => {
+    g.fillStyle = '#3a9a34'; g.fillRect(7, 7, 2, 9); g.fillRect(4, 10, 3, 2); g.fillRect(3, 9, 2, 1); g.fillRect(9, 12, 3, 2); g.fillRect(11, 11, 2, 1);
+    g.fillStyle = petal; g.fillRect(5, 3, 6, 4); g.fillRect(6, 7, 4, 1); g.fillRect(5, 2, 1, 1); g.fillRect(7, 2, 2, 1); g.fillRect(10, 2, 1, 1);
+    g.fillStyle = shade(petal, -0.25); g.fillRect(7, 4, 1, 3); g.fillRect(9, 3, 1, 3);
+    g.fillStyle = shade(petal, 0.3); g.fillRect(5, 3, 1, 2);
+  });
+  tulip('pink_tulip', '#f08ab8');
+  tulip('orange_tulip', '#f0802a');
+  tile('daisy', g => {
+    g.fillStyle = '#3a9a34'; g.fillRect(7, 9, 2, 7); g.fillRect(9, 12, 2, 2);
+    g.fillStyle = '#f8f8f4'; g.fillRect(6, 3, 4, 1); g.fillRect(6, 8, 4, 1); g.fillRect(4, 5, 1, 2); g.fillRect(11, 5, 1, 2);
+    g.fillRect(5, 4, 1, 1); g.fillRect(10, 4, 1, 1); g.fillRect(5, 7, 1, 1); g.fillRect(10, 7, 1, 1);
+    g.fillStyle = '#d8d8e0'; g.fillRect(5, 6, 1, 1); g.fillRect(9, 8, 1, 1);
+    g.fillStyle = '#f8c830'; g.fillRect(6, 4, 4, 4); g.fillStyle = '#d89a20'; g.fillRect(8, 6, 2, 2);
+  });
+  tile('sunflower_bottom', (g, r) => {
+    g.fillStyle = '#4a9a2e'; g.fillRect(7, 0, 2, 16);
+    g.fillStyle = '#3a8a2a'; g.fillRect(2, 5, 5, 2); g.fillRect(3, 4, 3, 1); g.fillRect(9, 9, 5, 2); g.fillRect(10, 8, 3, 1); g.fillRect(3, 12, 4, 2);
+    g.fillStyle = '#5ab03a'; g.fillRect(3, 5, 2, 1); g.fillRect(10, 9, 2, 1); void r;
+  });
+  tile('sunflower_top', (g, r) => {
+    g.fillStyle = '#4a9a2e'; g.fillRect(7, 11, 2, 5);
+    g.fillStyle = '#f8c820';
+    for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2; px(g, Math.round(7.5 + Math.cos(t) * 5.5), Math.round(6 + Math.sin(t) * 5.5), a % 2 ? '#f8c820' : '#f0a818'); px(g, Math.round(7.5 + Math.cos(t) * 4.5), Math.round(6 + Math.sin(t) * 4.5), '#f8d840'); }
+    for (let y = 2; y < 11; y++) for (let x = 3; x < 13; x++) { const d = Math.hypot(x - 7.5, y - 6); if (d < 3.6) px(g, x, y, d < 2.4 ? shade('#5a3a1a', (r() - 0.5) * 0.3) : '#7a4a20'); }
+  });
+  // planter: a terracotta pot with a dark soil top
+  tile('planter_side', (g, r) => {
+    speckle(g, r, '#b8643a', 0.06);
+    g.fillStyle = '#d07a4a'; g.fillRect(0, 0, 16, 2); g.fillStyle = '#8a4426'; g.fillRect(0, 2, 16, 1); g.fillRect(0, 15, 16, 1);
+  });
+  tile('planter_top', (g, r) => { speckle(g, r, '#4a2e1a', 0.15); g.fillStyle = '#b8643a'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); });
+  // decorative stones: soft layered rock, and a polished, cut version of each
+  const rock = (name: string, base: RGB, vein: RGB, veins: number) => ptile(name, r => {
+    const im = newImg(), lo = fbm(r, [[2, 0.5, 4], [4, 0.3], [8, 0.2]]), fine = vnoise(r, 16);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const k = y * T + x;
+      setp(im, x, y, tone(lerpc(base, vein, clamp01(lo[k] * veins)), lo[k] * 0.06 + fine[k] * 0.05 + (r() - 0.5) * 0.05));
+    }
+    cracks(im, r, 1, 3, -0.18, 0.06);
+    return im;
+  });
+  const polished = (name: string, from: string) => ptile(name, r => {
+    const src = imgs.get(from)!, im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      // smoothed: the average of a few neighbours, so the grain is soft
+      const a = getp(src, x, y), b = getp(src, x + 1, y), c = getp(src, x, y + 1);
+      setp(im, x, y, tone([(a[0] * 2 + b[0] + c[0]) / 4, (a[1] * 2 + b[1] + c[1]) / 4, (a[2] * 2 + b[2] + c[2]) / 4], 0.07));
+    }
+    // a bevelled border: lit top-left, shaded bottom-right
+    for (let i = 0; i < T; i++) { tweak(im, i, 0, 0.22); tweak(im, 0, i, 0.18); tweak(im, i, 15, -0.3); tweak(im, 15, i, -0.26); }
+    // cut into four tiles with fine seams
+    for (let i = 1; i < 15; i++) { tweak(im, i, 7, -0.16); tweak(im, 7, i, -0.16); tweak(im, i, 8, 0.1); tweak(im, 8, i, 0.08); }
+    void r;
+    return im;
+  });
+  rock('rosestone', [184, 128, 118], [214, 168, 150], 1.4);
+  rock('ashstone', [92, 94, 100], [128, 130, 136], 1.2);
+  rock('chalkstone', [222, 218, 204], [196, 192, 178], 1.2);
+  polished('polished_rosestone', 'rosestone');
+  polished('polished_ashstone', 'ashstone');
+  polished('polished_chalkstone', 'chalkstone');
+  // cracked and mossy stone bricks start from the stone bricks tile (whatever it looks like now)
+  tile('cracked_stone_bricks', (g, r) => {
+    g.drawImage(tileCanvases.get('stone_bricks')!, 0, 0);
+    const line = (pts: number[][]) => { for (const [x, y] of pts) { px(g, x, y, 'rgba(30,30,36,0.75)'); if (r() > 0.4) px(g, x + 1, y + 1, 'rgba(255,255,255,0.12)'); } };
+    line([[2, 1], [3, 2], [3, 3], [4, 4], [5, 4], [5, 5], [6, 6]]);
+    line([[12, 9], [11, 10], [11, 11], [10, 12], [10, 13], [9, 14]]);
+    line([[9, 2], [10, 3], [12, 3], [13, 4]]);
+    line([[1, 10], [2, 11], [3, 12], [4, 12]]);
+  });
+  tile('mossy_stone_bricks', (g, r) => {
+    g.drawImage(tileCanvases.get('stone_bricks')!, 0, 0);
+    const moss = ['#4a7a2a', '#5a8a30', '#3a6a24', '#6a9a3a'];
+    // moss grows down from the top and gathers in the mortar lines
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const p = (y < 3 ? 0.75 - y * 0.18 : 0) + (y === 7 || y === 15 ? 0.45 : 0) + (r() < 0.08 ? 0.5 : 0);
+      if (r() < p) px(g, x, y, moss[Math.floor(r() * moss.length)]);
+    }
+  });
+}
+
+/** Hotbar pictures for the new shapes: little 3D boxes, or the flat tile. Returns false for other shapes. */
+function drawShapeIcon(g: P, id: number): boolean {
+  const d = block(id), f = faceTiles(id), s = ICON / 2;
+  // screen point of a spot in the block's 0..1 space (the same view as the cube icons)
+  const P3 = (x: number, y: number, z: number): [number, number] => [s + s * (x - z), 1 + (s / 2) * (x + z) + s * (1 - y)];
+  const face = (tileName: string, o: [number, number], u: [number, number], v: [number, number], dark: number, sx = 0, sy = 0, sw = T, sh = T) => {
+    g.save(); g.setTransform(u[0] / sw, u[1] / sw, v[0] / sh, v[1] / sh, o[0], o[1]);
+    g.drawImage(tileCanvases.get(tileName)!, sx, sy, sw, sh, 0, 0, sw, sh);
+    if (dark) { g.fillStyle = `rgba(0,0,0,${dark})`; g.fillRect(0, 0, sw, sh); }
+    g.restore();
+  };
+  const sub = (a: [number, number], b: [number, number]): [number, number] => [b[0] - a[0], b[1] - a[1]];
+  const isoBox = (bx: number[], top: string, front: string, right: string) => {
+    const [x0, y0, z0, x1, y1, z1] = bx;
+    // top (y1): u along +x, v along +z
+    const tO = P3(x0, y1, z0);
+    face(top, tO, sub(tO, P3(x1, y1, z0)), sub(tO, P3(x0, y1, z1)), 0, x0 * T, z0 * T, (x1 - x0) * T, (z1 - z0) * T);
+    // front (+z): u along +x, v down
+    const fO = P3(x0, y1, z1);
+    face(front, fO, sub(fO, P3(x1, y1, z1)), sub(fO, P3(x0, y0, z1)), 0.18, x0 * T, (1 - y1) * T, (x1 - x0) * T, (y1 - y0) * T);
+    // right (+x): u along -z, v down
+    const rO = P3(x1, y1, z1);
+    face(right, rO, sub(rO, P3(x1, y1, z0)), sub(rO, P3(x1, y0, z1)), 0.35, (1 - z1) * T, (1 - y1) * T, (z1 - z0) * T, (y1 - y0) * T);
+  };
+  switch (d.shape) {
+    case 'steps':
+      isoBox([0, 0, 0, 1, 0.5, 1], f[2], f[4], f[0]);
+      isoBox([0, 0.5, 0, 1, 1, 0.5], f[2], f[4], f[0]);
+      return true;
+    case 'hatch': isoBox([0, 0.35, 0, 1, 0.6, 1], 'hatch', 'hatch', 'hatch'); return true;
+    case 'lantern': isoBox([0.22, 0, 0.22, 0.78, 0.8, 0.78], 'lantern_top', 'lantern', 'lantern'); return true;
+    case 'pot': {
+      isoBox([0.18, 0, 0.18, 0.82, 0.55, 0.82], 'planter_top', 'planter_side', 'planter_side');
+      return true;
+    }
+    case 'ladder': case 'pane': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
+    case 'tall': g.drawImage(tileCanvases.get(f[2])!, 0, 0, ICON, ICON); return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- lookups
 export function tileIndex(name: string) {
   const i = tiles.get(name);
@@ -674,6 +850,7 @@ function drawItemSprite(g: P, art: { rows: string[]; pal?: Record<string, string
 
 /** Draw a block as a little 3D cube (top, left and right faces). */
 function drawBlockIcon(g: P, id: number) {
+  if (drawShapeIcon(g, id)) return;
   const d = block(id);
   const f = faceTiles(id);
   if (d.shape === 'cross' || d.shape === 'torch' || d.shape === 'crop' || d.shape === 'door') {

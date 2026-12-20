@@ -1,6 +1,6 @@
 // Box-vs-blocks movement shared by the player and the creatures, plus the block-picking ray.
 
-import { boxesOf, isSolid } from './blocks';
+import { B, boxesOf, isSolid, paneArms } from './blocks';
 import { World } from './world/world';
 
 export interface Body {
@@ -18,7 +18,7 @@ function overlaps(world: World, x0: number, y0: number, z0: number, x1: number, 
         if (!world.isLoaded(x, z)) return true;
         const id = world.get(x, y, z);
         if (!isSolid[id]) continue;
-        for (const b of boxesOf(id, world.getMeta(x, y, z)))
+        for (const b of blockBoxes(world, x, y, z, id))
           if (x + b[0] < x1 && x + b[3] > x0 && y + b[1] < y1 && y + b[4] > y0 && z + b[2] < z1 && z + b[5] > z0) return true;
       }
   return false;
@@ -81,7 +81,16 @@ export function move(world: World, b: Body, dt: number, step = 0) {
   if (!b.onGround && b.vy <= 0 && overlaps(world, b.x - r, b.y - 0.02, b.z - r, b.x + r, b.y, b.z + r)) b.onGround = true;
 }
 
-export interface Hit { x: number; y: number; z: number; id: number; /** the empty cell in front of the face that was hit */ px: number; py: number; pz: number; face: number; dist: number }
+export interface Hit { x: number; y: number; z: number; id: number; /** the empty cell in front of the face that was hit */ px: number; py: number; pz: number; face: number; dist: number; /** how high up the block the ray hit it (0..1) */ hy?: number }
+
+/** A block's boxes; window panes also reach out to what they join. */
+function blockBoxes(world: World, x: number, y: number, z: number, id: number): number[][] {
+  if (id !== B.window_pane) return boxesOf(id, world.getMeta(x, y, z));
+  const m = paneArms((a, b, c) => world.get(a, b, c), x, y, z), lo = 7 / 16, hi = 9 / 16, out: number[][] = [];
+  if (m & 3) out.push([m & 2 ? 0 : lo, 0, lo, m & 1 ? 1 : hi, 1, hi]);
+  if (m & 12) out.push([lo, 0, m & 8 ? 0 : lo, hi, 1, m & 4 ? 1 : hi]);
+  return out;
+}
 
 /** Walk a ray through the grid (DDA) and return the first block it touches. */
 export function raycast(world: World, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, hitWater = false): Hit | null {
@@ -94,10 +103,11 @@ export function raycast(world: World, ox: number, oy: number, oz: number, dx: nu
     const id = world.get(x, y, z);
     if (id && (id !== 10 || hitWater)) {
       // small shapes: test the real boxes so you can't click "air" around a torch
-      const boxes = boxesOf(id, world.getMeta(x, y, z));
+      const boxes = blockBoxes(world, x, y, z, id);
       const sel = boxes.length ? boxes : [[0, 0, 0, 1, 1, 1]];
       for (const b of sel) {
-        if (rayBox(ox, oy, oz, dx, dy, dz, x + b[0], y + b[1], z + b[2], x + b[3], y + b[4], z + b[5]) !== null) return { x, y, z, id, px, py, pz, face, dist: t };
+        const tb = rayBox(ox, oy, oz, dx, dy, dz, x + b[0], y + b[1], z + b[2], x + b[3], y + b[4], z + b[5]);
+        if (tb !== null) return { x, y, z, id, px, py, pz, face, dist: t, hy: oy + dy * tb - y };
       }
     }
     px = x; py = y; pz = z;

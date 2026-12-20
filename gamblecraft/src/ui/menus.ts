@@ -29,6 +29,13 @@ const CREATIVE: Record<string, number[]> = (() => {
   const useful = by(['workbench', 'furnace', 'chest', 'torch', 'bed_item', 'door_item', 'bucket', 'water_bucket', 'seeds', 'wheat_item', 'stick', 'book', 'paper']);
   const tools = ITEMS.filter(d => d && (d.tool || d.armor)).map(d => d.id);
   const food = ITEMS.filter(d => d && d.food).map(d => d.id);
+  // newer blocks
+  building.push(...by(['cobble_steps', 'oak_steps', 'birch_steps', 'pine_steps', 'stone_brick_steps', 'brick_steps', 'sandstone_steps',
+    'window_pane', 'hatch', 'ladder', 'hanging_lamp', 'planter', 'rosestone', 'polished_rosestone', 'ashstone', 'polished_ashstone',
+    'chalkstone', 'polished_chalkstone', 'cracked_stone_bricks', 'mossy_stone_bricks']));
+  nature.push(...by(['pink_tulip', 'orange_tulip', 'daisy', 'sunflower', 'rosestone', 'ashstone', 'chalkstone']));
+  colors.push(...BLOCKS.filter(b => b && b.key.startsWith('tinted_glass_')).map(b => b.id));
+  useful.push(...by(['ladder', 'hanging_lamp', 'planter']));
   const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
   return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items };

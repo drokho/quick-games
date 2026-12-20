@@ -110,6 +110,30 @@ for (const c of WOOL_COLORS) {
   r(`wool_${c}`, 1, 'Colors', ['W' + row], key);
 }
 
+// ---- steps, ladders, windows, hatches, lamps, planters, flowers and decorative stones
+for (const [out, mat] of [['cobble_steps', 'cobble'], ['oak_steps', 'oak_planks'], ['birch_steps', 'birch_planks'], ['pine_steps', 'pine_planks'],
+  ['stone_brick_steps', 'stone_bricks'], ['brick_steps', 'bricks'], ['sandstone_steps', 'sandstone']]) r(out, 4, 'Building', ['M ', 'MM'], { M: mat });
+r('ladder', 4, 'Useful', ['S S', 'SPS', 'S S'], { S: 'stick', P: '#planks' });
+r('window_pane', 4, 'Building', ['GSG'], { G: 'glass', S: 'stick' });
+for (const c of WOOL_COLORS) {
+  const dyes = c === 'white' ? ['dye_white'] : MIX[c];
+  const key: Record<string, string> = { G: 'glass' };
+  const row = dyes.map((d, i) => { key[String.fromCharCode(65 + i)] = d; return String.fromCharCode(65 + i); }).join('');
+  r(`tinted_glass_${c}`, 2, 'Colors', ['GG', row], key);
+}
+r('hatch', 2, 'Building', ['SPS', 'PPP'], { S: 'stick', P: '#planks' });
+r('hanging_lamp', 2, 'Useful', ['I', 'T', 'I'], { I: 'iron_bar', T: 'torch' });
+r('planter', 2, 'Useful', ['B B', 'BBB'], { B: 'brick' });
+r('dye_red', 2, 'Colors', ['F'], { F: 'pink_tulip' });
+r('dye_yellow', 2, 'Colors', ['F'], { F: 'orange_tulip' });
+r('dye_white', 2, 'Colors', ['F'], { F: 'daisy' });
+r('dye_yellow', 4, 'Colors', ['F'], { F: 'sunflower' });
+r('polished_rosestone', 4, 'Building', ['SS', 'SS'], { S: 'rosestone' });
+r('polished_ashstone', 4, 'Building', ['SS', 'SS'], { S: 'ashstone' });
+r('polished_chalkstone', 4, 'Building', ['SS', 'SS'], { S: 'chalkstone' });
+r('mossy_stone_bricks', 1, 'Building', ['SL'], { S: 'stone_bricks', L: 'oak_leaves' });
+r('mossy_stone_bricks', 1, 'Building', ['SG'], { S: 'stone_bricks', G: 'tall_grass' });
+
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
@@ -117,6 +141,7 @@ export const SMELTS: Smelt[] = [
   ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
   ['clay', 'bricks'], ['stone', 'slate'],
 ].map(([a, b]) => ({ input: I[a], out: I[b] }));
+SMELTS.push({ input: I.stone_bricks, out: I.cracked_stone_bricks });
 export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);
 
 /** Seconds to smelt one item. */

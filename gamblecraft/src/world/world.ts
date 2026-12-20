@@ -157,6 +157,15 @@ export class World {
       const [dx, dz] = TORCH_WALL[k];
       if (this.get(x - dx, y, z - dz) === B.torch && this.getMeta(x - dx, y, z - dz) === k) this.later(x - dx, y, z - dz, 'fall', 0.01);
     }
+    // ladders need their wall, hanging lamps the block they hang from or stand on
+    if (!isSolid[id]) {
+      for (let k = 1; k <= 4; k++) {
+        const [dx, dz] = TORCH_WALL[k];
+        if (this.get(x - dx, y, z - dz) === B.ladder && this.getMeta(x - dx, y, z - dz) === k) this.later(x - dx, y, z - dz, 'fall', 0.01);
+      }
+      if (this.get(x, y - 1, z) === B.hanging_lamp && this.getMeta(x, y - 1, z) === 1) this.later(x, y - 1, z, 'fall', 0.01);
+      if (up === B.hanging_lamp && this.getMeta(x, y + 1, z) === 0) this.later(x, y + 1, z, 'fall', 0.01);
+    }
     return true;
   }
 
@@ -236,6 +245,13 @@ export class World {
     if (id === B.torch && this.getMeta(x, y, z) > 0) {
       const [dx, dz] = TORCH_WALL[this.getMeta(x, y, z)] ?? [0, 0];
       if (!isSolid[this.get(x + dx, y, z + dz)]) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
+      return;
+    }
+    if (id === B.ladder || id === B.hanging_lamp) {
+      const m = this.getMeta(x, y, z);
+      const [wx, wz] = id === B.ladder ? TORCH_WALL[m] ?? [0, 0] : [0, 0];
+      const [dx, dy, dz] = id === B.ladder ? [wx, 0, wz] : [0, m ? 1 : -1, 0];
+      if (!isSolid[this.get(x + dx, y + dy, z + dz)]) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
       return;
     }
     if (d.needsFloor && id !== B.lily) {

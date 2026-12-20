@@ -1,7 +1,8 @@
 // Every block in GambleCraft. A block id is also its item id (1..255); other items start at 256.
 // Add a block: give it the next id, a texture (drawn in textures.ts) and its rules here.
 
-export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed';
+export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed'
+  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall';
 export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
 export type Tex = string | { t: string; s: string; b?: string; f?: string };
 
@@ -144,6 +145,41 @@ def(109, 'melon', 'Melon', { t: 'melon_top', s: 'melon' }, { hardness: 1, tool: 
 def(110, 'wheat', 'Wheat Crop', 'wheat_3', { shape: 'crop', solid: false, opaque: false, cutout: true, hardness: 0, replaceable: false, needsFloor: true, drop: 'crop', creative: false });
 def(111, 'dead_bush', 'Dry Bush', 'dead_bush', { ...plant, drop: 'stick?0.5', fuel: 5 });
 def(112, 'lily', 'Lily Pad', 'lily', { ...plant, needsFloor: false });
+// ---- more building blocks (ids 120-179)
+// Steps: meta & 3 = the low side's direction (0 +z, 1 -x, 2 -z, 3 +x, toward whoever placed it), meta & 4 = upside down.
+const steps = (id: number, key: string, name: string, tex: Tex, o: Partial<BlockDef>) => def(id, key, name, tex, { shape: 'steps', facing: true, ...o });
+steps(120, 'cobble_steps', 'Cobblestone Steps', 'cobble', { hardness: 10, tool: 'pick', tier: 1 });
+steps(121, 'oak_steps', 'Oak Steps', 'oak_planks', wood);
+steps(122, 'birch_steps', 'Birch Steps', 'birch_planks', wood);
+steps(123, 'pine_steps', 'Pine Steps', 'pine_planks', wood);
+steps(124, 'stone_brick_steps', 'Stone Brick Steps', 'stone_bricks', { hardness: 7.5, tool: 'pick', tier: 1 });
+steps(125, 'brick_steps', 'Brick Steps', 'bricks', { hardness: 10, tool: 'pick', tier: 1 });
+steps(126, 'sandstone_steps', 'Sandstone Steps', { t: 'sandstone_top', s: 'sandstone' }, { hardness: 4, tool: 'pick', tier: 1 });
+// Ladder: meta 1-4 = the wall it hangs on, like wall torches (TORCH_WALL).
+def(127, 'ladder', 'Ladder', 'ladder', { shape: 'ladder', solid: false, cutout: true, hardness: 0.6, tool: 'axe', fuel: 5 });
+def(128, 'window_pane', 'Window Pane', 'window_pane', { shape: 'pane', cutout: true, hardness: 0.45, drop: null });
+// Tinted glass in the wool colours (ids 130-141)
+WOOL.forEach(([k, n], i) => def(130 + i, `tinted_glass_${k}`, `${n} Tinted Glass`, `tinted_glass_${k}`, { hardness: 0.45, cutout: true, opaque: false, drop: null }));
+// Hatch: meta & 3 = hinge side (same directions as steps), & 4 open, & 8 sits in the top half.
+def(142, 'hatch', 'Hatch', 'hatch', { shape: 'hatch', cutout: true, ...wood });
+// Hanging Lamp: meta 0 stands on a block, 1 hangs under one.
+def(143, 'hanging_lamp', 'Hanging Lamp', { t: 'lantern_top', s: 'lantern' }, { shape: 'lantern', cutout: true, hardness: 0.9, tool: 'pick', light: 14 });
+def(144, 'pink_tulip', 'Pink Tulip', 'pink_tulip', { ...plant, drop: 'self' });
+def(145, 'orange_tulip', 'Orange Tulip', 'orange_tulip', { ...plant, drop: 'self' });
+def(146, 'daisy', 'Daisy', 'daisy', { ...plant, drop: 'self' });
+def(147, 'sunflower', 'Sunflower', { t: 'sunflower_top', s: 'sunflower_bottom' }, { ...plant, shape: 'tall', drop: 'self' });
+// Planter: meta = which plant is in it (POT_PLANTS index, 0 = empty).
+def(148, 'planter', 'Planter', { t: 'planter_top', s: 'planter_side', b: 'planter_side' }, { shape: 'pot', cutout: true, hardness: 0.3 });
+// ---- decorative stones
+const deco = { hardness: 7.5, tool: 'pick' as Tool, tier: 1 };
+def(150, 'rosestone', 'Rosestone', 'rosestone', deco);
+def(151, 'polished_rosestone', 'Polished Rosestone', 'polished_rosestone', deco);
+def(152, 'ashstone', 'Ashstone', 'ashstone', deco);
+def(153, 'polished_ashstone', 'Polished Ashstone', 'polished_ashstone', deco);
+def(154, 'chalkstone', 'Chalkstone', 'chalkstone', deco);
+def(155, 'polished_chalkstone', 'Polished Chalkstone', 'polished_chalkstone', deco);
+def(156, 'cracked_stone_bricks', 'Cracked Stone Bricks', 'cracked_stone_bricks', deco);
+def(157, 'mossy_stone_bricks', 'Mossy Stone Bricks', 'mossy_stone_bricks', deco);
 
 export const isOpaque = new Uint8Array(256);
 export const isSolid = new Uint8Array(256);
@@ -178,6 +214,43 @@ export function boxesOf(id: number, meta: number): number[][] {
       const f = meta & 3, t = 3 / 16;
       return [f === 0 ? [0, 0, 1 - t, 1, 1, 1] : f === 1 ? [0, 0, 0, t, 1, 1] : f === 2 ? [0, 0, 0, 1, 1, t] : [1 - t, 0, 0, 1, 1, 1]];
     }
+    case 'steps': {
+      const top = (meta & 4) !== 0, f = meta & 3;
+      // the tall half sits on the side away from the low front
+      const half = f === 0 ? [0, 0, 1, 0.5] : f === 1 ? [0.5, 0, 1, 1] : f === 2 ? [0, 0.5, 1, 1] : [0, 0, 0.5, 1];
+      return top
+        ? [[0, 0.5, 0, 1, 1, 1], [half[0], 0, half[1], half[2], 0.5, half[3]]]
+        : [[0, 0, 0, 1, 0.5, 1], [half[0], 0.5, half[1], half[2], 1, half[3]]];
+    }
+    case 'pane': return [[7 / 16, 0, 7 / 16, 9 / 16, 1, 9 / 16]];
+    case 'hatch': return [hatchBox(meta)];
+    case 'lantern': return [meta ? [5 / 16, 2 / 16, 5 / 16, 11 / 16, 1, 11 / 16] : [5 / 16, 0, 5 / 16, 11 / 16, 9 / 16, 11 / 16]];
+    case 'pot': return [[5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16]];
     default: return [[0, 0, 0, 1, 1, 1]];
   }
 }
+
+/** Directions for steps and hatches (meta & 3): 0 +z, 1 -x, 2 -z, 3 +x (the same as a furnace's front). */
+export const DIR4: [number, number][] = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+/** The hatch's board: closed it lies flat (bottom or top half), open it stands against its hinge side. */
+export function hatchBox(meta: number): number[] {
+  const t = 3 / 16;
+  if (meta & 4) {
+    const [dx, dz] = DIR4[meta & 3];
+    return dx > 0 ? [1 - t, 0, 0, 1, 1, 1] : dx < 0 ? [0, 0, 0, t, 1, 1] : dz > 0 ? [0, 0, 1 - t, 1, 1, 1] : [0, 0, 0, 1, 1, t];
+  }
+  return meta & 8 ? [0, 1 - t, 0, 1, 1, 1] : [0, 0, 0, 1, t, 1];
+}
+/** Window panes join panes, glass and solid blocks next to them. Bits: 1 +x, 2 -x, 4 +z, 8 -z (a lone pane runs along x). */
+export function paneArms(get: (x: number, y: number, z: number) => number, x: number, y: number, z: number): number {
+  const joins = (id: number) => id !== 0 && (BLOCKS[id]?.shape === 'pane' || isOpaque[id] === 1 || id === B.glass || (BLOCKS[id]?.key.startsWith('tinted_glass') ?? false));
+  let m = 0;
+  if (joins(get(x + 1, y, z))) m |= 1;
+  if (joins(get(x - 1, y, z))) m |= 2;
+  if (joins(get(x, y, z + 1))) m |= 4;
+  if (joins(get(x, y, z - 1))) m |= 8;
+  return m || 3;
+}
+/** Plants that fit in a planter (meta = index; 0 is empty). */
+export const POT_PLANTS: number[] = [0, B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy,
+  B.oak_sapling, B.birch_sapling, B.pine_sapling, B.red_mushroom, B.brown_mushroom, B.dead_bush, B.glowshroom];
