@@ -2,7 +2,8 @@
 // over time (falling sand, flowing water, growing crops and saplings).
 
 import { B, block, isOpaque, isSolid, TORCH_WALL } from '../blocks';
-import { CS, Generator, H, idx } from './gen';
+import { CS, H, idx } from './gen';
+import { ChunkGen, makeGen } from './realms';
 import { hash3 } from '../noise';
 import { I, fuelOf, maxStack } from '../items';
 import { smeltOf, SMELT_TIME } from '../recipes';
@@ -46,12 +47,31 @@ export class World {
   remesh = new Set<string>();
   private pending: { t: number; x: number; y: number; z: number; kind: 'fall' | 'flow' }[] = [];
   private time = 0;
-  gen: Generator;
+  gen: ChunkGen;
   /** Playing in someone else's world: their game grows the plants. */
   isGuest = false;
 
-  constructor(public seed: number, flat = false) {
-    this.gen = new Generator(seed, flat);
+  /** dim: which world this is (0 the overworld, 1 the Glimmer Realm, 2 the Underglow; see realms.ts). */
+  constructor(public seed: number, private flat = false, public dim = 0) {
+    this.gen = makeGen(dim, seed, flat);
+  }
+
+  /** A change from someone else: made now if its chunk is here, otherwise kept for when it loads. */
+  applyEdit(x: number, y: number, z: number, id: number, meta: number) {
+    if (y < 0 || y >= H || this.set(x, y, z, id, meta, true)) return;
+    const cx = Math.floor(x / CS), cz = Math.floor(z / CS), key = ck(cx, cz);
+    let ed = this.edits.get(key);
+    if (!ed) { ed = new Map(); this.edits.set(key, ed); }
+    ed.set(idx(x - cx * CS, y, z - cz * CS), id | (meta << 8));
+    this.dirtyEdits.add(key);
+  }
+
+  /** Empties everything and becomes another dimension (going through a portal; its edits are loaded after). */
+  reset(dim: number) {
+    this.dim = dim;
+    this.gen = makeGen(dim, this.seed, this.flat);
+    this.chunks.clear(); this.edits.clear(); this.dirtyEdits.clear(); this.entities.clear();
+    this.growing.clear(); this.remesh.clear(); this.pending = [];
   }
 
   chunkAt(x: number, z: number) {

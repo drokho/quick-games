@@ -129,6 +129,8 @@ export const sfx = {
   door() { if (!clip('door', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
   chest() { if (!clip('chest', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
   fade() { if (!clip('poof', 0.6)) tone(500, 0.5, 0.12, 'sine', -380); },
+  /** A portal opening, and the shimmer of stepping through one (portal.ts). */
+  portal() { [392, 523, 659, 880].forEach((f, i) => tone(f, 0.5, 0.08, 'sine', f * 0.5, i * 0.09)); noise(2400, 2, 0.9, 0.05, 0.05, 'highpass'); },
   levelUp() { if (!clip('chime', 0.6, 1, 0)) [523, 659, 784].forEach((f, i) => tone(f, 0.16, 0.14, 'triangle', 0, i * 0.08)); },
 };
 

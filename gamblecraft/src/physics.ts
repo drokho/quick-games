@@ -1,6 +1,6 @@
 // Box-vs-blocks movement shared by the player and the creatures, plus the block-picking ray.
 
-import { B, boxesOf, isSolid, paneArms } from './blocks';
+import { B, boxesOf, isPortal, isSolid, paneArms } from './blocks';
 import { World } from './world/world';
 
 export interface Body {
@@ -101,7 +101,7 @@ export function raycast(world: World, ox: number, oy: number, oz: number, dx: nu
   let face = -1, px = x, py = y, pz = z, t = 0;
   for (let i = 0; i < 64 && t <= max; i++) {
     const id = world.get(x, y, z);
-    if (id && (id !== 10 || hitWater)) {
+    if (id && (id !== 10 || hitWater) && !isPortal[id]) {
       // small shapes: test the real boxes so you can't click "air" around a torch
       const boxes = blockBoxes(world, x, y, z, id);
       const sel = boxes.length ? boxes : [[0, 0, 0, 1, 1, 1]];

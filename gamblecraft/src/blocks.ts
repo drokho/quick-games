@@ -2,7 +2,7 @@
 // Add a block: give it the next id, a texture (drawn in textures.ts) and its rules here.
 
 export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed'
-  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall';
+  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal';
 export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
 export type Tex = string | { t: string; s: string; b?: string; f?: string };
 
@@ -180,11 +180,36 @@ def(154, 'chalkstone', 'Chalkstone', 'chalkstone', deco);
 def(155, 'polished_chalkstone', 'Polished Chalkstone', 'polished_chalkstone', deco);
 def(156, 'cracked_stone_bricks', 'Cracked Stone Bricks', 'cracked_stone_bricks', deco);
 def(157, 'mossy_stone_bricks', 'Mossy Stone Bricks', 'mossy_stone_bricks', deco);
+// ---- the other worlds (ids 180-229): portals, the Glimmer Realm and the Underglow (see world/realms.ts, portal.ts)
+const portalBlock = { shape: 'portal' as Shape, solid: false, opaque: false, cutout: true, light: 11, hardness: -1, drop: null, creative: false };
+def(180, 'glimmer_portal', 'Glimmer Portal', 'glimmer_portal', portalBlock);
+def(181, 'underglow_portal', 'Underglow Portal', 'underglow_portal', portalBlock);
+def(182, 'glowcap_bricks', 'Glowcap Bricks', 'glowcap_bricks', { hardness: 7.5, tool: 'pick', tier: 1, light: 6 });
+def(183, 'palestone', 'Palestone', 'palestone', { hardness: 5, tool: 'pick', tier: 1 });
+def(184, 'starmoss', 'Starmoss', { t: 'starmoss_top', s: 'starmoss_side', b: 'palestone' }, { hardness: 5, tool: 'pick', tier: 1, drop: 'palestone' });
+def(185, 'crystal_cluster', 'Crystal Cluster', 'crystal_cluster', { ...plant, drop: 'self', light: 10 });
+def(186, 'crystalwood_log', 'Crystalwood Log', { t: 'crystalwood_log_top', s: 'crystalwood_log' }, wood);
+def(187, 'crystal_leaves', 'Crystal Leaves', 'crystal_leaves', { hardness: 0.3, cutout: true, opaque: false, light: 5, drop: 'sparkdust?0.12' });
+def(188, 'crystalwood_planks', 'Crystalwood Planks', 'crystalwood_planks', wood);
+def(189, 'starlite_ore', 'Starlite Ore', 'starlite_ore', { ...ore(12, 3), drop: 'starlite', light: 4 });
+def(190, 'starlite_block', 'Block of Starlite', 'starlite_block', { ...ore(15, 3), light: 12 });
+def(191, 'glimmer_crystal', 'Glimmer Crystal', 'glimmer_crystal', { hardness: 2, tool: 'pick', light: 9 });
+def(192, 'duskstone', 'Duskstone', 'duskstone', { hardness: 6, tool: 'pick', tier: 1 });
+def(193, 'glowmoss', 'Glow Moss', { t: 'glowmoss_top', s: 'glowmoss_side', b: 'duskstone' }, { hardness: 6, tool: 'pick', tier: 1, light: 4, drop: 'duskstone' });
+def(194, 'shroom_stem', 'Giant Shroom Stem', { t: 'shroom_stem_top', s: 'shroom_stem' }, { hardness: 2, tool: 'axe' });
+def(195, 'teal_cap', 'Teal Glowcap', 'teal_cap', { hardness: 1, tool: 'axe', light: 12 });
+def(196, 'amber_cap', 'Amber Glowcap', 'amber_cap', { hardness: 1, tool: 'axe', light: 12 });
+def(197, 'glow_vine', 'Glow Vine', 'glow_vine', { ...plant, drop: 'self', light: 7, needsFloor: false });
+def(198, 'emberite_ore', 'Emberite Ore', 'emberite_ore', { ...ore(10, 2), drop: 'emberite', light: 3 });
+def(199, 'emberite_block', 'Block of Emberite', 'emberite_block', { ...ore(12, 1), light: 13, fuel: 600 });
+def(200, 'duskstone_bricks', 'Duskstone Bricks', 'duskstone_bricks', { hardness: 7.5, tool: 'pick', tier: 1 });
 
 export const isOpaque = new Uint8Array(256);
 export const isSolid = new Uint8Array(256);
 export const lightOf = new Uint8Array(256);
 export const isCutout = new Uint8Array(256);
+/** Portal surfaces: the block-picking ray goes through them (tap the frame behind). */
+export const isPortal = new Uint8Array(256);
 for (let i = 0; i < 256; i++) {
   const d = BLOCKS[i];
   if (!d) continue;
@@ -192,6 +217,7 @@ for (let i = 0; i < 256; i++) {
   isSolid[i] = d.solid ? 1 : 0;
   lightOf[i] = d.light;
   isCutout[i] = d.cutout ? 1 : 0;
+  isPortal[i] = d.shape === 'portal' ? 1 : 0;
 }
 
 export const block = (id: number) => BLOCKS[id] ?? BLOCKS[0];

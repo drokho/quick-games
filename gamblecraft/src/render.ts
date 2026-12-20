@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { atlas, tileCanvas } from './textures';
 import { ChunkMesh, MeshData } from './world/mesher';
 import { CS, H } from './world/gen';
+import type { RealmSky } from './world/realms';
 
 // ---------------------------------------------------------------- shaders
 const SHARED = `
@@ -56,6 +57,7 @@ uniform vec3 sunCol;
 uniform vec3 ambCol;
 uniform vec3 fogCol;
 uniform vec3 hazeCol;
+uniform vec3 minLight;
 varying vec2 vUv;
 // PER_PIXEL (sun shadows, or rippled water) hands the light over in parts; otherwise all the light
 // and fog is worked out here and a pixel only does colour * vMul + vAdd, cheaper than before
@@ -131,7 +133,7 @@ void main() {
   vWp = wp; vN = n; vOpen = skyB;
 #endif
 #else
-  vec3 light = max(max(skyA + skyS, blk), vec3(0.045));
+  vec3 light = max(max(skyA + skyS, blk), minLight);
   vec3 add = vec3(0.0);
 #ifdef WATER
   // the sky reflection and sun sparkle per corner, the surface tilting slowly so it still moves
@@ -183,6 +185,7 @@ const FRAG = `
 uniform sampler2D map;
 uniform float opacity;
 uniform float cut;
+uniform vec3 minLight;
 varying vec2 vUv;
 #ifdef SHADOWS
 varying vec3 vSkyA;
@@ -200,7 +203,7 @@ void main() {
   vec4 c = texture2D(map, vUv);
   if (c.a < cut) discard;
 #ifdef SHADOWS
-  vec3 light = max(max(vSkyA + vSkyS * sunShadow(), vBlk), vec3(0.045));
+  vec3 light = max(max(vSkyA + vSkyS * sunShadow(), vBlk), minLight);
   vec3 col = mix(c.rgb * light, vFogCol, vFog);
   // alpha marks what glows (read by the glow pass; ignored on the screen)
   float glow = vGlow * smoothstep(0.55, 0.85, dot(c.rgb, vec3(0.3, 0.59, 0.11)));
@@ -213,6 +216,7 @@ void main() {
 const WATER_FRAG = `
 ${SHARED}
 uniform sampler2D map;
+uniform vec3 minLight;
 varying vec2 vUv;
 #ifdef RIPPLES
 uniform float opacity;
@@ -238,7 +242,7 @@ void main() {
 #ifndef RIPPLES
   gl_FragColor = vec4(c.rgb * vMul + vAdd, vAlpha);
 #else
-  vec3 light = max(max(vSkyA + vSkyS, vBlk), vec3(0.045));
+  vec3 light = max(max(vSkyA + vSkyS, vBlk), minLight);
   vec3 col = c.rgb * light;
   vec3 n = vN;
   if (n.y > 0.5) {
@@ -440,6 +444,8 @@ export class Renderer {
     sunVis: { value: 1 }, moonVis: { value: 0 }, stars: { value: 0 }, under: { value: 0 },
     shadowMap: { value: null as THREE.Texture | null }, shadowMatrix: { value: new THREE.Matrix4() },
     shadowOn: { value: 0 }, shadowTexel: { value: 1 / 1024 },
+    /** The darkest anything gets (the Underglow raises it: a warm glow everywhere). */
+    minLight: { value: new THREE.Color(0.045, 0.045, 0.045) },
   };
   private clock = 0;
   // shadows
@@ -470,7 +476,7 @@ export class Renderer {
     this.tex.generateMipmaps = false;
     this.tex.colorSpace = THREE.NoColorSpace;
     const u = this.u;
-    const common = { time: u.time, daylight: u.daylight, sunDir: u.sunDir, sunCol: u.sunCol, ambCol: u.ambCol, fogCol: u.fogCol, hazeCol: u.hazeCol, fogNear: u.fogNear, fogFar: u.fogFar };
+    const common = { time: u.time, daylight: u.daylight, sunDir: u.sunDir, sunCol: u.sunCol, ambCol: u.ambCol, fogCol: u.fogCol, hazeCol: u.hazeCol, fogNear: u.fogNear, fogFar: u.fogFar, minLight: u.minLight };
     this.solidMat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG,
       uniforms: { ...common, map: { value: this.tex }, opacity: { value: 1 }, cut: { value: 0.5 }, shadowMap: u.shadowMap, shadowMatrix: u.shadowMatrix, shadowOn: u.shadowOn, shadowTexel: u.shadowTexel },
@@ -619,6 +625,25 @@ export class Renderer {
     moon.opacity *= k; this.moon.visible = this.moon.visible && moon.opacity > 0.01;
     const sm = this.stars.material as THREE.PointsMaterial;
     sm.opacity *= k; this.stars.visible = this.stars.visible && sm.opacity > 0.01;
+  }
+
+  /** The other worlds (realms.ts): their own fixed, slowly drifting colours and no sun or moon.
+   *  null goes back to the overworld's light (then setTime runs every frame as usual). */
+  setRealmSky(p: RealmSky | null) {
+    const u = this.u;
+    if (!p) { u.minLight.value.setScalar(0.045); this.stars.rotation.set(0, 0, 0); return; }
+    u.zenithCol.value.copy(p.zenith); u.fogCol.value.copy(p.horizon); u.hazeCol.value.setScalar(0);
+    u.ambCol.value.copy(p.amb); u.sunCol.value.copy(p.light); u.sunDir.value.copy(p.lightDir);
+    u.daylight.value = p.daylight; u.minLight.value.copy(p.minLight);
+    u.sunVis.value = 0; u.moonVis.value = 0; u.stars.value = p.stars; u.under.value = 0;
+    this.skyColor.copy(p.horizon);
+    this.three.setClearColor(this.skyColor);
+    this.sky.position.copy(this.camera.position);
+    this.sun.visible = false; this.moon.visible = false;
+    const R = this.skyR * 0.9;
+    this.stars.position.copy(this.camera.position); this.stars.scale.setScalar(R * 0.98); this.stars.rotation.set(0.3, p.spin, 0);
+    (this.stars.material as THREE.PointsMaterial).opacity = p.stars;
+    this.stars.visible = p.stars > 0.01;
   }
 
   setChunk(key: string, cx: number, cz: number, m: ChunkMesh) {

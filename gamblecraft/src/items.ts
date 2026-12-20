@@ -112,6 +112,15 @@ for (const a of ARMOR) for (const p of PIECES) {
   item(`${a.key}_${p.key}`, `${a.name} ${p.name}`, p.key, { stack: 1, tint: a.color, armor: { slot: p.slot, points: Math.round(p.pts * a.mult), uses: a.uses } });
 }
 
+// ---- from the other worlds (portal.ts, world/realms.ts). Added after everything else so older items keep their ids.
+item('starlite', 'Starlite Shard', 'gem', { tint: '#f2b8ff' });
+item('emberite', 'Emberite Chunk', 'gem', { tint: '#ff8a3a', fuel: 400 });
+// Starlite tools: the best there are (faster, tougher and harder-hitting than Glimmer), from the Glimmer Realm
+for (const k of KINDS) {
+  item(`starlite_${k.kind}`, `Starlite ${k.name}`, k.kind, { stack: 1, tint: '#e8a8ff',
+    tool: { kind: k.kind, tier: 4, speed: 11, damage: k.dmg + 4, uses: 2600 } });
+}
+
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
 export const itemName = (id: number) => itemDef(id).name;
@@ -120,8 +129,8 @@ export const fuelOf = (id: number) => itemDef(id).fuel ?? (isBlockItem(id) ? blo
 
 /** Item ids for a "tag" used in recipes: any planks, any log, any wool. */
 export const TAGS: Record<string, number[]> = {
-  planks: [B.oak_planks, B.birch_planks, B.pine_planks],
-  log: [B.oak_log, B.birch_log, B.pine_log, B.peeled_oak_log, B.peeled_birch_log, B.peeled_pine_log],
+  planks: [B.oak_planks, B.birch_planks, B.pine_planks, B.crystalwood_planks],
+  log: [B.oak_log, B.birch_log, B.pine_log, B.peeled_oak_log, B.peeled_birch_log, B.peeled_pine_log, B.crystalwood_log],
   wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
   cobbles: [B.cobble, B.mossy_cobble],
   meat_raw: [I.raw_meat, I.raw_chicken],

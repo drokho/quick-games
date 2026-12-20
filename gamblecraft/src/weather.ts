@@ -246,14 +246,17 @@ export class Weather {
     else { this.kind = RAIN; this.left = 100 + Math.random() * 180; }
   }
 
-  /** Every frame, after `renderer.setTime`. `host`: this game decides the weather. */
-  frame(dt: number, underwater: boolean, host: boolean, cam: THREE.Vector3) {
+  /** Every frame, after `renderer.setTime` (or `setRealmSky`). `host`: this game decides the weather.
+   *  `away`: you're in another world (realms.ts): the overworld's weather keeps going, but none of it
+   *  shows or sounds there (no clouds, rain, snow, lightning, rain sound, fog or darkening). */
+  frame(dt: number, underwater: boolean, host: boolean, cam: THREE.Vector3, away = false) {
     this.clock = (this.clock + dt) % 3000;
     if (host) { this.left -= dt; if (this.left <= 0) this.next(); }
     else this.left = Math.max(1, this.left - dt);
     const step = dt / 25;
     this.rain = toward(this.rain, this.kind >= RAIN ? 1 : 0, step);
     this.storm = toward(this.storm, this.kind === STORM ? 1 : 0, step);
+    if (away) { this.hide(); return; }
     this.world.growth = this.rain > 0.5 ? 1.4 : 1; // crops like the rain
 
     const rain = this.on ? this.rain : 0, storm = this.on ? this.storm : 0;
@@ -383,7 +386,7 @@ export class Weather {
       floor = s + (water ? 0.875 : 1);
       // the top of the column is above where the drop would start: it's under cover, so no drop
       if (floor < top - 0.2) {
-        const bio = w.gen.biome(bx, bz);
+        const bio = (w.gen.biome?.(bx, bz) ?? 'plains');
         if (bio !== 'desert') {
           alive = 1;
           kind = bio === 'snowy' || s > 60 ? 1 : water ? 2 : 0;
@@ -406,11 +409,22 @@ export class Weather {
       const x = Math.floor(cam.x), z = Math.floor(cam.z);
       if (this.world.isLoaded(x, z) && rain > 0) {
         this.roofed = !this.world.skyAt(x, Math.floor(cam.y) + 1, z);
-        const bio = this.world.gen.biome(x, z);
+        const bio = (this.world.gen.biome?.(x, z) ?? 'plains');
         this.here = bio === 'desert' || bio === 'snowy' || this.world.surface(x, z) > 60 ? 0 : 1;
       }
     }
     rainLevel(rain * this.here * (0.75 + this.storm * 0.25), this.roofed);
+  }
+
+  /** In another world: nothing of the overworld's weather (the realm sky from setRealmSky stays as it is). */
+  private hide() {
+    this.world.growth = 1;
+    this.flash = 0; this.boomT = -1;
+    const u = this.r.uniforms, base = this.r.camera.far - 40;
+    u.fogNear.value = base * 0.55; u.fogFar.value = base * 0.95;
+    this.clouds.visible = false;
+    this.precip.visible = false; this.count = 0; this.pg.instanceCount = 0; this.die.fill(0);
+    rainLevel(0);
   }
 
   /** Quiet when leaving the world. */

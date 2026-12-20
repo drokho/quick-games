@@ -11,7 +11,7 @@ import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump';
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
 export const MOBS: Record<MobKind, MobDef> = {
   sheep: { name: 'Sheep', hp: 8, w: 0.85, h: 1.25, speed: 1.1, hostile: false, drops: [['wool_white', 1, 2], ['raw_meat', 1, 1]] },
@@ -20,6 +20,9 @@ export const MOBS: Record<MobKind, MobDef> = {
   chicken: { name: 'Chicken', hp: 4, w: 0.45, h: 0.7, speed: 1.2, hostile: false, drops: [['raw_chicken', 1, 1], ['feather', 0, 2]] },
   gloomling: { name: 'Gloomling', hp: 10, w: 0.8, h: 0.8, speed: 2.6, hostile: true, drops: [['goo', 1, 2]] },
   mudlump: { name: 'Mudlump', hp: 16, w: 0.75, h: 1.7, speed: 1.7, hostile: true, drops: [['string', 0, 2], ['clay_ball', 0, 2]] },
+  // the other worlds' own creatures (both friendly)
+  twinkit: { name: 'Twinkit', hp: 6, w: 0.55, h: 0.85, speed: 1.4, hostile: false, drops: [['sparkdust', 1, 2]] },
+  lanternbug: { name: 'Lanternbug', hp: 8, w: 0.75, h: 0.6, speed: 0.9, hostile: false, drops: [['glowshroom', 1, 1]] },
 };
 
 export interface Mob {
@@ -34,7 +37,7 @@ export interface Mob {
   tx?: number; ty?: number; tz?: number; tyaw?: number;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -457,6 +460,81 @@ const KITS: Record<MobKind, () => Kit> = {
       ],
     };
   },
+  /** The Glimmer Realm's creature: a little floating crystal fox with big starry eyes. */
+  twinkit() {
+    const S = new Skin(128, 88);
+    const F = 0xd8ccf4, FL = 0xf0eaff, FD = 0xb4a6e0, FDD = 0x8c7cc4, CR = 0x7ae4f0, CRL = 0xc8f8ff, CRD = 0x3ab0cc;
+    const fur: Paint = p => {
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+        const r = p.rnd(); let c = F;
+        if (r < 0.12) c = FL; else if (r < 0.2) c = FD;
+        if ((x + y * 3) % 7 === 0) c = FDD; // faint facets
+        p.px(x, y, c);
+      }
+    };
+    const crystal: Paint = p => {
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, x === 0 || y === 0 ? CRL : (x + y) % 3 === 0 ? CRD : CR);
+    };
+    const belly = speckle(FL, [[F, 0.15]]);
+    const face: Paint = both(fur, p => {
+      // big starry eyes and a tiny smile
+      for (const ex of [1, p.w - 3]) { p.rect(ex, 2, 2, 2, 0x26205a); p.px(ex, 2, 0xffffff); p.px(ex + 1, 3, 0x7ae4f0); }
+      const m = p.w >> 1; p.px(m - 1, p.h - 2, FDD); p.px(m, p.h - 1, FDD); p.px(m + 1, p.h - 2, FDD);
+      p.px(1, p.h - 2, 0xf0a8d8); p.px(p.w - 2, p.h - 2, 0xf0a8d8);
+    });
+    const body = new Shape(S, 24)
+      .box(0.42, 0.34, 0.6, 0, 0.42, 0, { all: fur, ny: belly })
+      .box(0.08, 0.16, 0.08, 0, 0.66, 0.1, crystal, 0.6).box(0.06, 0.12, 0.06, 0, 0.64, -0.08, crystal, 0.6)
+      .build();
+    const head = new Shape(S, 24)
+      .box(0.4, 0.34, 0.34, 0, 0.12, 0.12, { all: fur, pz: face })
+      .box(0.16, 0.1, 0.1, 0, 0.04, 0.33, { all: belly, pz: both(belly, p => p.rect((p.w >> 1) - 1, 0, 2, 1, 0x4a3a7a)) })
+      .box(0.1, 0.18, 0.06, -0.13, 0.37, 0.08, crystal, 0.6).box(0.1, 0.18, 0.06, 0.13, 0.37, 0.08, crystal, 0.6)
+      .build();
+    const tail = new Shape(S, 24).box(0.14, 0.14, 0.3, 0, 0.05, -0.15, fur).box(0.12, 0.12, 0.16, 0, 0.1, -0.36, crystal, 0.7).build();
+    const leg = new Shape(S, 24).box(0.1, 0.22, 0.1, 0, -0.11, 0, { all: fur, ny: speckle(FDD) }).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 0.58, 0.3] }, { name: 'tail', geo: tail, at: [0, 0.5, -0.3] },
+        ...[[-0.13, 0.2], [0.13, 0.2], [-0.13, -0.2], [0.13, -0.2]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.27, z] })),
+      ],
+    };
+  },
+  /** The Underglow's creature: a round, slow beetle with a glowing lantern belly and glowing feelers. */
+  lanternbug() {
+    const S = new Skin(128, 99);
+    const SH = 0x3a5a8a, SHL = 0x5a7cb0, SHD = 0x26406a, SPOT = 0x9ad8ff, BODY = 0x3a2e3e, BODYL = 0x54465a, GLOW = 0xffd060, GLOWL = 0xfff2b0;
+    const shell: Paint = p => {
+      speckle(SH, [[SHL, 0.08], [SHD, 0.08]])(p);
+      blobs(p, Math.max(1, Math.round(p.w * p.h / 90)), 1, 1.8, SPOT);
+      for (let y = 0; y < p.h; y++) p.px(p.w >> 1, y, SHD); // the line between the wing cases
+    };
+    const dark = speckle(BODY, [[BODYL, 0.15]]);
+    const lantern: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, (x + y) % 4 === 0 ? GLOWL : GLOW); };
+    const face: Paint = both(dark, p => {
+      for (const ex of [1, p.w - 3]) { p.rect(ex, 1, 2, 2, 0xeef6ff); p.px(ex + (ex > 2 ? 0 : 1), 2, 0x141020); }
+      const m = p.w >> 1; p.px(m - 1, p.h - 2, 0xf0b0c0); p.px(m, p.h - 2, 0xf0b0c0);
+    });
+    const body = new Shape(S, 20)
+      .box(0.7, 0.36, 0.8, 0, 0.42, 0, { all: shell, ny: dark })
+      .box(0.5, 0.18, 0.6, 0, 0.2, 0, lantern, 0.9) // the glowing belly
+      .box(0.56, 0.1, 0.66, 0, 0.64, -0.02, { all: shell })
+      .build();
+    const head = new Shape(S, 20)
+      .box(0.4, 0.3, 0.24, 0, 0.0, 0.12, { all: dark, pz: face })
+      .box(0.04, 0.26, 0.04, -0.1, 0.26, 0.16, dark).box(0.04, 0.26, 0.04, 0.1, 0.26, 0.16, dark)
+      .box(0.1, 0.1, 0.1, -0.12, 0.42, 0.18, lantern, 0.9).box(0.1, 0.1, 0.1, 0.12, 0.42, 0.18, lantern, 0.9)
+      .build();
+    const leg = new Shape(S, 20).box(0.08, 0.22, 0.08, 0, -0.11, 0, dark).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 0.42, 0.42] },
+        ...[[-0.3, 0.22], [0.3, 0.22], [-0.3, -0.22], [0.3, -0.22]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.22, z] })),
+      ],
+    };
+  },
 };
 const kits = new Map<MobKind, Kit>();
 
@@ -512,6 +590,18 @@ function animate(m: Mob, sp: number, t: number) {
       P.model.scale.set(1 + w, 1 - w, 1 + w);
       return;
     }
+    case 'twinkit':
+      // floats a little off the ground, bobbing, with a happy wag
+      P.model.position.y = 0.22 + Math.sin(ph * 2.4) * 0.07;
+      tail!.rotation.y = Math.sin(ph * 6) * 0.45;
+      head!.rotation.z = Math.sin(ph * 1.1) * 0.12 * still;
+      return;
+    case 'lanternbug':
+      // feelers wave, the shell rocks from step to step
+      head!.rotation.x = Math.sin(ph * 1.3) * 0.12;
+      head!.rotation.y = Math.sin(ph * 0.7) * 0.25 * still;
+      P.body!.rotation.z = Math.sin(m.walk * 2) * 0.05 * mv;
+      return;
     case 'mudlump': {
       // a slow shamble: arms sway out of step, the body rocks, the head lolls
       const sw = Math.sin(m.walk) * 0.22 * mv, idle = Math.sin(ph * 1.6) * 0.07;
@@ -612,6 +702,8 @@ export class Entities {
   mobs: Mob[] = [];
   drops: Drop[] = [];
   spawnTimer = 0;
+  /** Which world this is (realms.ts): the realms have their own creatures and no night ones. */
+  realm = 0;
   /** Guests: creatures are puppets moved by the host. */
   puppet = false;
   constructor(public world: World, public scene: THREE.Scene, public atlasTex: THREE.Texture) {}
@@ -686,7 +778,7 @@ export class Entities {
       this.spawnTimer = 2.5;
       const passive = this.mobs.filter(m => !MOBS[m.kind].hostile).length;
       const hostile = this.mobs.length - passive;
-      if (passive < 10) this.trySpawnPassive(player);
+      if (this.realm) { if (passive < 6) this.trySpawnRealm(player); } else if (passive < 10) this.trySpawnPassive(player);
       if (hostile < hostileCap) this.trySpawnHostile(player, daylight);
     }
     // ---- creatures
@@ -842,6 +934,22 @@ export class Entities {
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) this.spawnMob(kind, x + 0.5 + (Math.random() - 0.5), y + 1.05, z + 0.5 + (Math.random() - 0.5));
+  }
+  /** A Twinkit on a Glimmer island, or a Lanternbug on the Underglow's mossy floor. */
+  private trySpawnRealm(p: { x: number; y: number; z: number }) {
+    const w = this.world;
+    const a = Math.random() * Math.PI * 2, r = 16 + Math.random() * 22;
+    const x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r);
+    if (!w.isLoaded(x, z)) return;
+    const ground = this.realm === 1 ? B.starmoss : B.glowmoss;
+    for (let y = Math.min(H - 3, Math.floor(p.y) + 12); y > Math.max(1, Math.floor(p.y) - 16); y--) {
+      if (w.get(x, y, z) !== ground) continue;
+      if (w.get(x, y + 1, z) !== 0 && !block(w.get(x, y + 1, z)).replaceable) return;
+      if (w.get(x, y + 2, z) !== 0) return;
+      const n = 1 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) this.spawnMob(this.realm === 1 ? 'twinkit' : 'lanternbug', x + 0.5 + (Math.random() - 0.5) * 0.6, y + 1.05, z + 0.5 + (Math.random() - 0.5) * 0.6);
+      return;
+    }
   }
   private trySpawnHostile(p: { x: number; y: number; z: number }, daylight: number) {
     const w = this.world;

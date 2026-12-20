@@ -85,6 +85,15 @@ r('wheat_item', 9, 'Useful', ['B'], { B: 'hay' });
 r('paper', 3, 'Useful', ['WWW'], { W: 'wheat_item' });
 r('book', 1, 'Useful', ['PP', 'PL'], { P: 'paper', L: 'leather' });
 r('bowl', 4, 'Useful', ['P P', ' P '], { P: '#planks' });
+// ---- the other worlds (portal.ts): a frame of Glowcap Bricks opens the way to the Underglow
+r('glowcap_bricks', 4, 'Building', [' S ', 'SGS', ' S '], { S: 'polished_slate', G: 'glowshroom' });
+r('crystalwood_planks', 4, 'Basics', ['L'], { L: 'crystalwood_log' });
+r('duskstone_bricks', 4, 'Building', ['SS', 'SS'], { S: 'duskstone' });
+r('starlite_block', 1, 'Building', ['III', 'III', 'III'], { I: 'starlite' });
+r('starlite', 9, 'Useful', ['B'], { B: 'starlite_block' });
+r('emberite_block', 1, 'Building', ['III', 'III', 'III'], { I: 'emberite' });
+r('emberite', 9, 'Useful', ['B'], { B: 'emberite_block' });
+for (const [kind, grid] of Object.entries(TOOL_GRIDS)) r(`starlite_${kind}`, 1, 'Tools', grid, { M: 'starlite', S: 'stick' });
 // ---- food
 r('bread', 1, 'Food', ['WWW'], { W: 'wheat_item' });
 r('cookie', 4, 'Food', ['WAW'], { W: 'wheat_item', A: 'apple' });
@@ -139,7 +148,7 @@ export const SMELTS: Smelt[] = [
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
   ['peeled_oak_log', 'charcoal'], ['peeled_birch_log', 'charcoal'], ['peeled_pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
   ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
-  ['clay', 'bricks'], ['stone', 'slate'],
+  ['clay', 'bricks'], ['stone', 'slate'], ['crystalwood_log', 'charcoal'],
 ].map(([a, b]) => ({ input: I[a], out: I[b] }));
 SMELTS.push({ input: I.stone_bricks, out: I.cracked_stone_bricks });
 export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);
