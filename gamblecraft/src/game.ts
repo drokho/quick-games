@@ -12,7 +12,9 @@ import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
 import { COLORS } from './net';
 import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
-import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm } from './entities';
+import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm, setShorn, REGROW } from './entities';
+import { Arrows, Arrow } from './arrows';
+import { spriteCanvas } from './textures';
 import { sfx, matOf, unlockAudio } from './audio';
 import { saveWorld, Settings, WorldSave } from './save';
 import { Weather } from './weather';
@@ -20,6 +22,8 @@ import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
+/** Seconds to draw the bow all the way. */
+const BOW_FULL = 1;
 
 export interface GameUI {
   hud(): void;
@@ -36,6 +40,10 @@ export interface GameUI {
   flash(color: string): void;
   sleep(): void;
   openEmotes(): void;
+  /** The bow's draw round the crosshair, 0..1 (0 hides it). */
+  charge(p: number): void;
+  /** A little screen shake (a blow caught on the shield). */
+  shake(): void;
 }
 
 export class Game {
@@ -63,10 +71,17 @@ export class Game {
   private swing = 0;
   /** Seconds spent eating the food in your hand (hold to eat). */
   private eating = 0;
+  /** Seconds the bow has been drawn (0 = not drawing). */
+  bowDraw = 0;
+  /** Your arrows in flight or stuck in blocks (arrows.ts). */
+  arrows: Arrows;
   private crunchT = 0;
   /** Starts a swing; while digging this keeps the arm or tool chopping. */
   private swingAgain() { if (this.swing <= 0) this.swing = 1; }
   private handKey = -1;
+  /** The shield jolts back when it catches a blow (1 counting down to 0). */
+  private shieldHit = 0;
+  private bowTex = new Map<number, THREE.Texture>();
   private handMats: THREE.Material[] = [];
   private running = false;
   private last = 0;
@@ -78,6 +93,8 @@ export class Game {
   net: {
     tick(dt: number): void; edit(x: number, y: number, z: number, id: number, meta: number): void; isGuest: boolean;
     hurtOther(id: string, dmg: number, m: Mob): void; hitMob(m: Mob, dmg: number): void; entity(key: string): void; loot(to: string, m: Mob): void;
+    /** Guest: you sheared one of the host's sheep. */
+    shear(m: Mob): void;
     /** Portals (portal.ts): send unsent edits now; host: save friends' other worlds; guest: ask the host for another world. */
     flush(): void; saveSides(): Promise<void>; worldOf(dim: number): Promise<{ edits: Record<string, string>; ents: [string, BlockEntity][] } | null>;
     /** Host: you're moving between worlds (friends may still be in the old one). */
@@ -95,6 +112,7 @@ export class Game {
     this.input = new Input(canvas, layer);
     this.ents = new Entities(world, this.renderer.scene, this.renderer.tex);
     this.weather = new Weather(this.renderer, world, save.weather);
+    this.arrows = new Arrows(world, this.renderer.scene, this.ents);
     this.world.onBreak = (x, y, z, id) => this.dropsFor(id, x, y, z, 0, true);
     this.world.onEdit.push((x, y, z, id, meta) => this.net?.edit(x, y, z, id, meta));
     this.inv.onChange.push(() => this.ui?.hud());
@@ -210,6 +228,8 @@ export class Game {
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
       const targets = [me, ...this.netTargets()];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
+      if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
+      this.arrows.update(dt, me, daylight, (m, d, a) => this.arrowHit(m, d, a), () => sfx.thunk(), () => this.pickupArrow());
     }
     this.net?.tick(dt);
     this.updateOthers(dt);
@@ -459,11 +479,22 @@ export class Game {
   private hurtBy(dmg: number, m: Mob) {
     if (this.creative || this.hurtCd > 0) return;
     this.hurtCd = 0.4;
-    const d = this.save.info.difficulty === 'easy' ? Math.ceil(dmg / 2) : dmg;
-    this.damage(d, 'mob');
-    // knock back
+    let d = this.save.info.difficulty === 'easy' ? Math.ceil(dmg / 2) : dmg;
     const dx = this.body.x - m.body.x, dz = this.body.z - m.body.z, l = Math.hypot(dx, dz) || 1;
-    this.body.vx += dx / l * 6; this.body.vz += dz / l * 6; this.body.vy = 5;
+    // a shield in your hand catches blows from in front (within about 100 degrees of where you look):
+    // a quarter of the damage (the fraction rounds up or down at random, so it averages 25%)
+    const blocked = this.inv.held?.id === I.shield && this.alive && (-Math.sin(this.yaw) * -dx + -Math.cos(this.yaw) * -dz) / l > Math.cos((50 * Math.PI) / 180);
+    if (blocked) {
+      const q = d * 0.25;
+      d = Math.floor(q) + (Math.random() < q - Math.floor(q) ? 1 : 0);
+      sfx.block(); this.ui.shake(); this.input.haptic('medium');
+      this.inv.useHeld(1);
+      this.shieldHit = 1;
+    }
+    this.damage(d, 'mob');
+    // knock back (only a nudge through a shield)
+    const kb = blocked ? 2.5 : 6;
+    this.body.vx += dx / l * kb; this.body.vz += dz / l * kb; this.body.vy = blocked ? 2.5 : 5;
   }
   private die() {
     this.alive = false;
@@ -501,7 +532,10 @@ export class Game {
     cam.rotation.order = 'YXZ';
     cam.rotation.set(this.pitch, this.yaw, 0);
     // held item
-    const held = this.inv.held, key = held ? held.id : 0;
+    const held = this.inv.held, id = held ? held.id : 0;
+    // the bow shows its pulled-back frames while drawn
+    const pull = id === I.bow && this.bowDraw > 0 ? 1 + Math.min(2, Math.floor(Math.min(1, this.bowDraw / BOW_FULL) * 3)) : 0;
+    const key = id * 4 + pull;
     if (key !== this.handKey) {
       this.handKey = key;
       for (const c of [...this.renderer.hand.children]) this.renderer.hand.remove(c);
@@ -516,12 +550,26 @@ export class Game {
         arm.renderOrder = 999;
         this.renderer.hand.add(arm);
         this.handMats = [arm.material as THREE.Material];
+      } else if (pull) {
+        let tex = this.bowTex.get(pull);
+        if (!tex) {
+          tex = new THREE.CanvasTexture(spriteCanvas(`bow_pull_${pull}`));
+          tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+          this.bowTex.set(pull, tex);
+        }
+        const m = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), m);
+        mesh.renderOrder = 999;
+        mesh.scale.setScalar(0.5);
+        this.renderer.hand.add(mesh);
+        this.handMats = [m];
       } else {
-        const { mesh, mats } = itemMesh(key, this.renderer.tex);
+        const { mesh, mats } = itemMesh(id, this.renderer.tex);
         // drawn last (after water and glass), on top of everything
         for (const m of mats) { m.depthTest = false; m.depthWrite = false; m.transparent = true; }
         mesh.renderOrder = 999;
-        if (isBlockItem(key) && block(key).shape !== 'cross' && block(key).shape !== 'torch') { mesh.scale.setScalar(0.22); mesh.rotation.set(0, 0.7, 0); }
+        if (isBlockItem(id) && block(id).shape !== 'cross' && block(id).shape !== 'torch') { mesh.scale.setScalar(0.22); mesh.rotation.set(0, 0.7, 0); }
+        else if (id === I.shield) { mesh.scale.setScalar(0.72); mesh.rotation.set(0, -0.25, 0); }
         else { mesh.scale.setScalar(0.62); mesh.rotation.set(0, -0.5, 0.2); }
         this.renderer.hand.add(mesh);
         this.handMats = mats;
@@ -536,7 +584,18 @@ export class Game {
     const hx = Math.min(0.36, 0.6 * Math.tan((cam3.fov * Math.PI) / 360) * cam3.aspect * 0.72);
     const hy = cam3.aspect < 1 ? -0.2 : -0.3;
     this.renderer.hand.scale.setScalar(cam3.aspect < 1 ? Math.max(0.55, cam3.aspect) : 1);
-    if (this.eating > 0) {
+    this.shieldHit = Math.max(0, this.shieldHit - dt * 5);
+    if (pull) {
+      // drawing the bow: brought to the middle, upright with the arrow pointing ahead, pulled back as it charges
+      const p = Math.min(1, this.bowDraw / BOW_FULL), shiver = p >= 1 ? Math.sin(performance.now() / 30) * 0.004 : 0;
+      this.renderer.hand.position.set(hx * 0.35 + shiver, hy + 0.17, -0.62 + p * 0.06);
+      this.renderer.hand.rotation.set(-0.35, 0.2, -Math.PI / 4);
+    } else if (id === I.shield && this.swing <= 0) {
+      // the shield is held up a little, in front of you, and jolts back when it catches a blow
+      const jolt = this.shieldHit;
+      this.renderer.hand.position.set(hx * 0.7, hy + 0.1 + bob * 0.5, -0.55 + jolt * 0.1);
+      this.renderer.hand.rotation.set(jolt * 0.25, 0.1, 0);
+    } else if (this.eating > 0) {
       // bring the food up to your mouth and munch
       const k = Math.min(1, this.eating / 0.25), munch = Math.sin(this.eating * 24) * 0.025;
       this.renderer.hand.position.set(hx * (1 - 0.7 * k), hy + 0.12 * k + munch, -0.6 + 0.12 * k);
@@ -609,9 +668,21 @@ export class Game {
       }
     } else this.eating = 0;
 
+    // the bow: hold to draw (touch: the hold that would mine; mouse: right button; controller: LT), let go to shoot
+    const bow = this.inv.held?.id === I.bow;
+    const drawHold = bow && (inp.useHeld || (inp.touch && inp.mine));
+    if (drawHold) {
+      if (!this.creative && this.inv.count([I.arrow]) <= 0) { this.say('You need arrows! Make them from cobblestone, a stick and a feather.'); this.bowDraw = 0; }
+      else this.bowDraw += dt;
+    } else if (this.bowDraw > 0) {
+      if (bow && this.bowDraw >= 0.15) this.shoot();
+      this.bowDraw = 0;
+    }
+    this.ui.charge(bow && this.bowDraw > 0 ? Math.min(1, this.bowDraw / BOW_FULL) : 0);
+
     // taps / right clicks
     let uses = inp.uses; inp.uses = 0;
-    if (inp.useHeld && this.useCd <= 0 && !uses && !food) uses = 1;
+    if (inp.useHeld && this.useCd <= 0 && !uses && !food && !bow) uses = 1;
     for (; uses > 0; uses--) {
       const tool = !this.inv.held || !!itemDef(this.inv.held.id).tool;
       const before = this.swing;
@@ -621,7 +692,7 @@ export class Game {
     }
 
     // holding: mine or hit
-    if (inp.mine && look && !eatHold) {
+    if (inp.mine && look && !eatHold && !(bow && inp.touch)) {
       if (look.mob) {
         this.mining = null;
         if (this.attackCd <= 0) this.attack(look.mob);
@@ -654,11 +725,49 @@ export class Game {
     this.exhaust(0.1);
     this.mobDamaged(m, null);
   }
+  /** Lets an arrow go along the crosshair: faster and harder-hitting the longer the bow was drawn. */
+  private shoot() {
+    const p = Math.min(1, this.bowDraw / BOW_FULL);
+    if (!this.creative && !this.inv.remove([I.arrow], 1)) return;
+    const { o, d } = this.rayFrom();
+    const speed = 12 + 30 * p, dmg = Math.max(1, Math.round(1 + 7 * p));
+    this.arrows.shoot(o.x + d.x * 0.4, o.y + d.y * 0.4 - 0.05, o.z + d.z * 0.4, d.x, d.y, d.z, speed, dmg, !this.creative);
+    sfx.bow(p);
+    this.input.haptic('light');
+    this.inv.useHeld(1);
+    this.exhaust(0.05);
+  }
+  /** One of your arrows hit a creature: hurt it and push it along the arrow's way. */
+  private arrowHit(m: Mob, dmg: number, a: Arrow) {
+    sfx.mobHurt(m.kind);
+    m.hurt = 0.3;
+    if (this.net?.isGuest && this.ents.puppet) { this.net.hitMob(m, dmg); return; } // the host decides, as for a hit
+    m.hp -= dmg;
+    m.flee = 4;
+    const l = Math.hypot(a.vx, a.vz) || 1;
+    m.body.vx = a.vx / l * 6; m.body.vz = a.vz / l * 6; m.body.vy = 4;
+    this.mobDamaged(m, null);
+  }
+  /** Walked over one of your stuck arrows. */
+  private pickupArrow() {
+    if (this.inv.add(I.arrow, 1) > 0) return false;
+    sfx.pickup();
+    return true;
+  }
+  /** Shears on a sheep: 1 to 3 wool, and it's bare until the wool grows back. */
+  private shear(m: Mob) {
+    if (m.shorn) { this.say('Its wool is still growing back. Sheep on grass grow it faster!'); return; }
+    this.ents.drop(I.wool_white, 1 + Math.floor(Math.random() * 3), m.body.x, m.body.y + 0.9, m.body.z);
+    setShorn(m, true); m.regrow = REGROW;
+    sfx.snip(); this.swing = 1; this.input.haptic('light');
+    this.inv.useHeld(1);
+    if (this.net?.isGuest && this.ents.puppet) this.net.shear(m);
+  }
   /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
   mobDamaged(m: Mob, by: string | null) {
     if (m.hp <= 0) {
       if (by) this.net?.loot(by, m);
-      else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z);
+      else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z, !!m.shorn);
       this.ents.removeMob(m);
       this.ents.mobs = this.ents.mobs.filter(x => x !== m);
       sfx.fade();
@@ -675,6 +784,10 @@ export class Game {
     const right = tool && d.tool && tool.kind === d.tool;
     if (right && tool) return Math.max(0.05, (d.tier > 0 ? d.hardness * 0.3 : d.hardness) / tool.speed);
     if (tool?.kind === 'sword' && (d.key.includes('leaves') || d.shape === 'cross')) return 0.05;
+    if (tool?.kind === 'shears') {
+      if (d.key.includes('leaves') || d.shape === 'cross' || d.key.includes('vine')) return 0.05;
+      if (d.key.startsWith('wool_')) return 0.2;
+    }
     return d.hardness;
   }
   private dig(h: Hit, dt: number) {
@@ -725,6 +838,8 @@ export class Game {
     const tool = !natural && this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     if (!natural && d.tier > 0 && !(tool && tool.kind === d.tool && tool.tier >= d.tier)) return;
     const cx = x + 0.5, cy = y + 0.4, cz = z + 0.5;
+    // shears snip leaves, tall grass and vines off whole
+    if (tool?.kind === 'shears' && (d.key.includes('leaves') || id === B.tall_grass || d.key.includes('vine'))) { this.ents.drop(id, 1, cx, cy, cz); return; }
     const spec = d.drop;
     if (!spec) return;
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
@@ -751,7 +866,12 @@ export class Game {
   private use() {
     const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
     const { hit, mob } = this.target(held?.id === I.bucket);
-    if (mob) { if (this.attackCd <= 0) this.attack(mob); return; }
+    if (mob) {
+      if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
+      if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk
+      if (this.attackCd <= 0) this.attack(mob);
+      return;
+    }
     // tapping a useful block opens it (unless sneaking to build against it)
     if (hit && !this.input.sneak) {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);

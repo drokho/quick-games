@@ -2,7 +2,7 @@
 
 import { BLOCKS, B, block } from './blocks';
 
-export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword';
+export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | 'shears' | 'bow' | 'shield';
 export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
 
 export interface ItemDef {
@@ -120,6 +120,12 @@ for (const k of KINDS) {
   item(`starlite_${k.kind}`, `Starlite ${k.name}`, k.kind, { stack: 1, tint: '#e8a8ff',
     tool: { kind: k.kind, tier: 4, speed: 11, damage: k.dmg + 4, uses: 2600 } });
 }
+
+// ---- gear: shears (sheep, leaves, grass), a bow and its arrows, a shield. Appended last so every older id stays put.
+item('shears', 'Shears', 'shears', { stack: 1, tool: { kind: 'shears', tier: 1, speed: 1, damage: 1, uses: 240 } });
+item('bow', 'Bow', 'bow', { stack: 1, fuel: 10, tool: { kind: 'bow', tier: 1, speed: 1, damage: 1, uses: 300 } });
+item('arrow', 'Arrow', 'arrow');
+item('shield', 'Shield', 'shield', { stack: 1, tool: { kind: 'shield', tier: 1, speed: 1, damage: 1, uses: 200 } });
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;

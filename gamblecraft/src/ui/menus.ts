@@ -77,6 +77,8 @@ export class Menus implements GameUI {
   // ---------------------------------------------------------------- GameUI
   hud(): void { this.h.update(); }
   setAim(on: boolean): void { this.h.setAim(on); }
+  charge(p: number): void { this.h.setCharge(p); }
+  shake(): void { this.h.shake(); }
   toast(t: string) { this.h.toast(t); }
   flash(c: string) { this.h.flash(c); }
   menuOpen() { return !!this.open; }

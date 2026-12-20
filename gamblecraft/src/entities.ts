@@ -35,6 +35,8 @@ export interface Mob {
   call?: number;
   /** Where the host says it is (guests only draw creatures; the host moves them). */
   tx?: number; ty?: number; tz?: number; tyaw?: number;
+  /** Sheep: sheared (a thin pale body) until the wool grows back; regrow counts down the seconds. */
+  shorn?: boolean; regrow?: number;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug'];
@@ -230,7 +232,7 @@ const eyesAt = (x0: number, x1: number, y: number, pupil = 0x1a1416, glint = 0xf
 interface KitPart { name: string; geo: THREE.BufferGeometry; at: number[]; rot?: number[]; parent?: string }
 interface Kit { tex: THREE.Texture; parts: KitPart[] }
 /** The parts that move, for the little animations. */
-export interface MobParts { model: THREE.Object3D; body?: THREE.Object3D; head?: THREE.Object3D; tail?: THREE.Object3D; arms: THREE.Object3D[]; headZ: number }
+export interface MobParts { model: THREE.Object3D; body?: THREE.Object3D; head?: THREE.Object3D; tail?: THREE.Object3D; arms: THREE.Object3D[]; headZ: number; shorn?: THREE.Object3D }
 
 const KITS: Record<MobKind, () => Kit> = {
   sheep() {
@@ -253,6 +255,10 @@ const KITS: Record<MobKind, () => Kit> = {
       const m = p.w >> 1; p.px(m, 4, 0x2a201c); p.px(m - 1, 5, 0x2a201c); p.px(m + 1, 5, 0x2a201c);
     });
     const body = new Shape(S).box(0.85, 0.7, 1.1, 0, 0.8, 0, wool).build();
+    // sheared: a thinner, pale pink-beige body with a short fuzz (shown instead of the woolly one)
+    const SH = 0xe6cfc2, SHL = 0xf2e0d6, SHD = 0xcdb2a4;
+    const fuzz: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const r = p.rnd(); p.px(x, y, r < 0.14 ? SHL : r < 0.26 ? SHD : (x + y) % 5 === 0 ? tone(SH, 0.95) : SH); } };
+    const shorn = new Shape(S).box(0.6, 0.5, 0.95, 0, 0.78, 0, { all: fuzz, ny: speckle(SHD) }).build();
     const head = new Shape(S)
       .box(0.42, 0.42, 0.4, 0, 0.02, 0.2, { all: skin, pz: face })
       .box(0.48, 0.16, 0.32, 0, 0.24, 0.12, { all: wool, pz: both(wool, p => { for (let x = 0; x < p.w; x += 2) p.px(x, p.h - 1, WD); }) })
@@ -265,7 +271,7 @@ const KITS: Record<MobKind, () => Kit> = {
     return {
       tex: S.tex,
       parts: [
-        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 1.0, 0.5] }, { name: 'tail', geo: tail, at: [0, 1.06, -0.55] },
+        { name: 'body', geo: body, at: [0, 0, 0] }, { name: 'shorn', geo: shorn, at: [0, 0, 0] }, { name: 'head', geo: head, at: [0, 1.0, 0.5] }, { name: 'tail', geo: tail, at: [0, 1.06, -0.55] },
         ...[[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]].map(([x, z], i) => ({ name: 'leg' + i, geo: leg, at: [x, 0.45, z] })),
       ],
     };
@@ -552,11 +558,12 @@ function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: TH
     (p.parent ? by[p.parent] : g).add(mesh);
     by[p.name] = mesh;
   }
+  if (by.shorn) by.shorn.visible = false;
   const legs = [0, 1, 2, 3].map(i => by['leg' + i]).filter(Boolean);
   const arms = [by.armL, by.armR].filter(Boolean);
   return {
     group, legs, mats: [{ m, c: new THREE.Color(1, 1, 1) }],
-    parts: { model: g, body: by.body, head: by.head, tail: by.tail, arms, headZ: by.head ? by.head.position.z : 0 },
+    parts: { model: g, body: by.body, head: by.head, tail: by.tail, arms, headZ: by.head ? by.head.position.z : 0, shorn: by.shorn },
   };
 }
 
@@ -618,6 +625,15 @@ function animate(m: Mob, sp: number, t: number) {
   P.body!.scale.set(1 + b, 1 + b, 1);
   P.model.position.y = Math.abs(Math.sin(m.walk)) * 0.03 * mv;
 }
+
+/** Sheep: show the sheared body (or the woolly one again). */
+export function setShorn(m: Mob, on: boolean) {
+  m.shorn = on;
+  const P = m.parts;
+  if (P?.shorn && P.body) { P.shorn.visible = on; P.body.visible = !on; }
+}
+/** Seconds a sheared sheep takes to grow its wool back (much faster while it grazes on grass). */
+export const REGROW = 240;
 
 const HURT = new THREE.Color(0xff3030);
 /** Light a creature like the world around it (and flash red when hurt, fade in the sun). */
@@ -744,8 +760,9 @@ export class Entities {
     for (const m of o.mats) m.dispose();
     this.drops.splice(this.drops.indexOf(o), 1);
   }
-  dropLoot(kind: MobKind, x: number, y: number, z: number) {
+  dropLoot(kind: MobKind, x: number, y: number, z: number, shorn = false) {
     for (const [key, lo, hi] of MOBS[kind].drops) {
+      if (shorn && key.startsWith('wool')) continue;
       const n = lo + Math.floor(Math.random() * (hi - lo + 1));
       if (n > 0) this.drop(I[key], n, x, y + 0.5, z);
     }
@@ -845,6 +862,7 @@ export class Entities {
       m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
       if (m.kind === 'mudlump') { m.legs[0].rotation.x = swing; m.legs[1].rotation.x = -swing; }
       animate(m, sp, now);
+      if (m.shorn) this.regrow(m, dt);
       m.group.position.set(b.x, b.y, b.z);
       m.group.rotation.y = m.yaw;
       if (m.kind === 'gloomling') m.group.scale.set(1 + (b.onGround ? 0.1 : -0.05), b.onGround ? 0.85 : 1.1, 1 + (b.onGround ? 0.1 : -0.05));
@@ -878,6 +896,20 @@ export class Entities {
     }
   }
 
+  /** A sheared sheep grows its wool back: slowly anywhere, three times as fast standing on grass, where
+   *  it now and then eats the grass under it (that block turns to dirt). Host / single player only. */
+  private regrow(m: Mob, dt: number) {
+    const b = m.body, w = this.world;
+    const x = Math.floor(b.x), y = Math.floor(b.y - 0.05), z = Math.floor(b.z);
+    const grass = b.onGround && w.get(x, y, z) === B.grass;
+    m.regrow = (m.regrow ?? REGROW) - dt * (grass ? 3 : 1);
+    if (grass && Math.hypot(b.vx, b.vz) < 0.3 && Math.random() < dt / 25) {
+      w.set(x, y, z, B.dirt);
+      m.regrow -= 30;
+    }
+    if (m.regrow <= 0) { setShorn(m, false); m.regrow = undefined; }
+  }
+
   /** Guests: glide each creature to where the host says it is. */
   private puppets(dt: number, daylight: number, now: number) {
     const k = Math.min(1, dt * 8);
@@ -906,21 +938,23 @@ export class Entities {
     const seen = new Set<number>();
     for (const r of list) {
       if (!Array.isArray(r) || r.length < 7 || !r.every(Number.isFinite)) continue;
-      const [id, k, x, y, z, yaw, fade] = r;
+      const [id, k, x, y, z, yaw, fade, shorn] = r;
       const kind = MOB_KINDS[k];
       if (!kind) continue;
       seen.add(id);
       let m = this.mobs.find(q => q.id === id);
       if (!m) { m = this.spawnMob(kind, x, y, z, id); m.yaw = yaw; }
       m.tx = x; m.ty = y; m.tz = z; m.tyaw = yaw; m.fade = fade;
+      // an 8th number (newer hosts): 1 = a sheared sheep
+      if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
     }
     for (const m of [...this.mobs]) if (!seen.has(m.id)) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
-  /** Host: what to send guests. */
+  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn]: older guests read the first 7). */
   mobList(): number[][] {
     const r = (v: number) => Math.round(v * 100) / 100;
-    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade)]);
+    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0]);
   }
 
   private trySpawnPassive(p: { x: number; z: number }) {
