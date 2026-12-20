@@ -127,8 +127,10 @@ function update(b, dt, heard) {
     // escapes/radio.js). It goes straight for them, after a beat to work out where the sound is.
     if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(); }
     b.react -= dt; b.camp = false; b.hunting = false;
-    b.a += clamp(angDiff(b.a, Math.atan2(b.prey.y - b.y, b.prey.x - b.x)), -ht * dt, ht * dt);
-    want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
+    // (whoever set the prey can make it keener: b.preyEdge multiplies its speed, b.preyTurn how sharply it turns)
+    const pt = ht * (b.preyTurn || 1);
+    b.a += clamp(angDiff(b.a, Math.atan2(b.prey.y - b.y, b.prey.x - b.x)), -pt * dt, pt * dt);
+    want = b.react > 0 ? b.sp : hs * (b.preyEdge || 1); grip = TUNE.grip;
   }
   else if (b.camp) {
     // it's going for the helipad, or sitting on it: the work has stopped and it prowls the pad,

@@ -130,6 +130,37 @@ Lays the level out and plays it; returns a promise of the result when the missio
 - Known loose ends: the leviathan still reads `G.lure` and `G.fix` directly in places rather than through `monsters/noise.js`; `G.medicCd` / `G.mechCd` are fixed fields on `G` (a new person with a `recharge` needs its own field there); `G.pad` and `G.fix` keep their helicopter-era names for every escape; the `START_LURES` / `START_BOOSTS` constants are unused (the level's `loot` decides).
 - Test with the bot hooks: `__test.autoDismiss = true`, `__test.startWith(ids)`, `__test.toPad(hp, far)`, `__test.startMission(level, opts)`, `__test.speed`. All three builds must pass: `npm run build`, `npm run build:pwa`, `npm run build:demo` (the demo build swaps `src/run.js` for `src/run-demo.js` wherever it is imported from).
 
+## Losing people, doing the job yourself, and the radio (branch `claude/saga-losses`)
+Three things that sit on top of the mission. The code is in `party/losses.js`, `escapes/minigame.js` and `escapes/radio.js`; the tuning constants are at the top of each.
+
+### Followers can be taken (`party/losses.js`)
+- **Who:** `catchWho(m, radius)` answers who a monster's head catches this frame: you first (as before); then a decoy it was after; then the LAST person in the line (`tail()`), but only while the monster `isChasing` (hunting, or rearing for a lunge), never while it's charging at a guess after you've gone quiet. So stopping still protects everyone. The leviathan calls it where it used to test only you, and `grab(b, who)` in `party/player.js` sends a follower to `seize(b, f)`.
+- **The cue:** when a chasing monster is within `MARK_R` of the last person and nearer them than you, they're marked (`G.mark`): a red ring on the snow, a "!" over their head, an "IT'S ON THE MEDIC!" pop and a beep. A decoy is marked when one is `DECOY_MARK` behind them.
+- **Seized:** it holds them (`G.seize = { f, b, t }`, `f.seized`, `b.fed`) and drags them away from you for `SEIZE_TIME` (3) seconds, with a countdown over their head and their slot flashing. A card explains how to save them the first time in a run.
+- **Saving them:** a noisemaker, stick or squirrel within its hearing, or a speed boost (yours or the medic's burst) with you within `SAVE_R` of its head. It lets go, is dazed, nobody can be grabbed for `SAFE_TIME`, and they rejoin the line. The mechanic's own noisemaker counts, so he can save someone by himself.
+- **Eaten:** at the end of the window: the jaws, a pool of blood that stays for the mission (`G.blood`), they leave `G.party`, their id goes in `G.lost`, their slot goes dark with a red line through it, their skill stops, and a card says who was taken. The monster is busy for `EAT_REST` seconds.
+- `allFound()` (`party/train.js`) now means everyone still alive has been found. You still take health damage yourself exactly as before.
+
+### The mission result
+`startMission` resolves with `saved` (ids of everyone alive and with you when you escaped), `lost` (ids eaten, for every outcome) and `people: [{ id, type, status: 'saved' | 'lost' | 'left' }]` ('left' = never found, or the mission failed). `method` is the escape's id, or `'radio'`.
+
+### Doing the job yourself (`escapes/minigame.js`)
+- When an escape's job should start, call `beginJob(job)`: the performer goes to it (`'performer'`), or, if they've been eaten, you do it (`'self'`, `job.self`). Keep stepping the job with `runJob()`; it hands over to `runSelfJob()` by itself.
+- It's data on the job: `job: { ..., minigame: { kind: 'timing', prompt, hits, zone, speed }, selfHarder }`. `hits` and `zone` describe an expert; you need `hits x selfHarder` clean hits on a target `zone / selfHarder` wide (`selfHarder` defaults to 1.5). With no `minigame` on a job, `DEFAULT_GAME` is used.
+- A marker sweeps the bar at the bottom of the screen (`#mini`); tap it, or press Space, with the marker in the green. A clean hit adds `total / need` to the job and is heard from `HIT_HEAR` of the job's range for `HIT_LOUD` seconds; a miss is heard from the full range for `MISS_LOUD` seconds. You must stand within `SELF_REACH` of the job; a monster inside the job's `guard` ring pauses it; working keeps you warm; walking away keeps your progress.
+- **Decoys:** while you're on the job the party slots are buttons (`#party.pick`). Tap one to send that person out (`toggleDecoy(id)`): they run a loop `DECOY_OUT` from the job, every monster within `DECOY_HEAR` goes for them (`b.prey`), and one that catches them seizes them like anyone else. Tap again to call them back.
+- The helicopter also has `needsAlive: ['pilot']`: with the pilot eaten nobody can fly it, a card says so, and the radio is the only way out.
+
+### The radio (`escapes/radio.js`)
+- A small Radio button after the party slots (`#radio`), shown in play unless the level has `loot: { radio: false }`. It asks first (`ask()` in `core/messages.js`: a card with two buttons; Enter and Space answer no).
+- Once called it can't be called off. The pickup takes `RADIO_TIME` (60) seconds, counted only while you're outdoors, shown on `#radiobar`. All that time every monster knows where you are however quietly you move (`b.prey = G.player`, `b.preyBy = 'radio'`), `RADIO_EDGE` faster and `RADIO_TURN` sharper than usual. Indoors the signal and the count both stop.
+- At the end a helicopter drops a ladder to you, everyone alive and with you climbs it (`G.rend`, `updateRadioEnding`), and the mission ends `outcome: 'escaped'`, `method: 'radio'`.
+
+### For other monsters and escapes
+- A new monster: use `catchWho(m, r)` and `grab(m, who)` to be able to take followers, and chase `m.prey` (`{ x, y }`, with `m.preyEdge` / `m.preyTurn` multipliers) when it's set to fall for decoys and the radio.
+- A new escape: put `minigame` data on its job, call `beginJob(job)` to start it, and add `needsAlive` if someone can't be done without.
+- Test hooks: `__test.seize(id, i)`, `tail()`, `catchWho(i, r)`, `decoy(id)`, `hitMini()`, `askRadio()`, `startRadio()`, `lossConsts`.
+
 ## Rescue test (branch `claude/under-the-snow-rescue`)
 This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.
 

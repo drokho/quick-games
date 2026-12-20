@@ -19,6 +19,8 @@ import { MONSTERS } from '../registry.js';
 
 export const RADIO_TIME = 60;        // seconds the pickup takes to arrive (only counted while you're outdoors)
 export const RADIO_WIN = 'A rescue helicopter pulled you out.';
+export const RADIO_EDGE = 1.15;       // the signal maddens them: this much faster than their usual hunt...
+export const RADIO_TURN = 1.6;        // ...and this much sharper on the turn, so walking in circles won't do
 export const RADIO_HOVER = 78;       // how high the rescue helicopter hovers over you
 
 export const radioAllowed = () => !!G.level && !(G.level.loot && G.level.loot.radio === false);
@@ -57,8 +59,8 @@ export function updateRadio(dt) {
   }
   // the signal: every monster knows where you are (unless you've just been grabbed, or you're indoors)
   for (const b of G.beasts) {
-    if (r.on && G.safe <= 0 && !b.fed) { b.prey = p; b.preyBy = 'radio'; }
-    else if (b.preyBy === 'radio') { b.prey = null; b.preyBy = null; if (!r.on) MONSTERS[b.type].standDown(b); }
+    if (r.on && G.safe <= 0 && !b.fed) { b.prey = p; b.preyBy = 'radio'; b.preyEdge = RADIO_EDGE; b.preyTurn = RADIO_TURN; }
+    else if (b.preyBy === 'radio') { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; if (!r.on) MONSTERS[b.type].standDown(b); }
   }
   $('radiobar').classList.toggle('stopped', !r.on);
   $('radioTxt').textContent = r.on ? 'Pickup in ' + clock(Math.max(0, r.total - r.t) + 0.99) : 'No signal indoors';
@@ -74,7 +76,7 @@ export function startRadioEnding() {
   G.rend = { t: 0, x: p.x, y: p.y - 6, z: 330, dx: 0, spin: 1, rot: 0, bit: false, snap: false };
   G.end = null;
   for (const f of G.party) { f.seized = false; f.decoy = null; }
-  for (const b of G.beasts) { b.prey = null; b.preyBy = null; b.fed = false; MONSTERS[b.type].standDown(b); }
+  for (const b of G.beasts) { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; b.fed = false; MONSTERS[b.type].standDown(b); }
   startEngine();
   toast('Grab the ladder!'); sfx.join(); hud();
 }

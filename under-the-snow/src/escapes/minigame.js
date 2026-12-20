@@ -21,6 +21,7 @@ import { msgs } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { $, clamp, dist, rand } from '../core/util.js';
 import { lost } from '../party/losses.js';
+import { WARM_LOSS } from '../party/player.js';
 import { member } from '../party/train.js';
 
 export const SELF_HARDER = 1.5;      // how much worse you are at the job than the person whose job it is
@@ -63,6 +64,8 @@ export function runSelfJob(job, dt, h) {
   job.loudT = Math.max(0, (job.loudT || 0) - dt);
   job.on = job.loudT > 0;
   if (m.active) {
+    // working keeps you warm: standing at the job doesn't cost warmth (waiting for a monster to leave does)
+    if (!G.player.moving) G.warm = Math.min(100, G.warm + WARM_LOSS * dt);
     m.pos += m.dir * m.speed * dt;
     if (m.pos > 1) { m.pos = 2 - m.pos; m.dir = -1; } else if (m.pos < 0) { m.pos = -m.pos; m.dir = 1; }
   }

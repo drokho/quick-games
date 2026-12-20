@@ -28,10 +28,11 @@ export const MARK_R = 135;           // it's this close to the last person, and 
 export const TAIL_R = 13;            // how close its head has to get to the last person to seize them
 export const DRAG_SPEED = 26;        // how fast it drags someone it has hold of
 export const EAT_REST = 7;           // seconds it is busy (deaf) after eating someone
-export const DECOY_OUT = 250;        // how far from the job a decoy runs their loop...
-export const DECOY_R = 105;          // ...how wide the loop is...
-export const DECOY_SPEED = 1.08;     // ...how fast they run it (x your walking speed; a hunting monster is a little faster)...
-export const DECOY_HEAR = 520;       // ...and from how far off a monster hears them
+export const DECOY_OUT = 320;        // how far from the job a decoy runs their loop...
+export const DECOY_R = 120;          // ...how wide the loop is...
+export const DECOY_SPEED = 1.22;     // ...how fast they run it (x your walking speed; a hunting monster is a little faster)...
+export const DECOY_HEAR = 520;
+export const DECOY_MARK = 110;        // a monster this close behind a decoy: they're marked (call them back)       // ...and from how far off a monster hears them
 
 // (called from reset() in level.js) nobody lost, nothing going on
 export function resetLosses() {
@@ -200,13 +201,19 @@ export function updateLosses(dt) {
 
   // the cue: it's closing on the last person in the line
   G.mark = null;
-  if (playing && !G.seize && !G.inside && G.safe <= 0) {
-    const t = tail();
+  if (playing && !G.seize && G.safe <= 0) {
+    const t = G.inside ? null : tail();
     if (t) for (const b of G.beasts) {
       const kind = MONSTERS[b.type];
       if (b.fed || !kind.isChasing(b)) continue;
       const dt2 = dist(b, t);
       if (dt2 < MARK_R && dt2 < dist(b, p)) { G.mark = { f: t, b }; break; }
+    }
+    // (and a decoy with one right behind them: time to call them back)
+    if (!G.mark) for (const f of G.party) {
+      if (!f.decoy) continue;
+      const b = G.beasts.find(m => m.prey === f && !m.fed && dist(m, f) < DECOY_MARK);
+      if (b) { G.mark = { f, b }; break; }
     }
     if (G.mark && G.t > G.markT) {
       G.markT = G.t + 4;
