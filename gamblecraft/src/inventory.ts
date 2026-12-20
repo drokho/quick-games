@@ -7,6 +7,8 @@ import { Slot, Stack } from './world/world';
 export class Inventory {
   slots: Slot[] = new Array(36).fill(null);
   armor: Slot[] = [null, null, null, null]; // head, chest, legs, feet
+  /** Clothes worn (clothesData.ts WEAR_SLOTS: hat, shirt, jacket, pants, gloves, shoes); only for looks. */
+  wear: Slot[] = [null, null, null, null, null, null];
   sel = 0;
   onChange: (() => void)[] = [];
 
@@ -110,11 +112,12 @@ export class Inventory {
       if (a.d >= def.uses) this.armor[i] = null;
     }
   }
-  toJSON() { return { slots: this.slots, armor: this.armor, sel: this.sel }; }
-  load(o: { slots?: Slot[]; armor?: Slot[]; sel?: number } | undefined) {
+  toJSON() { return { slots: this.slots, armor: this.armor, sel: this.sel, wear: this.wear }; }
+  load(o: { slots?: Slot[]; armor?: Slot[]; sel?: number; wear?: Slot[] } | undefined) {
     if (!o) return;
     if (o.slots) this.slots = o.slots.slice(0, 36).concat(new Array(Math.max(0, 36 - o.slots.length)).fill(null));
     if (o.armor) this.armor = o.armor.slice(0, 4);
+    this.wear = [0, 1, 2, 3, 4, 5].map(i => o.wear?.[i] ?? null);
     this.sel = o.sel ?? 0;
     this.changed();
   }

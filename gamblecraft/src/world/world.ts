@@ -92,7 +92,7 @@ export class World {
     if (ed) for (const [i, v] of ed) {
       c.blocks[i] = v & 255; c.meta[i] = v >> 8;
       const id = v & 255;
-      if (id === B.wheat || SAPLING_KIND[id]) {
+      if (id === B.wheat || id === B.cotton_plant || SAPLING_KIND[id]) {
         const x = i % CS, z = Math.floor(i / CS) % CS, y = Math.floor(i / (CS * CS));
         this.growing.add(pk(cx * CS + x, y, cz * CS + z));
       }
@@ -156,7 +156,7 @@ export class World {
       // a chest or furnace that's gone spills nothing here; the game drops its items first
       if ((old === B.chest || old === B.furnace || old === B.furnace_lit) && id !== B.furnace && id !== B.furnace_lit) this.entities.delete(p);
       this.growing.delete(p);
-      if (id === B.wheat || SAPLING_KIND[id]) this.growing.add(p);
+      if (id === B.wheat || id === B.cotton_plant || SAPLING_KIND[id]) this.growing.add(p);
     }
     this.markAround(x, y, z, block(old).light !== block(id).light || isOpaque[old] !== isOpaque[id]);
     if (quiet) return true; // changes from other players: their game already did the falling and flowing
@@ -225,9 +225,9 @@ export class World {
       const [x, y, z] = p.split(',').map(Number);
       if (!this.isLoaded(x, z)) continue;
       const id = this.get(x, y, z);
-      if (id === B.wheat) {
+      if (id === B.wheat || id === B.cotton_plant) {
         const m = this.getMeta(x, y, z);
-        if (m < 3) this.set(x, y, z, B.wheat, m + 1);
+        if (m < 3) this.set(x, y, z, id, m + 1);
         else this.growing.delete(p);
       } else if (SAPLING_KIND[id]) {
         this.growTree(x, y, z, id);

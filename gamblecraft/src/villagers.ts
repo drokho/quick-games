@@ -19,10 +19,10 @@ import { hash3, rng } from './noise';
 import { sfx } from './audio';
 import type { Game } from './game';
 
-export const FOLK: VillagerKind[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
+export const FOLK: VillagerKind[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'hairdresser'];
 export const isFolk = (k: MobKind): k is VillagerKind => (FOLK as string[]).includes(k);
-export const JOB_NAME: Record<Job, string> = { farmer: 'Farmer', smith: 'Smith', librarian: 'Librarian', shepherd: 'Shepherd', fisher: 'Fisher', builder: 'Builder' };
-export const JOB_ICON: Record<Job, string> = { farmer: '🌾', smith: '🔨', librarian: '📚', shepherd: '🐑', fisher: '🎣', builder: '🧱' };
+export const JOB_NAME: Record<Job, string> = { farmer: 'Farmer', smith: 'Smith', librarian: 'Librarian', shepherd: 'Shepherd', fisher: 'Fisher', builder: 'Builder', hairdresser: 'Hairdresser' };
+export const JOB_ICON: Record<Job, string> = { farmer: '🌾', smith: '🔨', librarian: '📚', shepherd: '🐑', fisher: '🎣', builder: '🧱', hairdresser: '💇' };
 const NAMES = ['Poppy', 'Bramble', 'Pip', 'Hazel', 'Clover', 'Juniper', 'Basil', 'Maple', 'Rowan', 'Tilly', 'Otto', 'Mabel', 'Wren', 'Fig', 'Barley', 'Nutmeg',
   'Pebble', 'Sorrel', 'Thistle', 'Willow', 'Cobble', 'Dot', 'Acorn', 'Marigold'];
 
@@ -155,6 +155,16 @@ const OUTFITS: Record<VillagerKind, Outfit> = {
       hat: s => { s.box(0.54, 0.16, 0.54, 0, 0.57, 0, speckle(HAT, [[tone(HAT, 1.1), 0.2]])).box(0.54, 0.04, 0.14, 0, 0.5, 0.31, speckle(tone(HAT, 0.92))); },
     };
   })(),
+  // the hairdresser (world/salon.ts, ui/wardrobe.ts): a pink smock with scissors and a comb in the pocket, hair up in a big bun
+  hairdresser: (() => {
+    const SM = 0xf08ab8, TEAL = 0x3ab8b0, HAIR = 0x8a3a6a;
+    const smock: Paint = p => { cloth(SM)(p); p.rect(0, 0, p.w, 2, TEAL); p.rect(3, 9, 6, 4, tone(SM, 0.85)); p.px(4, 8, 0xd8d8e0); p.px(5, 8, 0xd8d8e0); p.px(4, 7, 0xd8d8e0); p.px(7, 7, 0x3a3a44); p.px(7, 8, 0x3a3a44); p.rect(0, p.h - 3, p.w, 1, TEAL); };
+    return {
+      skin: 0xf0c8a8, hair: HAIR, brow: 0x5a2040, shirt: smock, sleeve: TEAL,
+      body: top(SM, smock), legs: trousers(0x2a2a3a, 0xd03a6a),
+      hat: s => { s.box(0.52, 0.1, 0.5, 0, 0.53, 0, speckle(HAIR, [[tone(HAIR, 1.15), 0.2]])).box(0.24, 0.2, 0.24, 0, 0.66, -0.06, speckle(HAIR, [[tone(HAIR, 1.15), 0.25]])).box(0.26, 0.04, 0.04, 0, 0.6, -0.18, speckle(0xffd23d)); },
+    };
+  })(),
 };
 FOLK.forEach((k, i) => { KITS[k] = outfitKit(OUTFITS[k], 300 + i); });
 
@@ -209,6 +219,7 @@ const POOLS: Record<Job, (Trade | null)[]> = {
     T([['bucket', 1]], ['water_bucket', 1]), T([['seeds', 6]], ['lily', 2]), T([['raw_chicken', 3], ['coal', 1]], ['cooked_chicken', 3])],
   builder: [T([['cobble', 8]], ['stone_bricks', 8]), T([['oak_log', 2]], ['oak_planks', 12]), T([['sand', 4], ['coal', 1]], ['glass', 4]),
     T([['clay_ball', 8]], ['bricks', 2]), T([['stone_bricks', 4]], ['mossy_stone_bricks', 4]), T([['oak_planks', 6]], ['door_item', 2]), T([['cobble', 6]], ['cobble_steps', 8])],
+  hairdresser: [], // haircuts are free (ui/wardrobe.ts openSalon)
 };
 /** 3-5 of a job's trades, a little different each day (the same for everyone in the world). */
 export function tradesFor(job: Job, seed: number, day: number): Trade[] {

@@ -11,8 +11,9 @@ import { hash3, rng } from '../noise';
 import type { Generator } from './gen';
 import { CS, H, SEA } from './gen';
 import { LOOT as LOOT_KIND, chestMeta, structuresNear } from './structures';
+import { addHairdresser, furnishSalon } from './salon';
 
-export type Job = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder';
+export type Job = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder' | 'hairdresser';
 export const JOBS: Job[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
 export type HouseKind = 'cottage' | 'farmhouse' | 'smithy' | 'library' | 'hut' | 'fishery';
 export type XZ = [number, number];
@@ -25,6 +26,8 @@ export interface House extends Place {
   bed: XZ; work: XZ | null; face: XZ | null;
   furnace: [number, number, number] | null;
   jobs: Job[];
+  /** The hairdresser's salon (a chair and a mirror inside: furnishSalon). */
+  salon?: boolean;
   /** Walls and roof as built ([x, y, z, id, meta] in a row): the builder puts back missing ones. */
   solid: number[];
 }
@@ -196,6 +199,7 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number):
     const k = hi >= 0 ? hi : 0;
     v.houses[k].jobs.push(j); v.folk.push({ job: j, house: k });
   }
+  addHairdresser(v);
 
   for (const p of [...v.houses, ...v.farms]) {
     v.minX = Math.min(v.minX, p.minX - 2); v.maxX = Math.max(v.maxX, p.maxX + 2);
@@ -458,6 +462,7 @@ function furnish(v: Village, h: House, hi: number, at: (u: number, v: number) =>
   // everyone's bed (at h.bed)
   set(h.bed[0], y, h.bed[1], B.bed, out);
   const r = hash3(h.minX, 20 + hi, h.minZ, s);
+  if (h.salon) { furnishSalon(h, at, set); return; }
   switch (h.kind) {
     case 'cottage':
       if (r < 0.65) chest(w - 2, d - 2);

@@ -12,6 +12,7 @@
 
 import { B, BLOCKS, POT_PLANTS, isSolid, torchMetaFor } from '../blocks';
 import { I } from '../items';
+import { CLOTH_COLORS, FANCY_CLOTHES, NORMAL_CLOTHES } from '../clothesData';
 import { hash3, rng } from '../noise';
 import type { Generator } from './gen';
 import { CS, H, SEA, idx } from './gen';
@@ -569,7 +570,11 @@ export function findStructure(g: ChunkGen, seed: number, kind: StructureKind, x:
 }
 
 // ---------------------------------------------------------------- loot
-type Roll = [key: string, min: number, max: number, chance?: number];
+export type Roll = [key: string, min: number, max: number, chance?: number];
+/** Clothes in chests: '@clothes' is a random everyday piece, '@fancy' a random mansion piece, each in a random colour. */
+const CLOTHES_ROWS: Roll[] = [['@clothes', 1, 2, 0.8], ['@clothes', 1, 1, 0.35]];
+/** For the mansion bedrooms' table: fancy clothes with gold trim and sparkle (and the odd everyday piece). */
+export const FANCY_CLOTHES_ROWS: Roll[] = [['@fancy', 1, 2, 0.9], ['@fancy', 1, 1, 0.45], ['@clothes', 1, 1, 0.3]];
 const TABLES: Record<number, Roll[]> = {
   [LOOT.pyramid]: [['gold_bar', 1, 4], ['iron_bar', 2, 6], ['glimmer', 1, 2, 0.5], ['bread', 1, 4], ['golden_apple', 1, 1, 0.3], ['sparkdust', 2, 5, 0.6], ['sandstone', 4, 12, 0.4], ['book', 1, 2, 0.3]],
   [LOOT.treasure]: [['glimmer', 2, 4], ['gold_bar', 4, 8], ['iron_bar', 3, 7], ['golden_apple', 1, 2], ['bread', 3, 5], ['gold_block', 1, 1, 0.4], ['glimmer_sword', 1, 1, 0.12]],
@@ -579,18 +584,30 @@ const TABLES: Record<number, Roll[]> = {
   [LOOT.shrine]: [['sparkdust', 5, 12], ['starlite', 2, 5], ['glimmer', 1, 3], ['crystal_cluster', 2, 4, 0.5], ['starlite_block', 1, 1, 0.2]],
   [LOOT.hut]: [['emberite', 3, 8], ['glowshroom', 3, 6], ['bread', 1, 3, 0.6], ['mushroom_stew', 1, 2, 0.5], ['glimmer', 1, 1, 0.25], ['emberite_block', 1, 1, 0.2]],
   // village chests (villages.ts puts these loot kinds in the chests of its houses)
-  [LOOT.v_farmhouse]: [['bread', 1, 4, 0.9], ['seeds', 3, 8, 0.9], ['wheat_item', 2, 6, 0.7], ['apple', 1, 3, 0.6], ['pumpkin', 1, 1, 0.25], ['stone_hoe', 1, 1, 0.3], ['melon_slice', 2, 4, 0.4]],
-  [LOOT.v_smithy]: [['iron_bar', 1, 4, 0.9], ['coal', 2, 6, 0.85], ['bread', 1, 2, 0.5], ['iron_pick', 1, 1, 0.2], ['stone_pick', 1, 1, 0.3], ['iron_sword', 1, 1, 0.15], ['iron_helmet', 1, 1, 0.12], ['iron_ore', 1, 3, 0.4]],
-  [LOOT.v_library]: [['paper', 2, 6, 0.9], ['book', 1, 3, 0.8], ['apple', 1, 2, 0.4], ['feather', 1, 3, 0.5], ['torch', 2, 5, 0.4]],
-  [LOOT.v_cottage]: [['bread', 1, 3, 0.7], ['apple', 1, 3, 0.6], ['seeds', 2, 5, 0.5], ['torch', 2, 6, 0.5], ['stick', 2, 6, 0.4], ['wool_white', 1, 3, 0.3], ['stone_axe', 1, 1, 0.15], ['cookie', 2, 4, 0.3]],
-  [LOOT.v_hut]: [['wool_white', 2, 4, 0.9], ['wheat_item', 2, 5, 0.6], ['string', 1, 3, 0.5], ['bread', 1, 2, 0.4]],
-  [LOOT.v_fishery]: [['cooked_meat', 1, 3, 0.7], ['string', 2, 4, 0.7], ['bucket', 1, 1, 0.25], ['bread', 1, 2, 0.5], ['lily', 1, 3, 0.4]],
+  [LOOT.v_farmhouse]: [['bread', 1, 4, 0.9], ['seeds', 3, 8, 0.9], ['wheat_item', 2, 6, 0.7], ['apple', 1, 3, 0.6], ['pumpkin', 1, 1, 0.25], ['stone_hoe', 1, 1, 0.3], ['melon_slice', 2, 4, 0.4], ['cotton_seeds', 2, 5, 0.5], ...CLOTHES_ROWS],
+  [LOOT.v_smithy]: [['iron_bar', 1, 4, 0.9], ['coal', 2, 6, 0.85], ['bread', 1, 2, 0.5], ['iron_pick', 1, 1, 0.2], ['stone_pick', 1, 1, 0.3], ['iron_sword', 1, 1, 0.15], ['iron_helmet', 1, 1, 0.12], ['iron_ore', 1, 3, 0.4], ...CLOTHES_ROWS],
+  [LOOT.v_library]: [['paper', 2, 6, 0.9], ['book', 1, 3, 0.8], ['apple', 1, 2, 0.4], ['feather', 1, 3, 0.5], ['torch', 2, 5, 0.4], ...CLOTHES_ROWS],
+  [LOOT.v_cottage]: [['bread', 1, 3, 0.7], ['apple', 1, 3, 0.6], ['seeds', 2, 5, 0.5], ['torch', 2, 6, 0.5], ['stick', 2, 6, 0.4], ['wool_white', 1, 3, 0.3], ['stone_axe', 1, 1, 0.15], ['cookie', 2, 4, 0.3], ...CLOTHES_ROWS],
+  [LOOT.v_hut]: [['wool_white', 2, 4, 0.9], ['wheat_item', 2, 5, 0.6], ['string', 1, 3, 0.5], ['bread', 1, 2, 0.4], ['cotton', 1, 3, 0.5], ...CLOTHES_ROWS],
+  [LOOT.v_fishery]: [['cooked_meat', 1, 3, 0.7], ['string', 2, 4, 0.7], ['bucket', 1, 1, 0.25], ['bread', 1, 2, 0.5], ['lily', 1, 3, 0.4], ...CLOTHES_ROWS],
 };
 
 function rollLoot(loot: number, seed: number, x: number, y: number, z: number): ChestState {
   const items: ChestState['items'] = new Array(27).fill(null);
   const rand = rng((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ seed) >>> 0);
   for (const [key, min, max, chance] of TABLES[loot] ?? []) {
+    if (key[0] === '@') {
+      // clothes: each piece its own design and colour, in its own slot
+      if (chance !== undefined && rand() > chance) continue;
+      const pool = key === '@fancy' ? FANCY_CLOTHES : NORMAL_CLOTHES, n = min + Math.floor(rand() * (max - min + 1));
+      for (let k = 0; k < n; k++) {
+        const id = I[pool[Math.floor(rand() * pool.length)]], d = Math.floor(rand() * CLOTH_COLORS.length);
+        let slot = Math.floor(rand() * 27);
+        for (let q = 0; q < 27 && items[slot]; q++) slot = (slot + 1) % 27;
+        if (!items[slot]) items[slot] = { id, n: 1, d };
+      }
+      continue;
+    }
     const id = I[key];
     if (id === undefined || (chance !== undefined && rand() > chance)) continue;
     const n = min + Math.floor(rand() * (max - min + 1));

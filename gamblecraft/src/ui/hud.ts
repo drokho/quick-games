@@ -42,7 +42,7 @@ export function slotHTML(s: Slot, big = false) {
   const def = itemDef(s.id);
   const wear = def.tool ? def.tool.uses : def.armor ? def.armor.uses : 0;
   const bar = wear && s.d ? `<i class="wear"><b style="width:${Math.max(0, 100 - (s.d / wear) * 100)}%;background:hsl(${Math.max(0, 120 - (s.d / wear) * 120)},80%,50%)"></b></i>` : '';
-  return `<img src="${iconURL(s.id)}" draggable="false" alt="">${s.n > 1 ? `<span class="n${big ? ' big' : ''}">${s.n}</span>` : ''}${bar}`;
+  return `<img src="${iconURL(s.id, s.d)}" draggable="false" alt="">${s.n > 1 ? `<span class="n${big ? ' big' : ''}">${s.n}</span>` : ''}${bar}`;
 }
 
 export class Hud {

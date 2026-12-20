@@ -14,9 +14,10 @@ import { settingsPanel } from './settingsPanel';
 import { Net, PHRASES, COLORS, randomPlayerName } from '../net';
 import type { Mob } from '../entities';
 import { JOB_ICON, JOB_NAME } from '../villagers';
+import { wardrobeTab, openSink, openSalon } from './wardrobe';
 
 type Group = Recipe['group'];
-const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful'];
+const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful', 'Clothes'];
 
 // ---------------------------------------------------------------- creative tabs
 const CREATIVE: Record<string, number[]> = (() => {
@@ -49,7 +50,8 @@ const CREATIVE: Record<string, number[]> = (() => {
   colors.push(...BLOCKS.filter(b => b && (b.key.startsWith('terracotta') || b.key.startsWith('glazed_terracotta'))).map(b => b.id));
   const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
-  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms };
+  const clothes = ITEMS.filter(d => d && d.cloth).map(d => d.id).concat(by(['cotton', 'cotton_seeds', 'wild_cotton', 'loom', 'sink']));
+  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Clothes: clothes, Materials: items.filter(id => !clothes.includes(id)), Worlds: realms };
 })();
 
 export class Menus implements GameUI {
@@ -58,13 +60,13 @@ export class Menus implements GameUI {
   open: HTMLDivElement | null = null;
   cursor: Slot = null;
   private cursorEl: HTMLDivElement | null = null;
-  private onClose: (() => void) | null = null;
+  onClose: (() => void) | null = null;
   private refresh: (() => void) | null = null;
   private tick = 0;
   private group: Group | 'All' = 'All';
   private onlyCan = true;
   private ctab = 'Building';
-  private tab: 'craft' | 'bag' = 'craft';
+  private tab: 'craft' | 'bag' | 'wardrobe' = 'craft';
   quit: () => void = () => undefined;
 
   constructor(public game: Game, parent: HTMLElement) {
@@ -91,7 +93,7 @@ export class Menus implements GameUI {
   flash(c: string) { this.h.flash(c); }
   menuOpen() { return !!this.open; }
 
-  private panel(title: string, kind: string, wide = false): HTMLDivElement {
+  panel(title: string, kind: string, wide = false): HTMLDivElement {
     this.closeMenu(true);
     this.game.input.release();
     this.game.input.exitLock();
@@ -139,7 +141,7 @@ export class Menus implements GameUI {
   }
 
   // ---------------------------------------------------------------- slot helpers
-  private slotEl(parent: HTMLElement, get: () => Slot, onTap: () => void, cls = '', onHold?: () => void) {
+  slotEl(parent: HTMLElement, get: () => Slot, onTap: () => void, cls = '', onHold?: () => void) {
     const s = el('div', 'slot ' + cls, parent);
     let timer = 0, held = false;
     s.addEventListener('pointerdown', e => {
@@ -216,25 +218,32 @@ export class Menus implements GameUI {
   }
 
   // ---------------------------------------------------------------- the bag (survival) / everything (creative)
-  openInventory(kind: 'bag' | 'bench') {
+  openInventory(kind: 'bag' | 'bench' | 'loom') {
     const g = this.game;
     if (g.creative && kind === 'bag') return this.openCreative();
     const bench = kind === 'bench' || this.nearBench();
-    const body = this.panel(bench ? 'Workbench' : 'Your Bag', 'inv', true);
-    const tabs = el('div', 'tabs only-narrow', body);
+    const loom = kind === 'loom' || this.nearBench(B.loom);
+    if (kind === 'loom') { this.group = 'Clothes'; this.tab = 'craft'; this.onlyCan = false; }
+    const body = this.panel(kind === 'loom' ? 'Loom' : bench ? 'Workbench' : 'Your Bag', 'inv', true);
+    const tabs = el('div', 'tabs', body);
     const cols = el('div', 'cols', body);
     const craft = el('div', 'col craft', cols);
     const bag = el('div', 'col bag', cols);
-    const setTab = (t: 'craft' | 'bag') => {
+    const ward = el('div', 'col ward', cols);
+    let wpv: ReturnType<typeof wardrobeTab> | null = null;
+    const setTab = (t: 'craft' | 'bag' | 'wardrobe') => {
       this.tab = t;
-      tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+      tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t || (b.dataset.t === 'both' && t !== 'wardrobe')));
       craft.classList.toggle('hide', t !== 'craft'); bag.classList.toggle('hide', t !== 'bag');
+      cols.classList.toggle('wd', t === 'wardrobe');
+      if (t === 'wardrobe') { wpv ??= wardrobeTab(this, ward); wpv.update(); wpv.start(); } else wpv?.stop();
     };
-    for (const [t, name] of [['craft', '🔨 Craft'], ['bag', '🎒 Bag']] as const) {
-      const b = el('button', 'tab', tabs, name); b.dataset.t = t;
-      b.onclick = () => { sfx.click(); setTab(t); };
+    // narrow screens: three tabs; wide ones show crafting and the bag side by side, and the wardrobe on its own
+    for (const [t, name, cls] of [['craft', '🔨 Craft', 'only-narrow'], ['bag', '🎒 Bag', 'only-narrow'], ['both', '🔨 Craft & 🎒 Bag', 'only-wide'], ['wardrobe', '👗 Wardrobe', '']] as const) {
+      const b = el('button', 'tab ' + cls, tabs, name); b.dataset.t = t;
+      b.onclick = () => { sfx.click(); setTab(t === 'both' ? 'craft' : t); };
     }
-    setTab(this.tab);
+    this.onClose = () => wpv?.stop();
     // bag side: armour + slots
     const top = el('div', 'bagtop', bag);
     const arm = el('div', 'armor', top);
@@ -243,18 +252,19 @@ export class Menus implements GameUI {
       const s = this.slotEl(arm, () => g.inv.armor[i], () => this.tapSlot(g.inv.armor, i, c => itemDef(c!.id).armor?.slot === slots[i]), 'armorslot');
       s.dataset.label = names[i];
     }
-    el('div', 'baghelp', top, '<b>Tap</b> an item to pick it up, then <b>tap</b> where it should go.<br><b>Hold</b> to pick up half a stack.<br>Put armour in the Head, Body, Legs and Feet slots.');
+    el('div', 'baghelp', top, '<b>Tap</b> an item to pick it up, then <b>tap</b> where it should go.<br><b>Hold</b> to pick up half a stack.<br>Put armour in the Head, Body, Legs and Feet slots. Clothes go on in the <b>👗 Wardrobe</b>.');
     this.invGrid(bag);
-    this.recipeBook(craft, bench);
+    this.recipeBook(craft, bench, loom);
+    setTab(this.tab);
   }
-  private nearBench() {
+  private nearBench(id = B.workbench) {
     const b = this.game.body, w = this.game.world;
     for (let dy = -2; dy <= 3; dy++) for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++)
-      if (w.get(Math.floor(b.x) + dx, Math.floor(b.y) + dy, Math.floor(b.z) + dz) === B.workbench) return true;
+      if (w.get(Math.floor(b.x) + dx, Math.floor(b.y) + dy, Math.floor(b.z) + dz) === id) return true;
     return false;
   }
 
-  private recipeBook(box: HTMLElement, bench: boolean) {
+  private recipeBook(box: HTMLElement, bench: boolean, loom = false) {
     const g = this.game;
     const chips = el('div', 'chips', box);
     const can = el('button', 'chip toggle', chips);
@@ -267,7 +277,7 @@ export class Menus implements GameUI {
       can.classList.toggle('on', this.onlyCan);
       grid.innerHTML = '';
       const list = RECIPES.filter(r => this.group === 'All' || r.group === this.group)
-        .map(r => ({ r, n: g.inv.canMake(r), ok: !r.bench || bench }))
+        .map(r => ({ r, n: g.inv.canMake(r), ok: r.loom ? loom : !r.bench || bench }))
         .filter(x => !this.onlyCan || (x.n > 0 && x.ok));
       // one tile per output (the first recipe you can make wins)
       const seen = new Map<number, { r: Recipe; n: number; ok: boolean }>();
@@ -276,7 +286,7 @@ export class Menus implements GameUI {
       if (!items.length) el('div', 'empty', grid, this.onlyCan ? 'Nothing to make yet. Gather some wood: hold on a tree trunk to chop it!' : 'No recipes here.');
       for (const x of items) {
         const t = el('div', 'rtile' + (x.n > 0 && x.ok ? ' can' : '') + (selected === x.r ? ' sel' : ''), grid);
-        t.innerHTML = `<img src="${iconURL(x.r.out)}" draggable="false">${x.r.count > 1 ? `<span class="n">${x.r.count}</span>` : ''}${x.r.bench && !bench ? '<span class="needbench"></span>' : ''}`;
+        t.innerHTML = `<img src="${iconURL(x.r.out)}" draggable="false">${x.r.count > 1 ? `<span class="n">${x.r.count}</span>` : ''}${x.r.loom ? (loom ? '' : '<span class="needloom"></span>') : x.r.bench && !bench ? '<span class="needbench"></span>' : ''}`;
         t.onclick = () => { sfx.click(); selected = x.r; draw(); };
       }
       if (selected && !items.some(x => x.r === selected)) selected = null;
@@ -287,11 +297,11 @@ export class Menus implements GameUI {
       detail.innerHTML = '';
       const r = selected;
       if (!r) return;
-      const n = g.inv.canMake(r), ok = !r.bench || bench;
-      const head = el('div', 'rhead', detail, `<img src="${iconURL(r.out)}"><div><b>${itemName(r.out)}</b>${r.count > 1 ? ` ×${r.count}` : ''}<small>${r.bench ? 'Workbench recipe' : 'Can be made anywhere'}</small></div>`);
+      const n = g.inv.canMake(r), ok = r.loom ? loom : !r.bench || bench;
+      const head = el('div', 'rhead', detail, `<img src="${iconURL(r.out)}"><div><b>${itemName(r.out)}</b>${r.count > 1 ? ` ×${r.count}` : ''}<small>${r.loom ? 'Loom recipe' : r.bench ? 'Workbench recipe' : 'Can be made anywhere'}</small></div>`);
       void head;
-      const pat = el('div', 'pattern' + (r.bench ? ' p3' : ' p2'), detail);
-      const size = r.bench ? 3 : 2;
+      const pat = el('div', 'pattern' + (r.bench || r.loom ? ' p3' : ' p2'), detail);
+      const size = r.bench || r.loom ? 3 : 2;
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         const ch = r.grid[y]?.[x];
         const c = el('div', 'pcell', pat);
@@ -304,11 +314,11 @@ export class Menus implements GameUI {
       const list = el('div', 'needs', detail);
       for (const nd of needs(r)) {
         const have = g.inv.count(nd.ids);
-        const name = nd.label.startsWith('#') ? { '#planks': 'Any Planks', '#log': 'Any Log', '#wool': 'Any Wool', '#cobbles': 'Any Cobblestone', '#meat_raw': 'Any Raw Meat' }[nd.label] ?? nd.label : itemName(nd.ids[0]);
+        const name = nd.label.startsWith('#') ? { '#planks': 'Any Planks', '#log': 'Any Log', '#wool': 'Any Wool', '#cobbles': 'Any Cobblestone', '#meat_raw': 'Any Raw Meat', '#flower': 'Any Flower' }[nd.label] ?? nd.label : itemName(nd.ids[0]);
         el('div', 'need' + (have >= nd.n ? ' ok' : ''), list, `<img src="${iconURL(nd.ids[0])}"> ${nd.n} ${name} <small>(you have ${have})</small>`);
       }
       const btns = el('div', 'rbtns', detail);
-      if (!ok) el('div', 'warn', btns, 'Make this at a <b>Workbench</b>. Tap a workbench to open it, or stand next to one.');
+      if (!ok) el('div', 'warn', btns, r.loom ? 'Make clothes at a <b>Loom</b>. Tap a loom to open it, or stand next to one. (A loom is made at a workbench from sticks, string and planks.)' : 'Make this at a <b>Workbench</b>. Tap a workbench to open it, or stand next to one.');
       else {
         const one = el('button', 'btn green big', btns, `Craft`);
         const all = el('button', 'btn', btns, `Craft all (${n})`);
@@ -588,11 +598,12 @@ export class Menus implements GameUI {
     const g = this.game, info = g.villagers.info(m);
     if (!info) return;
     g.villagers.faceTo(m, g.body.x, g.body.z);
+    if (info.job === 'hairdresser') { openSalon(this, info.name); return; }
     const body = this.panel(`${JOB_ICON[info.job]} ${info.name} the ${JOB_NAME[info.job]}`, 'trade');
     const HELLO: Record<string, string> = {
       farmer: 'Hello! Got any wheat? I bake lovely bread.', smith: 'Hi there! Bring me iron and coal and I\'ll make you something.',
       librarian: 'Welcome! Paper in, books out.', shepherd: 'Hello! My sheep have the softest wool.',
-      fisher: 'Ahoy! Hungry? I\'ve got tasty things.', builder: 'Hiya! Need building blocks?',
+      fisher: 'Ahoy! Hungry? I\'ve got tasty things.', builder: 'Hiya! Need building blocks?', hairdresser: 'Time for a new look?',
     };
     el('div', 'baghelp', body, `${HELLO[info.job]} <small>(My swaps change every day.)</small>`);
     const list = el('div', 'trades', body);
@@ -636,6 +647,9 @@ export class Menus implements GameUI {
     const bye = el('button', 'btn big', body, 'Bye! 👋');
     bye.onclick = () => { sfx.click(); this.closeMenu(); };
   }
+
+  /** The Sink: dye clothes (ui/wardrobe.ts). */
+  openSink() { openSink(this); }
 
   openEmotes() {
     const net = this.game.net as Net | null;

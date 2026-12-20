@@ -312,7 +312,7 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
       return;
     }
     case 'crop': {
-      const t = `wheat_${Math.min(3, m & 3)}`;
+      const t = `${id === B.cotton_plant ? 'cotton' : 'wheat'}_${Math.min(3, m & 3)}`;
       card(b, wx, y, wz, 0.25, 0, 0.25, 1, t, i); card(b, wx, y, wz, 0.75, 0, 0.75, 1, t, i);
       card(b, wx, y, wz, 0, 0.25, 1, 0.25, t, i); card(b, wx, y, wz, 0, 0.75, 1, 0.75, t, i);
       return;

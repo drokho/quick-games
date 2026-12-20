@@ -3,6 +3,7 @@
 import { BLOCKS, block, WOOL_COLORS } from './blocks';
 import { itemDef, isBlockItem } from './items';
 import { rng } from './noise';
+import { CLOTH_ART, CLOTH_COLORS, CLOTHES } from './clothesData';
 
 const T = 16;
 const COLS = 16;
@@ -1577,6 +1578,74 @@ for (const [k, w] of Object.entries(NEW_WOODS)) {
   ptile(`peeled_${k}_log_top`, r => logTopImg(r, toneH(inner, -0.24, WARM_SH), inner, true));
 }
 
+// ---------------------------------------------------------------- the wardrobe's blocks: cotton (a crop and a wild plant), the Loom, the Sink
+{
+  const boll = (g: P, x: number, y: number, r: () => number) => {
+    // a fluffy white boll in a brown husk
+    px(g, x - 1, y + 1, '#7a5a34'); px(g, x + 2, y + 1, '#7a5a34');
+    for (const [a, b] of [[0, 0], [1, 0], [0, -1], [1, -1], [-1, 0], [2, 0], [0, 1], [1, 1]]) px(g, x + a, y + b, r() < 0.25 ? '#e4e0d8' : '#fbfaf6');
+    px(g, x, y - 1, '#ffffff');
+  };
+  for (let st = 0; st < 4; st++) tile(`cotton_${st}`, (g, r) => {
+    const h = 4 + st * 3;
+    for (const x0 of [2, 7, 12]) {
+      for (let y = 16 - h; y < 16; y++) px(g, x0, y, shade('#4a8a3a', (r() - 0.5) * 0.2));
+      for (let k = 0; k < 2 + st; k++) { const y = 16 - h + 1 + Math.floor(r() * (h - 2)); px(g, x0 + (k & 1 ? 1 : -1), y, shade('#5aa040', (r() - 0.5) * 0.25)); }
+      if (st === 2) { px(g, x0, 16 - h, '#d8e8a0'); px(g, x0 + 1, 16 - h, '#c0d880'); }
+      if (st === 3) boll(g, x0, 16 - h + 1, r);
+    }
+  });
+  tile('wild_cotton', (g, r) => {
+    for (let i = 0; i < 9; i++) {
+      const x0 = 2 + Math.floor(r() * 12), h = 6 + Math.floor(r() * 7);
+      for (let y = 16 - h; y < 16; y++) px(g, x0, y, shade('#5a8a3a', (r() - 0.5) * 0.25 - (16 - y) * -0.01));
+      if (r() < 0.6) px(g, x0 + (r() < 0.5 ? -1 : 1), 16 - Math.floor(h / 2), '#6aa848');
+    }
+    for (const [x, y] of [[4, 5], [10, 3], [7, 8], [12, 7]]) boll(g, x, y, r);
+  });
+  const wood = (g: P, r: () => number) => { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(g, x, y, shade('#a8784a', (r() - 0.5) * 0.14 + ((y >> 2) % 2 ? -0.06 : 0.02))); };
+  const THREADS = ['#d8343a', '#f8d038', '#3a5ad8', '#f08ab8', '#3a8a3e', '#f2f0ec', '#8a4ac8', '#f08a2a'];
+  tile('loom_top', (g, r) => {
+    wood(g, r);
+    g.fillStyle = '#6a4424'; g.fillRect(0, 0, T, 2); g.fillRect(0, 14, T, 2);
+    for (let x = 1; x < 15; x++) for (let y = 2; y < 14; y++) px(g, x, y, x % 2 ? THREADS[(x >> 1) % THREADS.length] : '#efe8d8');
+    g.fillStyle = '#8a5a30'; g.fillRect(0, 7, T, 2);
+  });
+  const loomFrame = (g: P, r: () => number) => {
+    g.clearRect(0, 0, T, T);
+    g.fillStyle = '#7a4e2a'; g.fillRect(0, 0, 2, T); g.fillRect(14, 0, 2, T); g.fillRect(0, 0, T, 2); g.fillRect(0, 12, T, 2);
+    g.fillStyle = '#9a6a3a'; g.fillRect(0, 0, 1, T); g.fillRect(14, 0, 1, T); g.fillRect(0, 0, T, 1);
+    for (let y = 14; y < T; y++) { px(g, 1, y, '#6a4424'); px(g, 14, y, '#6a4424'); }
+    void r;
+  };
+  tile('loom_side', (g, r) => { loomFrame(g, r); for (let x = 2; x < 14; x++) for (let y = 2; y < 12; y++) if (x % 3 === 0) px(g, x, y, '#efe8d8'); g.fillStyle = '#8a5a30'; g.fillRect(2, 6, 12, 2); });
+  tile('loom_front', (g, r) => {
+    loomFrame(g, r);
+    // the warp threads, then cloth half woven in stripes, with a shuttle
+    for (let x = 2; x < 14; x++) for (let y = 2; y < 6; y++) if (x % 2 === 0) px(g, x, y, '#efe8d8');
+    for (let y = 6; y < 12; y++) for (let x = 2; x < 14; x++) px(g, x, y, shade(THREADS[(y >> 1) % 4], (x + y) % 2 ? -0.08 : 0.04));
+    g.fillStyle = '#c8a060'; g.fillRect(4, 5, 8, 1); px(g, 3, 5, '#6a4424'); px(g, 12, 5, '#6a4424');
+  });
+  const stone = (g: P, r: () => number, base: string) => { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(g, x, y, shade(base, (r() - 0.5) * 0.08)); };
+  tile('sink_top', (g, r) => {
+    stone(g, r, '#e8e6e2');
+    g.fillStyle = '#b8bcc4'; g.fillRect(2, 3, 12, 11);
+    for (let y = 4; y < 13; y++) for (let x = 3; x < 13; x++) px(g, x, y, shade('#4a9ae8', (r() - 0.5) * 0.1 + (y < 6 ? 0.15 : 0)));
+    px(g, 5, 6, '#d8f0ff'); px(g, 6, 6, '#d8f0ff'); px(g, 9, 9, '#c0e4ff');
+    g.fillStyle = '#c8ccd4'; g.fillRect(7, 0, 2, 4); px(g, 7, 4, '#8a8e98'); px(g, 8, 4, '#8a8e98');
+  });
+  tile('sink_side', (g, r) => { stone(g, r, '#e0ddd6'); g.fillStyle = '#c8c4bc'; g.fillRect(0, 0, T, 2); g.fillStyle = '#b0aca4'; g.fillRect(0, 2, T, 1); g.fillRect(0, 15, T, 1); });
+  tile('sink_front', (g, r) => {
+    stone(g, r, '#e0ddd6');
+    g.fillStyle = '#c8c4bc'; g.fillRect(0, 0, T, 2); g.fillStyle = '#b0aca4'; g.fillRect(0, 2, T, 1);
+    // a little cupboard with two doors under the basin
+    g.fillStyle = '#5a8ac0'; g.fillRect(2, 5, 12, 10);
+    g.fillStyle = '#4a7ab0'; g.fillRect(7, 5, 2, 10);
+    g.fillStyle = '#7aaad8'; g.fillRect(2, 5, 12, 1);
+    px(g, 6, 9, '#ffd23d'); px(g, 9, 9, '#ffd23d');
+  });
+}
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
   stick: { tool: true, rows: ['', '', '............h', '...........h', '..........h', '.........h', '........h', '.......h', '......h', '.....h', '....h', '...h', '..h'] },
@@ -1714,6 +1783,10 @@ const GEAR_ART: Record<string, Art> = {
   shield: { rows: shieldRows(), pal: { i: '#e2e4ec', I: '#8a90a2', a: '#b47c42', A: '#d29a5c', b: '#9a6434', c: '#6e4422', j: '#a4aab8', r: '#e8eaf2', y: '#ffd84a', Y: '#d89a1c', z: '#fff6c0' }, outline: '#2a1a0c' },
 };
 Object.assign(ITEM_ART, GEAR_ART);
+// the wardrobe: cotton, its seeds and every piece of clothing (clothesData.ts), outlined like the gear
+ITEM_ART.cotton_seeds = { rows: ['', '', '', '', '', '', '....s...s', '..s...S....s', '.....s..S', '...S......s', '......s..s', '....s....S'], pal: { s: '#f0ead8', S: '#8a6a44' } };
+ITEM_ART.cotton_ball = { rows: ['', '', '', '.....wwww', '...wwWwwwww', '..wwwwwwWwww', '..wWwwwwwwwW', '..wwwwwWwwww', '...wwwwwwwW', '....kwwwwk', '.....kkkk'], pal: { w: '#fbfaf6', W: '#dcd8d0', k: '#7a5a34' }, outline: '#8a8478' };
+for (const [k, a] of Object.entries(CLOTH_ART)) ITEM_ART[`cloth_${k}`] = { rows: a.rows, pal: a.pal, outline: '#2a2030' };
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -1723,7 +1796,7 @@ export function spriteCanvas(name: string): HTMLCanvasElement {
   return c;
 }
 const HANDLE = { h: '#8a6a3a', H: '#5a4020' };
-const iconCache = new Map<number, string>();
+const iconCache = new Map<number | string, string>();
 const ICON = 32;
 
 interface ToolMat { ramp: RGB[]; out: RGB; outLit: RGB; spec: RGB; look: 'wood' | 'stone' | 'metal' | 'gem' }
@@ -1845,8 +1918,12 @@ function drawBlockIcon(g: P, id: number) {
 }
 
 /** A data URL picture of an item, for menus and the hotbar. */
-export function iconURL(id: number): string {
-  const hit = iconCache.get(id);
+export function iconURL(id: number, d?: number): string {
+  // clothes: the stack's d is its colour
+  const cl = !isBlockItem(id) ? itemDef(id).cloth : undefined;
+  const tint = cl ? `#${CLOTH_COLORS[d ?? -1]?.hex.toString(16).padStart(6, '0') ?? ''}` : '';
+  const ck = cl && tint.length > 1 ? `${id}:${tint}` : id;
+  const hit = iconCache.get(ck);
   if (hit) return hit;
   const c = document.createElement('canvas');
   c.width = c.height = ICON;
@@ -1858,12 +1935,17 @@ export function iconURL(id: number): string {
     const art = ITEM_ART[def.icon];
     const small = document.createElement('canvas'); small.width = small.height = T;
     const sg = small.getContext('2d')!;
-    if (art) drawItemSprite(sg, art, def.tint ?? '#c8c8d0', toolMat(id));
+    if (art) drawItemSprite(sg, art, tint.length > 1 ? tint : def.tint ?? clothTint(id), toolMat(id));
     g.drawImage(small, 0, 0, ICON, ICON);
   }
   const url = c.toDataURL();
-  iconCache.set(id, url);
+  iconCache.set(ck, url);
   return url;
+}
+/** A piece of clothing's own colour (no dye yet). */
+function clothTint(id: number) {
+  const cl = itemDef(id).cloth;
+  return cl ? `#${CLOTH_COLORS[CLOTHES[cl.i].color].hex.toString(16).padStart(6, '0')}` : '#c8c8d0';
 }
 /** The 16x16 sprite canvas of an item (for dropped items and the held item). */
 export function itemCanvas(id: number): HTMLCanvasElement {
@@ -1871,7 +1953,7 @@ export function itemCanvas(id: number): HTMLCanvasElement {
   c.width = c.height = T;
   const g = c.getContext('2d')!;
   if (isBlockItem(id)) g.drawImage(tileCanvases.get(faceTiles(id)[4])!, 0, 0);
-  else { const def = itemDef(id); const art = ITEM_ART[def.icon]; if (art) drawItemSprite(g, art, def.tint ?? '#c8c8d0', toolMat(id)); }
+  else { const def = itemDef(id); const art = ITEM_ART[def.icon]; if (art) drawItemSprite(g, art, def.tint ?? clothTint(id), toolMat(id)); }
   return c;
 }
 export const tileCanvas = (name: string) => tileCanvases.get(name)!;

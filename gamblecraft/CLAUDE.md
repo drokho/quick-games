@@ -33,6 +33,27 @@ Minecraft names, textures, mobs or exact recipes.
 - **Gear (game.ts):** shears (`shear`, sheep `shorn`/`regrow` in entities.ts, sent as an 8th number in the
   host's mob list and a `shear` message from guests), the bow (`bowDraw`, `shoot`, `arrowHit`: a guest's
   arrow hits go through `net.hitMob` like melee) and the shield (in `hurtBy`: blows from the front take 25%).
+- **Wardrobe and clothes:** `clothesData.ts` (plain data: the six slots `WEAR_SLOTS` hat/shirt/jacket/pants/gloves/shoes,
+  `CLOTHES` (one item per design, keys `cl_*`, appended last in items.ts with `cloth: { slot, i }`), the 12 `CLOTH_COLORS`,
+  Sink dye mixes, `HAIR_STYLES`/`HAIR_COLORS`/`SKIN_TONES`, item icon art). A clothing stack has `stack: 1` and its colour
+  index in `d` (no `d` = the design's own colour); `iconURL(id, d)` tints the icon. Worn clothes are `inv.wear` (saved with
+  the inventory, kept on death); boy/girl, skin and hair are `settings.look` (the same in every world). Clothes are
+  cosmetic: armour still protects and is drawn over them. **Cotton**: wild cotton (block 64, patches in the tall grass of
+  plains/savanna/forest/cherry/swamp, `wildCotton` in gen.ts) drops cotton seeds like tall grass drops wheat seeds;
+  seeds grow on farmland into the cotton crop (block 63, meta 0-3 like wheat). The **Loom** (65) opens the recipe book
+  on the Clothes group (recipes with `loom: true` need a Loom within 4 blocks); the **Sink** (66) dyes clothes
+  (ui/wardrobe.ts `openSink`). Village chests roll `@clothes` rows (structures.ts); `FANCY_CLOTHES_ROWS` (`@fancy`) is
+  for mansion bedrooms. Block ids 67-69 are still free.
+- **avatar.ts**: everyone's body. `avatar(appearance | colour)` → a group of six meshes (head, body, armL/R, legL/R,
+  `userData.mat`); hair, hats, skirts, capes and feet are extra boxes merged into those meshes, painted into one 256 px
+  texture per look, cached by the appearance key. An appearance is 22 numbers (`appearanceOf(look, colour, wear, armor)`,
+  `cleanAppearance` for ones from the network); `restyle(group, a)` re-dresses a model in place.
+  `ui/wardrobe.ts myAppearance(game)` is your own look. Friends get it in the `me` message (`look`, sent again when it changes).
+- **ui/wardrobe.ts**: the bag's 👗 Wardrobe tab (a small separate three.js preview that only runs while shown; boy/girl,
+  skin, six slots; tap clothes to wear them), the Sink, and the hairdresser's chair (`openSalon`: 12 styles, 12 colours,
+  free). Every village has a **hairdresser** (job `hairdresser`, last in `MOB_KINDS`): `world/salon.ts` `addHairdresser`
+  (planning) and `furnishSalon` (a cottage with a chair facing a mirror), hooked in villages.ts; `openTrade` sends
+  hairdressers to `openSalon`.
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is
@@ -64,7 +85,7 @@ Minecraft names, textures, mobs or exact recipes.
 - **Diamond:** the gem, ore, block, tools and armour are called Diamond on screen, but their keys still say
   `glimmer` (`glimmer`, `glimmer_ore`, `glimmer_block`, `glimmer_pick`...) so saves and multiplayer keep
   working. The portal world is still the Glimmer Realm (a ring of Blocks of Diamond + Spark Dust).
-- Creatures, friends' avatars and your arm (entities.ts `Skin`/`Shape`, net.ts `avatar`) are merged
+- Creatures, friends' avatars and your arm (entities.ts `Skin`/`Shape`, avatar.ts `avatar`) are merged
   boxes with a small procedural texture per kind and face shading baked into vertex colours.
 - Dev: `npx vite`; `window.__gc` holds `{game, menus}` in dev builds. Room calls go to `/api/room.php`,
   so to test multiplayer locally, route that path to https://games.f12crowd.com/api/room.php.

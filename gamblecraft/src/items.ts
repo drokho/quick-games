@@ -1,6 +1,7 @@
 // Everything you can hold. Blocks are items 1..255 (see blocks.ts); these are the rest (256+).
 
 import { BLOCKS, B, block } from './blocks';
+import { CLOTHES, ClothSlot } from './clothesData';
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | 'shears' | 'bow' | 'shield';
 export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
@@ -19,6 +20,8 @@ export interface ItemDef {
   /** Using it places this block (seeds, doors, beds, buckets). */
   places?: number;
   tint?: string;
+  /** Clothing (clothesData.ts): which wardrobe slot, and its index in CLOTHES. A stack's `d` is its colour. */
+  cloth?: { slot: ClothSlot; i: number };
 }
 
 export const ITEMS: ItemDef[] = [];
@@ -127,6 +130,12 @@ item('bow', 'Bow', 'bow', { stack: 1, fuel: 10, tool: { kind: 'bow', tier: 1, sp
 item('arrow', 'Arrow', 'arrow');
 item('shield', 'Shield', 'shield', { stack: 1, tool: { kind: 'shield', tier: 1, speed: 1, damage: 1, uses: 200 } });
 
+// ---- the wardrobe (clothesData.ts, avatar.ts, ui/wardrobe.ts): cotton, and clothes made from it at the Loom.
+// Appended last so every older id stays put. Clothes don't stack: `d` holds each one's colour.
+item('cotton_seeds', 'Cotton Seeds', 'cotton_seeds', { places: B.cotton_plant });
+item('cotton', 'Cotton', 'cotton_ball');
+CLOTHES.forEach((c, i) => item(c.key, c.name, `cloth_${c.look}`, { stack: 1, cloth: { slot: c.slot, i } }));
+
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
 export const itemName = (id: number) => itemDef(id).name;
@@ -141,4 +150,7 @@ export const TAGS: Record<string, number[]> = {
   wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
   cobbles: [B.cobble, B.mossy_cobble],
   meat_raw: [I.raw_meat, I.raw_chicken],
+  flower: [B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy],
 };
+/** Clothing items, by their index in CLOTHES. */
+export const CLOTH_ITEMS: number[] = CLOTHES.map(c => I[c.key]);

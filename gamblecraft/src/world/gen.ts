@@ -21,7 +21,12 @@ const smoothstep = (a: number, b: number, v: number) => { const t = clamp01((v -
 const MESA_M = -0.33, JUNGLE_T = 0.45, SAV_T = 0.17, SWAMP_T0 = -0.12, SWAMP_M0 = -0.04, CHERRY_T = -0.15, CHERRY_M0 = -0.14;
 /** Plants a tree can grow over (new plants included; old trees keep the old rule). */
 const SOFT = new Uint8Array(256);
-SOFT[0] = 1; SOFT[B.tall_grass] = 1; SOFT[B.fern] = 1; SOFT[B.pink_petals] = 1; SOFT[B.vines] = 1;
+/** Wild cotton: in patches, it takes the place of much of the tall grass (plains, savanna, forest, cherry grove and swamp). */
+const COTTON_BIOMES = new Set(['plains', 'savanna', 'forest', 'birch', 'cherry', 'swamp']);
+function wildCotton(blocks: Uint8Array, at: number, bio: string, wx: number, wz: number, s: number) {
+  if (blocks[at] === B.tall_grass && COTTON_BIOMES.has(bio) && hash3(wx >> 3, 9, wz >> 3, s) < 0.6 && hash3(wx, 9, wz, s) < 0.95) blocks[at] = B.wild_cotton;
+}
+SOFT[0] = 1; SOFT[B.tall_grass] = 1; SOFT[B.wild_cotton] = 1; SOFT[B.fern] = 1; SOFT[B.pink_petals] = 1; SOFT[B.vines] = 1;
 type SetFn = (x: number, y: number, z: number, id: number, force?: boolean) => void;
 
 /** Jungle, Sunwood, Blossom and swamp trees, in world coordinates (gen.ts places them in a chunk, world.ts grows
@@ -316,6 +321,7 @@ export class Generator {
       const r = hash3(wx, 1, wz, s + 3);
       if (bio === 'mesa' || bio === 'swamp' || bio === 'jungle' || bio === 'savanna' || bio === 'cherry') {
         this.newPlants(blocks, heights, x, z, wx, wz, h, bio, top, r);
+        wildCotton(blocks, above, bio, wx, wz, s);
         continue;
       }
       if (top === B.grass) {
@@ -335,6 +341,7 @@ export class Generator {
         if (r < 0.006 && h + 3 < H) { const n = 1 + Math.floor(hash3(wx, 3, wz, s) * 3); for (let k = 1; k <= n; k++) blocks[idx(x, h + k, z)] = B.cactus; }
         else if (r < 0.012) blocks[above] = B.dead_bush;
       }
+      wildCotton(blocks, above, bio, wx, wz, s);
     }
 
     // trees: look at columns around this chunk too, so trees on the edge are drawn on both sides

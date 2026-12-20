@@ -32,7 +32,9 @@ export interface GameUI {
   /** Brightens the crosshair when it's over something in reach. */
   setAim(on: boolean): void;
   toast(text: string): void;
-  openInventory(kind: 'bag' | 'bench'): void;
+  openInventory(kind: 'bag' | 'bench' | 'loom'): void;
+  /** The Sink: dye a piece of clothing (ui/wardrobe.ts). */
+  openSink?(): void;
   openChest(key: string, c: ChestState): void;
   openFurnace(key: string, f: FurnaceState): void;
   openPause(): void;
@@ -858,6 +860,17 @@ export class Game {
     if (!spec) return;
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
     if (spec === 'self') { this.ents.drop(id, 1, cx, cy, cz); return; }
+    if (spec === 'cotton_crop') {
+      if ((meta & 3) >= 3) { this.ents.drop(I.cotton, 1 + Math.floor(Math.random() * 2), cx, cy, cz); this.ents.drop(I.cotton_seeds, 1 + Math.floor(Math.random() * 2), cx, cy, cz); }
+      else this.ents.drop(I.cotton_seeds, 1, cx, cy, cz);
+      return;
+    }
+    if (spec === 'wild_cotton') {
+      // seeds as often as tall grass gives wheat seeds, and now and then a fluffy boll of cotton
+      if (Math.random() < 0.15) this.ents.drop(I.cotton_seeds, 1, cx, cy, cz);
+      if (Math.random() < 0.1) this.ents.drop(I.cotton, 1, cx, cy, cz);
+      return;
+    }
     if (spec === 'crop') {
       if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
       else this.ents.drop(I.seeds, 1, cx, cy, cz);
@@ -891,6 +904,8 @@ export class Game {
     if (hit && !this.input.sneak) {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
+      if (id === B.loom) { this.input.release(); this.input.exitLock(); this.ui.openInventory('loom'); return; }
+      if (id === B.sink && this.ui.openSink) { sfx.splash(); this.input.release(); this.input.exitLock(); this.ui.openSink(); return; }
       if (id === B.chest) {
         let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t))) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
@@ -963,8 +978,9 @@ export class Game {
       if (hit.id === B.water) { w.set(hit.x, hit.y, hit.z, 0); this.replaceOne(I.water_bucket); sfx.splash(); }
       return;
     }
-    if (held.id === I.seeds) {
-      if (hit.id === B.farmland && w.get(hit.x, hit.y + 1, hit.z) === 0) { w.set(hit.x, hit.y + 1, hit.z, B.wheat, 0); this.takeOne(); sfx.place('plant'); }
+    if (held.id === I.seeds || held.id === I.cotton_seeds) {
+      if (hit.id === B.farmland && w.get(hit.x, hit.y + 1, hit.z) === 0) { w.set(hit.x, hit.y + 1, hit.z, held.id === I.seeds ? B.wheat : B.cotton_plant, 0); this.takeOne(); sfx.place('plant'); }
+      else this.say('Seeds grow on farmland: dig grass with a hoe first.');
       return;
     }
     const place = def.places ?? (isBlockItem(held.id) ? held.id : 0);
@@ -1113,7 +1129,7 @@ export class Game {
     const { hit } = this.target();
     if (!hit) return;
     let id = hit.id;
-    if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds;
+    if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds; else if (id === B.cotton_plant) id = I.cotton_seeds;
     const at = this.inv.slots.findIndex(s => s?.id === id);
     if (at >= 0 && at < 9) this.inv.sel = at;
     else if (this.creative) this.inv.slots[this.inv.sel] = { id, n: 64 };
