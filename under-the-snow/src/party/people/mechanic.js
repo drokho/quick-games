@@ -28,7 +28,7 @@ export const mechanic = {
   recharge: { cd: 'mechCd', every: MECH_EVERY, readyText: 'NOISEMAKER READY', color: '#2fc4b4' },
   // (not while he's busy with the escape's job)
   onMonsterNear(f, b, dp, kind) {
-    if (G.mechCd <= 0 && !G.fix.started && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && kind.isAfterYou(b)) mechThrow(b);
+    if (G.mechCd <= 0 && !f.seized && !f.decoy && !G.fix.started && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && kind.isAfterYou(b)) mechThrow(b);
   }
 };
 PEOPLE.mech = mechanic;

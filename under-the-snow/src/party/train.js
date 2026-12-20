@@ -12,7 +12,8 @@ export const FOLLOW_GAP = 22;        // space between people in the train (kept 
 export const has = id => G.party.some(f => f.role.id === id);
 
 export const member = id => G.party.find(f => f.role.id === id);
-export const allFound = () => G.party.length === G.roles.length;
+// everyone who is still alive has been found (people who were eaten don't count: see party/losses.js)
+export const allFound = () => G.party.length === G.roles.length - (G.lost ? G.lost.length : 0);
 // what the people with you add up to (see the fields in party/people)
 export const partySpeed = () => G.party.reduce((k, f) => k * (f.role.speed || 1), 1);
 export const partyEdge = () => G.party.reduce((k, f) => k * (f.role.monsterEdge || 1), 1);
@@ -50,6 +51,7 @@ export function updateTrain(dt) {
   let place = 0;
   if (G.mode !== 'ending') G.party.forEach(f => {
     // (once the repair has started the mechanic leaves the train and stays at the helicopter)
+    if (f.seized || f.decoy) return;   // held by a monster, or out as a decoy (party/losses.js moves them)
     const want = f.atJob ? G.escape.workSpot() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, 150 * dt);

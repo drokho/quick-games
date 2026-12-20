@@ -10,6 +10,8 @@ import { F, G } from './core/state.js';
 import { $, clock, show } from './core/util.js';
 import { aimCamera } from './core/view.js';
 import { makeJob } from './escapes/job.js';
+import { RADIO_WIN, resetRadio, updateRadio, updateRadioEnding } from './escapes/radio.js';
+import { resetLosses, updateLosses } from './party/losses.js';
 import { spawnMonsters, updateMonsters } from './monsters/index.js';
 import { CURVE, FIGHT, LURK, TUNE } from './monsters/leviathan.js';
 import { PULL } from './monsters/noise.js';
@@ -55,6 +57,7 @@ export function reset() {
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
   G.lures = G.level.loot.startLures; G.boosts = G.level.loot.startBoosts; G.lure = null; G.shot = null;
+  resetLosses(); resetRadio();   // nobody lost, no pickup called
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = 0; G.sq = null; G.finds = []; G.digLog = [];
   spawnMonsters();
   aimCamera(1);
@@ -79,11 +82,14 @@ export const missionResult = () => lastRun;      // the promise for the run in p
 // which level Start and "go again" play
 export function setNextLevel(def) { next = def; }
 function endMission(outcome) {
-  const everyone = G.roles.map(r => r.id);
+  // who got out: everyone alive and with you when you escaped. Eaten people are `lost`. Anyone
+  // else (not found, or the mission failed) is 'left': neither saved nor lost.
+  const escaped = outcome === 'escaped', withYou = G.party.map(f => f.role.id), lostIds = (G.lost || []).slice();
   const result = {
-    levelId: current.id, outcome, method: outcome === 'escaped' ? G.escape.id : null, time: G.time,
-    saved: outcome === 'escaped' ? everyone : [],     // today everyone gets out, or nobody does
-    lost: []                                          // nobody can be lost yet
+    levelId: current.id, outcome, method: escaped ? G.method || G.escape.id : null, time: G.time,
+    saved: escaped ? withYou : [],
+    lost: lostIds,
+    people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'lost' : escaped && withYou.includes(r.id) ? 'saved' : 'left' }))
   };
   const r = resolveResult; resolveResult = null;
   if (r) r(result);
@@ -92,11 +98,14 @@ function endMission(outcome) {
 
 export function begin() {
   audioInit();
-  if (G.mode === 'ending') { if (G.end.t > 1) finish(true); return; }   // a tap skips the take-off
+  if (G.mode === 'ending') { if ((G.rend || G.end).t > 1) finish(true); return; }   // a tap skips the take-off
   if (G.mode === 'play' && dropping()) { if (G.drop.t > 0.5) G.drop.t = DROP_TIME; return; }   // a tap skips to the landing
   if (G.mode === 'title') lastRun = launch();   // the level is already laid out behind the title screen
   else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) startMission(next);
 }
+
+// who was eaten, for the result screen
+const lostLine = () => G.lost.length ? `  ·  Lost: ${G.lost.map(id => PEOPLE[id].the).join(', ')}` : '';
 
 export function finish(won) {
   stopEngine();
@@ -105,13 +114,13 @@ export function finish(won) {
   const n = G.party.length;
   if (won) {
     const best = store.get('bestTime', 0);
-    if (!best || G.time < best) store.set('bestTime', Math.round(G.time));
+    if ((!best || G.time < best) && G.method !== 'radio') store.set('bestTime', Math.round(G.time));
     $('overTitle').textContent = 'You got out';
-    $('overStats').textContent = `${G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '');
+    $('overStats').textContent = `${G.method === 'radio' ? RADIO_WIN : G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '') + lostLine();
     sfx.win();
   } else {
     $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
-    $('overStats').textContent = `You found ${n} of ${G.roles.length}  ·  Time: ${clock(G.time)}`;
+    $('overStats').textContent = `You found ${n + G.lost.length} of ${G.roles.length}  ·  Time: ${clock(G.time)}` + lostLine();
   }
   if (showResult) show('over', true);
   hud();
@@ -131,13 +140,16 @@ export function update(dt) {
   updateSquirrel(dt);
   updateSteps(dt);                // inside or out, how loud, footprints
   updateTrain(dt);                // the people following you
-  if (G.mode === 'ending') G.escape.ending.update(dt);
+  if (G.mode === 'ending') (G.rend ? updateRadioEnding : G.escape.ending.update)(dt);
   aimCamera(Math.min(1, dt * 7));
   updateWarmth(dt);
   updateBuildings(dt);            // who's in there, what's in the chest
   if (G.escape.update(dt) === 'ending') return;     // the way out, and its loud job
   updateThrown(dt);               // noisemakers and sticks
   updatePeople(dt);               // skills recharging
+  updateLosses(dt);               // who it has hold of, decoys, the mark on the last in line
+  updateRadio(dt);                // a pickup called on the radio
+  if (G.mode === 'ending' && G.rend) return;
   updateMonsters(dt);
   setRumble();
   if (playing && F.nearHunting && F.near < 70) G.shake = Math.max(G.shake, (1 - F.near / 70) * 3);

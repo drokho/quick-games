@@ -9,6 +9,7 @@ import { clamp } from '../core/util.js';
 import { H, S, Y, ctx } from '../core/view.js';
 import { finish } from '../level.js';
 import { hearRange } from '../monsters/noise.js';
+import { seize } from './losses.js';
 import { drawCharge, drawFigure, figureOf, grabHurt, partyShows, partySpeed } from './train.js';
 import { MONSTERS } from '../registry.js';
 import { canStep, hutAt } from '../world/buildings.js';
@@ -150,6 +151,7 @@ export function die(cause, by) {
 // whoever it was is tossed clear, the leviathans are dazed for a moment and nobody can be
 // grabbed again for SAFE_TIME. At zero health the run ends.
 export function grab(b, who) {
+  if (who !== G.player) { seize(b, who); return; }   // one of your people: it drags them off (party/losses.js)
   G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
   const hurt = grabHurt(GRAB_HURT);
   G.hp -= hurt;
@@ -275,6 +277,6 @@ export function drawPartyFlat(psc) {
 export function drawParty(put, psc) {
   const p = G.player;
   const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
-  G.party.forEach((f, i) => { if (!flash && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? Math.sin(G.t * 12 * (G.boost > 0 ? 1.4 : 1) + i * 1.7) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
+  G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? Math.sin(G.t * 12 * (G.boost > 0 ? 1.4 : 1) + i * 1.7) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
   if (!p.gone) put(p.y, () => drawPlayer(p));
 }

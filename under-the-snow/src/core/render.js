@@ -3,6 +3,8 @@
 import { drawDusk, drawFlakes, drawParts, drawPops, drawRings, drawSlabs, drawZap } from './fx.js';
 import { drawTracker } from './hud.js';
 import { drawStickUI, inp } from './input.js';
+import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
+import { drawLossesFlat, drawLossesUp } from '../party/losses.js';
 import { G } from './state.js';
 import { rand } from './util.js';
 import { H, K, S, VH, VW, W, cam, ctx, dpr, snowPattern, vis } from './view.js';
@@ -32,6 +34,8 @@ export function draw() {
   ctx.fillStyle = snowPattern; ctx.fillRect(cam.x - 20, cam.y - 20, VW + 40, VH + 40);
 
   drawPrints();
+  drawLossesFlat();               // blood on the snow, the mark under whoever it's after
+  drawRadioFlat();
   if (padOn) G.escape.drawFlat();
   for (const h of huts) drawHutFloor(h);
   drawSceneryShadows();
@@ -58,6 +62,7 @@ export function draw() {
   for (const [b, shape] of shapes) MONSTERS[b.type].drawUpright(b, shape, put);
   drawSlabs(put);
   drawParty(put, psc);
+  drawLossesUp(put); drawRadioUp(put);
   if (G.jaws) put(G.jaws.y + 1, () => MONSTERS[G.jaws.type || 'leviathan'].drawCatch(G.jaws));
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.fn();

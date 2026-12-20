@@ -25,7 +25,7 @@ export const medic = {
   // a white coat with a red cross
   look(x, y, fx, step, sc) { drawFigure(x, y, fx, step, '#f4f6f8', '#d2262b', sc, 0, true); },
   onMonsterNear(f, b, dp, kind) {
-    if (G.medicCd <= 0 && !G.inside && dp < MEDIC_RANGE && kind.isChasing(b)) medicBurst();
+    if (G.medicCd <= 0 && !f.seized && !G.inside && dp < MEDIC_RANGE && kind.isChasing(b)) medicBurst();
   }
 };
 PEOPLE.medic = medic;

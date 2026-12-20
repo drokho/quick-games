@@ -1,0 +1,284 @@
+// LOSING PEOPLE. The people following you can be taken. A monster that is chasing you goes for
+// the LAST person in the line when it reaches them first: it seizes them and drags them off, and
+// you have SEIZE_TIME seconds to make it let go (a noisemaker or a stick thrown near it, or a
+// speed boost run right into it). If you don't, they're eaten: a pool of blood on the snow, their
+// slot goes dark, their skill is gone. This file also has DECOYS: while you are doing the escape's
+// job yourself (escapes/minigame.js), tap a follower's slot to send them out to make noise.
+//
+// For a new monster: call catchWho(m, radius) where the leviathan does (it returns the player, a
+// follower, or null) and pass the answer to grab(m, who) in party/player.js; and if you want it to
+// fall for decoys and the radio, chase `m.prey` ({x, y}) when it is set (see the leviathan).
+import { buzz } from '../run.js';
+import { sfx, tone, noiseHit } from '../core/audio.js';
+import { crack, puff } from '../core/fx.js';
+import { hud } from '../core/hud.js';
+import { note } from '../core/messages.js';
+import { F, G } from '../core/state.js';
+import { $, clamp, dist, rand } from '../core/util.js';
+import { Y, ctx } from '../core/view.js';
+import { lureRange } from '../monsters/noise.js';
+import { PLAYER_SPEED, SAFE_TIME } from './player.js';
+import { MONSTERS } from '../registry.js';
+import { MAP_H, MAP_W } from '../world/map.js';
+import { syncMini } from '../escapes/minigame.js';
+
+export const SEIZE_TIME = 3;         // seconds you have to make it let go of someone
+export const SAVE_R = 48;            // a speed boost run this close to its head makes it let go
+export const MARK_R = 135;           // it's this close to the last person, and nearer them than you: they're marked
+export const TAIL_R = 13;            // how close its head has to get to the last person to seize them
+export const DRAG_SPEED = 26;        // how fast it drags someone it has hold of
+export const EAT_REST = 7;           // seconds it is busy (deaf) after eating someone
+export const DECOY_OUT = 250;        // how far from the job a decoy runs their loop...
+export const DECOY_R = 105;          // ...how wide the loop is...
+export const DECOY_SPEED = 1.08;     // ...how fast they run it (x your walking speed; a hunting monster is a little faster)...
+export const DECOY_HEAR = 520;       // ...and from how far off a monster hears them
+
+// (called from reset() in level.js) nobody lost, nothing going on
+export function resetLosses() {
+  G.lost = [];          // ids of the people eaten this mission
+  G.blood = [];         // pools of blood on the snow: { x, y, t, blobs }
+  G.seize = null;       // someone it has hold of right now: { f, b, t, told }
+  G.mark = null;        // the person it's about to reach: { f, b }
+  G.markT = 0;
+  G.seizeTold = false;  // the "how to save them" card has been shown this run
+  G.method = null;      // how you got out, when it wasn't the level's own escape ('radio')
+}
+
+// the people walking in the line right now (not at the job, not held, not out as a decoy)
+export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy);
+export const tail = () => { const l = inLine(); return l.length ? l[l.length - 1] : null; };
+export const lost = id => !!G.lost && G.lost.includes(id);
+// everyone still alive has been found
+export const allAliveFound = () => G.party.length === G.roles.length - G.lost.length;
+
+// Who a monster with its head at m catches this frame, if anyone: you first; then a decoy it was
+// after; then the last person in the line, but only while it's chasing (not when it's charging at
+// a guess after you've gone quiet: stopping keeps everyone safe).
+export function catchWho(m, R) {
+  const p = G.player, kind = MONSTERS[m.type];
+  if (!G.inside && dist(m, p) < R) return p;
+  if (G.seize) return null;                                  // one at a time
+  if (m.prey && m.prey !== p && m.prey.decoy && dist(m, m.prey) < R) return m.prey;
+  if (G.inside) return null;                                 // the line is indoors with you
+  const t = tail();
+  if (t && kind.isChasing(m) && dist(m, t) < Math.min(R, TAIL_R)) return t;
+  return null;
+}
+
+// It has hold of one of your people. (party/player.js grab() sends followers here.)
+export function seize(b, f) {
+  if (G.seize || f.seized) return;
+  f.seized = true; f.decoy = null; b.fed = true; b.prey = null; b.preyBy = null;
+  G.seize = { f, b, t: 0 };
+  G.mark = null;
+  G.shake = Math.max(G.shake, 9); puff(f.x, f.y, 22, 150, 0.7); crack(f.x, f.y, 10, 130);
+  G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: 'IT HAS ' + f.role.the.toUpperCase() + '!', long: true });
+  sfx.grab(); tone(880, 440, 0.22, 0.5, 'sawtooth'); buzz('heavy');
+  if (!G.seizeTold) { G.seizeTold = true; note(`It has ${f.role.the}! You have ${SEIZE_TIME} seconds: throw a noisemaker or a stick near it, or use a speed boost and run right into it.`); }
+  hud();
+}
+// it lets go: they're shaken, and back in the line
+function release(how) {
+  const s = G.seize, f = s.f, b = s.b;
+  G.seize = null; f.seized = false; f.shaken = 2.5;
+  b.fed = false; MONSTERS[b.type].daze(b);
+  G.safe = SAFE_TIME;
+  G.saves = (G.saves || 0) + 1; G.lastSave = how;
+  puff(f.x, f.y, 18, 130, 0.6);
+  G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: 'SAVED!', gold: true, long: true });
+  sfx.join(); buzz('medium'); hud();
+}
+// too late
+function eaten() {
+  const s = G.seize, f = s.f, b = s.b;
+  G.seize = null;
+  G.party.splice(G.party.indexOf(f), 1);
+  G.lost.push(f.role.id);
+  // a pool of blood where it happened: it stays for the rest of the mission
+  const blobs = [];
+  for (let i = 0; i < 7; i++) { const a = rand(0, 6.283), r = rand(0, 15); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(7, 15) }); }
+  for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), r = rand(22, 44); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(1.5, 4) }); }
+  G.blood.push({ x: f.x, y: f.y, t: G.t, blobs });
+  G.jaws = { x: f.x, y: f.y, a: b.a || 0, t: 0, snapped: false, type: b.type };
+  b.fed = false; MONSTERS[b.type].daze(b); b.rest = EAT_REST;
+  G.safe = SAFE_TIME;
+  G.shake = 13; puff(f.x, f.y, 30, 170, 0.8); crack(f.x, f.y, 12, 140);
+  sfx.caught(); buzz('heavy');
+  const skill = f.role.id === (G.fix && G.fix.performer) ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
+  note(`It took ${f.role.the}. ${cap(f.role.the)} is gone, and so is what they did for you.${skill}`);
+  hud();
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------- decoys ----------
+// Send a follower out to make noise (or call them back). Only while you're doing the job yourself.
+export const canDecoy = () => G.mode === 'play' && G.fix && G.fix.self && G.fix.started && !G.fix.ready;
+export function toggleDecoy(id) {
+  const f = G.party.find(q => q.role.id === id);
+  if (!f || f.atJob || f.seized || !canDecoy()) return false;
+  if (f.decoy) { recall(f); return true; }
+  // out to the side the nearest monster is NOT on, so they pull it away from the job
+  const site = G.fix;
+  let a = rand(0, 6.283);
+  const near = G.beasts.slice().sort((m, n) => dist(m, site) - dist(n, site))[0];
+  if (near) a = Math.atan2(site.y - near.y, site.x - near.x) + rand(-0.5, 0.5);
+  const cx = clamp(site.x + Math.cos(a) * DECOY_OUT, 80, MAP_W - 80), cy = clamp(site.y + Math.sin(a) * DECOY_OUT, 100, MAP_H - 80);
+  f.decoy = { cx, cy, a: rand(0, 6.283), t: 0 };
+  G.pops.push({ x: f.x, y: f.y - 24, t: G.t, text: 'DECOY: ' + f.role.name.toUpperCase(), gold: true });
+  sfx.throw(); buzz('light');
+  return true;
+}
+function recall(f) {
+  f.decoy = null;
+  for (const b of G.beasts) if (b.prey === f) { b.prey = null; b.preyBy = null; MONSTERS[b.type].standDown(b); }
+  G.pops.push({ x: f.x, y: f.y - 24, t: G.t, text: 'COME BACK!' });
+}
+function updateDecoys(dt) {
+  const playing = F.playing;
+  for (const f of G.party) {
+    if (!f.decoy) continue;
+    if (!playing || !canDecoy()) { recall(f); continue; }
+    const d = f.decoy;
+    d.t += dt; d.a += dt * PLAYER_SPEED * DECOY_SPEED / DECOY_R;
+    const want = { x: d.cx + Math.cos(d.a) * DECOY_R, y: d.cy + Math.sin(d.a) * DECOY_R };
+    const dx = want.x - f.x, dy = want.y - f.y, dd = Math.hypot(dx, dy), step = Math.min(dd, PLAYER_SPEED * DECOY_SPEED * 1.15 * dt);
+    if (dd > 0.01) { f.x += dx / dd * step; f.y += dy / dd * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
+    f.moving = true;
+    d.tick = (d.tick || 0) - dt;
+    if (d.tick <= 0) { d.tick = 0.3; G.rings.push({ x: f.x, y: f.y, t: G.t }); if (dist(f, G.player) < 500) sfx.step(0.06); }
+  }
+  // every monster that can hear a decoy (and isn't held by the radio, resting or busy) goes for the nearest one
+  const decoys = G.party.filter(f => f.decoy);
+  for (const b of G.beasts) {
+    if (b.preyBy === 'radio') continue;
+    let best = null, bd = DECOY_HEAR;
+    if (!b.fed && !(b.rest > 0)) for (const f of decoys) { const d = dist(b, f); if (d < bd) { bd = d; best = f; } }
+    if (best) { b.prey = best; b.preyBy = 'decoy'; }
+    else if (b.preyBy === 'decoy') { b.prey = null; b.preyBy = null; MONSTERS[b.type].standDown(b); }
+  }
+}
+
+// ---------- every frame ----------
+let inited = false;
+function init() {
+  inited = true;
+  // tapping a follower's slot sends them out as a decoy, when that's on offer
+  $('party').addEventListener('pointerdown', e => {
+    const el = e.target.closest ? e.target.closest('i[id^="slot-"]') : null;
+    if (!el || !canDecoy()) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleDecoy(el.id.slice(5));
+  });
+}
+// (called from update() in level.js, before the monsters move)
+export function updateLosses(dt) {
+  if (!inited) init();
+  if (!G.lost) resetLosses();
+  const playing = F.playing, p = G.player;
+  for (const f of G.party) if (f.shaken > 0) f.shaken -= dt;
+  updateDecoys(dt);
+
+  // someone is being dragged off
+  const s = G.seize;
+  if (s) {
+    const f = s.f, b = s.b;
+    if (!playing) { f.seized = false; b.fed = false; G.seize = null; }
+    else {
+      s.t += dt;
+      // it drags them away from you
+      const d = dist(b, p) || 1, ux = (b.x - p.x) / d, uy = (b.y - p.y) / d;
+      b.x = clamp(b.x + ux * DRAG_SPEED * dt, 30, MAP_W - 30); b.y = clamp(b.y + uy * DRAG_SPEED * dt, 60, MAP_H - 30);
+      f.x = b.x + rand(-1.5, 1.5); f.y = b.y + rand(-1, 1); f.moving = true;
+      if (Math.random() < dt * 9) puff(f.x, f.y, 2, 70, 0.4);
+      // saved? a noisemaker, a stick or a squirrel within its hearing; or a boost run right into it
+      const lure = G.lure && dist(G.lure, b) < (G.lure.r || lureRange());
+      const rammed = G.boost > 0 && dist(p, b) < SAVE_R;
+      if (lure || rammed) release(lure ? 'noise' : 'boost');
+      else if (s.t >= SEIZE_TIME) eaten();
+    }
+  }
+
+  // the cue: it's closing on the last person in the line
+  G.mark = null;
+  if (playing && !G.seize && !G.inside && G.safe <= 0) {
+    const t = tail();
+    if (t) for (const b of G.beasts) {
+      const kind = MONSTERS[b.type];
+      if (b.fed || !kind.isChasing(b)) continue;
+      const dt2 = dist(b, t);
+      if (dt2 < MARK_R && dt2 < dist(b, p)) { G.mark = { f: t, b }; break; }
+    }
+    if (G.mark && G.t > G.markT) {
+      G.markT = G.t + 4;
+      G.pops.push({ x: G.mark.f.x, y: G.mark.f.y - 30, t: G.t, text: "IT'S ON " + G.mark.f.role.the.toUpperCase() + '!', long: true });
+      noiseHit(1900, 5, 0.16, 0.12); tone(990, 660, 0.14, 0.2, 'square'); buzz('medium');
+    }
+  }
+  syncSlots(); syncMini();
+}
+
+// the party slots: dark with a cross for someone eaten, ringed for a decoy, tappable when decoys are on offer
+function syncSlots() {
+  const pick = canDecoy();
+  $('party').classList.toggle('pick', pick);
+  for (const r of G.roles) {
+    const el = $('slot-' + r.id); if (!el) continue;
+    const f = G.party.find(q => q.role.id === r.id);
+    el.classList.toggle('lost', lost(r.id));
+    el.classList.toggle('decoy', !!(f && f.decoy));
+    el.classList.toggle('held', !!(f && f.seized));
+  }
+}
+
+// ---------- drawing ----------
+// flat on the snow: blood, the mark under the person it's after, a decoy's loop
+export function drawLossesFlat() {
+  for (const q of G.blood || []) {
+    const k = clamp((G.t - q.t) / 1.4, 0.15, 1);
+    ctx.fillStyle = 'rgba(96,8,14,.55)';
+    for (const o of q.blobs) { ctx.beginPath(); ctx.arc(q.x + o.dx * k + 1.5, q.y + o.dy * k + 2, o.r * k + 1.5, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(158,18,26,.92)';
+    for (const o of q.blobs) { ctx.beginPath(); ctx.arc(q.x + o.dx * k, q.y + o.dy * k, o.r * k, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(205,48,52,.5)';
+    for (const o of q.blobs) if (o.r > 6) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.25, q.y + o.dy * k - o.r * 0.25, o.r * 0.4 * k, 0, 7); ctx.fill(); }
+  }
+  if (G.mode !== 'play') return;
+  const mk = G.seize ? G.seize.f : G.mark ? G.mark.f : null;
+  if (mk) {
+    ctx.strokeStyle = `rgba(200,40,34,${0.6 + 0.4 * Math.sin(G.t * 14)})`; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.arc(mk.x, mk.y, 19 + 2 * Math.sin(G.t * 9), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const f of G.party) if (f.decoy) {
+    ctx.strokeStyle = 'rgba(18,130,122,.4)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.arc(f.decoy.cx, f.decoy.cy, DECOY_R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (G.seize && G.boost > 0) {
+    // where to run to with a boost on
+    ctx.strokeStyle = `rgba(242,165,22,${0.55 + 0.4 * Math.sin(G.t * 10)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(G.seize.b.x, G.seize.b.y, SAVE_R, 0, 7); ctx.stroke();
+  }
+}
+// upright: the "!" over whoever it's after, and the countdown over someone it has hold of
+export function drawLossesUp(put) {
+  if (G.mode !== 'play') return;
+  const s = G.seize;
+  if (s) put(s.f.y + 3, () => {
+    const x = s.f.x, y = Y(s.f.y) - 58, k = clamp(1 - s.t / SEIZE_TIME, 0, 1);
+    ctx.fillStyle = 'rgba(22,32,44,.78)'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x, y, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(Math.max(1, Math.ceil(SEIZE_TIME - s.t)), x, y + 0.5); ctx.textBaseline = 'alphabetic';
+  });
+  else if (G.mark) put(G.mark.f.y + 3, () => {
+    const f = G.mark.f, x = f.x, y = Y(f.y) - 54 - Math.abs(Math.sin(G.t * 9)) * 4;
+    ctx.fillStyle = '#c8281f'; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.lineTo(x - 9, y - 4); ctx.lineTo(x + 9, y - 4); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y - 6, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '900 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', x, y - 5.5); ctx.textBaseline = 'alphabetic';
+  });
+  for (const f of G.party) if (f.decoy) put(f.y + 2, () => {
+    ctx.fillStyle = '#12827a'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('DECOY', f.x, Y(f.y) - 44);
+  });
+}

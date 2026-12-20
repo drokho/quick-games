@@ -61,7 +61,7 @@ export function drawTracker() {
   for (const b of G.beasts) {
     targets.push(MONSTERS[b.type].marker(b));
   }
-  const left = 30, right = W - 30, top = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - 128;
+  const left = 30, right = W - 30, top = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 128 : 208);
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
