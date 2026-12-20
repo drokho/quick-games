@@ -1,0 +1,241 @@
+// How the village folk look. Every one of them has a look number (from the seed and their home, see
+// world/villages.ts folkFor) that picks woman or man (about half and half, in every job), a hair style
+// and colour, a skin tone, and for some women a dress or skirt version of their job's outfit. Each look
+// is a kit like any creature's (entities.ts LOOK_KITS): the same few boxes, so it costs no more to draw;
+// hair buns, ponytails and braids are extra boxes in the head's own mesh.
+
+import { MobKind, VillagerKind, KITS, LOOK_KITS, Kit, Skin, Shape, Paint, Paints, Pen, speckle, both, tone } from './entities';
+import type { Job } from './world/villages';
+
+export const FOLK: VillagerKind[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
+export const isFolk = (k: MobKind): k is VillagerKind => (FOLK as string[]).includes(k);
+const MEN = ['Bramble', 'Pip', 'Basil', 'Rowan', 'Otto', 'Fig', 'Barley', 'Nutmeg', 'Pebble', 'Sorrel', 'Thistle', 'Cobble', 'Acorn', 'Juniper', 'Wren',
+  'Theo', 'Arlo', 'Milo', 'Kofi', 'Ravi', 'Jun', 'Leo', 'Hugo', 'Finn', 'Omar', 'Tomas', 'Ezra', 'Sami'];
+const WOMEN = ['Rosa', 'Mae', 'Poppy', 'Hazel', 'Tilly', 'Mabel', 'Willow', 'Dot', 'Marigold', 'Clover', 'Maple', 'Lily', 'Daisy', 'Ivy', 'Ruby', 'Clara',
+  'Nell', 'Bea', 'Elsie', 'Iris', 'Flora', 'Greta', 'Olive', 'Pearl', 'Tess', 'Amara', 'Priya', 'Mei', 'Ana', 'Sofia', 'Nia', 'Leila', 'Kiko', 'Zara'];
+
+// ---------------------------------------------------------------- the look number
+// bit 0 woman, bits 1-3 hair style, 4-6 hair colour, 7-9 skin tone, 10 dress (women) or beard (men), 11-15 spare (shades)
+const SKINS = [0xf6d6bc, 0xf0c090, 0xe8b48a, 0xd8a07a, 0xc08060, 0x9a6444, 0x7a4a30, 0x5a3422];
+const HAIRS = [0x1c1612, 0x3a2416, 0x6a4024, 0x9a4224, 0xe0b850, 0xf0d890, 0xc0602a, 0xcfcfd4];
+export type HairStyle = 'short' | 'buzz' | 'curlyM' | 'swoop' | 'ponytail' | 'braids' | 'bun' | 'long' | 'curly' | 'bob';
+const W_STYLES: HairStyle[] = ['ponytail', 'braids', 'bun', 'long', 'curly', 'bob', 'ponytail', 'long'];
+const M_STYLES: HairStyle[] = ['short', 'buzz', 'curlyM', 'swoop', 'short', 'curlyM', 'swoop', 'short'];
+export interface Looks { woman: boolean; style: HairStyle; hair: number; skin: number; dress: boolean; beard: boolean; old: boolean }
+export function decodeLook(look: number): Looks {
+  const woman = (look & 1) === 1, hc = (look >> 4) & 7;
+  return {
+    woman, style: (woman ? W_STYLES : M_STYLES)[(look >> 1) & 7], hair: HAIRS[hc], skin: SKINS[(look >> 7) & 7],
+    dress: woman && ((look >> 10) & 1) === 1, beard: !woman && ((look >> 10) & 1) === 1, old: hc === 7,
+  };
+}
+/** A name that fits (women's names for women), from the folk's seed. */
+export function folkName(look: number | undefined, seed: number, h: (a: number) => number): string {
+  const list = look !== undefined && (look & 1) ? WOMEN : look !== undefined ? MEN : [...MEN, ...WOMEN];
+  return list[Math.floor(h(seed) * list.length)];
+}
+
+// ---------------------------------------------------------------- painting
+interface Outfit { skin: number; hair: number; brow: number; glasses?: boolean; beard?: number; shirt: Paint; sleeve: number; body: Paints; legs: Paints; hat: (s: Shape) => void; extra?: (s: Shape) => void }
+
+function cloth(c: number): Paint { return speckle(c, [[tone(c, 1.08), 0.1], [tone(c, 0.9), 0.1]]); }
+/** A smiling (or sad) face, 12 x 12 pixels; women get lashes, softer brows, rosy cheeks and pink lips. */
+function face(o: Outfit, sad: boolean, L?: Looks): Paint {
+  return p => {
+    speckle(o.skin, [[tone(o.skin, 0.95), 0.08]])(p);
+    const hair = o.hair, fem = !!L?.woman;
+    p.rect(0, 0, p.w, 2, hair); p.px(0, 2, hair); p.px(1, 2, hair); p.px(p.w - 1, 2, hair); p.px(p.w - 2, 2, hair);
+    if (L && (L.style === 'long' || L.style === 'curly' || L.style === 'bob' || L.style === 'braids')) {
+      // hair framing the face
+      for (let y = 2; y < (L.style === 'bob' ? 8 : 10); y++) { p.px(0, y, hair); if (L.style !== 'braids') p.px(p.w - 1, y, hair); else p.px(p.w - 1, y, hair); }
+      if (L.style === 'bob') { for (let x = 2; x < p.w - 2; x++) if (x % 3 !== 1) p.px(x, 2, hair); }
+      if (L.style === 'curly') { p.px(1, 3, hair); p.px(p.w - 2, 3, hair); p.px(1, 6, hair); p.px(p.w - 2, 6, hair); }
+    }
+    if (L?.style === 'swoop') { p.rect(2, 2, 5, 1, hair); }
+    if (L?.style === 'curlyM') { p.px(3, 2, hair); p.px(6, 2, hair); p.px(9, 2, hair); }
+    if (L?.style === 'buzz') { p.rect(0, 1, p.w, 1, tone(hair, 1.15)); }
+    const brow = o.brow;
+    if (sad) { p.px(2, 4, brow); p.px(3, 4, brow); p.px(4, 3, brow); p.px(7, 3, brow); p.px(8, 4, brow); p.px(9, 4, brow); }
+    else if (fem) for (const x of [3, 4, 7, 8]) p.px(x, 3, tone(brow, 1.15));
+    else for (const x of [2, 3, 4, 7, 8, 9]) p.px(x, 3, brow);
+    if (o.glasses) {
+      const G = 0xd8b040;
+      for (const x0 of [2, 6]) { p.rect(x0, 4, 4, 1, G); p.rect(x0, 7, 4, 1, G); p.px(x0, 5, G); p.px(x0, 6, G); p.px(x0 + 3, 5, G); p.px(x0 + 3, 6, G); }
+    }
+    for (const x0 of [3, 7]) { p.rect(x0, 5, 2, 2, 0x221a1e); p.px(x0, 5, 0xffffff); }
+    if (fem && !o.glasses) { p.px(2, 4, 0x221a1e); p.px(9, 4, 0x221a1e); p.px(2, 5, 0x221a1e); p.px(9, 5, 0x221a1e); } // eyelashes
+    p.px(5, 7, tone(o.skin, 0.85)); p.px(6, 7, tone(o.skin, 0.85));
+    if (o.beard !== undefined) { p.rect(1, 9, 10, 3, o.beard); p.rect(2, 8, 8, 1, o.beard); }
+    const blush = fem ? 0xf08c8c : 0xf0a090;
+    p.px(2, 8, blush); p.px(9, 8, blush);
+    if (fem) { p.px(1, 8, tone(blush, 1.05)); p.px(10, 8, tone(blush, 1.05)); }
+    const M = fem ? 0xd0506a : 0x9a3a3a;
+    if (sad) { p.px(3, 10, M); p.px(8, 10, M); for (let x = 4; x <= 7; x++) p.px(x, 9, M); p.px(9, 7, 0x8ad0ff); p.px(9, 8, 0x8ad0ff); }
+    else if (o.beard === undefined || fem) { p.px(3, 8, M); p.px(8, 8, M); for (let x = 4; x <= 7; x++) p.px(x, 9, M); p.px(5, 9, 0xe07070); p.px(6, 9, 0xe07070); }
+    else { for (let x = 4; x <= 7; x++) p.px(x, 9, M); }
+  };
+}
+function headSide(o: Outfit, front: 'left' | 'right', L?: Looks): Paint {
+  const long = !!L && (L.style === 'long' || L.style === 'curly' || L.style === 'bob' || L.style === 'braids');
+  return p => {
+    speckle(o.skin, [[tone(o.skin, 0.95), 0.08]])(p);
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const back = front === 'right' ? x < p.w - 4 : x > 3;
+      if (y < 2 || (back && y < (long ? p.h : 7)) || (long && y < (L!.style === 'bob' ? 8 : 10) && (front === 'right' ? x < p.w - 2 : x > 1))) p.px(x, y, (x + y) % 4 ? o.hair : tone(o.hair, 1.15));
+    }
+    p.px(front === 'right' ? p.w - 5 : 4, 6, tone(o.skin, 0.85));
+    if (o.beard !== undefined) p.rect(front === 'right' ? p.w - 3 : 0, 8, 3, 4, o.beard);
+  };
+}
+
+function outfitKit(o: Outfit, seed: number, L?: Looks): () => Kit {
+  return () => {
+    const S = new Skin(L ? 128 : 256, seed);
+    const skin = speckle(o.skin, [[tone(o.skin, 0.95), 0.08]]), hair = speckle(o.hair, [[tone(o.hair, 1.15), 0.2]]);
+    const head = new Shape(S, 24).box(0.5, 0.5, 0.48, 0, 0.25, 0, { all: skin, pz: face(o, false, L), px: headSide(o, 'left', L), nx: headSide(o, 'right', L), nz: hair, py: hair, ny: skin });
+    if (L) hairBoxes(head, L, o.hair);
+    o.hat(head);
+    const sad = new Shape(S, 24).box(0.5, 0.5, 0.012, 0, 0.25, 0.246, { all: skin, pz: face(o, true, L) }).build();
+    const body = new Shape(S, 24).box(0.52, 0.72, 0.3, 0, 1.08, 0, o.body);
+    o.extra?.(body);
+    const sl = o.sleeve;
+    const arm = new Shape(S, 24).box(0.22, 0.68, 0.22, 0, -0.34, 0, { all: (p: Pen) => { cloth(sl)(p); p.rect(0, p.h - 4, p.w, 4, o.skin); p.rect(0, p.h - 5, p.w, 1, tone(sl, 0.8)); }, py: cloth(sl), ny: skin }).build();
+    const leg = new Shape(S, 24).box(0.24, 0.72, 0.26, 0, -0.36, 0, o.legs).build();
+    return {
+      tex: S.tex,
+      parts: [
+        { name: 'body', geo: body.build(), at: [0, 0, 0] },
+        { name: 'head', geo: head.build(), at: [0, 1.44, 0] },
+        { name: 'sad', geo: sad, at: [0, 0, 0], parent: 'head' },
+        { name: 'armL', geo: arm, at: [-0.37, 1.4, 0] }, { name: 'armR', geo: arm, at: [0.37, 1.4, 0] },
+        { name: 'leg0', geo: leg, at: [-0.13, 0.72, 0] }, { name: 'leg1', geo: leg, at: [0.13, 0.72, 0] },
+      ],
+    };
+  };
+}
+/** Buns, ponytails, braids, long and curly hair: boxes in the head's own mesh (head origin at the neck). */
+function hairBoxes(s: Shape, L: Looks, c: number) {
+  const hp = speckle(c, [[tone(c, 1.15), 0.2], [tone(c, 0.88), 0.15]]);
+  const tie = speckle(0xe05a7a);
+  switch (L.style) {
+    case 'ponytail': s.box(0.14, 0.08, 0.1, 0, 0.36, -0.28, tie).box(0.16, 0.36, 0.12, 0, 0.16, -0.31, hp); break;
+    case 'braids':
+      for (const x of [-0.2, 0.2]) s.box(0.11, 0.34, 0.11, x, -0.1, -0.14, { all: (p: Pen) => { hp(p); for (let y = 1; y < p.h; y += 3) p.rect(0, y, p.w, 1, tone(c, 0.8)); p.rect(0, p.h - 2, p.w, 1, 0x6ab0e0); } });
+      break;
+    case 'bun': s.box(0.24, 0.2, 0.2, 0, 0.5, -0.2, hp); break;
+    case 'long': s.box(0.5, 0.42, 0.06, 0, 0.06, -0.27, hp); break;
+    case 'curly': s.box(0.58, 0.36, 0.1, 0, 0.12, -0.26, hp).box(0.06, 0.3, 0.4, -0.28, 0.22, -0.02, hp).box(0.06, 0.3, 0.4, 0.28, 0.22, -0.02, hp); break;
+    case 'bob': s.box(0.54, 0.26, 0.06, 0, 0.16, -0.26, hp).box(0.04, 0.26, 0.46, -0.268, 0.16, 0, hp).box(0.04, 0.26, 0.46, 0.268, 0.16, 0, hp); break;
+    case 'curlyM': s.box(0.52, 0.06, 0.5, 0, 0.53, 0, hp); break;
+  }
+}
+/** Trousers with shoes at the bottom. */
+const trousers = (c: number, shoe = 0x3a2a22): Paints => ({ all: (p: Pen) => { cloth(c)(p); p.rect(0, p.h - 2, p.w, 2, shoe); }, py: cloth(c), ny: speckle(shoe) });
+/** A shirt with something drawn on the front. */
+const top = (c: number, front: Paint, back?: Paint): Paints => ({ all: cloth(c), pz: both(cloth(c), front), ...(back ? { nz: both(cloth(c), back) } : {}) });
+
+const OUTFITS: Record<VillagerKind, Outfit> = {
+  // straw hat, checked shirt and dungarees
+  farmer: (() => {
+    const SH = 0xc8504a, OV = 0x4a6ab0, STRAW = 0xe8c860;
+    const plaid: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, (x % 4 === 0 || y % 4 === 0) ? 0xf0e0c8 : (x + y) % 2 ? SH : tone(SH, 0.9)); };
+    const overalls: Paint = p => { plaid(p); p.rect(0, 9, p.w, p.h - 9, OV); p.rect(2, 0, 2, 9, OV); p.rect(p.w - 4, 0, 2, 9, OV); p.rect(2, 9, p.w - 4, 1, tone(OV, 1.2)); p.px(2, 8, 0xe0c060); p.px(p.w - 3, 8, 0xe0c060); p.rect(4, 11, 4, 3, tone(OV, 0.85)); };
+    const straw = speckle(STRAW, [[0xd8b040, 0.25], [0xf6e08a, 0.15]]);
+    return {
+      skin: 0xe8b48a, hair: 0x8a5a30, brow: 0x5a3a20, shirt: plaid, sleeve: SH,
+      body: { all: overalls, py: plaid, ny: cloth(OV) }, legs: trousers(OV, 0x5a3a22),
+      hat: s => { s.box(0.86, 0.05, 0.86, 0, 0.52, 0, straw).box(0.52, 0.16, 0.52, 0, 0.62, 0, { all: both(straw, p => p.rect(0, p.h - 2, p.w, 2, 0xb04030)), py: straw }); },
+    };
+  })(),
+  // leather apron over a grey shirt, a red headband
+  smith: (() => {
+    const SH = 0x7a7f88, AP = 0x6a4428;
+    const apron: Paint = p => { p.rect(2, 3, p.w - 4, p.h - 3, AP); p.rect(2, 3, p.w - 4, 1, tone(AP, 1.25)); p.px(3, 1, AP); p.px(p.w - 4, 1, AP); p.px(3, 2, AP); p.px(p.w - 4, 2, AP); p.rect(4, 9, 4, 3, tone(AP, 0.8)); p.px(5, 10, 0xb0b0b8); p.px(6, 10, 0xb0b0b8); };
+    return {
+      skin: 0x8d5a3b, hair: 0x2a1a14, brow: 0x1a100c, shirt: cloth(SH), sleeve: SH,
+      body: top(SH, apron), legs: { all: (p: Pen) => { cloth(0x4a3a30)(p); p.rect(0, p.h - 2, p.w, 2, 0x22201e); }, pz: (p: Pen) => { cloth(0x4a3a30)(p); p.rect(0, 0, p.w, 6, AP); p.rect(0, p.h - 2, p.w, 2, 0x22201e); } },
+      hat: s => { s.box(0.53, 0.08, 0.51, 0, 0.4, 0, speckle(0xc03a30, [[0xd84a40, 0.2]])); },
+    };
+  })(),
+  // a long purple robe with gold trim, round glasses and a little cap
+  librarian: (() => {
+    const RB = 0x6a4aa8, GOLD = 0xe0c060;
+    const robe: Paint = p => { cloth(RB)(p); p.rect(0, p.h - 4, p.w, 1, GOLD); p.rect((p.w >> 1) - 1, 0, 2, p.h - 4, tone(RB, 0.85)); p.px(p.w >> 1, 2, GOLD); p.px(p.w >> 1, 5, GOLD); };
+    return {
+      skin: 0xf0c8a8, hair: 0xd8d8d8, brow: 0xb0b0b0, glasses: true, shirt: robe, sleeve: RB,
+      body: { all: robe, py: cloth(RB), ny: cloth(RB) }, legs: { all: (p: Pen) => { cloth(RB)(p); p.rect(0, p.h - 4, p.w, 1, GOLD); p.rect(0, p.h - 2, p.w, 2, 0x3a2a40); }, ny: speckle(0x3a2a40) },
+      hat: s => { s.box(0.52, 0.1, 0.5, 0, 0.55, 0, { all: both(cloth(RB), p => p.rect(0, p.h - 1, p.w, 1, GOLD)), py: both(cloth(RB), p => p.px(p.w >> 1, p.h >> 1, GOLD)) }); },
+    };
+  })(),
+  // a woolly vest over a brown tunic and a green hood
+  shepherd: (() => {
+    const TU = 0x8a6a40, W = 0xeee8dc, HOOD = 0x4a8a3a;
+    const wool: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, ((x + (y >> 1) * 2) & 3) === 1 ? 0xd5ccbc : p.rnd() < 0.08 ? 0xfcf9f2 : W); };
+    const vest: Paint = p => { wool(p); p.rect((p.w >> 1) - 1, 0, 2, p.h, TU); p.rect(0, p.h - 3, p.w, 1, 0x5a4026); };
+    return {
+      skin: 0xd8a07a, hair: 0xc87a3a, brow: 0x9a5a28, shirt: vest, sleeve: TU,
+      body: { all: wool, pz: vest, py: wool }, legs: trousers(0x6a5a40, 0x4a3220),
+      hat: s => { s.box(0.54, 0.14, 0.52, 0, 0.53, 0, { all: cloth(HOOD), py: cloth(HOOD) }).box(0.54, 0.34, 0.08, 0, 0.32, -0.27, cloth(HOOD)); },
+    };
+  })(),
+  // a yellow raincoat and rain hat, blue trousers, a big white beard
+  fisher: (() => {
+    const RC = 0xf0c030;
+    const coat: Paint = p => { cloth(RC)(p); for (let y = 2; y < p.h - 1; y += 3) p.px(p.w >> 1, y, 0x8a6a10); p.rect(0, 0, p.w, 1, tone(RC, 0.85)); };
+    return {
+      skin: 0xf0c090, hair: 0xe8e8e8, brow: 0xd0d0d0, beard: 0xf4f4f4, shirt: coat, sleeve: RC,
+      body: { all: cloth(RC), pz: coat }, legs: trousers(0x3a5a8a, 0x2a2a30),
+      hat: s => { s.box(0.52, 0.14, 0.52, 0, 0.56, 0, cloth(RC)).box(0.66, 0.04, 0.72, 0, 0.5, -0.05, cloth(tone(RC, 0.9))); },
+    };
+  })(),
+  // a hard hat, an orange vest with a yellow stripe and a tool belt
+  builder: (() => {
+    const SH = 0x4a7ac0, VE = 0xf07a20, ST = 0xf8e040, HAT = 0xf8d030;
+    const vest: Paint = p => { p.rect(0, 0, 3, p.h, VE); p.rect(p.w - 3, 0, 3, p.h, VE); p.rect(0, 6, p.w, 2, ST); p.rect(0, p.h - 3, p.w, 2, 0x3a2a20); p.px(3, p.h - 3, 0xd0d0d8); p.px(p.w - 4, p.h - 3, 0xf0c030); };
+    return {
+      skin: 0x6a4028, hair: 0x1a1410, brow: 0x0e0a08, shirt: vest, sleeve: SH,
+      body: top(SH, vest, p => { p.rect(0, 0, p.w, p.h - 3, VE); p.rect(0, 6, p.w, 2, ST); p.rect(0, p.h - 3, p.w, 2, 0x3a2a20); }), legs: trousers(0x6a5038, 0x2a2020),
+      hat: s => { s.box(0.54, 0.16, 0.54, 0, 0.57, 0, speckle(HAT, [[tone(HAT, 1.1), 0.2]])).box(0.54, 0.04, 0.14, 0, 0.5, 0.31, speckle(tone(HAT, 0.92))); },
+    };
+  })(),
+};
+
+// ---------------------------------------------------------------- looks: the job's outfit on each person
+/** Dress versions of each job's outfit: [dress colour, a pattern on it, an apron or vest over it (or none)]. */
+const DRESS: Record<VillagerKind, { c: number; dots?: number; over?: Paint; hat?: (s: Shape) => void }> = {
+  // a buttercup sundress with little white flowers, and the straw hat
+  farmer: { c: 0xf2c84a, dots: 0xffffff },
+  // a brown dress, a leather apron and a red headscarf
+  smith: { c: 0x8a5a3a, over: p => { const AP = 0x6a4428; p.rect(2, 3, p.w - 4, p.h - 3, AP); p.rect(2, 3, p.w - 4, 1, tone(AP, 1.25)); p.px(3, 1, AP); p.px(p.w - 4, 1, AP); p.px(3, 2, AP); p.px(p.w - 4, 2, AP); },
+    hat: s => { s.box(0.53, 0.14, 0.51, 0, 0.45, 0, speckle(0xc83a3a, [[0xf0f0f0, 0.08]])).box(0.12, 0.12, 0.08, 0, 0.36, -0.27, speckle(0xc83a3a)); } },
+  // the purple robe as a long dress with gold trim
+  librarian: { c: 0x6a4aa8, over: p => { p.rect(0, p.h - 4, p.w, 1, 0xe0c060); p.px(p.w >> 1, 2, 0xe0c060); } },
+  // a green dress under a woolly vest
+  shepherd: { c: 0x4a9a5a, over: p => { for (let y = 0; y < p.h - 4; y++) for (let x = 0; x < p.w; x++) if (x < 3 || x >= p.w - 3) p.px(x, y, ((x + (y >> 1) * 2) & 3) === 1 ? 0xd5ccbc : 0xeee8dc); } },
+  // a blue dress under the yellow raincoat
+  fisher: { c: 0x3a6ab0, over: p => { p.rect(0, 0, 3, p.h - 3, 0xf0c030); p.rect(p.w - 3, 0, 3, p.h - 3, 0xf0c030); } },
+  // a denim pinafore with the orange vest stripe
+  builder: { c: 0x4a6ab0, over: p => { p.rect(0, 0, 3, p.h - 2, 0xf07a20); p.rect(p.w - 3, 0, 3, p.h - 2, 0xf07a20); p.rect(0, 6, p.w, 2, 0xf8e040); } },
+};
+function lookOutfit(job: VillagerKind, L: Looks): Outfit {
+  const o: Outfit = { ...OUTFITS[job] };
+  o.skin = L.skin; o.hair = L.hair;
+  o.brow = L.old ? 0xb0b0b0 : tone(L.hair, L.hair > 0xb00000 ? 0.7 : 0.75);
+  o.beard = L.beard ? (L.old ? 0xf2f2f2 : L.hair) : job === 'fisher' && !L.woman && L.old ? 0xf4f4f4 : undefined;
+  if (L.woman) o.beard = undefined;
+  if (job === 'librarian') o.glasses = !L.woman || L.style === 'bun' || L.old;
+  if (L.woman && L.dress) {
+    const D = DRESS[job];
+    const dress: Paint = p => { cloth(D.c)(p); if (D.dots !== undefined) for (let y = 1; y < p.h; y += 3) for (let x = (y % 2) * 2; x < p.w; x += 4) p.px(x, y, D.dots); D.over?.(p); };
+    const skirtTex: Paint = p => { cloth(D.c)(p); if (D.dots !== undefined) for (let y = 1; y < p.h; y += 3) for (let x = (y % 2) * 2 + 1; x < p.w; x += 4) p.px(x, y, D.dots); p.rect(0, p.h - 1, p.w, 1, tone(D.c, 0.8)); };
+    o.body = { all: dress, py: cloth(D.c), ny: cloth(D.c) };
+    o.extra = s => { s.box(0.6, 0.36, 0.38, 0, 0.6, 0, { all: skirtTex, ny: cloth(tone(D.c, 0.7)), py: cloth(D.c) }); };
+    o.legs = { all: (p: Pen) => { speckle(L.skin, [[tone(L.skin, 0.95), 0.08]])(p); p.rect(0, 0, p.w, 4, tone(D.c, 0.8)); p.rect(0, p.h - 3, p.w, 3, 0x7a3a4a); }, ny: speckle(0x5a2a3a) };
+    o.sleeve = D.c;
+    if (D.hat) o.hat = D.hat;
+  }
+  return o;
+}
+const lookKit = (job: VillagerKind) => (look: number): Kit => outfitKit(lookOutfit(job, decodeLook(look)), 1000 + look, decodeLook(look))();
+FOLK.forEach((k, i) => { KITS[k] = outfitKit(OUTFITS[k], 300 + i); LOOK_KITS[k] = lookKit(k); });
+export type { Job };

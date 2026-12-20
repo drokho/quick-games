@@ -37,10 +37,12 @@ interface KindDef {
 }
 
 // ---------------------------------------------------------------- helpers
-/** Loot kinds kept in a generated chest's meta (>> 4, so at most 15). 8-13 are the village houses' (villages.ts). */
+/** Loot kinds kept in a generated chest's meta (>> 4, so at most 15). 8-14 are the settlements' (vbuild.ts). */
 export const LOOT = {
   pyramid: 1, ruins: 2, mineshaft: 3, portal: 4, shrine: 5, hut: 6, treasure: 7,
   v_farmhouse: 8, v_smithy: 9, v_library: 10, v_cottage: 11, v_hut: 12, v_fishery: 13,
+  /** A Mansion's bedroom (villages.ts / vbuild.ts): diamonds, gold, food and good things. */
+  mansion_bedroom: 14,
 } as const;
 const DIR4: [number, number][] = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 const dirIndex = (dx: number, dz: number) => DIR4.findIndex(([a, b]) => a === dx && b === dz);
@@ -573,17 +575,19 @@ type Roll = [key: string, min: number, max: number, chance?: number];
 const TABLES: Record<number, Roll[]> = {
   [LOOT.pyramid]: [['gold_bar', 1, 4], ['iron_bar', 2, 6], ['glimmer', 1, 2, 0.5], ['bread', 1, 4], ['golden_apple', 1, 1, 0.3], ['sparkdust', 2, 5, 0.6], ['sandstone', 4, 12, 0.4], ['book', 1, 2, 0.3]],
   [LOOT.treasure]: [['glimmer', 2, 4], ['gold_bar', 4, 8], ['iron_bar', 3, 7], ['golden_apple', 1, 2], ['bread', 3, 5], ['gold_block', 1, 1, 0.4], ['glimmer_sword', 1, 1, 0.12]],
-  [LOOT.ruins]: [['iron_bar', 1, 4], ['gold_bar', 1, 3, 0.6], ['glimmer', 1, 1, 0.3], ['apple', 2, 4], ['melon_slice', 2, 5, 0.5], ['sparkdust', 2, 5, 0.5], ['book', 1, 3, 0.4], ['iron_pick', 1, 1, 0.15], ['golden_apple', 1, 1, 0.1]],
-  [LOOT.mineshaft]: [['coal', 4, 10], ['iron_bar', 2, 5], ['gold_bar', 2, 5], ['torch', 6, 14], ['bread', 2, 4], ['iron_pick', 1, 1, 0.3], ['glimmer', 1, 2, 0.35], ['sparkdust', 3, 6, 0.5]],
+  [LOOT.ruins]: [['iron_bar', 1, 4], ['gold_bar', 1, 3, 0.6], ['glimmer', 1, 1, 0.3], ['apple', 2, 4], ['melon_slice', 2, 5, 0.5], ['sparkdust', 2, 5, 0.5], ['book', 1, 3, 0.4], ['iron_pickaxe', 1, 1, 0.15], ['golden_apple', 1, 1, 0.1]],
+  [LOOT.mineshaft]: [['coal', 4, 10], ['iron_bar', 2, 5], ['gold_bar', 2, 5], ['torch', 6, 14], ['bread', 2, 4], ['iron_pickaxe', 1, 1, 0.3], ['glimmer', 1, 2, 0.35], ['sparkdust', 3, 6, 0.5]],
   [LOOT.portal]: [['glimmer_block', 2, 2], ['glimmer', 2, 4], ['sparkdust', 3, 6], ['gold_bar', 1, 3, 0.5], ['iron_bar', 1, 3, 0.4], ['bread', 1, 3, 0.5]],
   [LOOT.shrine]: [['sparkdust', 5, 12], ['starlite', 2, 5], ['glimmer', 1, 3], ['crystal_cluster', 2, 4, 0.5], ['starlite_block', 1, 1, 0.2]],
   [LOOT.hut]: [['emberite', 3, 8], ['glowshroom', 3, 6], ['bread', 1, 3, 0.6], ['mushroom_stew', 1, 2, 0.5], ['glimmer', 1, 1, 0.25], ['emberite_block', 1, 1, 0.2]],
   // village chests (villages.ts puts these loot kinds in the chests of its houses)
   [LOOT.v_farmhouse]: [['bread', 1, 4, 0.9], ['seeds', 3, 8, 0.9], ['wheat_item', 2, 6, 0.7], ['apple', 1, 3, 0.6], ['pumpkin', 1, 1, 0.25], ['stone_hoe', 1, 1, 0.3], ['melon_slice', 2, 4, 0.4]],
-  [LOOT.v_smithy]: [['iron_bar', 1, 4, 0.9], ['coal', 2, 6, 0.85], ['bread', 1, 2, 0.5], ['iron_pick', 1, 1, 0.2], ['stone_pick', 1, 1, 0.3], ['iron_sword', 1, 1, 0.15], ['iron_helmet', 1, 1, 0.12], ['iron_ore', 1, 3, 0.4]],
+  [LOOT.v_smithy]: [['iron_bar', 1, 4, 0.9], ['coal', 2, 6, 0.85], ['bread', 1, 2, 0.5], ['iron_pickaxe', 1, 1, 0.2], ['stone_pickaxe', 1, 1, 0.3], ['iron_sword', 1, 1, 0.15], ['iron_helmet', 1, 1, 0.12], ['iron_ore', 1, 3, 0.4]],
   [LOOT.v_library]: [['paper', 2, 6, 0.9], ['book', 1, 3, 0.8], ['apple', 1, 2, 0.4], ['feather', 1, 3, 0.5], ['torch', 2, 5, 0.4]],
   [LOOT.v_cottage]: [['bread', 1, 3, 0.7], ['apple', 1, 3, 0.6], ['seeds', 2, 5, 0.5], ['torch', 2, 6, 0.5], ['stick', 2, 6, 0.4], ['wool_white', 1, 3, 0.3], ['stone_axe', 1, 1, 0.15], ['cookie', 2, 4, 0.3]],
   [LOOT.v_hut]: [['wool_white', 2, 4, 0.9], ['wheat_item', 2, 5, 0.6], ['string', 1, 3, 0.5], ['bread', 1, 2, 0.4]],
+  [LOOT.mansion_bedroom]: [['glimmer', 1, 3], ['gold_bar', 2, 6], ['bread', 2, 5], ['cooked_meat', 1, 3, 0.6], ['apple', 1, 3, 0.5], ['cookie', 2, 6, 0.4],
+    ['golden_apple', 1, 1, 0.25], ['book', 1, 3, 0.6], ['iron_bar', 2, 5, 0.7], ['torch', 4, 10, 0.7], ['iron_pickaxe', 1, 1, 0.25], ['iron_sword', 1, 1, 0.2], ['arrow', 4, 10, 0.3]],
   [LOOT.v_fishery]: [['cooked_meat', 1, 3, 0.7], ['string', 2, 4, 0.7], ['bucket', 1, 1, 0.25], ['bread', 1, 2, 0.5], ['lily', 1, 3, 0.4]],
 };
 

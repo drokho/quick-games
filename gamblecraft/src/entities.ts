@@ -48,6 +48,8 @@ export interface Mob {
   shorn?: boolean; regrow?: number;
   /** Village folk: their own mind (villagers.ts) picks where to go; returns the speed. */
   brain?: (m: Mob, dt: number) => number;
+  /** Village folk: which looks (villagers.ts LOOK_KITS: woman or man, hair, skin, clothes), from the seed. */
+  look?: number;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
@@ -557,8 +559,28 @@ export const KITS: Partial<Record<MobKind, () => Kit>> = {
 };
 const kits = new Map<MobKind, Kit>();
 
-function build(kind: MobKind): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[]; parts: MobParts } {
-  let kit = kits.get(kind);
+/** Kinds whose every creature can look different (village folk): a kit per look, shared by everyone with
+ *  that look and dropped (texture and all) once nobody uses it and there are many. */
+export const LOOK_KITS: Partial<Record<MobKind, (look: number) => Kit>> = {};
+const lookKits = new Map<string, { kit: Kit; users: number }>();
+function lookKit(kind: MobKind, look: number, add: number): Kit | null {
+  const make = LOOK_KITS[kind];
+  if (!make) return null;
+  const key = `${kind}:${look}`;
+  let e = lookKits.get(key);
+  if (!e) {
+    if (add <= 0) return null;
+    // forget unused looks once there are plenty
+    if (lookKits.size >= 24) for (const [k, o] of lookKits) if (o.users <= 0) { o.kit.tex.dispose(); for (const p of o.kit.parts) p.geo.dispose(); lookKits.delete(k); if (lookKits.size < 16) break; }
+    e = { kit: make(look), users: 0 };
+    lookKits.set(key, e);
+  }
+  e.users += add;
+  return e.kit;
+}
+function build(kind: MobKind, look?: number): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[]; parts: MobParts } {
+  let kit = look !== undefined ? lookKit(kind, look, 1) : null;
+  if (!kit) kit = kits.get(kind) ?? null;
   if (!kit) { kit = KITS[kind]!(); kits.set(kind, kit); }
   const group = new THREE.Group(), g = new THREE.Group(); // g faces +z
   group.add(g);
@@ -744,18 +766,20 @@ export class Entities {
   puppet = false;
   constructor(public world: World, public scene: THREE.Scene, public atlasTex: THREE.Texture) {}
 
-  spawnMob(kind: MobKind, x: number, y: number, z: number, id?: number): Mob {
+  spawnMob(kind: MobKind, x: number, y: number, z: number, id?: number, look?: number): Mob {
     const d = MOBS[kind];
-    const { group, mats, legs, parts } = build(kind);
+    if (!LOOK_KITS[kind]) look = undefined;
+    const { group, mats, legs, parts } = build(kind, look);
     const mob: Mob = {
       kind, yaw: Math.random() * Math.PI * 2, hp: d.hp, group, mats, legs, parts, walk: 0, timer: 0, dir: 0, moving: false, flee: 0, hurt: 0, attackCd: 0, fade: 0, dead: false, id: id ?? nextMobId++,
-      body: { x, y, z, vx: 0, vy: 0, vz: 0, w: d.w, h: d.h, onGround: false, hitWall: false },
+      body: { x, y, z, vx: 0, vy: 0, vz: 0, w: d.w, h: d.h, onGround: false, hitWall: false }, look,
     };
     this.scene.add(group);
     this.mobs.push(mob);
     return mob;
   }
   removeMob(m: Mob) {
+    if (!m.dead && m.look !== undefined) lookKit(m.kind, m.look, -1);
     m.dead = true;
     this.scene.remove(m.group);
     for (const x of m.mats) x.m.dispose();
@@ -959,12 +983,15 @@ export class Entities {
     const seen = new Set<number>();
     for (const r of list) {
       if (!Array.isArray(r) || r.length < 7 || !r.every(Number.isFinite)) continue;
-      const [id, k, x, y, z, yaw, fade, shorn] = r;
+      const [id, k, x, y, z, yaw, fade, shorn, look] = r;
       const kind = MOB_KINDS[k];
       if (!kind) continue;
       seen.add(id);
       let m = this.mobs.find(q => q.id === id);
-      if (!m) { m = this.spawnMob(kind, x, y, z, id); m.yaw = yaw; }
+      // a 9th number (newer hosts): village folk's looks
+      const lk = LOOK_KITS[kind] && look !== undefined ? look & 0xffff : undefined;
+      if (m && m.look !== lk) { this.removeMob(m); this.mobs = this.mobs.filter(q => q !== m); m = undefined; }
+      if (!m) { m = this.spawnMob(kind, x, y, z, id, lk); m.yaw = yaw; }
       m.tx = x; m.ty = y; m.tz = z; m.tyaw = yaw; m.fade = fade;
       // an 8th number (newer hosts): 1 = a sheared sheep
       if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
@@ -972,10 +999,12 @@ export class Entities {
     for (const m of [...this.mobs]) if (!seen.has(m.id)) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
-  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn]: older guests read the first 7). */
-  mobList(): number[][] {
+  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn, look]: older guests read the first 7).
+   *  Only creatures within 64 blocks of some player (near: the players' x, z pairs), so it stays small. */
+  mobList(near?: number[]): number[][] {
     const r = (v: number) => Math.round(v * 100) / 100;
-    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0]);
+    const close = (m: Mob) => { if (!near) return true; for (let i = 0; i < near.length; i += 2) if (Math.abs(near[i] - m.body.x) < 64 && Math.abs(near[i + 1] - m.body.z) < 64) return true; return false; };
+    return this.mobs.filter(close).map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, m.look ?? 0]);
   }
 
   private trySpawnPassive(p: { x: number; z: number }) {

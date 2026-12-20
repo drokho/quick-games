@@ -17,14 +17,28 @@ Minecraft names, textures, mobs or exact recipes.
   `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`
   switches. In multiplayer everyone travels on their own: messages carry the dim (none = overworld), the host
   keeps friends' other worlds as edit-only "side" worlds (net.ts) and saves them. Dev: `__gc.game.goDimension(n)`.
-- **Villages:** `world/villages.ts` plans at most one village per 384-block region from the seed (flat plains,
-  savanna or desert; about one every 400-600 blocks) and each chunk builds its own part (hook at the end of
-  `Generator.chunk`, before `placeStructures`; trees skip village areas; a spot that `structuresNear` reports a
-  structure at is skipped, so villages never overlap structures). Savanna villages are Sunwood on golden grass.
-  Village chests are loot chests like the structures' (house loot kinds 8-13 in the chest meta, tables in
-  structures.ts, filled by `fillLootChest`). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
-  host), their outfits, daily trades (`openTrade` in menus.ts, existing items only) and `save.villagers`.
-  Dev: `__gc.game.villagers.goVillage(dx, dy, dz, 'desert'|'plains'|'savanna'|'water')`, `.debug()`.
+- **Villages and cities:** `world/villages.ts` plans at most one settlement per 288-block region from the seed
+  (about one every 300 blocks; villages alone ~335 apart). One region in five is a city region,
+  `isCityRegion`: `(rx + 2 rz) mod 5` = a seeded k, so cities never touch; that gives ~1 city per 4 villages
+  (a city region whose land won't do stays empty; villages keep 150 from cities). Settlements stay inside their
+  region, skip spots `structuresNear` reports, and each chunk builds only the pieces whose box reaches into it
+  (`world/vbuild.ts drawSettlement`, hook at the end of `Generator.chunk` before `placeStructures`; trees skip
+  settlement areas). Every overworld biome has a style (`world/vcommon.ts styleMats`: materials, roof kind,
+  stilts `lift`, allowed slope/water; plains villages are cottages or timber-framed); paths cut slopes with steps
+  and cross water on planks. Every village has a two-storey **Mansion** (4 bedrooms upstairs, each with a bed
+  and a `LOOT.mansion_bedroom` chest). **Cities** (`world/city.ts`): walled, 6x6 lots on a street grid, the 4
+  middle lots a plaza with a fountain; ~38 buildings (Town Hall with a `clock_face` block (id 158), Library
+  Tower, Hotel, apartment blocks, towers: 4-5 storeys, switchback stairs `House.stair`/`climb`), ~95 folk, a
+  name and a "Welcome to ..." toast. Loot kinds 8-14 in the chest meta (tables in structures.ts, filled by
+  `fillLootChest`). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
+  host). Only folk within 44 blocks are brought out, nearest first, at most 16 (weak devices) or 20 at once
+  (`Villagers.cap`); the rest are their saved spots in `save.villagers` (keys `s<rx>,<rz>`; older keys are
+  dropped). Routes: stairs, door, stoop, then village paths round the well or city streets round the fountain.
+  `folklooks.ts`: each folk's look number (`Folk.look`, from the seed and their home: woman or man about half
+  and half in every job, hair style and colour, skin tone, dress versions) is a kit per look
+  (`entities.ts LOOK_KITS`, same meshes); it goes to guests as a 9th number in the host's mob list.
+  Dev: `__gc.game.villagers.goVillage(dx, dy, dz, want)` (want: a style, 'city', 'village', 'water'),
+  `.nearest(want)`, `.plan()`, `.stats(x, z, regions)`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped

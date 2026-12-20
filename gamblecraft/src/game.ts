@@ -1151,6 +1151,12 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- other players (multiplayer)
+  /** Where every player in this world is: x, z pairs (you first). */
+  playerSpots(): number[] {
+    const out = [this.body.x, this.body.z];
+    for (const o of this.others.values()) if ((o.dim ?? 0) === this.dim) out.push(o.tx, o.tz);
+    return out;
+  }
   private netTargets() {
     const out: { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }[] = [];
     if (this.save.info.mode === 'creative') return out;

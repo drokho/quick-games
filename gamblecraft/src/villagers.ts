@@ -1,162 +1,32 @@
-// Village folk: friendly blocky people who live in the villages (world/villages.ts). Each has a job
-// and an outfit to match (Farmer, Smith, Librarian, Shepherd, Fisher, Builder). By day they walk
-// between home, work and the well and stop to chat; at night (and in the rain) they go home. Their
+// Village folk: friendly blocky people who live in the villages and cities (world/villages.ts, city.ts).
+// Each has a job and an outfit to match (Farmer, Smith, Librarian, Shepherd, Fisher, Builder), and
+// their own looks (folklooks.ts: about half are women and girls). By day they walk between home, work
+// and the well (or the city fountain) and stop to chat; at night (and in the rain) they go home. Their
 // jobs show: the farmer harvests and replants wheat, the smith's furnace glows, the builder puts back
-// missing blocks of the village. Tap one to swap things with them (ui/menus.ts openTrade).
+// missing blocks. Tap one to swap things with them (ui/menus.ts openTrade).
 //
-// Cheap on old tablets: the host's game runs them like other creatures (entities.ts calls `brain`),
-// with plain steering toward a few waypoints (door, porch, a ring round the well) and a small grid
-// search only when they get stuck. Far away ones think twice a second. Guests just see them move.
+// Cheap on old tablets: a city has 50+ people, but only the ones near the player (44 blocks) are
+// brought out as creatures, at most 16 at once on weak devices (20 otherwise), nearest first; the
+// rest are just their saved spots. The host's game runs them like other creatures (entities.ts calls
+// `brain`), with plain steering along waypoints (door, stairs, porch, streets, a ring round the well)
+// and a small grid search only when they get stuck. Guests just see them move.
 
 import * as THREE from 'three';
 import { B, isSolid } from './blocks';
 import { I } from './items';
-import { Mob, MobKind, MOBS, VillagerKind, KITS, EXTRA_ANIM, Kit, Skin, Shape, Paint, Paints, Pen, speckle, both, tone, Target } from './entities';
+import { Mob, MOBS, Target, EXTRA_ANIM } from './entities';
 import { Generator, H } from './world/gen';
 import { House, Farm, Place, Village, Job, XZ, REGION, regionVillage, villageAt, houseFrame } from './world/villages';
+import { solidOf } from './world/vbuild';
 import { World, pk } from './world/world';
 import { hash3, rng } from './noise';
 import { sfx } from './audio';
+import { FOLK, isFolk, folkName, decodeLook } from './folklooks';
 import type { Game } from './game';
 
-export const FOLK: VillagerKind[] = ['farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder'];
-export const isFolk = (k: MobKind): k is VillagerKind => (FOLK as string[]).includes(k);
+export { FOLK, isFolk };
 export const JOB_NAME: Record<Job, string> = { farmer: 'Farmer', smith: 'Smith', librarian: 'Librarian', shepherd: 'Shepherd', fisher: 'Fisher', builder: 'Builder' };
 export const JOB_ICON: Record<Job, string> = { farmer: '🌾', smith: '🔨', librarian: '📚', shepherd: '🐑', fisher: '🎣', builder: '🧱' };
-const NAMES = ['Poppy', 'Bramble', 'Pip', 'Hazel', 'Clover', 'Juniper', 'Basil', 'Maple', 'Rowan', 'Tilly', 'Otto', 'Mabel', 'Wren', 'Fig', 'Barley', 'Nutmeg',
-  'Pebble', 'Sorrel', 'Thistle', 'Willow', 'Cobble', 'Dot', 'Acorn', 'Marigold'];
-
-// ---------------------------------------------------------------- looks
-interface Outfit { skin: number; hair: number; brow: number; glasses?: boolean; beard?: number; shirt: Paint; sleeve: number; body: Paints; legs: Paints; hat: (s: Shape) => void; extra?: (s: Shape) => void }
-
-function cloth(c: number): Paint { return speckle(c, [[tone(c, 1.08), 0.1], [tone(c, 0.9), 0.1]]); }
-/** A smiling (or sad) face, 12 x 12 pixels. */
-function face(o: Outfit, sad: boolean): Paint {
-  return p => {
-    speckle(o.skin, [[tone(o.skin, 0.95), 0.08]])(p);
-    p.rect(0, 0, p.w, 2, o.hair); p.px(0, 2, o.hair); p.px(1, 2, o.hair); p.px(p.w - 1, 2, o.hair); p.px(p.w - 2, 2, o.hair);
-    if (sad) { p.px(2, 4, o.brow); p.px(3, 4, o.brow); p.px(4, 3, o.brow); p.px(7, 3, o.brow); p.px(8, 4, o.brow); p.px(9, 4, o.brow); }
-    else for (const x of [2, 3, 4, 7, 8, 9]) p.px(x, 3, o.brow);
-    if (o.glasses) {
-      const G = 0xd8b040;
-      for (const x0 of [2, 6]) { p.rect(x0, 4, 4, 1, G); p.rect(x0, 7, 4, 1, G); p.px(x0, 5, G); p.px(x0, 6, G); p.px(x0 + 3, 5, G); p.px(x0 + 3, 6, G); }
-    }
-    for (const x0 of [3, 7]) { p.rect(x0, 5, 2, 2, 0x221a1e); p.px(x0, 5, 0xffffff); }
-    p.px(5, 7, tone(o.skin, 0.85)); p.px(6, 7, tone(o.skin, 0.85));
-    if (o.beard !== undefined) { p.rect(1, 9, 10, 3, o.beard); p.rect(2, 8, 8, 1, o.beard); }
-    p.px(2, 8, 0xf0a090); p.px(9, 8, 0xf0a090);
-    const M = 0x9a3a3a;
-    if (sad) { p.px(3, 10, M); p.px(8, 10, M); for (let x = 4; x <= 7; x++) p.px(x, 9, M); p.px(9, 7, 0x8ad0ff); p.px(9, 8, 0x8ad0ff); }
-    else { p.px(3, 8, M); p.px(8, 8, M); for (let x = 4; x <= 7; x++) p.px(x, 9, M); p.px(5, 9, 0xe07070); p.px(6, 9, 0xe07070); }
-  };
-}
-function headSide(o: Outfit, front: 'left' | 'right'): Paint {
-  return p => {
-    speckle(o.skin, [[tone(o.skin, 0.95), 0.08]])(p);
-    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-      const back = front === 'right' ? x < p.w - 4 : x > 3;
-      if (y < 2 || (back && y < 7)) p.px(x, y, (x + y) % 4 ? o.hair : tone(o.hair, 1.15));
-    }
-    p.px(front === 'right' ? p.w - 5 : 4, 6, tone(o.skin, 0.85));
-    if (o.beard !== undefined) p.rect(front === 'right' ? p.w - 3 : 0, 8, 3, 4, o.beard);
-  };
-}
-
-function outfitKit(o: Outfit, seed: number): () => Kit {
-  return () => {
-    const S = new Skin(256, seed);
-    const skin = speckle(o.skin, [[tone(o.skin, 0.95), 0.08]]), hair = speckle(o.hair, [[tone(o.hair, 1.15), 0.2]]);
-    const head = new Shape(S, 24).box(0.5, 0.5, 0.48, 0, 0.25, 0, { all: skin, pz: face(o, false), px: headSide(o, 'left'), nx: headSide(o, 'right'), nz: hair, py: hair, ny: skin });
-    o.hat(head);
-    const sad = new Shape(S, 24).box(0.5, 0.5, 0.012, 0, 0.25, 0.246, { all: skin, pz: face(o, true) }).build();
-    const body = new Shape(S, 24).box(0.52, 0.72, 0.3, 0, 1.08, 0, o.body);
-    o.extra?.(body);
-    const sl = o.sleeve;
-    const arm = new Shape(S, 24).box(0.22, 0.68, 0.22, 0, -0.34, 0, { all: (p: Pen) => { cloth(sl)(p); p.rect(0, p.h - 4, p.w, 4, o.skin); p.rect(0, p.h - 5, p.w, 1, tone(sl, 0.8)); }, py: cloth(sl), ny: skin }).build();
-    const leg = new Shape(S, 24).box(0.24, 0.72, 0.26, 0, -0.36, 0, o.legs).build();
-    return {
-      tex: S.tex,
-      parts: [
-        { name: 'body', geo: body.build(), at: [0, 0, 0] },
-        { name: 'head', geo: head.build(), at: [0, 1.44, 0] },
-        { name: 'sad', geo: sad, at: [0, 0, 0], parent: 'head' },
-        { name: 'armL', geo: arm, at: [-0.37, 1.4, 0] }, { name: 'armR', geo: arm, at: [0.37, 1.4, 0] },
-        { name: 'leg0', geo: leg, at: [-0.13, 0.72, 0] }, { name: 'leg1', geo: leg, at: [0.13, 0.72, 0] },
-      ],
-    };
-  };
-}
-/** Trousers with shoes at the bottom. */
-const trousers = (c: number, shoe = 0x3a2a22): Paints => ({ all: (p: Pen) => { cloth(c)(p); p.rect(0, p.h - 2, p.w, 2, shoe); }, py: cloth(c), ny: speckle(shoe) });
-/** A shirt with something drawn on the front. */
-const top = (c: number, front: Paint, back?: Paint): Paints => ({ all: cloth(c), pz: both(cloth(c), front), ...(back ? { nz: both(cloth(c), back) } : {}) });
-
-const OUTFITS: Record<VillagerKind, Outfit> = {
-  // straw hat, checked shirt and dungarees
-  farmer: (() => {
-    const SH = 0xc8504a, OV = 0x4a6ab0, STRAW = 0xe8c860;
-    const plaid: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, (x % 4 === 0 || y % 4 === 0) ? 0xf0e0c8 : (x + y) % 2 ? SH : tone(SH, 0.9)); };
-    const overalls: Paint = p => { plaid(p); p.rect(0, 9, p.w, p.h - 9, OV); p.rect(2, 0, 2, 9, OV); p.rect(p.w - 4, 0, 2, 9, OV); p.rect(2, 9, p.w - 4, 1, tone(OV, 1.2)); p.px(2, 8, 0xe0c060); p.px(p.w - 3, 8, 0xe0c060); p.rect(4, 11, 4, 3, tone(OV, 0.85)); };
-    const straw = speckle(STRAW, [[0xd8b040, 0.25], [0xf6e08a, 0.15]]);
-    return {
-      skin: 0xe8b48a, hair: 0x8a5a30, brow: 0x5a3a20, shirt: plaid, sleeve: SH,
-      body: { all: overalls, py: plaid, ny: cloth(OV) }, legs: trousers(OV, 0x5a3a22),
-      hat: s => { s.box(0.86, 0.05, 0.86, 0, 0.52, 0, straw).box(0.52, 0.16, 0.52, 0, 0.62, 0, { all: both(straw, p => p.rect(0, p.h - 2, p.w, 2, 0xb04030)), py: straw }); },
-    };
-  })(),
-  // leather apron over a grey shirt, a red headband
-  smith: (() => {
-    const SH = 0x7a7f88, AP = 0x6a4428;
-    const apron: Paint = p => { p.rect(2, 3, p.w - 4, p.h - 3, AP); p.rect(2, 3, p.w - 4, 1, tone(AP, 1.25)); p.px(3, 1, AP); p.px(p.w - 4, 1, AP); p.px(3, 2, AP); p.px(p.w - 4, 2, AP); p.rect(4, 9, 4, 3, tone(AP, 0.8)); p.px(5, 10, 0xb0b0b8); p.px(6, 10, 0xb0b0b8); };
-    return {
-      skin: 0x8d5a3b, hair: 0x2a1a14, brow: 0x1a100c, shirt: cloth(SH), sleeve: SH,
-      body: top(SH, apron), legs: { all: (p: Pen) => { cloth(0x4a3a30)(p); p.rect(0, p.h - 2, p.w, 2, 0x22201e); }, pz: (p: Pen) => { cloth(0x4a3a30)(p); p.rect(0, 0, p.w, 6, AP); p.rect(0, p.h - 2, p.w, 2, 0x22201e); } },
-      hat: s => { s.box(0.53, 0.08, 0.51, 0, 0.4, 0, speckle(0xc03a30, [[0xd84a40, 0.2]])); },
-    };
-  })(),
-  // a long purple robe with gold trim, round glasses and a little cap
-  librarian: (() => {
-    const RB = 0x6a4aa8, GOLD = 0xe0c060;
-    const robe: Paint = p => { cloth(RB)(p); p.rect(0, p.h - 4, p.w, 1, GOLD); p.rect((p.w >> 1) - 1, 0, 2, p.h - 4, tone(RB, 0.85)); p.px(p.w >> 1, 2, GOLD); p.px(p.w >> 1, 5, GOLD); };
-    return {
-      skin: 0xf0c8a8, hair: 0xd8d8d8, brow: 0xb0b0b0, glasses: true, shirt: robe, sleeve: RB,
-      body: { all: robe, py: cloth(RB), ny: cloth(RB) }, legs: { all: (p: Pen) => { cloth(RB)(p); p.rect(0, p.h - 4, p.w, 1, GOLD); p.rect(0, p.h - 2, p.w, 2, 0x3a2a40); }, ny: speckle(0x3a2a40) },
-      hat: s => { s.box(0.52, 0.1, 0.5, 0, 0.55, 0, { all: both(cloth(RB), p => p.rect(0, p.h - 1, p.w, 1, GOLD)), py: both(cloth(RB), p => p.px(p.w >> 1, p.h >> 1, GOLD)) }); },
-    };
-  })(),
-  // a woolly vest over a brown tunic and a green hood
-  shepherd: (() => {
-    const TU = 0x8a6a40, W = 0xeee8dc, HOOD = 0x4a8a3a;
-    const wool: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, ((x + (y >> 1) * 2) & 3) === 1 ? 0xd5ccbc : p.rnd() < 0.08 ? 0xfcf9f2 : W); };
-    const vest: Paint = p => { wool(p); p.rect((p.w >> 1) - 1, 0, 2, p.h, TU); p.rect(0, p.h - 3, p.w, 1, 0x5a4026); };
-    return {
-      skin: 0xd8a07a, hair: 0xc87a3a, brow: 0x9a5a28, shirt: vest, sleeve: TU,
-      body: { all: wool, pz: vest, py: wool }, legs: trousers(0x6a5a40, 0x4a3220),
-      hat: s => { s.box(0.54, 0.14, 0.52, 0, 0.53, 0, { all: cloth(HOOD), py: cloth(HOOD) }).box(0.54, 0.34, 0.08, 0, 0.32, -0.27, cloth(HOOD)); },
-    };
-  })(),
-  // a yellow raincoat and rain hat, blue trousers, a big white beard
-  fisher: (() => {
-    const RC = 0xf0c030;
-    const coat: Paint = p => { cloth(RC)(p); for (let y = 2; y < p.h - 1; y += 3) p.px(p.w >> 1, y, 0x8a6a10); p.rect(0, 0, p.w, 1, tone(RC, 0.85)); };
-    return {
-      skin: 0xf0c090, hair: 0xe8e8e8, brow: 0xd0d0d0, beard: 0xf4f4f4, shirt: coat, sleeve: RC,
-      body: { all: cloth(RC), pz: coat }, legs: trousers(0x3a5a8a, 0x2a2a30),
-      hat: s => { s.box(0.52, 0.14, 0.52, 0, 0.56, 0, cloth(RC)).box(0.66, 0.04, 0.72, 0, 0.5, -0.05, cloth(tone(RC, 0.9))); },
-    };
-  })(),
-  // a hard hat, an orange vest with a yellow stripe and a tool belt
-  builder: (() => {
-    const SH = 0x4a7ac0, VE = 0xf07a20, ST = 0xf8e040, HAT = 0xf8d030;
-    const vest: Paint = p => { p.rect(0, 0, 3, p.h, VE); p.rect(p.w - 3, 0, 3, p.h, VE); p.rect(0, 6, p.w, 2, ST); p.rect(0, p.h - 3, p.w, 2, 0x3a2a20); p.px(3, p.h - 3, 0xd0d0d8); p.px(p.w - 4, p.h - 3, 0xf0c030); };
-    return {
-      skin: 0x6a4028, hair: 0x1a1410, brow: 0x0e0a08, shirt: vest, sleeve: SH,
-      body: top(SH, vest, p => { p.rect(0, 0, p.w, p.h - 3, VE); p.rect(0, 6, p.w, 2, ST); p.rect(0, p.h - 3, p.w, 2, 0x3a2a20); }), legs: trousers(0x6a5038, 0x2a2020),
-      hat: s => { s.box(0.54, 0.16, 0.54, 0, 0.57, 0, speckle(HAT, [[tone(HAT, 1.1), 0.2]])).box(0.54, 0.04, 0.14, 0, 0.5, 0.31, speckle(tone(HAT, 0.92))); },
-    };
-  })(),
-};
-FOLK.forEach((k, i) => { KITS[k] = outfitKit(OUTFITS[k], 300 + i); });
 
 // ---------------------------------------------------------------- moving about (also on guests)
 type Pose = 'idle' | 'walk' | 'work' | 'farm' | 'read' | 'fish' | 'chat' | 'sleep';
@@ -219,10 +89,13 @@ export function tradesFor(job: Job, seed: number, day: number): Trade[] {
 }
 export interface FolkInfo { name: string; job: Job; seed: number; trades: Trade[] }
 
+
 // ---------------------------------------------------------------- the host's side: minds
+/** A waypoint: x, z (cell centres) and, on stairs and upper floors, the height to stand at. */
+type Pt = [number, number, number?];
 interface Mind {
-  v: Village; i: number; job: Job; home: House; seed: number;
-  route: [number, number][]; goal: string; task: string; taskT: number;
+  v: Village; i: number; job: Job; home: House; seed: number; rest: [number, number, number];
+  route: Pt[]; goal: string; task: string; taskT: number;
   /** Where to look when standing still (a block to face). */
   look: XZ | null;
   stuck: number; lastD: number; checkT: number; clock: number; speed: number;
@@ -230,42 +103,84 @@ interface Mind {
   crop: XZ | null; lit: [number, number, number] | null;
 }
 interface VillagerSave { p: [number, number, number] }
+/** How near (blocks) folk are brought out, and how far they go before they're put away again. */
+const NEAR = 44, AWAY = 54;
 
 export class Villagers {
-  /** Village key -> its folk while they're out (spawned). */
-  private live = new Map<string, Mob[]>();
+  /** Settlement key -> its folk who are out (spawned), by their index in the plan. */
+  private live = new Map<string, Map<number, Mob>>();
   private minds = new Map<Mob, Mind>();
   private t = 0;
+  private cleaned = false;
+  /** Cities you've been welcomed to this time you've played. */
+  private welcomed = new Set<string>();
   constructor(private game: Game) {}
 
   private get gen(): Generator | null { const g = this.game.world.gen; return this.game.dim === 0 && g instanceof Generator && !g.flat ? g : null; }
   isVillager(m: Mob) { return isFolk(m.kind); }
+  /** How many folk may be out at once. */
+  get cap() { const s = this.game.settings; return s.renderDist <= 3 || !s.fancy ? 16 : 20; }
+  /** How many are out now. */
+  get active() { let n = 0; for (const l of this.live.values()) n += l.size; return n; }
 
-  /** Every frame (host or anyone running creatures): bring folk out near villages, keep their places saved. */
+  /** Every frame (host or anyone running creatures): bring folk out near the player, put far ones away. */
   tick(dt: number) {
     this.t -= dt;
     if (this.t > 0) return;
-    this.t = 1;
+    this.t = 0.5;
     const g = this.game, gen = this.gen;
-    // forget folk that went (too far away, or the world changed)
+    if (!this.cleaned && !g.net?.isGuest) {
+      // the first villages' saved folk ("rx,rz" keys of 384-block regions) belong to villages that moved
+      this.cleaned = true;
+      const sv = g.save.villagers;
+      if (sv) for (const k of Object.keys(sv)) if (!k.startsWith('s')) delete sv[k];
+    }
+    // keep their places saved; forget the ones that went (too far away, or the world changed)
     for (const [k, list] of this.live) {
       this.remember(k, list);
-      if (list.every(m => m.dead)) { for (const m of list) this.leave(m); this.live.delete(k); }
+      for (const [i, m] of list) if (m.dead) { this.leave(m); list.delete(i); }
+      if (!list.size) this.live.delete(k);
     }
     if (!gen || g.ents.puppet) return;
     const px = g.body.x, pz = g.body.z, rx = Math.floor(px / REGION), rz = Math.floor(pz / REGION);
+    // welcome to the city!
+    const here = villageAt(gen, Math.floor(px), Math.floor(pz));
+    if (here?.city && here.grid && px > here.grid.x0 && px < here.grid.x1 && pz > here.grid.z0 && pz < here.grid.z1 && !this.welcomed.has(here.key)) {
+      this.welcomed.add(here.key);
+      g.ui.toast(`Welcome to ${here.name}! 🏙️`);
+    }
+    // everyone who could be out: their distance (folk already out count a little nearer, so they don't flicker)
+    const cand: { v: Village; i: number; d: number; m?: Mob }[] = [];
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const v = regionVillage(gen, rx + dx, rz + dz);
-      if (!v || this.live.has(v.key) || Math.hypot(v.x - px, v.z - pz) > 60) continue;
-      this.spawn(v);
+      if (!v || px < v.minX - AWAY || px > v.maxX + AWAY || pz < v.minZ - AWAY || pz > v.maxZ + AWAY) continue;
+      const saved = (g.save.villagers?.[v.key] ?? []) as VillagerSave[], list = this.live.get(v.key);
+      v.folk.forEach((_, i) => {
+        const m = list?.get(i);
+        const p = m ? [m.body.x, m.body.y, m.body.z] : this.spot(v, i, saved[i]);
+        const d = Math.hypot(p[0] - px, p[2] - pz);
+        if (d < (m ? AWAY : NEAR)) cand.push({ v, i, d: m ? d - 8 : d, m });
+      });
     }
+    cand.sort((a, b) => a.d - b.d);
+    const keep = new Set(cand.slice(0, this.cap));
+    for (const c of cand) if (c.m && !keep.has(c)) this.putAway(c.v, c.i, c.m);
+    for (const [k, list] of this.live) for (const [i, m] of list) if (!cand.some(c => c.m === m)) { const v = this.minds.get(m)?.v; if (v) this.putAway(v, i, m); else { g.ents.removeMob(m); list.delete(i); } void k; }
+    for (const c of keep) if (!c.m) this.bringOut(c.v, c.i);
   }
-  /** Save where each of a village's folk is. */
-  private remember(key: string, list: Mob[]) {
+  /** Where one of the folk is (saved) or should be (home). */
+  private spot(v: Village, i: number, s?: VillagerSave): [number, number, number] {
+    const p = s?.p;
+    if (p && p.every(Number.isFinite) && p[1] > 0 && p[1] < H) return p;
+    const f = v.folk[i], h = v.houses[f.house];
+    return [f.rest[0] + 0.5, (h.floorY[f.rest[1]] ?? h.y) + 1.05, f.rest[2] + 0.5];
+  }
+  /** Save where each of a settlement's folk is. */
+  private remember(key: string, list: Map<number, Mob>) {
     const s = this.game.save;
     if (this.game.net?.isGuest) return;
     const rec = (s.villagers ??= {})[key] ?? [];
-    list.forEach((m, i) => { if (!m.dead) rec[i] = { p: [Math.round(m.body.x * 10) / 10, Math.round(m.body.y * 10) / 10, Math.round(m.body.z * 10) / 10] }; });
+    for (const [i, m] of list) if (!m.dead) rec[i] = { p: [Math.round(m.body.x * 10) / 10, Math.round(m.body.y * 10) / 10, Math.round(m.body.z * 10) / 10] };
     s.villagers[key] = rec;
   }
   private leave(m: Mob) {
@@ -273,30 +188,26 @@ export class Villagers {
     if (st?.lit) this.furnace(st, false);
     this.minds.delete(m);
   }
-  private spawn(v: Village) {
-    const w = this.game.world;
-    if (!w.isLoaded(v.x, v.z)) return;
-    const saved = (this.game.save.villagers?.[v.key] ?? []) as VillagerSave[];
-    // every spot they'll appear on must be loaded
-    const spots = v.folk.map((f, i) => {
-      const p = saved[i]?.p;
-      if (p && p.every(Number.isFinite) && p[1] > 0 && p[1] < H) return p;
-      const h = v.houses[f.house], r = restOf(h);
-      return [r[0] + 0.5, h.y + 1.05, r[1] + 0.5] as [number, number, number];
+  private putAway(v: Village, i: number, m: Mob) {
+    const list = this.live.get(v.key);
+    if (list) { this.remember(v.key, new Map([[i, m]])); list.delete(i); if (!list.size) this.live.delete(v.key); }
+    this.leave(m);
+    this.game.ents.removeMob(m);
+  }
+  private bringOut(v: Village, i: number) {
+    const w = this.game.world, f = v.folk[i];
+    const [x, y, z] = this.spot(v, i, (this.game.save.villagers?.[v.key] ?? [])[i] as VillagerSave | undefined);
+    if (!w.isLoaded(Math.floor(x), Math.floor(z))) return;
+    const m = this.game.ents.spawnMob(f.job, x, y, z, undefined, f.look);
+    const seed = (v.seed + i * 977) >>> 0;
+    this.minds.set(m, {
+      v, i, job: f.job, home: v.houses[f.house], seed, rest: f.rest, route: [], goal: '', task: '', taskT: hash3(i, 1, 2, seed) * 6,
+      look: null, stuck: 0, lastD: 99, checkT: 0, clock: 0, speed: 0, chat: null, chatT: 0, scared: 0, workT: 0, crop: null, lit: null,
     });
-    if (!spots.every(p => w.isLoaded(Math.floor(p[0]), Math.floor(p[2])))) return;
-    const list = v.folk.map((f, i) => {
-      const [x, y, z] = spots[i];
-      const m = this.game.ents.spawnMob(f.job, x, y, z);
-      const seed = (v.seed + i * 977) >>> 0;
-      this.minds.set(m, {
-        v, i, job: f.job, home: v.houses[f.house], seed, route: [], goal: '', task: '', taskT: hash3(i, 1, 2, seed) * 6,
-        look: null, stuck: 0, lastD: 99, checkT: 0, clock: 0, speed: 0, chat: null, chatT: 0, scared: 0, workT: 0, crop: null, lit: null,
-      });
-      m.brain = (mm, dt) => this.think(mm, dt);
-      return m;
-    });
-    this.live.set(v.key, list);
+    m.brain = (mm, dt) => this.think(mm, dt);
+    let list = this.live.get(v.key);
+    if (!list) { list = new Map(); this.live.set(v.key, list); }
+    list.set(i, m);
   }
 
   /** Night-time Gloomlings and Mudlumps chase folk who are out of doors (they just run home). */
@@ -323,18 +234,19 @@ export class Villagers {
     lookOf(m).happy = performance.now() / 1000 + 1.6;
     if (m.body.onGround && !this.game.ents.puppet) m.body.vy = 5;
   }
-  /** Name, job and today's trades of one of the folk (works on guests too, from the village plan). */
+  /** Name, job and today's trades of one of the folk (works on guests too, from the plan and their looks). */
   info(m: Mob): FolkInfo | null {
     if (!isFolk(m.kind)) return null;
     const st = this.minds.get(m);
     let seed = st?.seed ?? 0;
     if (!st) {
       const gen = this.gen, v = gen ? villageAt(gen, Math.floor(m.body.x), Math.floor(m.body.z), 40) : null;
-      const i = v ? v.folk.findIndex(f => f.job === m.kind) : -1;
+      let i = v ? v.folk.findIndex(f => f.job === m.kind && f.look === m.look) : -1;
+      if (v && i < 0) i = v.folk.findIndex(f => f.job === m.kind);
       seed = v && i >= 0 ? (v.seed + i * 977) >>> 0 : m.id * 7919;
     }
     const job = m.kind as Job;
-    return { name: NAMES[Math.floor(hash3(seed, 3, 7, 11) * NAMES.length)], job, seed, trades: tradesFor(job, seed, this.game.day) };
+    return { name: folkName(m.look, seed, s => hash3(s, 3, 7, 11)), job, seed, trades: tradesFor(job, seed, this.game.day) };
   }
   /** Faces the player while the trade menu is open. */
   faceTo(m: Mob, x: number, z: number) {
@@ -350,7 +262,7 @@ export class Villagers {
     if (!st) return 0;
     const g = this.game, b = m.body;
     // far away: think twice a second and keep going the same way between
-    const far = Math.hypot(b.x - g.body.x, b.z - g.body.z) > 40;
+    const far = Math.hypot(b.x - g.body.x, b.z - g.body.z) > 32;
     st.clock += dt;
     if (far && st.clock < 0.5) return st.speed;
     const step = st.clock; st.clock = 0;
@@ -375,7 +287,7 @@ export class Villagers {
       st.checkT -= step;
       if (st.checkT <= 0) {
         st.checkT = 1.5;
-        if (st.lastD - d < 0.3) this.unstick(m, st, tx, tz);
+        if (st.lastD - d < 0.3) this.unstick(m, st, tx, tz, st.route[0][2]);
         st.lastD = d;
       }
       m.dir = Math.atan2(dx, dz);
@@ -399,27 +311,27 @@ export class Villagers {
     st.goal = goal; st.look = null; st.crop = null; st.chat = null; st.workT = 0;
     const v = st.v, L = lookOf(m);
     L.pose = 'idle';
-    let target: XZ = restOf(st.home), into: Place | null = st.home;
+    let target: XZ = [st.rest[0], st.rest[2]], into: Place | null = st.home, fl = st.rest[1];
     if (goal === 'well') {
-      const a = Math.random() * Math.PI * 2;
-      target = [v.x + Math.cos(a) * 2.6 - 0.5, v.z + Math.sin(a) * 2.6 - 0.5]; into = null;
+      const a = Math.random() * Math.PI * 2, R = v.ringR - 1;
+      target = [v.x + Math.cos(a) * R - 0.5, v.z + Math.sin(a) * R - 0.5]; into = null; fl = 0;
     } else if (goal === 'visit') {
-      const h = v.houses[Math.floor(Math.random() * v.houses.length)];
-      target = h.porch; into = null;
+      const h = v.city ? nearHouse(v, st.home) : v.houses[Math.floor(Math.random() * v.houses.length)];
+      target = h.porch; into = null; fl = 0;
     } else if (goal === 'work') {
       const w = this.workSpot(m, st);
-      target = w.at; into = w.into;
+      target = w.at; into = w.into; fl = 0;
     }
-    st.route = this.routeTo(m, st, target, into);
+    st.route = this.routeTo(m, st, target, into, fl);
     // housemates don't stand in exactly the same spot
     const last = st.route[st.route.length - 1];
-    if (last) last[st.i % 2 ? 0 : 1] += (st.i % 4 < 2 ? 0.35 : -0.35);
+    if (last) last[st.i % 2 ? 0 : 1] += (st.i % 4 < 2 ? 0.3 : -0.3);
   }
 
   /** Where a job is done (and the house or farm it's in, if any). */
   private workSpot(m: Mob, st: Mind): { at: XZ; into: Place | null } {
     const v = st.v;
-    const byKind = (k: House['kind']) => (st.home.kind === k ? st.home : v.houses.find(h => h.kind === k));
+    const byKind = (...k: House['kind'][]) => (k.includes(st.home.kind) && st.home.work ? st.home : nearest(v.houses.filter(h => k.includes(h.kind) && (h.work || h.kind === 'smithy')), st.home));
     switch (st.job) {
       case 'farmer': {
         const f = nearestFarm(v, st.home);
@@ -427,7 +339,7 @@ export class Villagers {
         break;
       }
       case 'smith': case 'librarian': {
-        const h = byKind(st.job === 'smith' ? 'smithy' : 'library');
+        const h = st.job === 'smith' ? byKind('smithy') : byKind('library', 'libtower');
         if (h?.work) return { at: h.work, into: h };
         break;
       }
@@ -435,40 +347,48 @@ export class Villagers {
         if (v.water) return { at: [v.water.x, v.water.z], into: null };
         return { at: [v.x + 3, v.z], into: null }; // no water near: by the well
       case 'shepherd': {
-        const sheep = this.game.ents.mobs.filter(s => s.kind === 'sheep' && Math.hypot(s.body.x - v.x, s.body.z - v.z) < 40);
-        if (sheep.length) { const s = sheep[Math.floor(Math.random() * sheep.length)]; return { at: [Math.floor(s.body.x + 1.5), Math.floor(s.body.z)], into: null }; }
-        return { at: [st.home.porch[0] + Math.round((Math.random() - 0.5) * 6), st.home.porch[1] + Math.round((Math.random() - 0.5) * 6)], into: null };
+        const sheep = this.game.ents.mobs.filter(s => s.kind === 'sheep' && Math.hypot(s.body.x - m.body.x, s.body.z - m.body.z) < 30);
+        if (sheep.length && !v.city) { const s = sheep[Math.floor(Math.random() * sheep.length)]; return { at: [Math.floor(s.body.x + 1.5), Math.floor(s.body.z)], into: null }; }
+        return { at: st.home.porch, into: null };
       }
       case 'builder': {
-        const h = v.houses[Math.floor(Math.random() * v.houses.length)];
+        const h = v.city ? nearHouse(v, st.home) : v.houses[Math.floor(Math.random() * v.houses.length)];
         return { at: h.porch, into: null };
       }
     }
-    void m;
     return { at: st.home.porch, into: null };
   }
 
-  /** Waypoints: out through the door, round the well, in through the next door. Cell coords in, centres out. */
-  private routeTo(m: Mob, st: Mind, target: XZ, into: Place | null): [number, number][] {
-    const v = st.v, b = m.body, pts: [number, number][] = [];
-    const c = (p: XZ): [number, number] => [p[0] + 0.5, p[1] + 0.5];
+  /** Waypoints: down the stairs, out through the door (and down the stoop), along the paths or streets,
+   *  in through the next door and up its stairs. Cell coords in, centres out. */
+  private routeTo(m: Mob, st: Mind, target: XZ, into: Place | null, fl: number): Pt[] {
+    const v = st.v, b = m.body, pts: Pt[] = [];
+    const c = (p: XZ, y?: number): Pt => [p[0] + 0.5, p[1] + 0.5, y];
     const cur = placeAt(v, b.x, b.z);
-    if (cur && cur !== into) pts.push(c(cur.inside), c(cur.door), c(cur.porch));
-    if (!into || cur !== into) {
-      const from: [number, number] = pts.length ? pts[pts.length - 1] : [b.x, b.z];
-      const to = c(into ? into.porch : target);
-      pts.push(...ringLeg(v, from, to));
-      if (into) pts.push(c(into.porch), c(into.door), c(into.inside));
+    const curFl = cur && 'floorY' in cur ? floorAt(cur as House, b.y) : 0;
+    if (cur && cur !== into) {
+      if ('floorY' in cur) pts.push(...stairs(cur as House, curFl, 0));
+      pts.push(c(cur.inside, cur.y + 1), c(cur.door, cur.y + 1), ...(cur.stoop ?? []).map(s => c(s)), c(cur.porch));
     }
-    pts.push(c(target));
+    if (!into || cur !== into) {
+      const from: [number, number] = pts.length ? [pts[pts.length - 1][0], pts[pts.length - 1][1]] : [b.x, b.z];
+      const to = c(into ? into.porch : target);
+      pts.push(...outdoorLeg(v, from, [to[0], to[1]]));
+      if (into) {
+        pts.push(c(into.porch), ...[...(into.stoop ?? [])].reverse().map(s => c(s)), c(into.door, into.y + 1), c(into.inside, into.y + 1));
+        if ('floorY' in into) pts.push(...stairs(into as House, 0, fl));
+      }
+    } else if ('floorY' in into && curFl !== fl) pts.push(...stairs(into as House, curFl, fl));
+    const h = into && 'floorY' in into ? (into as House) : null;
+    pts.push(c(target, h ? (h.floorY[fl] ?? h.y) + 1 : undefined));
     return pts;
   }
 
-  /** Open a closed door that's in the way (doors in villages are left open for the folk). */
+  /** Open a closed door that's in the way (doors in settlements are left open for the folk). */
   private door(st: Mind, tx: number, tz: number, d: number) {
     if (d > 2.2) return;
     const w = this.game.world, x = Math.floor(tx), z = Math.floor(tz);
-    const p = [...st.v.houses].find(h => h.door[0] === x && h.door[1] === z);
+    const p = st.v.houses.find(h => h.door[0] === x && h.door[1] === z);
     if (!p) return;
     const y = p.y + 1;
     if (w.get(x, y, z) !== B.door || w.getMeta(x, y, z) & 4) return;
@@ -478,16 +398,16 @@ export class Villagers {
   }
 
   /** Not getting closer: find a way with a small grid search, or (failing that) just hop there. */
-  private unstick(m: Mob, st: Mind, tx: number, tz: number) {
+  private unstick(m: Mob, st: Mind, tx: number, tz: number, ty?: number) {
     st.stuck++;
     const b = m.body;
-    if (st.stuck <= 2) {
+    if (st.stuck <= 2 && ty === undefined) {
       const path = gridPath(this.game.world, Math.floor(b.x), Math.floor(b.y + 0.2), Math.floor(b.z), Math.floor(tx), Math.floor(tz));
       if (path && path.length > 1) { st.route.splice(0, 0, ...path.slice(1, -1)); return; }
     }
-    if (st.stuck >= 3) {
+    if (st.stuck >= 3 || ty !== undefined && st.stuck >= 2) {
       const gen = this.gen, cx = Math.floor(tx), cz = Math.floor(tz);
-      const y = gen ? standY(this.game.world, cx, gen.height(cx, cz) - 4, cz) : null;
+      const y = gen ? standY(this.game.world, cx, ty !== undefined ? Math.floor(ty) - 1 : gen.height(cx, cz) - 4, cz) : null;
       if (y !== null) { b.x = tx; b.z = tz; b.y = y + 0.02; b.vx = b.vz = b.vy = 0; }
       st.route.shift(); st.stuck = 0; st.lastD = 99;
     }
@@ -506,12 +426,12 @@ export class Villagers {
     // work
     switch (st.job) {
       case 'smith': {
-        const h = st.home.kind === 'smithy' ? st.home : v.houses.find(x => x.kind === 'smithy');
+        const h = st.home.kind === 'smithy' ? st.home : nearest(v.houses.filter(x => x.kind === 'smithy'), st.home);
         if (h?.face) { st.look = h.face; L.pose = 'work'; if (h.furnace && !st.lit) { st.lit = h.furnace; this.furnace(st, true); } } else L.pose = 'idle';
         return;
       }
       case 'librarian': {
-        const h = v.houses.find(x => x.kind === 'library');
+        const h = nearest(v.houses.filter(x => (x.kind === 'library' || x.kind === 'libtower') && x.face), st.home);
         L.pose = h?.face ? 'read' : 'idle'; st.look = h?.face ?? null;
         return;
       }
@@ -559,16 +479,19 @@ export class Villagers {
         if (st.workT > 0) return;
         st.workT = 4;
         const h = placeAt(v, m.body.x, m.body.z, 2) as House | null;
-        if (h?.solid?.length && this.repair(m, st, h)) { L.pose = 'farm'; L.act = performance.now() / 1000 + 1; }
+        if (h && 'floorY' in h && this.repair(m, st, h)) { L.pose = 'farm'; L.act = performance.now() / 1000 + 1; }
         else if (Math.random() < 0.5) st.goal = ''; // on to another house
         return;
       }
     }
   }
 
-  /** Builder: put back a missing wall or roof block of a house (from the village plan). */
+  /** Builder: put back a missing wall or roof block of a house (from the plan). */
   private repair(m: Mob, st: Mind, h: House): boolean {
-    const w = this.game.world, s = h.solid, n = s.length / 5, g = this.game;
+    const gen = this.gen;
+    if (!gen) return false;
+    const w = this.game.world, s = solidOf(gen, st.v, h), n = s.length / 5, g = this.game;
+    if (!n) return false;
     for (let k = 0; k < 6; k++) {
       const i = Math.floor(Math.random() * n) * 5, x = s[i], y = s[i + 1], z = s[i + 2];
       if (!w.isLoaded(x, z) || w.get(x, y, z) !== 0) continue;
@@ -609,22 +532,25 @@ export class Villagers {
   }
 
   // ---------------------------------------------------------------- dev helpers
-  /** Dev builds: the nearest village centre (searching regions around you). */
-  nearest(want?: 'desert' | 'plains' | 'savanna' | 'water'): { x: number; y: number; z: number; houses: number; desert: boolean; bio: string } | null {
+  /** Dev builds: the nearest settlement centre (searching regions around you): any, a style ('desert',
+   *  'snowy', 'timber'...), 'city', 'village' or 'water' (one with a fisher's hut). */
+  nearest(want?: string): { x: number; y: number; z: number; houses: number; folk: number; style: string; bio: string; city: boolean; name: string; key: string } | null {
     const gen = this.gen;
     if (!gen) return null;
     const rx = Math.floor(this.game.body.x / REGION), rz = Math.floor(this.game.body.z / REGION);
     let best: Village | null = null, bd = 1e9;
-    for (let r = 0; r <= 8 && !best; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    for (let r = 0; r <= 12 && !best; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
       const v = regionVillage(gen, rx + dx, rz + dz);
-      if (!v || (want === 'desert' && !v.desert) || (want === 'plains' && v.bio !== 'plains') || (want === 'savanna' && v.bio !== 'savanna') || (want === 'water' && !v.houses.some(h => h.kind === 'fishery'))) continue;
+      if (!v) continue;
+      if (want === 'city' ? !v.city : want === 'village' ? v.city : want === 'water' ? !v.houses.some(h => h.kind === 'fishery') : want ? v.style !== want || v.city : false) continue;
       const d = Math.hypot(v.x - this.game.body.x, v.z - this.game.body.z);
       if (d < bd) { bd = d; best = v; }
     }
-    return best ? { x: best.x, y: best.y, z: best.z, houses: best.houses.length, desert: best.desert, bio: best.bio } : null;
+    return best ? { x: best.x, y: best.y, z: best.z, houses: best.houses.length, folk: best.folk.length, style: best.style, bio: best.bio, city: best.city, name: best.name, key: best.key } : null;
   }
-  /** Dev builds: fly to the nearest village (creative). */
-  goVillage(dx = 0, dy = 20, dz = 0, want?: 'desert' | 'plains' | 'savanna' | 'water') {
+  /** Dev builds: fly to the nearest settlement (creative). */
+  goVillage(dx = 0, dy = 20, dz = 0, want?: string) {
     if (!import.meta.env.DEV) return null;
     const v = this.nearest(want);
     if (!v) return null;
@@ -632,48 +558,107 @@ export class Villagers {
     this.game.teleport(v.x + 0.5 + dx, v.y + dy, v.z + 0.5 + dz);
     return v;
   }
-  /** Dev/testing: the village plan near you and its folk. */
-  debug() {
+  /** Dev builds: the settlement plan whose area you're in. */
+  plan() { const gen = this.gen; return import.meta.env.DEV && gen ? villageAt(gen, Math.floor(this.game.body.x), Math.floor(this.game.body.z), 40) : null; }
+  /** Dev/testing: settlements in a square of regions round (x, z): counts of villages, cities, buildings and folk. */
+  stats(x: number, z: number, regions = 10) {
     if (!import.meta.env.DEV) return null;
     const gen = this.gen;
-    const v = gen ? villageAt(gen, Math.floor(this.game.body.x), Math.floor(this.game.body.z), 40) : null;
-    return { v, folk: [...this.minds].map(([m, s]) => ({ id: m.id, job: s.job, goal: s.goal, x: m.body.x, y: m.body.y, z: m.body.z, route: s.route.length, pose: lookOf(m).pose })) };
+    if (!gen) return null;
+    const rx0 = Math.floor(x / REGION) - regions, rz0 = Math.floor(z / REGION) - regions, out = { area: (2 * regions + 1) ** 2 * REGION * REGION, villages: 0, cities: 0, styles: {} as Record<string, number>,
+      cityBuildings: [] as number[], cityFolk: [] as number[], villageFolk: [] as number[], tall: [] as number[], women: 0, folk: 0, mansions: 0, settlements: 0, regions: (2 * regions + 1) ** 2, cityRegions: 0, ms: 0 };
+    const t0 = performance.now();
+    for (let rz = rz0; rz <= rz0 + 2 * regions; rz++) for (let rx = rx0; rx <= rx0 + 2 * regions; rx++) {
+      const v = regionVillage(gen, rx, rz);
+      if (!v) continue;
+      out.settlements++;
+      out.mansions += v.houses.filter(h => h.kind === 'mansion').length;
+      for (const f of v.folk) { out.folk++; if (f.look & 1) out.women++; }
+      if (v.city) { out.cities++; out.cityBuildings.push(v.houses.length); out.cityFolk.push(v.folk.length); out.tall.push(v.houses.filter(h => h.floorY.length >= 4).length); }
+      else { out.villages++; out.villageFolk.push(v.folk.length); out.styles[v.style] = (out.styles[v.style] ?? 0) + 1; }
+    }
+    out.ms = Math.round(performance.now() - t0);
+    return out;
+  }
+  /** Dev/testing: the folk out now near you. */
+  debug() {
+    if (!import.meta.env.DEV) return null;
+    return { active: this.active, cap: this.cap, folk: [...this.minds].map(([m, s]) => ({ id: m.id, job: s.job, look: m.look, woman: !!((m.look ?? 0) & 1), goal: s.goal, x: m.body.x, y: m.body.y, z: m.body.z, route: s.route.length, pose: lookOf(m).pose })) };
   }
 }
 
 // ---------------------------------------------------------------- helpers
-/** Where folk stand at home: by the bed, out of the way. */
-function restOf(h: House): XZ {
-  const at = houseFrame(h);
-  return at(Math.floor(h.w / 2), h.kind === 'library' ? h.d - 3 : h.d - 2);
-}
 function placeAt(v: Village, x: number, z: number, pad = 0): Place | null {
-  for (const p of [...v.houses, ...v.farms]) if (x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
+  for (const p of v.houses) if (x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
+  for (const p of v.farms) if (x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
   return null;
 }
-function nearestFarm(v: Village, h: House): Farm | null {
-  let best: Farm | null = null, bd = 1e9;
-  for (const f of v.farms) { const d = Math.hypot(f.door[0] - h.door[0], f.door[1] - h.door[1]); if (d < bd) { bd = d; best = f; } }
+/** Which storey of a house someone at height y is on. */
+function floorAt(h: House, y: number): number {
+  let f = 0;
+  for (let i = 1; i < h.floorY.length; i++) if (y >= h.floorY[i] + 0.5) f = i;
+  return f;
+}
+/** Waypoints up (or down) a house's stairs from storey a to storey b. */
+function stairs(h: House, a: number, b: number): Pt[] {
+  const out: Pt[] = [], at = (p: XZ, y: number): Pt => [p[0] + 0.5, p[1] + 0.5, y];
+  const Y = (f: number) => (h.floorY[f] ?? h.floorY[h.floorY.length - 1] + 4) + 1;
+  for (let f = a; f < b && f < h.climb.length; f++) { const [foot, top, land] = h.climb[f]; out.push(at(foot, Y(f)), at(top, Y(f + 1)), at(land, Y(f + 1))); }
+  for (let f = a - 1; f >= b && f >= 0; f--) { if (!h.climb[f]) continue; const [foot, top, land] = h.climb[f]; out.push(at(land, Y(f + 1)), at(top, Y(f + 1)), at(foot, Y(f))); }
+  return out;
+}
+function nearest<T extends Place>(list: T[], h: House): T | null {
+  let best: T | null = null, bd = 1e9;
+  for (const f of list) { const d = Math.hypot(f.door[0] - h.door[0], f.door[1] - h.door[1]); if (d < bd) { bd = d; best = f; } }
   return best;
 }
-/** From one outdoor point to another: straight, unless the well is in the way; then round it (the paths meet there). */
-function ringLeg(v: Village, a: [number, number], b: [number, number]): [number, number][] {
-  const cx = v.x + 0.5, cz = v.z + 0.5, R = 3.6;
+function nearestFarm(v: Village, h: House): Farm | null { return nearest(v.farms, h); }
+/** A house not far from this one (cities are big: folk visit their neighbours). */
+function nearHouse(v: Village, h: House): House {
+  const near = v.houses.filter(o => Math.abs(o.door[0] - h.door[0]) + Math.abs(o.door[1] - h.door[1]) < 50);
+  return near[Math.floor(Math.random() * near.length)] ?? h;
+}
+/** From one outdoor point to another: in a village straight, round the well if it's in the way; in a
+ *  city along the streets (to the nearest street, along it, round the fountain). */
+function outdoorLeg(v: Village, a: [number, number], b: [number, number]): Pt[] {
+  if (!v.grid) return ringLeg(v, a, b);
+  const g = v.grid;
+  const snap = (p: [number, number]) => {
+    let bx = 1e9, kx = 0, bz = 1e9, kz = 0;
+    for (const x of g.xs) { const d = Math.abs(p[0] - (x + 0.5)); if (d < bx) { bx = d; kx = x + 0.5; } }
+    for (const z of g.zs) { const d = Math.abs(p[1] - (z + 0.5)); if (d < bz) { bz = d; kz = z + 0.5; } }
+    return bx <= bz ? { vert: true, line: kx, p: [kx, p[1]] as [number, number] } : { vert: false, line: kz, p: [p[0], kz] as [number, number] };
+  };
+  const near = (vals: number[], t: number) => { let best = vals[0] + 0.5; for (const q of vals) if (Math.abs(q + 0.5 - t) < Math.abs(best - t)) best = q + 0.5; return best; };
+  const sa = snap(a), sb = snap(b);
+  const corners: [number, number][] = [a, sa.p];
+  if (sa.vert && sb.vert) { if (sa.line !== sb.line) { const zm = near(g.zs, (sa.p[1] + sb.p[1]) / 2); corners.push([sa.line, zm], [sb.line, zm]); } }
+  else if (!sa.vert && !sb.vert) { if (sa.line !== sb.line) { const xm = near(g.xs, (sa.p[0] + sb.p[0]) / 2); corners.push([xm, sa.line], [xm, sb.line]); } }
+  else if (sa.vert) corners.push([sa.line, sb.line]);
+  else corners.push([sb.line, sa.line]);
+  corners.push(sb.p, b);
+  const out: Pt[] = [];
+  for (let i = 1; i < corners.length; i++) { out.push(...ringLeg(v, corners[i - 1], corners[i])); out.push([corners[i][0], corners[i][1]]); }
+  return out;
+}
+/** Round the centre (well, fountain) if it's in the way. */
+function ringLeg(v: Village, a: [number, number], b: [number, number]): Pt[] {
+  const cx = v.x + 0.5, cz = v.z + 0.5, R = v.ringR;
   const ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1;
   const t = Math.max(0, Math.min(1, ((cx - a[0]) * ex + (cz - a[1]) * ez) / l2));
-  if (Math.hypot(a[0] + ex * t - cx, a[1] + ez * t - cz) > 3.2) return [];
+  if (Math.hypot(a[0] + ex * t - cx, a[1] + ez * t - cz) > R - 0.4) return [];
   const aa = Math.atan2(a[1] - cz, a[0] - cx), ab = Math.atan2(b[1] - cz, b[0] - cx);
   let d = ab - aa;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   const n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 4)));
-  const out: [number, number][] = [];
-  for (let k = 0; k <= n; k++) { const t = aa + (d * k) / n; out.push([cx + Math.cos(t) * R, cz + Math.sin(t) * R]); }
+  const out: Pt[] = [];
+  for (let k = 0; k <= n; k++) { const t2 = aa + (d * k) / n; out.push([cx + Math.cos(t2) * R, cz + Math.sin(t2) * R]); }
   return out;
 }
 const passable = (w: World, x: number, y: number, z: number) => { const id = w.get(x, y, z); return !isSolid[id] || (id === B.door && (w.getMeta(x, y, z) & 4) !== 0); };
 const standable = (w: World, x: number, y: number, z: number) => passable(w, x, y, z) && passable(w, x, y + 1, z) && isSolid[w.get(x, y - 1, z)] === 1 && w.get(x, y - 1, z) !== B.fence;
-/** The lowest place to stand in a column from a little under the ground up (a house floor, not its roof), or null. */
+/** The lowest place to stand in a column from a little under the given height up (a floor, not a roof), or null. */
 function standY(w: World, x: number, y: number, z: number): number | null {
   for (let k = Math.max(2, y); k < Math.min(H - 2, y + 20); k++) if (standable(w, x, k, z)) return k;
   return null;
@@ -709,3 +694,4 @@ function gridPath(w: World, sx: number, sy: number, sz: number, tx: number, tz: 
   }
   return null;
 }
+void THREE; void I; void rng; void houseFrame; void decodeLook;
