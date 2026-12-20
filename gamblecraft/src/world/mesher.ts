@@ -1,8 +1,8 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, block, boxesOf, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, TORCH_WALL } from '../blocks';
-import { faceTiles, tileUV } from '../textures';
+import { B, BLOCKS, block, boxesOf, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, rotBox, rotFace, TORCH_WALL } from '../blocks';
+import { faceTiles, metaTiles, tileUV, VARIES } from '../textures';
 import { CS, H } from './gen';
 import { ck, World } from './world';
 
@@ -98,7 +98,7 @@ let queue = new Int32Array(RR * (H + 1));
 /** Extra light lost going through a block (water and leaves dim the light a little). */
 const EXTRA = new Uint8Array(256);
 EXTRA[B.water] = 1; EXTRA[B.oak_leaves] = 1; EXTRA[B.birch_leaves] = 1; EXTRA[B.pine_leaves] = 1; EXTRA[B.ice] = 1;
-EXTRA[B.jungle_leaves] = 1; EXTRA[B.sunwood_leaves] = 1; EXTRA[B.blossom_leaves] = 1;
+EXTRA[B.jungle_leaves] = 1; EXTRA[B.sunwood_leaves] = 1; EXTRA[B.blossom_leaves] = 1; EXTRA[B.curtain] = 1;
 /** Leaves that sway, see through when fancy and have a '_fast' tile; glazed terracotta turns its pattern with meta & 3. */
 const LEAF = new Uint8Array(256), TURNS = new Uint8Array(256);
 for (const k of ['oak', 'birch', 'pine', 'jungle', 'sunwood', 'blossom']) LEAF[B[`${k}_leaves`]] = 1;
@@ -205,10 +205,10 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
     if (!d) continue;
     const wx = ox + x, wz = oz + z;
     if (d.shape === 'cube') {
-      const tiles = faceTiles(id);
-      let tl = tiles;
+      const tiles = VARIES[id] ? metaTiles(id, metas[i]) : faceTiles(id);
+      let tl = tiles, front = -1;
       if (d.facing) {
-        const front = FRONT_FACE[metas[i] & 3];
+        front = FRONT_FACE[metas[i] & 3];
         tl = [tiles[0], tiles[0], tiles[2], tiles[3], tiles[0], tiles[0]];
         tl[front] = tiles[4];
       }
@@ -217,7 +217,9 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         const n = N[f], j = ri(x + n[0], y + n[1], z + n[2]);
         if (y + n[1] < 0) continue;
         if (!show(id, ids[j])) continue;
-        cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0, TURNS[id] ? metas[i] & 3 : 0);
+        // a lit stove glows only on its burners and its oven window
+        const kind = isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] && (id !== B.stove_lit || f === 2 || f === front) ? KIND_GLOW : 0;
+        cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], kind, TURNS[id] ? metas[i] & 3 : 0);
       }
     } else if (d.shape === 'liquid') {
       const above = ids[ri(x, y + 1, z)];
@@ -265,9 +267,9 @@ function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number
 /** A face of a smaller box inside the block, lit evenly from the block's own cell. */
 function box(b: Buf, f: number, y: number, wx: number, wz: number,
   x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tile: string, li: number, uvo?: [number, number, number, number],
-  xf?: (x: number, y: number, z: number) => [number, number, number]) {
+  xf?: (x: number, y: number, z: number) => [number, number, number], kind?: number) {
   const [u0, v0, u1, v1] = uvo ?? tileUV(tile);
-  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), w = code(f, lightOf[ids[li]] ? KIND_GLOW : 0);
+  const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17), w = code(f, kind ?? (lightOf[ids[li]] ? KIND_GLOW : 0));
   for (let k = 0; k < 4; k++) {
     const c = CORNERS[f][k];
     const px = c[0] ? x1 : x0, py = c[1] ? y1 : y0, pz = c[2] ? z1 : z0;
@@ -295,7 +297,7 @@ function card(b: Buf, wx: number, y: number, wz: number, ax: number, az: number,
 function shape(s: string, id: number, i: number, x: number, y: number, z: number, wx: number, wz: number) {
   const b = solidBuf, m = metas[i];
   const sideOpen = (f: number) => { const n = N[f]; return !opq[ids[ri(x + n[0], y + n[1], z + n[2])]]; };
-  const tiles = faceTiles(id);
+  const tiles = VARIES[id] ? metaTiles(id, m) : faceTiles(id);
   switch (s) {
     case 'cross': {
       if (id === B.lily || id === B.pink_petals) {
@@ -452,12 +454,112 @@ function moreShapes(s: string, id: number, m: number, i: number, x: number, y: n
       }
       return;
     }
+    case 'table': case 'chair': case 'couch': case 'nightstand': case 'desk': case 'curtain':
+      furniture(s, m, i, x, y, z, wx, wz, tiles, sideOpen);
+      return;
     case 'tall': {
       // two blocks tall: a stem card with the flower card on top of it
       for (const [ax, az, bx, bz] of [[0.12, 0.12, 0.88, 0.88], [0.12, 0.88, 0.88, 0.12]]) {
         card(b, wx, y, wz, ax, az, bx, bz, tiles[0], i, 1, 0, false);
         card(b, wx, y, wz, ax, az, bx, bz, tiles[2], i, 1, 1);
       }
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- furniture (blocks.ts ids 76-79, 92-99)
+const S16 = 1 / 16;
+/** A box given in 16ths, drawn with its front toward +z and turned to face meta & 3. tl: tiles for the faces as
+ *  drawn ([+x, -x, +y, -y, +z front, -z]); `skip` is a bit mask of those faces to leave out; `yo` lifts the box
+ *  (its picture is still taken from inside the tile). A face on the block's edge hidden by a solid block isn't drawn. */
+function fbox(b16: number[], m: number, y: number, wx: number, wz: number, tl: string[], i: number, sideOpen: (f: number) => boolean,
+  kind = 0, skip = 0, yo = 0) {
+  const r = rotBox(b16.map(v => v * S16), m);
+  const xf = yo ? (px: number, py: number, pz: number): [number, number, number] => [px, py + yo, pz] : undefined;
+  for (let f = 0; f < 6; f++) {
+    if (skip & (1 << f)) continue;
+    const wf = rotFace(f, m);
+    const edge = wf === 0 ? r[3] === 1 : wf === 1 ? r[0] === 0 : wf === 2 ? r[4] === 1 && !yo : wf === 3 ? r[1] === 0 && !yo : wf === 4 ? r[5] === 1 : r[2] === 0;
+    if (edge && !sideOpen(wf)) continue;
+    box(solidBuf, wf, y, wx, wz, r[0], r[1], r[2], r[3], r[4], r[5], tl[f], i, undefined, xf, kind);
+  }
+}
+/** The world direction of a furniture piece's own left (-x as drawn) or right (+x). */
+function side(m: number, right: boolean): [number, number] {
+  let vx = right ? 1 : -1, vz = 0;
+  for (let k = m & 3; k > 0; k--) { const t = vx; vx = -vz; vz = t; }
+  return [vx, vz];
+}
+const F_TOP = 4, F_BOTTOM = 8, F_PX = 1, F_NX = 2, F_PZ = 16, F_NZ = 32;
+function furniture(s: string, m: number, i: number, x: number, y: number, z: number, wx: number, wz: number, tiles: string[], sideOpen: (f: number) => boolean) {
+  const at = (dx: number, dy: number, dz: number) => ids[ri(x + dx, y + dy, z + dz)];
+  const metaAt = (dx: number, dy: number, dz: number) => metas[ri(x + dx, y + dy, z + dz)];
+  const wood = 'furn_oak', top = tiles[2];
+  switch (s) {
+    case 'table': {
+      // tables side by side join into one: no edges between them, legs only at the outer corners
+      const tab = (dx: number, dz: number) => at(dx, 0, dz) === B.table;
+      const px = tab(1, 0), nx = tab(-1, 0), pz = tab(0, 1), nz = tab(0, -1);
+      fbox([0, 13, 0, 16, 16, 16], 0, y, wx, wz, [wood, wood, top, wood, wood, wood], i, sideOpen, 0, (px ? F_PX : 0) | (nx ? F_NX : 0) | (pz ? F_PZ : 0) | (nz ? F_NZ : 0));
+      const leg = [wood, wood, wood, wood, wood, wood];
+      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        if ((sx > 0 ? px : nx) || (sz > 0 ? pz : nz)) continue;
+        const lx = sx > 0 ? 13 : 1, lz = sz > 0 ? 13 : 1;
+        fbox([lx, 0, lz, lx + 2, 13, lz + 2], 0, y, wx, wz, leg, i, sideOpen, 0, F_TOP);
+      }
+      return;
+    }
+    case 'chair': {
+      const w6 = [wood, wood, wood, wood, wood, wood];
+      fbox([2, 0, 2, 4, 16, 4], m, y, wx, wz, w6, i, sideOpen);
+      fbox([12, 0, 2, 14, 16, 4], m, y, wx, wz, w6, i, sideOpen);
+      fbox([2, 0, 12, 4, 7, 14], m, y, wx, wz, w6, i, sideOpen, 0, F_TOP);
+      fbox([12, 0, 12, 14, 7, 14], m, y, wx, wz, w6, i, sideOpen, 0, F_TOP);
+      fbox([2, 7, 2, 14, 9, 14], m, y, wx, wz, [wood, wood, top, wood, wood, wood], i, sideOpen);
+      fbox([4, 10, 2.5, 12, 15, 3.5], m, y, wx, wz, w6, i, sideOpen, 0, F_PX | F_NX);
+      return;
+    }
+    case 'couch': {
+      // couches side by side (facing the same way) join into one long couch, with arms only at its ends
+      const t = tiles[0], t6 = [t, t, t, t, t, t];
+      const join = (right: boolean) => { const [dx, dz] = side(m, right); return at(dx, 0, dz) === B.couch && (metaAt(dx, 0, dz) & 3) === (m & 3); };
+      const jl = join(false), jr = join(true);
+      const ends = (jl ? F_NX : 0) | (jr ? F_PX : 0);
+      fbox([0, 0, 0, 16, 13, 4], m, y, wx, wz, t6, i, sideOpen, 0, ends);
+      fbox([jl ? 0 : 3, 0, 4, jr ? 16 : 13, 7, 16], m, y, wx, wz, t6, i, sideOpen, 0, ends | F_NZ);
+      if (!jl) fbox([0, 0, 4, 3, 10, 16], m, y, wx, wz, t6, i, sideOpen, 0, F_NZ);
+      if (!jr) fbox([13, 0, 4, 16, 10, 16], m, y, wx, wz, t6, i, sideOpen, 0, F_NZ);
+      return;
+    }
+    case 'nightstand': {
+      fbox([1, 0, 1, 15, 10, 15], m, y, wx, wz, [tiles[0], tiles[0], top, wood, tiles[4], tiles[0]], i, sideOpen);
+      // a little reading lamp: a brass stem and a glowing shade
+      const brass = ['lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass'];
+      fbox([7, 10, 7, 9, 12, 9], m, y, wx, wz, brass, i, sideOpen, 0, F_TOP | F_BOTTOM);
+      fbox([5, 12, 5, 11, 16, 11], m, y, wx, wz, ['lampshade', 'lampshade', 'lampshade_top', 'lampshade', 'lampshade', 'lampshade'], i, sideOpen, KIND_GLOW);
+      return;
+    }
+    case 'desk': {
+      const w6 = [wood, wood, wood, wood, wood, wood];
+      fbox([0, 13, 0, 16, 16, 16], m, y, wx, wz, [wood, wood, top, wood, wood, wood], i, sideOpen);
+      fbox([1, 0, 1, 6, 13, 15], m, y, wx, wz, [wood, wood, wood, wood, tiles[4], wood], i, sideOpen, 0, F_TOP);
+      fbox([13, 0, 1, 15, 13, 3], m, y, wx, wz, w6, i, sideOpen, 0, F_TOP);
+      fbox([13, 0, 13, 15, 13, 15], m, y, wx, wz, w6, i, sideOpen, 0, F_TOP);
+      // a book lying on top
+      fbox([8, 0, 5, 13, 1.5, 11], m, y, wx, wz, ['book_pages', 'book_cover', 'book_cover', 'book_cover', 'book_pages', 'book_pages'], i, sideOpen, 0, F_BOTTOM, 1);
+      return;
+    }
+    case 'curtain': {
+      // hangs against the wall or window behind it (-z as drawn); open, it's gathered to the sides
+      const t = tiles[0], t6 = [t, t, t, t, t, t];
+      const join = (right: boolean) => { const [dx, dz] = side(m, right); return at(dx, 0, dz) === B.curtain && (metaAt(dx, 0, dz) & 3) === (m & 3); };
+      const brass = ['lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass', 'lamp_brass'];
+      const up = at(0, 1, 0) === B.curtain && (metaAt(0, 1, 0) & 3) === (m & 3);
+      if (!up) fbox([0, 15, 2.6, 16, 16, 3.4], m, y, wx, wz, brass, i, sideOpen, 0, (join(false) ? F_NX : 0) | (join(true) ? F_PX : 0));
+      if (!(m & 4)) { fbox([0, 0, 1, 16, 16, 2.5], m, y, wx, wz, t6, i, sideOpen); return; }
+      if (!join(false)) fbox([0, 0, 0.8, 3.5, 16, 3.6], m, y, wx, wz, t6, i, sideOpen);
+      if (!join(true)) fbox([12.5, 0, 0.8, 16, 16, 3.6], m, y, wx, wz, t6, i, sideOpen);
       return;
     }
   }

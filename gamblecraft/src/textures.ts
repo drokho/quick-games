@@ -1,11 +1,11 @@
 // All of GambleCraft's art, drawn in code: 16x16 block tiles packed into one atlas, plus item icons.
 
-import { BLOCKS, block, WOOL_COLORS } from './blocks';
-import { itemDef, isBlockItem } from './items';
+import { B, BLOCKS, block, WALLPAPER, WOOL_COLORS } from './blocks';
+import { itemDef, isBlockItem, PAINT_HEX } from './items';
 import { rng } from './noise';
 
 const T = 16;
-const COLS = 16;
+const COLS = 32; // room for 1024 tiles (a 512 px atlas)
 export const atlas = document.createElement('canvas');
 atlas.width = atlas.height = T * COLS;
 const actx = atlas.getContext('2d')!;
@@ -1052,8 +1052,8 @@ for (let s = 0; s < 5; s++) tile(`crack_${s}`, (g, r) => {
 }
 
 /** Hotbar pictures for the new shapes: little 3D boxes, or the flat tile. Returns false for other shapes. */
-function drawShapeIcon(g: P, id: number): boolean {
-  const d = block(id), f = faceTiles(id), s = ICON / 2;
+function drawShapeIcon(g: P, id: number, meta = 0): boolean {
+  const d = block(id), f = VARIES[id] ? metaTiles(id, meta) : faceTiles(id), s = ICON / 2;
   // screen point of a spot in the block's 0..1 space (the same view as the cube icons)
   const P3 = (x: number, y: number, z: number): [number, number] => [s + s * (x - z), 1 + (s / 2) * (x + z) + s * (1 - y)];
   const face = (tileName: string, o: [number, number], u: [number, number], v: [number, number], dark: number, sx = 0, sy = 0, sw = T, sh = T) => {
@@ -1063,18 +1063,29 @@ function drawShapeIcon(g: P, id: number): boolean {
     g.restore();
   };
   const sub = (a: [number, number], b: [number, number]): [number, number] => [b[0] - a[0], b[1] - a[1]];
-  const isoBox = (bx: number[], top: string, front: string, right: string) => {
+  const isoBox = (bx: number[], top: string, front: string, right: string, full = false) => {
     const [x0, y0, z0, x1, y1, z1] = bx;
+    // full: each face shows its whole tile instead of the part of the tile it covers in the world
+    const reg = (a: number, b: number, c: number, e: number): [number, number, number, number] => (full ? [0, 0, T, T] : [a * T, b * T, c * T, e * T]);
     // top (y1): u along +x, v along +z
     const tO = P3(x0, y1, z0);
-    face(top, tO, sub(tO, P3(x1, y1, z0)), sub(tO, P3(x0, y1, z1)), 0, x0 * T, z0 * T, (x1 - x0) * T, (z1 - z0) * T);
+    face(top, tO, sub(tO, P3(x1, y1, z0)), sub(tO, P3(x0, y1, z1)), 0, ...reg(x0, z0, x1 - x0, z1 - z0));
     // front (+z): u along +x, v down
     const fO = P3(x0, y1, z1);
-    face(front, fO, sub(fO, P3(x1, y1, z1)), sub(fO, P3(x0, y0, z1)), 0.18, x0 * T, (1 - y1) * T, (x1 - x0) * T, (y1 - y0) * T);
+    face(front, fO, sub(fO, P3(x1, y1, z1)), sub(fO, P3(x0, y0, z1)), 0.18, ...reg(x0, 1 - y1, x1 - x0, y1 - y0));
     // right (+x): u along -z, v down
     const rO = P3(x1, y1, z1);
-    face(right, rO, sub(rO, P3(x1, y1, z0)), sub(rO, P3(x1, y0, z1)), 0.35, (1 - z1) * T, (1 - y1) * T, (z1 - z0) * T, (y1 - y0) * T);
+    face(right, rO, sub(rO, P3(x1, y1, z0)), sub(rO, P3(x1, y0, z1)), 0.35, ...reg(1 - z1, 1 - y1, z1 - z0, y1 - y0));
   };
+  const b16 = (v: number[]) => v.map(n => n / 16);
+  const W = 'furn_oak';
+  if (id === B.cupboard || id === B.fridge) {
+    // two blocks tall: a slim tall box with both halves' doors
+    const hi = f[4].replace('_low', '_high');
+    isoBox([0.2, 0, 0.2, 0.8, 0.5, 0.8], f[2], f[4], f[0], true);
+    isoBox([0.2, 0.5, 0.2, 0.8, 1, 0.8], f[2], hi, f[0], true);
+    return true;
+  }
   switch (d.shape) {
     case 'steps':
       isoBox([0, 0, 0, 1, 0.5, 1], f[2], f[4], f[0]);
@@ -1087,6 +1098,31 @@ function drawShapeIcon(g: P, id: number): boolean {
       return true;
     }
     case 'ladder': case 'pane': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
+    // home furniture: the same boxes as in the world (mesher.ts furniture), far ones first
+    case 'table':
+      for (const [lx, lz] of [[1, 1], [13, 1], [1, 13], [13, 13]]) isoBox(b16([lx, 0, lz, lx + 2, 13, lz + 2]), W, W, W);
+      isoBox(b16([0, 13, 0, 16, 16, 16]), f[2], W, W);
+      return true;
+    case 'chair':
+      isoBox(b16([2, 0, 2, 4, 16, 4]), W, W, W); isoBox(b16([4, 10, 2.5, 12, 15, 3.5]), W, W, W); isoBox(b16([12, 0, 2, 14, 16, 4]), W, W, W);
+      isoBox(b16([2, 0, 12, 4, 7, 14]), W, W, W); isoBox(b16([12, 0, 12, 14, 7, 14]), W, W, W);
+      isoBox(b16([2, 7, 2, 14, 9, 14]), f[2], W, W);
+      return true;
+    case 'couch':
+      isoBox(b16([0, 0, 0, 16, 13, 4]), f[0], f[0], f[0]); isoBox(b16([0, 0, 4, 3, 10, 16]), f[0], f[0], f[0]);
+      isoBox(b16([3, 0, 4, 13, 7, 16]), f[0], f[0], f[0]); isoBox(b16([13, 0, 4, 16, 10, 16]), f[0], f[0], f[0]);
+      return true;
+    case 'nightstand':
+      isoBox(b16([1, 0, 1, 15, 10, 15]), f[2], f[4], f[0]);
+      isoBox(b16([7, 10, 7, 9, 12, 9]), 'lamp_brass', 'lamp_brass', 'lamp_brass');
+      isoBox(b16([5, 12, 5, 11, 16, 11]), 'lampshade_top', 'lampshade', 'lampshade');
+      return true;
+    case 'desk':
+      isoBox(b16([13, 0, 1, 15, 13, 3]), W, W, W); isoBox(b16([1, 0, 1, 6, 13, 15]), W, f[4], W); isoBox(b16([13, 0, 13, 15, 13, 15]), W, W, W);
+      isoBox(b16([0, 13, 0, 16, 16, 16]), f[2], W, W);
+      isoBox(b16([8, 3, 5, 13, 4.5, 11]).map((v, k) => (k === 1 || k === 4 ? v + 13 / 16 : v)), 'book_cover', 'book_pages', 'book_pages', true);
+      return true;
+    case 'curtain': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
     case 'tall': g.drawImage(tileCanvases.get(f[2])!, 0, 0, ICON, ICON); return true;
   }
   return false;
@@ -1109,6 +1145,21 @@ export function faceTiles(id: number): string[] {
   const t = block(id).tex;
   if (typeof t === 'string') return [t, t, t, t, t, t];
   return [t.s, t.s, t.t, t.b ?? t.t, t.f ?? t.s, t.s];
+}
+/** Blocks whose tiles depend on their meta: coloured couches, curtains, paint and wallpaper, and the top
+ *  halves of the cupboard and refrigerator. */
+export const VARIES = new Uint8Array(256);
+for (const id of [B.couch, B.curtain, B.painted_wall, B.wallpaper, B.cupboard, B.fridge]) VARIES[id] = 1;
+export function metaTiles(id: number, meta: number): string[] {
+  const all = (t: string) => [t, t, t, t, t, t];
+  const c = (i: number) => WOOL_COLORS[i] ?? 'white';
+  if (id === B.couch) return all(`couch_${c((meta >> 2) & 15)}`);
+  if (id === B.curtain) return all(`curtain_${c(meta >> 4)}`);
+  if (id === B.painted_wall) return all(`paint_${c(meta & 15)}`);
+  if (id === B.wallpaper) return all(`wp_${Math.min(WALLPAPER.length - 1, meta >> 4)}_${c(meta & 15)}`);
+  const f = faceTiles(id);
+  if ((id === B.cupboard || id === B.fridge) && meta & 8) f[4] = f[4].replace('_low', '_high');
+  return f;
 }
 
 // ---------------------------------------------------------------- the other worlds (portals, Glimmer Realm, Underglow)
@@ -1577,6 +1628,284 @@ for (const [k, w] of Object.entries(NEW_WOODS)) {
   ptile(`peeled_${k}_log_top`, r => logTopImg(r, toneH(inner, -0.24, WARM_SH), inner, true));
 }
 
+// ---------------------------------------------------------------- home: furniture, paint and wallpaper (blocks.ts 76-79, 92-99)
+/** Polished furniture oak: one smooth board with fine grain running across, and a soft varnish sheen. */
+function furnOakImg(r: () => number, frameK = 0): Img {
+  const im = newImg(), grain = vnoise(r, 2, 16), streak = vnoise(r, 6, 16), fine = vnoise(r, 16), oak: RGB = [178, 124, 70];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    let kk = grain[k] * 0.06 + fine[k] * 0.02;
+    if (streak[k] > 0.45) kk -= 0.09; else if (streak[k] < -0.5) kk += 0.05;
+    // varnish: a soft lighter band
+    kk += Math.max(0, 0.06 - Math.abs(x - y * 0.6 - 4) * 0.02);
+    setp(im, x, y, toneH(oak, kk, WARM_SH));
+  }
+  if (frameK) frame(im, frameK);
+  return im;
+}
+ptile('furn_oak', r => furnOakImg(r));
+ptile('furn_oak_top', r => furnOakImg(r, 0.14));
+ptile('table_top', r => {
+  // two long boards running along x (so joined tables run on seamlessly), polished with a light streak
+  const im = newImg(), fine = vnoise(r, 16), oak: RGB = [184, 130, 74];
+  for (let p = 0; p < 2; p++) {
+    const grain = vnoise(r, 2, 16), pt = (r() - 0.5) * 0.08;
+    for (let y = p * 8; y < p * 8 + 8; y++) for (let x = 0; x < T; x++) {
+      const k = y * T + x, row = y % 8;
+      let kk = pt + grain[k] * 0.07 + fine[k] * 0.02;
+      if (row === 7) kk = -0.3; else if (row === 0) kk += 0.07; else if (row === 6) kk -= 0.05;
+      if (row > 1 && row < 5 && Math.abs(((x + y * 2) % 16) - 6) < 2) kk += 0.07; // the varnish catching the light
+      setp(im, x, y, toneH(oak, kk, WARM_SH));
+    }
+  }
+  return im;
+});
+ptile('chair_seat', r => {
+  // a woven rush seat
+  const im = newImg(), rush: RGB = [206, 170, 96];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const a = ((x + y) >> 1) & 1, b = ((x - y + 32) >> 1) & 1;
+    const d = Math.abs((x - 7.5)) > Math.abs(y - 7.5) ? a : b;
+    setp(im, x, y, toneH(rush, (d ? 0.08 : -0.12) + (r() - 0.5) * 0.06, WARM_SH));
+  }
+  frame(im, 0.2);
+  return im;
+});
+/** Two cabinet doors: `lo` is the lower half (knobs at the top, a plinth below), else the upper (a crown on top). */
+function cupboardDoors(r: () => number, lo: boolean): Img {
+  const im = furnOakImg(r);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const d = x < 8 ? 0 : 8, lx = x - d;
+    // each door: a stile 2 px wide round a sunk panel
+    const py0 = lo ? -1 : 3, py1 = lo ? 12 : 16;
+    const inPanel = lx >= 2 && lx <= 5 && y > py0 && y < py1;
+    if (inPanel) {
+      let k = -0.04;
+      if (lx === 2 || y === py0 + 1) k = -0.22; else if (lx === 5 || y === py1 - 1) k = 0.1;
+      tweak(im, x, y, k);
+    }
+    if (lx === 0) tweak(im, x, y, 0.08);
+    if (lx === 7) tweak(im, x, y, -0.35); // the gap between the doors
+  }
+  if (lo) {
+    for (let x = 0; x < T; x++) { tweak(im, x, 13, -0.3); tweak(im, x, 14, -0.18); tweak(im, x, 15, -0.22); }
+    for (const kx of [5, 10]) { setp(im, kx, 1, [236, 200, 110]); setp(im, kx, 2, [170, 120, 40]); }
+  } else {
+    for (let x = 0; x < T; x++) { tweak(im, x, 0, 0.18); tweak(im, x, 1, -0.1); tweak(im, x, 2, -0.28); }
+  }
+  return im;
+}
+ptile('cupboard_side', r => furnOakImg(r, 0.12));
+ptile('cupboard_front_low', r => cupboardDoors(r, true));
+ptile('cupboard_front_high', r => cupboardDoors(r, false));
+ptile('nightstand_top', r => furnOakImg(r, 0.16));
+ptile('nightstand_side', r => { const im = furnOakImg(r); for (let x = 0; x < T; x++) { tweak(im, x, 6, 0.14); tweak(im, x, 15, -0.25); } return im; });
+ptile('nightstand_front', r => {
+  // only the bottom 10 rows show (the night stand is 10 px tall): a drawer, then a little door
+  const im = furnOakImg(r);
+  for (let x = 0; x < T; x++) { tweak(im, x, 6, 0.14); tweak(im, x, 10, -0.32); tweak(im, x, 11, 0.06); tweak(im, x, 15, -0.25); }
+  for (let y = 7; y < 10; y++) { tweak(im, 1, y, -0.22); tweak(im, 14, y, 0.06); }
+  // brass pull on the drawer and a knob on the door
+  for (let x = 6; x < 10; x++) setp(im, x, 8, x === 6 ? [250, 220, 130] : [214, 168, 70]);
+  setp(im, 6, 9, [150, 104, 34]); setp(im, 9, 9, [150, 104, 34]);
+  setp(im, 11, 13, [240, 206, 116]); setp(im, 11, 14, [160, 112, 40]);
+  for (let y = 12; y < 15; y++) { tweak(im, 2, y, -0.2); tweak(im, 13, y, 0.08); }
+  return im;
+});
+ptile('lamp_brass', r => { const im = newImg(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH([214, 166, 68], (x % 4 === 1 ? 0.2 : x % 4 === 3 ? -0.18 : 0) + (r() - 0.5) * 0.05, WARM_SH)); return im; });
+ptile('lampshade', r => {
+  const im = newImg();
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    let c: RGB = [255, 236, 186];
+    c = tone(c, (y > 11 ? -0.04 : 0.02) + ((x & 1) ? -0.03 : 0.02) + (r() - 0.5) * 0.03);
+    if (y === 15 || y === 4) c = [232, 168, 96]; // trim
+    setp(im, x, y, c);
+  }
+  return im;
+});
+ptile('lampshade_top', () => { const im = newImg(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const d = Math.hypot(x - 7.5, y - 7.5); setp(im, x, y, d < 3 ? [255, 250, 220] : tone([248, 222, 168], -d * 0.02)); } return im; });
+/** White enamel: a cool sheen down the middle, darker toward the edges. */
+function enamelImg(r: () => number, base: RGB = [238, 240, 244]): Img {
+  const im = newImg();
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const e = Math.min(x, 15 - x, y, 15 - y);
+    setp(im, x, y, toneH(base, (e === 0 ? -0.16 : e === 1 ? -0.04 : 0.02) + (r() - 0.5) * 0.025 - Math.abs(x - 6) * 0.006, COOL_SH));
+  }
+  return im;
+}
+ptile('fridge_side', r => enamelImg(r));
+ptile('fridge_top', r => { const im = enamelImg(r); for (let x = 2; x < 14; x++) for (const y of [11, 13]) tweak(im, x, y, -0.3); return im; });
+const CHROME = (k: number): RGB => toneH([196, 204, 216], k, COOL_SH);
+ptile('fridge_front_low', r => {
+  const im = enamelImg(r);
+  for (let x = 0; x < T; x++) { tweak(im, x, 0, 0.06); tweak(im, x, 12, -0.25); }
+  for (let y = 13; y < 16; y++) for (let x = 1; x < 15; x++) setp(im, x, y, (x + y) % 2 ? [70, 74, 82] : [46, 48, 56]); // the vent grille
+  for (let y = 1; y < 9; y++) { setp(im, 2, y, CHROME(y === 1 ? 0.3 : 0.05)); setp(im, 3, y, CHROME(-0.25)); }
+  // a picture somebody drew stuck on the door with a magnet
+  for (let y = 4; y < 10; y++) for (let x = 8; x < 13; x++) setp(im, x, y, [252, 250, 240]);
+  setp(im, 9, 7, [240, 80, 60]); setp(im, 10, 6, [240, 80, 60]); setp(im, 11, 7, [240, 80, 60]); setp(im, 10, 8, [80, 150, 230]);
+  for (let x = 8; x < 13; x++) setp(im, x, 9, [90, 190, 90]);
+  setp(im, 8, 6, [250, 230, 60]);
+  setp(im, 10, 3, [230, 50, 80]); setp(im, 10, 4, [180, 30, 60]);
+  return im;
+});
+ptile('fridge_front_high', r => {
+  const im = enamelImg(r);
+  for (let x = 0; x < T; x++) { tweak(im, x, 15, -0.38); tweak(im, x, 14, -0.08); }
+  for (let y = 9; y < 14; y++) { setp(im, 2, y, CHROME(y === 9 ? 0.3 : 0.05)); setp(im, 3, y, CHROME(-0.25)); }
+  // a little snowflake badge: the freezer
+  for (const [x, y] of [[12, 3], [12, 2], [12, 4], [11, 3], [13, 3], [11, 2], [13, 4], [11, 4], [13, 2]]) setp(im, x, y, (x + y) % 2 ? [120, 190, 240] : [70, 140, 220]);
+  return im;
+});
+ptile('stove_side', r => enamelImg(r, [228, 230, 236]));
+for (const lit of [false, true]) {
+  ptile(lit ? 'stove_top_lit' : 'stove_top', r => {
+    const im = newImg();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH([44, 46, 52], (r() - 0.5) * 0.06 + (Math.min(x, 15 - x, y, 15 - y) === 0 ? 0.6 : 0), COOL_SH));
+    // four coiled burners
+    for (const [cx, cy] of [[4, 4], [11.5, 4], [4, 11.5], [11.5, 11.5]]) for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > 3.2) continue;
+      const ring = Math.abs(d - 2.6) < 0.5 || Math.abs(d - 1.3) < 0.45;
+      if (!ring) continue;
+      setp(im, x, y, lit ? (d < 2 ? [255, 210, 120] : [255, 110, 40]) : toneH([96, 96, 104], d < 2 ? 0.1 : -0.05));
+    }
+    return im;
+  });
+  ptile(lit ? 'stove_front_lit' : 'stove_front', r => {
+    const im = enamelImg(r, [228, 230, 236]);
+    // a strip of knobs, then the oven door with its window and a chrome handle
+    for (let x = 0; x < T; x++) { setp(im, x, 0, [60, 62, 70]); setp(im, x, 1, [72, 74, 82]); setp(im, x, 2, [72, 74, 82]); setp(im, x, 3, [50, 52, 60]); }
+    for (const kx of [2, 5, 10, 13]) { setp(im, kx, 1, [236, 236, 240]); setp(im, kx, 2, [170, 170, 180]); }
+    setp(im, 7, 1, lit ? [255, 120, 50] : [110, 40, 30]); setp(im, 8, 1, lit ? [255, 120, 50] : [110, 40, 30]);
+    for (let x = 2; x < 14; x++) { setp(im, x, 5, CHROME(0.25)); setp(im, x, 6, CHROME(-0.3)); }
+    for (let y = 8; y < 14; y++) for (let x = 3; x < 13; x++) {
+      const f = (y - 8) / 5;
+      let c: RGB = lerpc([40, 40, 48], [22, 22, 28], f);
+      if (lit) c = lerpc([255, 170, 70], [200, 70, 20], Math.abs(x - 7.5) / 6 + (1 - f) * 0.3);
+      if (x === 3 || y === 8) c = tone(c, -0.3);
+      if (!lit && x - y === -3) c = [90, 92, 104]; // a glint on the glass
+      setp(im, x, y, c);
+    }
+    for (let x = 1; x < 15; x++) tweak(im, x, 15, -0.2);
+    return im;
+  });
+}
+ptile('desk_front', r => {
+  // the drawer pedestal (x 1-5 of the bottom 13 rows): three drawers with brass pulls
+  const im = furnOakImg(r);
+  for (const y0 of [3, 7, 11]) {
+    for (let x = 1; x < 6; x++) { tweak(im, x, y0, 0.12); tweak(im, x, y0 + 3, -0.3); }
+    setp(im, 3, y0 + 1, [244, 210, 120]); setp(im, 3, y0 + 2, [160, 112, 40]);
+  }
+  return im;
+});
+ptile('book_cover', r => { const im = newImg(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH([150, 40, 36], (r() - 0.5) * 0.08 + (x === 3 || x === 4 ? -0.25 : 0) + (y === 6 && x > 6 && x < 13 ? 0 : 0), WARM_SH)); for (let x = 7; x < 13; x++) { setp(im, x, 7, [232, 192, 80]); setp(im, x, 9, [232, 192, 80]); } return im; });
+ptile('book_pages', r => { const im = newImg(); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, y % 2 ? [236, 226, 200] : tone([236, 226, 200], -0.08 + (r() - 0.5) * 0.04)); return im; });
+const rgbOf = (c: string): RGB => hex(c);
+const FABRIC: Record<string, RGB> = {};
+for (const c of WOOL_COLORS) FABRIC[c] = rgbOf(WOOL_HEX[c]);
+// couch upholstery: soft woven cloth with piping round each cushion and a button in the middle
+for (const c of WOOL_COLORS) ptile(`couch_${c}`, r => {
+  const im = newImg(), base = FABRIC[c], n = vnoise(r, 8);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const e = Math.min(x, 15 - x, y, 15 - y);
+    let k = n[y * T + x] * 0.04 + ((x + y) % 2 ? 0.025 : -0.025);
+    k += e === 0 ? -0.3 : e === 1 ? 0.08 : 0;
+    // tufting: a soft dent toward the button
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    k -= d < 1 ? 0.3 : d < 2.5 ? 0.08 : 0;
+    setp(im, x, y, toneH(base, k, WARM_SH));
+  }
+  return im;
+});
+// curtains: deep vertical folds
+for (const c of WOOL_COLORS) ptile(`curtain_${c}`, r => {
+  const im = newImg(), base = FABRIC[c];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    // (no hem or heading: a curtain two blocks tall reads as one drape)
+    const k = Math.sin((x + 0.5) * Math.PI / 2) * 0.16 + Math.sin((y + x * 0.5) * 0.4) * 0.025 + (r() - 0.5) * 0.03;
+    setp(im, x, y, toneH(base, k, WARM_SH));
+  }
+  return im;
+});
+// paint: smooth plaster with the faintest roller marks
+for (const c of WOOL_COLORS) ptile(`paint_${c}`, r => {
+  const im = newImg(), base = rgbOf(PAINT_HEX[c]), roll = vnoise(r, 2, 8), fine = vnoise(r, 16);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH(base, roll[y * T + x] * 0.025 + fine[y * T + x] * 0.02, WARM_SH));
+  return im;
+});
+/** Wallpaper: a pale ground in the colour (cream for white) with the pattern printed in the colour. Every
+ *  pattern wraps at 16 px, so a papered wall is seamless. */
+function wallpaperImg(r: () => number, c: string, p: number): Img {
+  const im = newImg(), col = rgbOf(PAINT_HEX[c]);
+  const ink: RGB = c === 'white' ? [214, 180, 104] : c === 'yellow' ? tone(col, -0.18) : col;
+  const ground: RGB = c === 'white' ? [250, 246, 236] : c === 'black' ? [196, 192, 200] : lerpc([252, 248, 238], col, 0.22);
+  const accent: RGB = c === 'white' || c === 'yellow' ? [130, 180, 220] : [255, 236, 170];
+  const leaf: RGB = [96, 164, 84];
+  const paper = vnoise(r, 16);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, tone(ground, paper[y * T + x] * 0.025));
+  const put = (x: number, y: number, cc: RGB, k = 0) => setp(im, x, y, tone(cc, k));
+  switch (p) {
+    case 0: // stripes: a wide band and a fine line
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const m = x % 8;
+        if (m < 3) put(x, y, ink, m === 0 ? 0.1 : 0); else if (m === 5) put(x, y, lerpc(ground, ink, 0.55));
+      }
+      break;
+    case 1: { // flowers: four round petals round a bright middle, and a leaf
+      for (const [cx, cy] of [[4, 4], [12, 12]]) {
+        for (const [px0, py0] of [[-2, -2], [1, -2], [-2, 1], [1, 1]]) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) put(cx + px0 + x, cy + py0 + y, ink, x + y === 0 ? 0.15 : 0);
+        for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) put(cx + dx, cy + dy, lerpc(ground, ink, 0.6));
+        put(cx, cy, accent);
+        put(cx + 3, cy + 3, leaf); put(cx + 4, cy + 3, leaf, -0.2); put(cx + 3, cy + 4, leaf, -0.1);
+      }
+      break;
+    }
+    case 2: { // stars: two five-point stars and a few twinkles
+      const star = ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'];
+      for (const [cx, cy] of [[4, 4], [12, 12]]) star.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch === '#') put(cx - 3 + xx, cy - 3 + yy, ink, yy < 3 && xx < 4 ? 0.15 : 0); }));
+      for (const [x, y] of [[12, 3], [3, 12], [8, 8]]) put(x, y, accent);
+      break;
+    }
+    case 3: // polka dots
+      for (const [cx, cy] of [[4, 4], [12, 12], [12, 4], [4, 12]]) {
+        const big = (cx + cy) % 16 === 8 ? 1.8 : 1.4;
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.hypot(x, y) <= big) put(cx + x, cy + y, ink, x < 0 && y < 0 ? 0.15 : 0);
+      }
+      break;
+    case 4: // diamonds: a harlequin of filled and empty diamonds with a fine outline
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const d = Math.abs(((x + 4) % 8) - 3.5) + Math.abs(((y + 4) % 16) - 7.5) / 2;
+        const which = ((Math.floor((x + 4) / 8) + Math.floor((y + 4) / 16)) & 1) === 0;
+        if (d < 3.4 && which) put(x, y, lerpc(ground, ink, 0.75));
+        else if (d >= 3.4 && d < 4) put(x, y, ink, -0.1);
+      }
+      break;
+    case 5: // waves: rows of gentle waves
+      for (let x = 0; x < T; x++) for (const y0 of [3, 11]) {
+        const y = y0 + Math.round(Math.sin(x * Math.PI / 4) * 1.6);
+        put(x, y, ink); put(x, y + 1, ink, -0.15);
+        put(x, (y + 4) % 16, lerpc(ground, ink, 0.4));
+      }
+      break;
+    case 6: // hearts
+      for (const [cx, cy] of [[4, 4], [12, 12]]) {
+        const rows = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+        rows.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch === '#') put(cx - 3 + xx, cy - 2 + yy, ink, xx < 3 && yy < 2 ? 0.18 : 0); }));
+      }
+      put(12, 4, ink, 0.3); put(4, 12, ink, 0.3);
+      break;
+    default: // checks (gingham): see-through bands crossing
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const a = x % 8 < 4, b = y % 8 < 4;
+        if (a && b) put(x, y, lerpc(ground, ink, 0.85)); else if (a || b) put(x, y, lerpc(ground, ink, 0.42));
+      }
+  }
+  return im;
+}
+for (let p = 0; p < WALLPAPER.length; p++) for (const c of WOOL_COLORS) ptile(`wp_${p}_${c}`, r => wallpaperImg(r, c, p));
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
   stick: { tool: true, rows: ['', '', '............h', '...........h', '..........h', '.........h', '........h', '.......h', '......h', '.....h', '....h', '...h', '..h'] },
@@ -1714,6 +2043,13 @@ const GEAR_ART: Record<string, Art> = {
   shield: { rows: shieldRows(), pal: { i: '#e2e4ec', I: '#8a90a2', a: '#b47c42', A: '#d29a5c', b: '#9a6434', c: '#6e4422', j: '#a4aab8', r: '#e8eaf2', y: '#ffd84a', Y: '#d89a1c', z: '#fff6c0' }, outline: '#2a1a0c' },
 };
 Object.assign(ITEM_ART, GEAR_ART);
+// home: a paint bucket (paint running over the rim) and a roll of wallpaper, in the item's colour (m)
+Object.assign(ITEM_ART, {
+  paint_bucket: { rows: ['', '', '...gggggggg', '..g........g', '..g........g', '..LLmmLmmmmm', '..smmmmmmmMs', '..smmmmmmmMs', '..ssmssssmss', '...smssssms', '...sssssssm', '....ssssss', '....ssssss'],
+    pal: { g: '#8a8a92', s: '#c8c8d0' }, outline: '#2c2c34' },
+  wallpaper_roll: { rows: ['', '', '', '..mmmmmmmmmw', '.mLLmmLmmmwWw', '.mmmmmmmmmwWw', '.mLmmmLmmmwWw', '.MmmmmmmmMwWw', '..MMMMMMMMMw', '..........mm', '..........mL', '..........mm', '..........mL'],
+    pal: { w: '#f4efe2', W: '#c9bfa6' }, outline: '#3a2e22' },
+});
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -1823,10 +2159,10 @@ function drawItemSprite(g: P, art: Art, tint: string, mat?: string) {
 const toolMat = (id: number) => { const d = itemDef(id); return d.tool ? d.key.slice(0, d.key.lastIndexOf('_')) : undefined; };
 
 /** Draw a block as a little 3D cube (top, left and right faces). */
-function drawBlockIcon(g: P, id: number) {
-  if (drawShapeIcon(g, id)) return;
+function drawBlockIcon(g: P, id: number, meta = 0) {
+  if (drawShapeIcon(g, id, meta)) return;
   const d = block(id);
-  const f = faceTiles(id);
+  const f = VARIES[id] ? metaTiles(id, meta) : faceTiles(id);
   if (d.shape === 'cross' || d.shape === 'torch' || d.shape === 'crop' || d.shape === 'door') {
     g.drawImage(tileCanvases.get(d.shape === 'door' ? 'door_top' : f[2])!, 0, 0, ICON, ICON);
     return;
@@ -1852,7 +2188,9 @@ export function iconURL(id: number): string {
   c.width = c.height = ICON;
   const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
+  const pd = itemDef(id);
   if (isBlockItem(id)) drawBlockIcon(g, id);
+  else if (pd.places && pd.placeMeta !== undefined) drawBlockIcon(g, pd.places, pd.placeMeta); // coloured furniture and walls
   else {
     const def = itemDef(id);
     const art = ITEM_ART[def.icon];
@@ -1865,16 +2203,23 @@ export function iconURL(id: number): string {
   iconCache.set(id, url);
   return url;
 }
+/** Shapes whose dropped item and held item show the little 3D picture instead of a flat tile. */
+const FURNITURE_ICON = new Set(['table', 'chair', 'couch', 'nightstand', 'desk']);
 /** The 16x16 sprite canvas of an item (for dropped items and the held item). */
 export function itemCanvas(id: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = T;
   const g = c.getContext('2d')!;
-  if (isBlockItem(id)) g.drawImage(tileCanvases.get(faceTiles(id)[4])!, 0, 0);
+  const pd = itemDef(id);
+  if (isBlockItem(id) && FURNITURE_ICON.has(block(id).shape)) { c.width = c.height = ICON; drawBlockIcon(c.getContext('2d')!, id); }
+  else if (isBlockItem(id)) g.drawImage(tileCanvases.get(faceTiles(id)[4])!, 0, 0);
+  else if (pd.places && pd.placeMeta !== undefined) { c.width = c.height = ICON; drawBlockIcon(c.getContext('2d')!, pd.places, pd.placeMeta); }
   else { const def = itemDef(id); const art = ITEM_ART[def.icon]; if (art) drawItemSprite(g, art, def.tint ?? '#c8c8d0', toolMat(id)); }
   return c;
 }
 export const tileCanvas = (name: string) => tileCanvases.get(name)!;
+/** How many tiles the atlas holds (it has room for COLS * COLS). */
+export const tileCount = () => tiles.size;
 export { mix };
 
 // make sure every block's textures exist

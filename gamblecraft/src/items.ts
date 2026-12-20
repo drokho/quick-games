@@ -1,6 +1,6 @@
 // Everything you can hold. Blocks are items 1..255 (see blocks.ts); these are the rest (256+).
 
-import { BLOCKS, B, block } from './blocks';
+import { BLOCKS, B, block, WOOL_COLORS } from './blocks';
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | 'shears' | 'bow' | 'shield';
 export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
@@ -18,6 +18,10 @@ export interface ItemDef {
   fuel?: number;
   /** Using it places this block (seeds, doors, beds, buckets). */
   places?: number;
+  /** Meta the placed block starts with (a couch's or curtain's colour; facing is added when placed). */
+  placeMeta?: number;
+  /** Uses before it's empty (paint buckets): worn like a tool, shown with the same bar. */
+  uses?: number;
   tint?: string;
 }
 
@@ -126,6 +130,28 @@ item('shears', 'Shears', 'shears', { stack: 1, tool: { kind: 'shears', tier: 1, 
 item('bow', 'Bow', 'bow', { stack: 1, fuel: 10, tool: { kind: 'bow', tier: 1, speed: 1, damage: 1, uses: 300 } });
 item('arrow', 'Arrow', 'arrow');
 item('shield', 'Shield', 'shield', { stack: 1, tool: { kind: 'shield', tier: 1, speed: 1, damage: 1, uses: 200 } });
+
+// ---- home (furniture in blocks.ts ids 76-79 and 92-99): coloured couches, curtains and painted walls, paint and
+// wallpaper. Appended last so every older id stays put. One item per colour, in WOOL_COLORS order.
+export const PAINT_HEX: Record<string, string> = {
+  white: '#f4f1ea', red: '#d0383e', orange: '#f0902e', yellow: '#f4d440', lime: '#8ed44a', green: '#3e9048',
+  cyan: '#30b4bc', blue: '#3e60d0', purple: '#8e46c4', pink: '#f4a0c4', brown: '#8a5a36', black: '#34343c',
+};
+const cname = (c: string) => c[0].toUpperCase() + c.slice(1);
+WOOL_COLORS.forEach((c, i) => item(`painted_wall_${c}`, `${cname(c)} Painted Wall`, 'block', { places: B.painted_wall, placeMeta: i }));
+WOOL_COLORS.forEach((c, i) => item(`couch_${c}`, `${cname(c)} Couch`, 'block', { places: B.couch, placeMeta: i << 2, fuel: 10 }));
+WOOL_COLORS.forEach((c, i) => item(`curtain_${c}`, `${cname(c)} Curtains`, 'block', { places: B.curtain, placeMeta: i << 4, fuel: 5 }));
+WOOL_COLORS.forEach(c => item(`paint_${c}`, `${cname(c)} Paint`, 'paint_bucket', { stack: 1, uses: 24, tint: PAINT_HEX[c] }));
+WOOL_COLORS.forEach(c => item(`wallpaper_${c}`, `${cname(c)} Wallpaper`, 'wallpaper_roll', { tint: PAINT_HEX[c] }));
+/** The item a placed block gives back (coloured furniture and walls have one item per colour). */
+export function itemOfBlock(id: number, meta: number): number {
+  const c = WOOL_COLORS[id === B.couch ? (meta >> 2) & 15 : id === B.curtain ? meta >> 4 : meta & 15] ?? 'white';
+  if (id === B.couch) return I[`couch_${c}`];
+  if (id === B.curtain) return I[`curtain_${c}`];
+  if (id === B.painted_wall || id === B.wallpaper) return I[`painted_wall_${c}`];
+  if (id === B.stove_lit) return B.stove;
+  return id;
+}
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;

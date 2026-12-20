@@ -33,6 +33,21 @@ Minecraft names, textures, mobs or exact recipes.
 - **Gear (game.ts):** shears (`shear`, sheep `shorn`/`regrow` in entities.ts, sent as an 8th number in the
   host's mob list and a `shear` message from guests), the bow (`bowDraw`, `shoot`, `arrowHit`: a guest's
   arrow hits go through `net.hitMob` like melee) and the shield (in `hurtBy`: blows from the front take 25%).
+- **Home (furniture, paint, wallpaper):** blocks 76-79 and 92-99 (table, chair, cupboard, night stand, couch, fridge,
+  stove, lit stove, desk, curtain, painted wall, wallpaper). Furniture shapes are a few boxes each (`furniture()` in
+  mesher.ts, drawn facing +z and turned by meta & 3 with `rotBox`/`rotFace` from blocks.ts; the same boxes in
+  `boxesOf` and `drawShapeIcon`). Tables join (legs only at outer corners), couches and open curtains join side by side.
+  Colour lives in meta (couch `(meta >> 2) & 15`, curtain `meta >> 4` with `& 4` = open, painted wall `meta`,
+  wallpaper `meta & 15` + pattern `meta >> 4`); `metaTiles`/`VARIES` in textures.ts pick their tiles. Each colour has
+  its own item (`couch_<c>`, `curtain_<c>`, `painted_wall_<c>`) that places the block with `placeMeta`;
+  `itemOfBlock` maps a block back to its item (drops, pick block). Cupboard and fridge are two tall (meta & 8 = top),
+  like doors; `STORAGE` (blocks.ts) gives their slots, kept as ordinary `chest` entities at the bottom half (synced
+  and saved like chests; `openChest(key, e, id)` titles them, the fridge's screen is light blue). The stove is a
+  furnace entity with `stove: true` (`cookOf`/`cookTime` in recipes.ts: food only, twice as fast) and swaps to
+  `stove_lit` while cooking (`furnaceLook`). Sitting (`Game.seat`, `sitOn`, `standUp`): the body is pinned at the
+  seat and the eye drops to 1.05; jump or move stands you up. Paint buckets (`paint_<c>`, `uses` worn like a tool,
+  an empty bucket when done) and wallpaper rolls (`wallpaper_<c>`) work on `PAINTABLE` walls (game.ts `decorate`);
+  a roll on wallpaper of its own colour cycles the pattern (`WALLPAPER`) for free. The atlas is 32x32 tiles now.
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is

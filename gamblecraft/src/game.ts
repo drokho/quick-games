@@ -2,8 +2,8 @@
 // world around you a few chunks at a time so slower tablets stay smooth.
 
 import * as THREE from 'three';
-import { B, block, BLOCKS, DIR4, isGrassy, isSolid, POT_PLANTS, SAPLING_KIND, TORCH_WALL, torchMetaFor } from './blocks';
-import { I, isBlockItem, itemDef, ITEMS } from './items';
+import { B, block, BLOCKS, DIR4, isGrassy, isSolid, isTwoTall, POT_PLANTS, SAPLING_KIND, SEAT_Y, STORAGE, TORCH_WALL, torchMetaFor, WALLPAPER, WOOL_COLORS } from './blocks';
+import { I, isBlockItem, itemDef, itemOfBlock, ITEMS, TAGS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
 import { Renderer } from './render';
@@ -33,7 +33,8 @@ export interface GameUI {
   setAim(on: boolean): void;
   toast(text: string): void;
   openInventory(kind: 'bag' | 'bench'): void;
-  openChest(key: string, c: ChestState): void;
+  /** Chests, and furniture with storage (title and look from the block: cupboard, fridge...). */
+  openChest(key: string, c: ChestState, id?: number): void;
   openFurnace(key: string, f: FurnaceState): void;
   openPause(): void;
   death(): void;
@@ -49,6 +50,14 @@ export interface GameUI {
   /** Swapping things with village folk (villagers.ts). */
   openTrade?(m: Mob): void;
 }
+
+/** Paint buckets and wallpaper rolls: the colour (WOOL_COLORS index) each one puts on a wall. */
+const PAINT_OF: Record<number, number> = {}, PAPER_OF: Record<number, number> = {};
+WOOL_COLORS.forEach((c, i) => { PAINT_OF[I[`paint_${c}`]] = i; PAPER_OF[I[`wallpaper_${c}`]] = i; });
+/** Walls you can paint or paper. */
+const PAINTABLE = new Set<number>([...TAGS.planks, B.stone, B.cobble, B.mossy_cobble, B.stone_bricks, B.mossy_stone_bricks, B.cracked_stone_bricks,
+  B.bricks, B.slate, B.polished_slate, B.sandstone, B.rosestone, B.polished_rosestone, B.ashstone, B.polished_ashstone, B.chalkstone,
+  B.polished_chalkstone, B.terracotta, B.clay, B.painted_wall, B.wallpaper]);
 
 export class Game {
   renderer: Renderer;
@@ -77,6 +86,8 @@ export class Game {
   private eating = 0;
   /** Seconds the bow has been drawn (0 = not drawing). */
   bowDraw = 0;
+  /** The chair or couch you're sitting on (jump or move to get up). */
+  seat: [number, number, number] | null = null;
   /** Your arrows in flight or stuck in blocks (arrows.ts). */
   arrows: Arrows;
   private crunchT = 0;
@@ -339,6 +350,14 @@ export class Game {
       this.yaw -= inp.look.dx;
       this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - inp.look.dy));
     }
+    // sitting on a chair or couch: stay put until you jump or move (or it's gone)
+    const seat = this.seat;
+    if (seat) {
+      const sid = w.get(seat[0], seat[1], seat[2]);
+      if (!SEAT_Y[sid] || this.flying || (!menu && (inp.jump || inp.jumpPressed || Math.hypot(inp.move.x, inp.move.z) > 0.3))) this.standUp();
+      else { b.vx = 0; b.vy = 0; b.vz = 0; b.onGround = true; this.fallStart = null; }
+    }
+    const sitting = this.seat !== null;
     const headId = w.get(Math.floor(b.x), Math.floor(b.y + 1.55), Math.floor(b.z));
     const feetId = w.get(Math.floor(b.x), Math.floor(b.y + 0.2), Math.floor(b.z));
     const inWater = feetId === B.water || headId === B.water;
@@ -349,6 +368,7 @@ export class Game {
     let mx = (fx * inp.move.z + rx * inp.move.x), mz = (fz * inp.move.z + rz * inp.move.x);
     const ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }
+    if (sitting) { mx = 0; mz = 0; }
     const tvx = mx * speed, tvz = mz * speed;
     const accel = this.flying ? 6 : b.onGround ? 14 : inWater ? 6 : 3.2;
     b.vx += (tvx - b.vx) * Math.min(1, dt * accel);
@@ -375,7 +395,7 @@ export class Game {
           if (!climbed) b.vy = Math.max(b.vy, 3);
         }
       }
-    } else {
+    } else if (!sitting) {
       b.vy -= 28 * dt;
       b.vy = Math.max(b.vy, -55);
       if ((inp.jump || inp.jumpPressed) && b.onGround) { b.vy = 8.6; this.exhaust(0.05); }
@@ -404,8 +424,11 @@ export class Game {
     }
     const vyBefore = b.vy;
     const ox = b.x, oz = b.z;
-    if (stuck(w, b)) b.y += 0.05; // pushed out of a block (sand fell on you)
-    move(w, b, dt, 0.55);
+    if (sitting) { b.vx = 0; b.vy = 0; b.vz = 0; }
+    else {
+      if (stuck(w, b)) b.y += 0.05; // pushed out of a block (sand fell on you)
+      move(w, b, dt, 0.55);
+    }
     if (b.onGround && this.flying && !this.creative) this.flying = false;
     if (b.onGround && this.flying && inp.sneak) this.flying = false;
     // bounce blocks
@@ -535,9 +558,9 @@ export class Game {
   // ---------------------------------------------------------------- camera and the held item
   private updateCamera(dt: number) {
     const cam = this.renderer.camera, b = this.body;
-    const eye = this.input.sneak && !this.flying ? 1.45 : 1.62;
+    const eye = this.seat ? 1.05 : this.input.sneak && !this.flying ? 1.45 : 1.62;
     const sp = Math.hypot(b.vx, b.vz);
-    const bob = b.onGround && sp > 0.5 ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
+    const bob = b.onGround && sp > 0.5 && !this.seat ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
     cam.position.set(b.x, b.y + eye + bob, b.z);
     cam.rotation.order = 'YXZ';
     cam.rotation.set(this.pitch, this.yaw, 0);
@@ -826,13 +849,20 @@ export class Game {
     const w = this.world, id = w.get(x, y, z), meta = w.getMeta(x, y, z);
     if (!id || block(id).hardness < 0) return;
     sfx.brk(matOf(id));
+    // a cupboard or fridge: its other half goes too, and its things are kept at the bottom
+    const by = isTwoTall(id) && meta & 8 ? y - 1 : y;
     // spill a chest or furnace
-    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z); // generated chests (structures and villages) fill now
+    const ent = w.entities.get(pk(x, by, z)) ?? fillLootChest(w, x, y, z); // generated chests (structures and villages) fill now
     if (ent && !this.creative) {
       const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
-      for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
+      for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, by + 0.5, z + 0.5, s.d);
     }
-    w.entities.delete(pk(x, y, z));
+    w.entities.delete(pk(x, by, z));
+    if (isTwoTall(id)) {
+      const oy = meta & 8 ? y - 1 : y + 1;
+      if (w.get(x, oy, z) === id) w.set(x, oy, z, 0);
+    }
+    if (pk(x, y, z) === (this.seat ? pk(...this.seat) : '')) this.standUp();
     if (id === B.door) {
       const oy = meta & 8 ? y - 1 : y + 1;
       if (w.get(x, oy, z) === B.door) w.set(x, oy, z, 0);
@@ -857,7 +887,7 @@ export class Game {
     const spec = d.drop;
     if (!spec) return;
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
-    if (spec === 'self') { this.ents.drop(id, 1, cx, cy, cz); return; }
+    if (spec === 'self') { this.ents.drop(itemOfBlock(id, meta), 1, cx, cy, cz); return; }
     if (spec === 'crop') {
       if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
       else this.ents.drop(I.seeds, 1, cx, cy, cz);
@@ -901,6 +931,7 @@ export class Game {
         if (!e) { e = { kind: 'furnace', input: null, fuel: null, out: null, burn: 0, burnMax: 0, cook: 0 }; w.entities.set(key, e); }
         this.input.release(); this.input.exitLock(); this.ui.openFurnace(key, e); return;
       }
+      if (this.useFurniture(hit, held?.id ?? 0)) return;
       if (id === B.door) {
         const m = w.getMeta(hit.x, hit.y, hit.z);
         const oy = m & 8 ? hit.y - 1 : hit.y + 1;
@@ -959,6 +990,7 @@ export class Game {
     if (def.tool?.kind === 'axe' && PEEL[hit.id]) {
       w.set(hit.x, hit.y, hit.z, PEEL[hit.id], w.getMeta(hit.x, hit.y, hit.z)); sfx.place('wood'); this.inv.useHeld(1); this.swing = 1; return;
     }
+    if (PAINT_OF[held.id] !== undefined || PAPER_OF[held.id] !== undefined) { this.decorate(hit, held); return; }
     if (held.id === I.bucket) {
       if (hit.id === B.water) { w.set(hit.x, hit.y, hit.z, 0); this.replaceOne(I.water_bucket); sfx.splash(); }
       return;
@@ -996,10 +1028,11 @@ export class Game {
     if (pd.facing) meta = [0, 3, 2, 1][((Math.round(this.yaw / (Math.PI / 2)) % 4) + 4) % 4];
     meta = this.placeMeta(place, meta, hit, px, py, pz);
     if (meta < 0) return;
-    if (place === B.door) {
-      if (!block(w.get(px, py + 1, pz)).replaceable || this.overlapsBody(px, py + 1, pz)) return;
-      w.set(px, py, pz, B.door, meta);
-      w.set(px, py + 1, pz, B.door, meta | 8);
+    meta |= def.placeMeta ?? 0;
+    if (place === B.door || isTwoTall(place)) {
+      if (!block(w.get(px, py + 1, pz)).replaceable || this.overlapsBody(px, py + 1, pz)) { if (place !== B.door) this.say(`${pd.name} needs two blocks of room.`); return; }
+      w.set(px, py, pz, place, meta);
+      w.set(px, py + 1, pz, place, meta | 8);
     } else if (place === B.water) {
       w.set(px, py, pz, B.water, 0);
       if (!this.creative) this.replaceOne(I.bucket);
@@ -1038,6 +1071,11 @@ export class Game {
       return -1;
     }
     if (shape === 'tall' && !block(w.get(px, py + 1, pz)).replaceable) return -1;
+    // curtains hang on the wall or window you tapped (their front faces away from it), else away from you
+    if (shape === 'curtain') {
+      if (side) return DIR4.findIndex(([a, b]) => a === px - hit.x && b === pz - hit.z);
+      return [0, 3, 2, 1][((Math.round(this.yaw / (Math.PI / 2)) % 4) + 4) % 4];
+    }
     return meta;
   }
   /** Tapping a ladder with a ladder adds one to the top (looking up) or bottom (looking down) of it. */
@@ -1114,6 +1152,7 @@ export class Game {
     if (!hit) return;
     let id = hit.id;
     if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds;
+    else id = itemOfBlock(id, this.world.getMeta(hit.x, hit.y, hit.z));
     const at = this.inv.slots.findIndex(s => s?.id === id);
     if (at >= 0 && at < 9) this.inv.sel = at;
     else if (this.creative) this.inv.slots[this.inv.sel] = { id, n: 64 };
@@ -1128,12 +1167,112 @@ export class Game {
     return true;
   }
 
+  // ---------------------------------------------------------------- home furniture (blocks.ts 76-79, 92-99)
+  /** Tapping furniture: sit on chairs and couches, open cupboards, fridges, night stands, desks and stoves,
+   *  open and close curtains. False if it isn't furniture (or you're holding paint or wallpaper for a wall). */
+  private useFurniture(hit: Hit, heldId: number): boolean {
+    const w = this.world, id = hit.id, m = w.getMeta(hit.x, hit.y, hit.z);
+    if (SEAT_Y[id]) { this.sitOn(hit.x, hit.y, hit.z); return true; }
+    if (STORAGE[id]) {
+      // cupboards and fridges keep their things in the bottom half
+      const y = isTwoTall(id) && m & 8 ? hit.y - 1 : hit.y, key = pk(hit.x, y, hit.z);
+      let e = w.entities.get(key) as ChestState | undefined;
+      if (!e || e.kind !== 'chest') { e = { kind: 'chest', items: new Array(STORAGE[id]).fill(null) }; w.entities.set(key, e); }
+      if (id === B.fridge) sfx.fridge(); else sfx.chest();
+      this.input.release(); this.input.exitLock(); this.ui.openChest(key, e, id); return true;
+    }
+    if (id === B.stove || id === B.stove_lit) {
+      const key = pk(hit.x, hit.y, hit.z);
+      let e = w.entities.get(key) as FurnaceState | undefined;
+      if (!e || e.kind !== 'furnace') { e = { kind: 'furnace', input: null, fuel: null, out: null, burn: 0, burnMax: 0, cook: 0, stove: true }; w.entities.set(key, e); }
+      e.stove = true;
+      this.input.release(); this.input.exitLock(); this.ui.openFurnace(key, e); return true;
+    }
+    if (id === B.curtain) { this.toggleCurtains(hit.x, hit.y, hit.z); return true; }
+    void heldId;
+    return false;
+  }
+  /** Sit down on a chair or couch: the camera drops onto the seat, facing the way it faces. */
+  sitOn(x: number, y: number, z: number) {
+    const id = this.world.get(x, y, z), m = this.world.getMeta(x, y, z), b = this.body;
+    if (!SEAT_Y[id]) return;
+    const [dx, dz] = DIR4[m & 3];
+    // a couch's seat is a little forward of the middle (its back is thick)
+    const fwd = id === B.couch ? 0.12 : 0;
+    this.seat = [x, y, z];
+    this.flying = false;
+    b.x = x + 0.5 + dx * fwd; b.z = z + 0.5 + dz * fwd; b.y = y + 0.12; b.vx = 0; b.vy = 0; b.vz = 0;
+    this.yaw = Math.atan2(-dx, -dz); this.pitch = -0.1;
+    sfx.place('wool');
+    this.say(this.input.touch ? 'Sitting! Jump or move to get up.' : 'Sitting! Press Space or move to get up.');
+  }
+  standUp() {
+    const s = this.seat;
+    if (!s) return;
+    this.seat = null;
+    const id = this.world.get(s[0], s[1], s[2]);
+    // step up onto the seat (the chair's back sits behind it, so you never end up inside it)
+    this.body.y = s[1] + (SEAT_Y[id] ?? 0) + 0.02;
+    this.body.vy = 0;
+  }
+  /** Curtains open and close together: the whole hanging (same facing, side by side and above each other). */
+  private toggleCurtains(x: number, y: number, z: number) {
+    const w = this.world, m0 = w.getMeta(x, y, z), open = !(m0 & 4), face = m0 & 3;
+    const [ax, az] = DIR4[(face + 1) & 3]; // along the curtain
+    const seen = new Set<string>(), todo: [number, number, number][] = [[x, y, z]];
+    while (todo.length && seen.size < 24) {
+      const [cx, cy, cz] = todo.pop()!, k = pk(cx, cy, cz);
+      if (seen.has(k) || w.get(cx, cy, cz) !== B.curtain || (w.getMeta(cx, cy, cz) & 3) !== face) continue;
+      seen.add(k);
+      const cm = w.getMeta(cx, cy, cz);
+      w.set(cx, cy, cz, B.curtain, open ? cm | 4 : cm & ~4);
+      todo.push([cx + ax, cy, cz + az], [cx - ax, cy, cz - az], [cx, cy + 1, cz], [cx, cy - 1, cz]);
+    }
+    sfx.place('wool');
+    this.swing = 1;
+  }
+  /** Paint a wall (planks, stone and the like) with a paint bucket, or paper it with a wallpaper roll. Papering
+   *  a wall that's already papered in that colour changes the pattern instead (free). */
+  private decorate(hit: Hit, held: NonNullable<Inventory['held']>) {
+    const w = this.world, id = hit.id, m = w.getMeta(hit.x, hit.y, hit.z);
+    if (!PAINTABLE.has(id)) { this.say('Paint and wallpaper go on walls: planks, stone, bricks and painted walls.'); return; }
+    const paint = PAINT_OF[held.id];
+    if (paint !== undefined) {
+      if (id === B.painted_wall && (m & 15) === paint) { this.say('That wall is already that colour!'); return; }
+      w.set(hit.x, hit.y, hit.z, B.painted_wall, paint);
+      sfx.splash();
+      this.swing = 1;
+      if (!this.creative) {
+        held.d = (held.d ?? 0) + 1;
+        if (held.d >= (itemDef(held.id).uses ?? 1)) { this.inv.slots[this.inv.sel] = { id: I.bucket, n: 1 }; this.ui.toast('Your paint ran out!'); }
+        this.inv.changed();
+      }
+      return;
+    }
+    const c = PAPER_OF[held.id];
+    if (id === B.wallpaper && (m & 15) === c) {
+      const p = ((m >> 4) + 1) % WALLPAPER.length;
+      w.set(hit.x, hit.y, hit.z, B.wallpaper, c | (p << 4));
+      this.say(`${WALLPAPER[p]}! Tap again for another pattern.`);
+      sfx.place('wool'); this.swing = 1;
+      return;
+    }
+    const p = id === B.wallpaper ? m >> 4 : 0;
+    w.set(hit.x, hit.y, hit.z, B.wallpaper, c | (p << 4));
+    if (id !== B.wallpaper) this.say(`${WALLPAPER[p]}! Tap it again with the same roll for another pattern.`);
+    sfx.place('wool'); this.swing = 1;
+    this.takeOne();
+  }
+
   /** Lit furnaces glow while they're burning. */
   furnaceLook(key: string, f: FurnaceState) {
     const [x, y, z] = key.split(',').map(Number);
     const id = this.world.get(x, y, z), lit = f.burn > 0;
     if (id === B.furnace && lit) this.world.set(x, y, z, B.furnace_lit, this.world.getMeta(x, y, z));
     else if (id === B.furnace_lit && !lit) this.world.set(x, y, z, B.furnace, this.world.getMeta(x, y, z));
+    // the stove's burners glow while it cooks
+    else if (id === B.stove && lit) this.world.set(x, y, z, B.stove_lit, this.world.getMeta(x, y, z));
+    else if (id === B.stove_lit && !lit) this.world.set(x, y, z, B.stove, this.world.getMeta(x, y, z));
   }
 
   sleepThrough() {

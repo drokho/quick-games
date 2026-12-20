@@ -1,9 +1,9 @@
 // In-game menus, built for fingers first: big slots, tap-to-pick-up and tap-to-put-down (no dragging),
 // a recipe book that crafts with one tap, and simple chest and furnace screens.
 
-import { B, BLOCKS, block } from '../blocks';
+import { B, BLOCKS, block, WOOL_COLORS } from '../blocks';
 import { I, ITEMS, itemDef, itemName, isBlockItem, maxStack, fuelOf } from '../items';
-import { RECIPES, Recipe, needs, smeltOf, accepts, SMELT_TIME } from '../recipes';
+import { RECIPES, Recipe, needs, accepts, cookOf, cookTime } from '../recipes';
 import { iconURL } from '../textures';
 import { ChestState, FurnaceState, Slot } from '../world/world';
 import { sfx, setVolume } from '../audio';
@@ -16,7 +16,7 @@ import type { Mob } from '../entities';
 import { JOB_ICON, JOB_NAME } from '../villagers';
 
 type Group = Recipe['group'];
-const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful'];
+const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful', 'Home'];
 
 // ---------------------------------------------------------------- creative tabs
 const CREATIVE: Record<string, number[]> = (() => {
@@ -47,9 +47,12 @@ const CREATIVE: Record<string, number[]> = (() => {
   nature.push(...by(['red_sand', 'mud', 'swamp_grass', 'golden_grass', ...woods.flatMap(k => [`${k}_log`, `${k}_leaves`, `${k}_sapling`]),
     'reed', 'vines', 'fern', 'pink_petals', 'terracotta']));
   colors.push(...BLOCKS.filter(b => b && (b.key.startsWith('terracotta') || b.key.startsWith('glazed_terracotta'))).map(b => b.id));
-  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms]);
+  // home: furniture, then the coloured couches, curtains, painted walls, paint and wallpaper
+  const home = by(['table', 'chair', 'desk', 'night_stand', 'cupboard', 'fridge', 'stove',
+    ...['couch', 'curtain', 'painted_wall', 'paint', 'wallpaper'].flatMap(k => WOOL_COLORS.map(c => `${k}_${c}`))]);
+  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms, ...home]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
-  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms };
+  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Materials: items, Worlds: realms, Home: home };
 })();
 
 export class Menus implements GameUI {
@@ -381,10 +384,12 @@ export class Menus implements GameUI {
   private refreshSel(s: HTMLElement, i: number) { s.classList.toggle('sel', i === this.game.inv.sel); }
 
   // ---------------------------------------------------------------- chest
-  openChest(key: string, c: ChestState) {
+  openChest(key: string, c: ChestState, id = B.chest) {
     const g = this.game;
-    const body = this.panel('Chest', 'chest');
-    el('div', 'baghelp', body, '<b>Tap</b> an item to move it into or out of the chest.');
+    // furniture with storage uses the same screen, with its own name (and a cold blue inside for the fridge)
+    const name = id === B.fridge ? 'Refrigerator' : block(id).name;
+    const body = this.panel(name, id === B.fridge ? 'fridge' : 'chest');
+    el('div', 'baghelp', body, id === B.fridge ? '<b>Tap</b> an item to put it in or take it out. Brrr, it\'s cold in here!' : `<b>Tap</b> an item to move it into or out of the ${name.toLowerCase()}.`);
     const cg = el('div', 'grid9 chest', body);
     const move = (from: Slot[], i: number, to: Slot[]) => {
       const s = from[i];
@@ -397,7 +402,7 @@ export class Menus implements GameUI {
       if (s.n <= 0) from[i] = null;
       g.inv.changed();
     };
-    for (let i = 0; i < 27; i++) this.slotEl(cg, () => c.items[i], () => move(c.items, i, g.inv.slots));
+    for (let i = 0; i < c.items.length; i++) this.slotEl(cg, () => c.items[i], () => move(c.items, i, g.inv.slots));
     el('div', 'sub', body, 'Your bag');
     this.invGrid(body, i => move(g.inv.slots, i, c.items));
     this.onClose = () => g.net?.entity(key);
@@ -406,8 +411,10 @@ export class Menus implements GameUI {
   // ---------------------------------------------------------------- furnace
   openFurnace(key: string, f: FurnaceState) {
     const g = this.game;
-    const body = this.panel('Furnace', 'furnace');
-    el('div', 'baghelp', body, 'Tap ore, sand or raw food to cook it. Tap coal, wood or planks to burn as fuel.');
+    const stove = !!f.stove;
+    const body = this.panel(stove ? 'Stove' : 'Furnace', 'furnace');
+    el('div', 'baghelp', body, stove ? 'The stove cooks food twice as fast as a furnace. Tap raw food to cook it, and coal, wood or planks to burn.'
+      : 'Tap ore, sand or raw food to cook it. Tap coal, wood or planks to burn as fuel.');
     const fx = el('div', 'furn', body);
     const left = el('div', 'fleft', fx);
     const back = (slot: 'input' | 'fuel' | 'out') => {
@@ -438,14 +445,14 @@ export class Menus implements GameUI {
         else if (t.id === s.id) { const m = Math.min(s.n, maxStack(s.id) - t.n); t.n += m; s.n -= m; if (s.n <= 0) g.inv.slots[i] = null; }
         else { f[slot] = s; g.inv.slots[i] = t; }
       };
-      if (smeltOf(s.id)) put('input');
+      if (cookOf(s.id, stove)) put('input');
       else if (fuelOf(s.id) > 0) put('fuel');
-      else this.toast(`${itemName(s.id)} can't go in a furnace.`);
+      else this.toast(stove ? `The stove only cooks food.` : `${itemName(s.id)} can't go in a furnace.`);
       g.inv.changed();
     });
     let last = '';
     const update = () => {
-      (arrow.firstChild as HTMLElement).style.width = `${Math.round((f.cook / SMELT_TIME) * 100)}%`;
+      (arrow.firstChild as HTMLElement).style.width = `${Math.round((f.cook / cookTime(f.stove)) * 100)}%`;
       flame.style.opacity = f.burn > 0 ? String(0.35 + 0.65 * (f.burn / (f.burnMax || 1))) : '0.12';
       const sig = JSON.stringify([f.input, f.fuel, f.out]);
       if (sig !== last) { last = sig; this.open?.querySelectorAll('.furn .slot').forEach(x => (x as HTMLDivElement & { draw?: () => void }).draw?.()); }
