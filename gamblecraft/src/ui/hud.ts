@@ -66,6 +66,9 @@ export class Hud {
   private lastHeld = -1;
   private sneakOn = false;
   private liftKey = '';
+  /** Button size cap so the lifted D-pad stays under the pause button on short screens. */
+  private fitB = 999;
+  private pauseBtn!: HTMLDivElement;
   private crossOn = false;
   private bottomEl!: HTMLElement;
 
@@ -107,14 +110,15 @@ export class Hud {
 
     // touch buttons
     this.touchBtns = el('div', 'touch', this.root);
-    const pause = el('div', 'tbtn pause', this.touchBtns, '<span>❚❚</span>');
+    const pause = this.pauseBtn = el('div', 'tbtn pause', this.touchBtns, '<span>❚❚</span>');
     pause.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('pause'); });
     const pad = el('div', 'dpad', this.touchBtns, '<b class="u">▲</b><b class="l">◀</b><b class="r">▶</b><b class="d">▼</b><i></i>');
     game.input.bindDpad(pad);
     this.jumpBtn = el('div', 'tbtn jump', this.touchBtns, '<span>⤒</span>');
     this.sneakBtn = el('div', 'tbtn sneak', this.touchBtns, '<span>⬇</span>');
     this.upBtn = el('div', 'tbtn up', this.touchBtns, '<span>⇧</span>');
-    this.downBtn = el('div', 'tbtn down', this.touchBtns, '<span>⇩</span>');
+    // 'fdown', not 'down': bindHold adds and removes 'down' as the pressed look
+    this.downBtn = el('div', 'tbtn fdown', this.touchBtns, '<span>⇩</span>');
     game.input.bindHold(this.jumpBtn, d => game.input.touchJump(d));
     game.input.bindHold(this.upBtn, d => { game.input.flyUp = d; });
     game.input.bindHold(this.downBtn, d => { game.input.flyDown = d; });
@@ -185,17 +189,24 @@ export class Hud {
     }
     const s = Math.max(0.7, Math.min(1.4, g.settings.controlSize));
     const narrow = Math.max(0.8, Math.min(1, innerWidth / 560));
-    this.touchBtns.style.setProperty('--b', `${Math.round(64 * s * narrow)}px`);
+    const bpx = Math.round(64 * s * narrow);
     // keep the D-pad and buttons above the hotbar and hearts
-    const key = `${innerWidth}x${innerHeight}:${g.creative}`;
-    if (key !== this.liftKey && this.bottomEl.offsetHeight) {
+    // (measured against the touch layer, which isn't always innerHeight tall, and again when the
+    // hearts/air rows change the hotbar block's height)
+    const key = `${innerWidth}x${innerHeight}:${g.creative}:${this.bottomEl.offsetHeight}:${bpx}`;
+    if (key !== this.liftKey && this.bottomEl.offsetHeight && this.touchBtns.offsetHeight) {
       this.liftKey = key;
-      const r = this.bottomEl.getBoundingClientRect(), bpx = Math.round(64 * s * narrow);
-      const lift = `${Math.max(0, Math.round(innerHeight - r.top + 8))}px`;
+      const r = this.bottomEl.getBoundingClientRect(), t = this.touchBtns.getBoundingClientRect();
+      const lift = Math.max(0, Math.round(t.bottom - r.top + 8));
       // only lift a side if the hotbar actually reaches under it
-      this.touchBtns.style.setProperty('--liftL', r.left < 18 + bpx * 2.9 + 8 ? lift : '0px');
-      this.touchBtns.style.setProperty('--liftR', r.right > innerWidth - (bpx * 2.75 + 34) ? lift : '0px');
+      const liftL = r.left - t.left < 18 + bpx * 2.9 + 8 ? lift : 0;
+      this.touchBtns.style.setProperty('--liftL', `${liftL}px`);
+      this.touchBtns.style.setProperty('--liftR', r.right > t.right - (bpx * 2.75 + 34) ? `${lift}px` : '0px');
+      // short screens (phone landscape): shrink the buttons until the lifted D-pad (3.45 b tall with
+      // its gap) fits under the pause button (0.8 b) with 8 px to spare
+      this.fitB = Math.max(40, Math.floor((t.height - liftL - this.pauseBtn.offsetTop - 8) / 4.25));
     }
+    this.touchBtns.style.setProperty('--b', `${Math.min(bpx, this.fitB)}px`);
     this.loading.style.display = g.loadedOnce ? 'none' : 'flex';
     if (!g.loadedOnce) (this.loading.querySelector('b') as HTMLElement).style.width = `${Math.round(g.loadProgress() * 100)}%`;
   }
