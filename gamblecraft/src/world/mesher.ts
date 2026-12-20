@@ -1,7 +1,7 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, block, isOpaque, lightOf, TORCH_WALL } from '../blocks';
+import { B, BLOCKS, block, boxesOf, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, TORCH_WALL } from '../blocks';
 import { faceTiles, tileUV } from '../textures';
 import { CS, H } from './gen';
 import { ck, World } from './world';
@@ -266,12 +266,12 @@ function box(b: Buf, f: number, y: number, wx: number, wz: number,
 }
 
 /** A flat see-through card (plants), drawn from both sides. */
-function card(b: Buf, wx: number, y: number, wz: number, ax: number, az: number, bx: number, bz: number, tile: string, li: number, h = 1, yo = 0) {
+function card(b: Buf, wx: number, y: number, wz: number, ax: number, az: number, bx: number, bz: number, tile: string, li: number, h = 1, yo = 0, sway = true) {
   const [u0, v0, u1, v1] = tileUV(tile);
   const sk = Math.round(sky[li] * 17), bl = Math.round(blk[li] * 17);
   // the top corners bend in the wind; glowing plants stay still and light themselves
   const glow = lightOf[ids[li]] > 0;
-  const w = (p: number[]) => code(6, glow ? KIND_GLOW : p[1] > yo ? KIND_SWAY_TOP : 0);
+  const w = (p: number[]) => code(6, glow ? KIND_GLOW : sway && p[1] > yo ? KIND_SWAY_TOP : 0);
   const P = [[ax, yo, az, u0, v0], [bx, yo, bz, u1, v0], [bx, yo + h, bz, u1, v1], [ax, yo + h, az, u0, v1]];
   for (const p of P) b.vert(wx + p[0], y + p[1], wz + p[2], p[3], p[4], sk, bl, 235, w(p));
   b.quad(false);
@@ -353,6 +353,90 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
           const z0 = dz > 0 ? P[1] : dz < 0 ? 0 : 7 / 16, z1 = dz > 0 ? 1 : dz < 0 ? P[0] : 9 / 16;
           for (let f = 0; f < 6; f++) box(b, f, y, wx, wz, x0, y0, z0, x1, y1, z1, t, i);
         }
+      }
+      return;
+    }
+    default: moreShapes(s, id, m, i, x, y, z, wx, wz, tiles, sideOpen);
+  }
+}
+
+/** Boxes in the block's 0..1 space; a face on the block's edge is skipped when a solid block hides it. */
+function boxFaces(bx: number[], y: number, wx: number, wz: number, tiles: string[], i: number, sideOpen: (f: number) => boolean, skip = -1) {
+  for (let f = 0; f < 6; f++) {
+    if (f === skip) continue;
+    const edge = f === 0 ? bx[3] === 1 : f === 1 ? bx[0] === 0 : f === 2 ? bx[4] === 1 : f === 3 ? bx[1] === 0 : f === 4 ? bx[5] === 1 : bx[2] === 0;
+    if (edge && !sideOpen(f)) continue;
+    box(solidBuf, f, y, wx, wz, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], tiles[f], i);
+  }
+}
+
+/** Steps, ladders, window panes, hatches, hanging lamps, planters and tall flowers. */
+function moreShapes(s: string, id: number, m: number, i: number, x: number, y: number, z: number, wx: number, wz: number, tiles: string[], sideOpen: (f: number) => boolean) {
+  const b = solidBuf;
+  switch (s) {
+    case 'steps': {
+      const [slab, half] = boxesOf(id, m);
+      boxFaces(slab, y, wx, wz, tiles, i, sideOpen);
+      // the tall half's face that rests on the slab is hidden
+      boxFaces(half, y, wx, wz, tiles, i, sideOpen, m & 4 ? 2 : 3);
+      return;
+    }
+    case 'ladder': {
+      const [dx, dz] = TORCH_WALL[m] ?? [0, 0];
+      const t = 1 / 16;
+      if (dx) { const x0 = dx > 0 ? 1 - t : 0; box(b, 0, y, wx, wz, x0, 0, 0, x0 + t, 1, 1, 'ladder', i); box(b, 1, y, wx, wz, x0, 0, 0, x0 + t, 1, 1, 'ladder', i); }
+      else { const z0 = dz > 0 ? 1 - t : 0; box(b, 4, y, wx, wz, 0, 0, z0, 1, 1, z0 + t, 'ladder', i); box(b, 5, y, wx, wz, 0, 0, z0, 1, 1, z0 + t, 'ladder', i); }
+      return;
+    }
+    case 'pane': {
+      const arms = paneArms((ax, ay, az) => ids[ri(ax, ay, az)], x, y, z), lo = 7 / 16, hi = 9 / 16;
+      const up = ids[ri(x, y + 1, z)] === id, down = ids[ri(x, y - 1, z)] === id;
+      const t = tiles[0];
+      if (arms & 3) {
+        const bx = [arms & 2 ? 0 : lo, 0, lo, arms & 1 ? 1 : hi, 1, hi];
+        for (let f = 0; f < 6; f++) {
+          if ((f === 2 && up) || (f === 3 && down) || (f === 0 && arms & 1) || (f === 1 && arms & 2)) continue;
+          box(b, f, y, wx, wz, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], t, i);
+        }
+      }
+      if (arms & 12) {
+        const bx = [lo, 0, arms & 8 ? 0 : lo, hi, 1, arms & 4 ? 1 : hi];
+        for (let f = 0; f < 6; f++) {
+          if ((f === 2 && up) || (f === 3 && down) || (f === 4 && arms & 4) || (f === 5 && arms & 8)) continue;
+          box(b, f, y, wx, wz, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], t, i);
+        }
+      }
+      return;
+    }
+    case 'hatch': {
+      const bx = hatchBox(m);
+      for (let f = 0; f < 6; f++) box(b, f, y, wx, wz, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], 'hatch', i);
+      return;
+    }
+    case 'lantern': {
+      // a little glowing cage with a cap; hanging ones sit lower on a short chain
+      const yo = m ? 2 / 16 : 0, a = 5 / 16, c = 11 / 16;
+      for (let f = 0; f < 6; f++) box(b, f, y, wx, wz, a, yo, a, c, yo + 7 / 16, c, f === 2 || f === 3 ? 'lantern_top' : 'lantern', i);
+      for (let f = 0; f < 6; f++) if (f !== 3) box(b, f, y, wx, wz, 6 / 16, yo + 7 / 16, 6 / 16, 10 / 16, yo + 9 / 16, 10 / 16, 'lantern_top', i);
+      if (m) for (const f of [0, 1, 4, 5]) box(b, f, y, wx, wz, 7.5 / 16, yo + 9 / 16, 7.5 / 16, 8.5 / 16, 1, 8.5 / 16, 'lantern_chain', i);
+      return;
+    }
+    case 'pot': {
+      const a = 5 / 16, c = 11 / 16;
+      for (let f = 0; f < 6; f++) if (f !== 3 || sideOpen(3)) box(b, f, y, wx, wz, a, 0, a, c, 6 / 16, c, f === 2 ? 'planter_top' : 'planter_side', i);
+      const plant = POT_PLANTS[m];
+      if (plant) {
+        const t = BLOCKS[plant].tex as string;
+        card(b, wx, y, wz, 0.25, 0.25, 0.75, 0.75, t, i, 0.75, 5 / 16);
+        card(b, wx, y, wz, 0.25, 0.75, 0.75, 0.25, t, i, 0.75, 5 / 16);
+      }
+      return;
+    }
+    case 'tall': {
+      // two blocks tall: a stem card with the flower card on top of it
+      for (const [ax, az, bx, bz] of [[0.12, 0.12, 0.88, 0.88], [0.12, 0.88, 0.88, 0.12]]) {
+        card(b, wx, y, wz, ax, az, bx, bz, tiles[0], i, 1, 0, false);
+        card(b, wx, y, wz, ax, az, bx, bz, tiles[2], i, 1, 1);
       }
       return;
     }

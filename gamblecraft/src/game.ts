@@ -2,7 +2,7 @@
 // world around you a few chunks at a time so slower tablets stay smooth.
 
 import * as THREE from 'three';
-import { B, block, BLOCKS, isSolid, torchMetaFor } from './blocks';
+import { B, block, BLOCKS, DIR4, isSolid, POT_PLANTS, TORCH_WALL, torchMetaFor } from './blocks';
 import { I, isBlockItem, itemDef, ITEMS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
@@ -323,9 +323,16 @@ export class Game {
         if (isSolid[w.get(Math.floor(ax), fy, Math.floor(az))] && !isSolid[w.get(Math.floor(ax), fy + 1, Math.floor(az))] && !isSolid[w.get(Math.floor(ax), fy + 2, Math.floor(az))]
           && !isSolid[w.get(Math.floor(b.x), fy + 2, Math.floor(b.z))]) {
           const bid = w.get(Math.floor(ax), fy, Math.floor(az));
-          if (block(bid).shape !== 'slab' && bid !== B.fence) b.vy = 8.6;
+          if (block(bid).shape !== 'slab' && bid !== B.fence && !this.lowStepAhead(bid, Math.floor(ax), fy, Math.floor(az), mx, mz)) b.vy = 8.6;
         }
       }
+    }
+    // ladders: jump or forward climbs, sneak holds on, otherwise you slide down slowly
+    const ladder = !this.flying && !inWater && this.onLadder();
+    if (ladder) {
+      if (inp.jump || inp.move.z > 0.3) b.vy = 3.4;
+      else if (sneak) b.vy = 0;
+      else b.vy = Math.max(b.vy, -2.4);
     }
     // sneaking stops you walking off edges
     if (sneak && b.onGround) {
@@ -359,6 +366,7 @@ export class Game {
       this.fallStart = null;
     }
     if (inWater && !this.flying) this.fallStart = null;
+    if (ladder) this.fallStart = null;
     if (this.creative) { this.health = 20; this.hunger = 20; this.air = 10; return; }
     // air
     if (headId === B.water) {
@@ -685,6 +693,7 @@ export class Game {
     const cx = x + 0.5, cy = y + 0.4, cz = z + 0.5;
     const spec = d.drop;
     if (!spec) return;
+    if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
     if (spec === 'self') { this.ents.drop(id, 1, cx, cy, cz); return; }
     if (spec === 'crop') {
       if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
@@ -731,6 +740,12 @@ export class Game {
         sfx.door();
         return;
       }
+      if (id === B.hatch) {
+        w.set(hit.x, hit.y, hit.z, B.hatch, w.getMeta(hit.x, hit.y, hit.z) ^ 4);
+        sfx.door();
+        return;
+      }
+      if (id === B.planter && this.usePlanter(hit.x, hit.y, hit.z)) return;
       if (id === B.bed) {
         this.spawn = [hit.x, hit.y + 1, hit.z];
         const night = this.time > 0.5 && this.time < 0.98;
@@ -783,6 +798,7 @@ export class Game {
     }
     const place = def.places ?? (isBlockItem(held.id) ? held.id : 0);
     if (!place) return;
+    if (place === B.ladder && hit.id === B.ladder && this.extendLadder(hit)) return;
     let { px, py, pz } = hit;
     // clicking a plant or snow layer replaces it instead of building next to it
     if (block(hit.id).replaceable && hit.id !== B.water) { px = hit.x; py = hit.y; pz = hit.z; }
@@ -807,6 +823,8 @@ export class Game {
     if (place === B.lily && w.get(px, py - 1, pz) !== B.water) return;
     let meta = torchMeta;
     if (pd.facing) meta = [0, 3, 2, 1][((Math.round(this.yaw / (Math.PI / 2)) % 4) + 4) % 4];
+    meta = this.placeMeta(place, meta, hit, px, py, pz);
+    if (meta < 0) return;
     if (place === B.door) {
       if (!block(w.get(px, py + 1, pz)).replaceable || this.overlapsBody(px, py + 1, pz)) return;
       w.set(px, py, pz, B.door, meta);
@@ -821,6 +839,74 @@ export class Game {
     sfx.place(matOf(place));
     this.swing = 1;
     if (!this.creative) this.takeOne();
+  }
+  /** Meta for steps, ladders, hatches and hanging lamps from where you tapped; -1 = can't go there. */
+  private placeMeta(place: number, meta: number, hit: Hit, px: number, py: number, pz: number): number {
+    const w = this.world, shape = block(place).shape;
+    const side = py === hit.y && (px !== hit.x || pz !== hit.z);
+    const high = side && (hit.hy ?? 0) > 0.5;
+    if (shape === 'steps') return meta | (py === hit.y - 1 || high ? 4 : 0);
+    if (shape === 'hatch') {
+      if (side) return DIR4.findIndex(([a, b]) => a === hit.x - px && b === hit.z - pz) | (high ? 8 : 0);
+      return meta | (py === hit.y - 1 ? 8 : 0);
+    }
+    if (shape === 'ladder') {
+      if (side && isSolid[hit.id]) return Math.max(0, torchMetaFor(hit.x - px, hit.z - pz)) || -1;
+      // tapped the floor: hang it on the wall you're looking toward, if there is one
+      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+      const [dx, dz] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+      if (isSolid[w.get(px + dx, py, pz + dz)]) return torchMetaFor(dx, dz);
+      this.say('Ladders go on a wall.');
+      return -1;
+    }
+    if (shape === 'lantern') {
+      if (py === hit.y - 1 && isSolid[hit.id]) return 1;
+      if (isSolid[w.get(px, py - 1, pz)]) return 0;
+      if (isSolid[w.get(px, py + 1, pz)]) return 1;
+      this.say('Hang it under a block or stand it on one.');
+      return -1;
+    }
+    if (shape === 'tall' && !block(w.get(px, py + 1, pz)).replaceable) return -1;
+    return meta;
+  }
+  /** Tapping a ladder with a ladder adds one to the top (looking up) or bottom (looking down) of it. */
+  private extendLadder(hit: Hit): boolean {
+    const w = this.world, m = w.getMeta(hit.x, hit.y, hit.z), dir = this.pitch > 0 ? 1 : -1;
+    const [dx, dz] = TORCH_WALL[m] ?? [0, 0];
+    let y = hit.y;
+    for (let k = 0; k < 24 && w.get(hit.x, y, hit.z) === B.ladder; k++) y += dir;
+    if (y < 0 || y >= H || !block(w.get(hit.x, y, hit.z)).replaceable || !isSolid[w.get(hit.x + dx, y, hit.z + dz)]) return false;
+    w.set(hit.x, y, hit.z, B.ladder, m);
+    sfx.place('wood'); this.swing = 1; this.takeOne();
+    return true;
+  }
+  /** Inside the ladder's block (feet or chest)? */
+  private onLadder() {
+    const b = this.body, x = Math.floor(b.x), z = Math.floor(b.z);
+    return this.world.get(x, Math.floor(b.y + 0.05), z) === B.ladder || this.world.get(x, Math.floor(b.y + 0.9), z) === B.ladder;
+  }
+  /** Walking up to the low side of a step: the step-up handles it, so no auto-jump. */
+  private lowStepAhead(id: number, x: number, y: number, z: number, mx: number, mz: number) {
+    if (block(id).shape !== 'steps') return false;
+    const m = this.world.getMeta(x, y, z);
+    if (m & 4) return false;
+    const [dx, dz] = DIR4[m & 3];
+    return dx * mx + dz * mz < 0;
+  }
+  /** Tap a planter with a flower or sapling to plant it; tap it again to take the plant back. */
+  private usePlanter(x: number, y: number, z: number): boolean {
+    const w = this.world, m = w.getMeta(x, y, z), held = this.inv.held;
+    if (m && POT_PLANTS[m]) {
+      w.set(x, y, z, B.planter, 0);
+      if (this.inv.add(POT_PLANTS[m], 1) > 0) this.ents.drop(POT_PLANTS[m], 1, x + 0.5, y + 0.6, z + 0.5);
+      sfx.place('plant'); this.swing = 1;
+      return true;
+    }
+    const k = held ? POT_PLANTS.indexOf(held.id) : -1;
+    if (k <= 0) return false;
+    w.set(x, y, z, B.planter, k);
+    this.takeOne(); sfx.place('plant'); this.swing = 1;
+    return true;
   }
   private overlapsBody(x: number, y: number, z: number) {
     const b = this.body, r = b.w / 2;
