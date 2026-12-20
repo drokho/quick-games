@@ -25,17 +25,6 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 }
 #mute.off { opacity: .45; text-decoration: line-through; }
 
-.overlay {
-  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; pointer-events: none; opacity: 0; transition: opacity .25s;
-}
-.overlay.on { opacity: 1; }
-.overlay h1 { margin: 0 0 14px; font-size: clamp(34px, 9vw, 64px); line-height: .95; font-weight: 900;
-  letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
-.overlay p { margin: 4px 0; font-size: clamp(16px, 4.2vw, 21px); font-weight: 600; max-width: 30ch; text-wrap: balance; }
-.overlay .go { margin-top: 26px; font-size: 14px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase;
-  animation: pulse 1.3s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .3; } }
 .note {
   position: fixed; left: 50%; top: 21%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; pointer-events: none;
   font-size: clamp(15px, 4.1vw, 20px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; text-wrap: balance;
@@ -56,18 +45,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .throw b { font-size: 20px; line-height: 1; font-weight: 900; }
 .throw span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
 
-.throw.none, .stun.none { opacity: .4; }
-.stun {
-  position: fixed; right: calc(112px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom));
-  width: 84px; height: 84px; border-radius: 50%; border: 3px solid #c98a00; cursor: pointer;
-  background: rgba(223, 231, 239, .82); color: #16202c; font: inherit; touch-action: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-}
-.stun[hidden] { display: none; }
-.stun:active { background: #ffe9a8; }
-.stun i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 15px solid #f2a516; }
-.stun b { font-size: 20px; line-height: 1; font-weight: 900; }
-.stun span { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.throw.none { opacity: .4; }
 
 /* second HUD row: who's in your party, and a reminder when you're indoors */
 .hud2 {
@@ -81,25 +59,9 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   font-style: normal; font-size: 13px; font-weight: 900; color: var(--c); border: 2px dashed var(--c); opacity: .55;
 }
 .party i.on { background: var(--c); color: #fff; border-style: solid; opacity: 1; }
-.inside { margin-left: auto; letter-spacing: .08em; text-transform: uppercase; opacity: 0; transition: opacity .2s;
-  background: rgba(223, 231, 239, .8); padding: 3px 8px; border-radius: 999px; }
-.inside.on { opacity: .9; }
-
-/* the title screen carries the mission briefing, on a pale backing so it reads over the snow */
-#title, #over { background: rgba(223, 231, 239, .88); }
-#title { justify-content: flex-start; overflow-y: auto; padding: calc(22px + env(safe-area-inset-top)) 22px 22px; }
-#title h1 { margin-top: auto; font-size: clamp(30px, 8.4vw, 54px); }
-#title p { font-size: clamp(14px, 3.9vw, 17px); max-width: 36ch; margin: 5px 0; }
-#title ul { list-style: none; margin: 12px 0 0; padding: 0; max-width: 36ch; text-align: left; }
-#title li { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; padding: 5px 0 5px 12px; border-left: 3px solid #d83a2e; margin: 6px 0; }
-#title li b { font-weight: 900; }
-#title .go { margin-bottom: auto; }
-
-/* stamina, and the recharge bars under the escort's and the mechanic's slots */
+/* the recharge bar under the mechanic's slot */
 .hud { gap: 9px; }
 .meter small { letter-spacing: .12em; white-space: nowrap; }
-#stam .bar b { background: #3d9a4a; }
-#stam.low .bar b { background: #7a8a3c; animation: blink .45s steps(2) infinite; }
 .party i { position: relative; }
 .party i u { display: none; position: absolute; left: -1px; right: -1px; bottom: -9px; height: 5px; border-radius: 3px;
   background: rgba(22, 32, 44, .3); overflow: hidden; text-decoration: none; }
@@ -108,7 +70,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .party i.ready u b { background: var(--c); }
 .party i.ready { box-shadow: 0 0 0 2px #fff, 0 0 8px 2px var(--c); }
 
-/* fixing the helicopter: a progress bar under the HUD, and one big button at the helipad */
+/* fixing the helicopter: a progress bar under the HUD */
 .fixbar {
   position: fixed; left: 50%; top: calc(100px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(320px, 84vw);
   padding: 7px 10px 9px; border-radius: 10px; background: rgba(223, 231, 239, .9); border: 2px solid #16202c;
@@ -120,26 +82,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .fixbar .bar b { width: 0; background: #7d8a98; border-radius: 7px; }
 .fixbar.going .bar b { background: #f2a516; }
 .fixbar.going { border-color: #c98a00; }
-.fix {
-  position: fixed; left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom));
-  width: min(168px, calc(100vw - 232px)); height: 84px; border-radius: 16px; border: 3px solid #2f7d3a; cursor: pointer;
-  background: rgba(223, 240, 226, .92); color: #16202c; font: inherit; font-size: 15px; font-weight: 900; letter-spacing: .1em;
-  text-transform: uppercase; touch-action: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px;
-}
-.fix[hidden] { display: none; }
-.fix i { flex: none; width: 0; height: 0; border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 14px solid #2f7d3a; }
-.fix.going { border-color: #b3261e; background: rgba(250, 226, 222, .94); }
-.fix.going i { width: 14px; height: 14px; border: 0; background: #b3261e; border-radius: 2px; }
-
-/* the sound meter: how loud you are, with the quiet zone marked */
-.noise { margin-left: auto; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 132px; }
-.noise small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: rgba(223, 231, 239, .8); padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-.nbar { position: relative; width: 132px; height: 9px; border-radius: 5px; background: rgba(22, 32, 44, .16); overflow: hidden; }
-.nbar b { display: block; height: 100%; width: 0; background: #3d9a4a; border-radius: 5px; }
-.noise.loud .nbar b { background: #d8562e; }
-.nbar i { position: absolute; left: 30%; top: 0; bottom: 0; width: 2px; background: #16202c; opacity: .7; }
-.noise.loud small { color: #a3200f; }
-
+.fixbar.stopped { border-color: #b3261e; }
+.fixbar.stopped small span { color: #b3261e; }
 /* freezing: big blue words, and the sides of the screen pulse blue */
 .freeze {
   position: fixed; left: 50%; top: 33%; transform: translateX(-50%); width: 92vw; text-align: center; pointer-events: none; display: none;
@@ -156,3 +100,39 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .chill::before { left: 0; background: linear-gradient(90deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
 .chill::after { right: 0; background: linear-gradient(270deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
 @keyframes chill { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+
+/* flags, in the HUD */
+.score { display: inline-flex; align-items: center; font-size: 24px; font-weight: 900; min-width: 44px; }
+.score i { display: inline-block; width: 0; height: 0; margin-right: 6px;
+  border-left: 13px solid #d83a2e; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.party i.busy { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f2a516; }
+
+/* Start and end screens. They sit over the snow on a pale backing and SCROLL when the text
+   doesn't fit (short phones, or a short frame around the page), so nothing is ever cut off. Only
+   the button starts a run, so scrolling can't start one by accident. */
+.overlay {
+  position: fixed; inset: 0; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; overscroll-behavior: contain; box-sizing: border-box;
+  background: rgba(223, 231, 239, .92);
+  padding: calc(16px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+}
+.overlay.on { display: flex; }
+.sheet { margin: auto; width: 100%; max-width: 380px; text-align: center; }   /* margin auto: centred when it fits, top-aligned and scrollable when it doesn't */
+.sheet h1 { margin: 0 0 12px; font-size: clamp(26px, 8.4vw, 50px); line-height: .95; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; text-wrap: balance; }
+.sheet p { margin: 6px 0; font-size: clamp(14px, 3.9vw, 17px); font-weight: 600; text-wrap: pretty; }
+.sheet ul { list-style: none; margin: 12px 0 0; padding: 0; text-align: left; }
+.sheet li { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; padding: 4px 0 4px 12px; border-left: 3px solid #d83a2e; margin: 6px 0; }
+.sheet b { font-weight: 900; }
+.btn {
+  margin-top: 18px; padding: 14px 44px; border-radius: 999px; border: 3px solid #16202c; cursor: pointer;
+  background: #d83a2e; color: #fff; font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase;
+  touch-action: manipulation;
+}
+.btn:active { background: #16202c; }
+#over .sheet p { font-size: clamp(15px, 4.2vw, 19px); }
+@media (max-height: 600px) {
+  .sheet h1 { font-size: clamp(22px, 7vw, 34px); margin-bottom: 8px; }
+  .sheet p { margin: 4px 0; }
+  .sheet li { margin: 4px 0; padding-top: 2px; padding-bottom: 2px; }
+  .btn { margin-top: 12px; padding: 11px 38px; }
+}

@@ -4,6 +4,28 @@ One-thumb survival game, made for the "Snow Surprise" winter jam: something tunn
 
 Built with Vite (`index.html`, `src/main.js` game, `src/run.js` RUN SDK wrapper, `src/style.css`). All art is drawn in code on one canvas; all sound is made with WebAudio.
 
+## Chase test (this branch: `claude/under-the-snow-chase`)
+
+**This branch is a test, not the live game.** It was cut from the fourth rescue build (`9f0467b`) after the user found the rescue loop slow and passive. It crosses the old flag chase with the rescue mission. Everything below this section describes older builds; where it disagrees with this section, this section and `src/main.js` are right for this branch.
+
+What was taken out: buildings and chests, stamina, the pace-sensitive stick, the sound meter and noise ring, hearing ranges, the stun gun (and the escort's stun), the Fix/Stop button, money, store and upgrades.
+
+How it plays:
+- **Map** (`MAP_W` x `MAP_H`, `makeMap`): a small scrolling snowfield in the tilted view (`K`, `Y()`, `cam`). You start at the bottom; the helipad is near the top. Trees and rocks are scenery only.
+- **Moving**: push the stick and you walk at full speed, let go and you stop (`moveDir`). Standing still loses `WARM_LOSS` warmth a second, walking gains `WARM_GAIN`. The freezing warning shows under `FREEZE_AT`.
+- **Things to run for** (`G.items`, `spawnItem`, `take`): flags (`FLAGS` on the map; every `FLAG_LURE_EVERY`th gives a noisemaker), speed boosts (`BOOSTS`; `BOOST_SPEED` for `BOOST_TIME` seconds), loose noisemakers (`LURE_PICKS`) and, while you're hurt, a health kit every `KIT_EVERY` seconds. Each is replaced elsewhere when taken.
+- **People** (`G.people`, `join`): the four stand in the open at random spots with tracker arrows; run to one and they join the train (`G.party`, `FOLLOW_GAP`). Followers are never grabbed. Skills: pilot +10% speed; mechanic throws a noisemaker by himself (`mechThrow`, `MECH_EVERY`, bar on his slot and over his head); scientist greys the leviathan's marker when it isn't after you and warns "LUNGE! STEP ASIDE"; escort makes a grab cost `ESCORT_HURT` instead of `GRAB_HURT`.
+- **The leviathan** (the loop in `update`): it hears you whenever you walk, at any distance, turns at a limited rate and is faster than you (`CURVE`, by people found). Stop and it charges at a guessed spot (dark ring), listens, then prowls a ring around you (`LURK`) until you walk again. It lunges from `LUNGE_FROM` people found. A second one wakes at `SECOND_BEAST_AT`. It grabs only you, and only while it's after you (`b.tgt === 'you'`). Close calls give slow motion and warmth.
+- **Noisemakers** only: start with `START_LURES`; while one rattles every leviathan goes for it.
+- **The helipad fight** (`startFix`, `G.fix`, `G.mech`): arriving with all four, the mechanic leaves the train, walks to the helicopter and fixes it for `FIX_TIME` seconds in all. He stays when you leave. Each leviathan goes for whichever noise scores higher, loudness over distance: your footsteps (1) or the repair (`FIX_LOUD`), with `STICKY` favouring its current target; one that's after you finishes its charge before switching to the repair. Any leviathan inside `PAD_RING` of the pad pauses the work (the mechanic ducks; the ring on the snow turns red), and one that came for the repair camps there until you draw it off. When the bar is full a note sends you back; the take-off ending plays when you step on the pad.
+- **Screens**: the start and end screens scroll if they don't fit and only the Start / Go again buttons (or Enter / Space) start a run, so scrolling can't.
+
+Tuning: every number is at the top of `src/main.js`. Bot results at the last tune (average-player bot, 0.3s reactions): won 5 of 10 runs in 1:37 to 2:32, every win hurt; pad fight 44 to 55 seconds; a never-stops bot lost 6 of 6; standing still freezes in 12 seconds; a silent player at the pad stalls the repair under 5 seconds.
+
+Testing hooks: `__test.startWith(ids, atPad, hp)`, `__test.setMove(fn)`, `__test.speed`, `__test.begin()`, `__test.grab()`, `__test.trackerArrows()`.
+
+Demo build: `npm run build:demo` writes `dist-demo/` (not committed), with `run.js` swapped for `src/run-demo.js`. It's shown to the user as a private artifact.
+
 ## Rescue test (branch `claude/under-the-snow-rescue`)
 This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.
 

@@ -1,138 +1,91 @@
 import { store, buzz, onPause, onResume } from './run.js';
 
-// Rescue test: a mission on a big scrolling snowfield, in the tilted view. Find the four members
-// of the research team in their buildings, lead them to the helipad, and don't get everyone eaten.
+// Chase test: the old flag chase crossed with the rescue mission, on a small scrolling snowfield in
+// the tilted view. Run for flags and speed boosts, pick up the four members of the research team,
+// dodge the leviathan by stopping and sidestepping, and finish with the helipad fight: the
+// mechanic fixes the helicopter while you draw the leviathans away from him with your own noise.
 
 // ---------- tuning ----------
-const MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
+const MAP_W = 1600, MAP_H = 4200;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
 const PLAYER_SPEED = 95;      // world units a second
-const CATCH_R = 14;           // how close its head has to get to grab someone
-const WARM_LOSS = 9;          // warmth lost a second while standing still outside
-const WARM_GAIN = 13;         // warmth gained a second at a normal walk (pace 1); see PACE for the rest
-const WARM_MAX_GAIN = 18;     // the most warmth a second a flat-out run gives
+const CATCH_R = 14;           // how close its head has to get to grab you
+const WARM_LOSS = 9;          // warmth lost a second while standing still
+const WARM_GAIN = 13;         // warmth gained a second while walking
 const FREEZE_AT = 15;         // below this much warmth the screen warns you that you're freezing
-const INSIDE_LOSS = 0.5;      // inside a building you lose warmth at this share of WARM_LOSS, moving or not
 const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
 const PRINT_LIFE = 9;         // seconds a footprint stays visible
 const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
 const THROW_RANGE = 170;      // how far a noisemaker flies
 const START_LURES = 2, MAX_LURES = 4;
-const START_STUNS = 3, MAX_STUNS = 5;
-const STUN_RANGE = 230;       // how far the stun gun reaches
-const STUN_TIME = 3;          // seconds a stunned leviathan stays put
-const ESCORT_RANGE = 150;     // the military escort fires when it gets this close...
-const ESCORT_EVERY = 22;      // ...at most once every this many seconds
-const MECH_RANGE = 200;       // the mechanic throws a noisemaker when one that's after you gets this close...
-const MECH_EVERY = 34;        // ...at most once every this many seconds
+const BOOST_TIME = 6;         // seconds a speed boost lasts
+const BOOST_SPEED = 1.5;      // how much faster you walk with it
+// What lies on the snow to run for. Each is replaced somewhere else as soon as it's taken.
+const FLAGS = 28;             // flags on the map at once
+const BOOSTS = 7;             // speed boosts on the map at once
+const LURE_PICKS = 2;         // loose noisemakers on the map at once
+const FLAG_LURE_EVERY = 3;    // every this many flags you're handed a noisemaker
+const KIT_EVERY = 16;         // seconds between health pickups appearing (only when you're hurt, one at a time)
+const KIT_HEAL = 25;          // health one gives back
+const GRAB_AT = 20;           // how close you have to run to something to pick it up
+const MECH_RANGE = 170;       // the mechanic throws a noisemaker when one that's after you gets this close...
+const MECH_EVERY = 20;        // ...at most once every this many seconds
 const MECH_THROW = 150;       // how far from you his noisemaker lands
-// Stamina: walking uses it up and standing still gets it back, faster indoors. The more you have,
-// the faster you walk: fresh you can pull away from a leviathan for a few seconds, tired it reels you in.
-const STAM = {
-  max: 100,
-  rest: 11,        // stamina back a second standing still outside...
-  restIn: 24,      // ...and inside a building
-  quiet: 5,        // ...and creeping at the quiet pace (slower than standing still, but you're moving)
-  run: -12         // stamina lost a second running flat out
-};
-// Pace: how hard you push the stick, from a creep to a run, as a multiple of PLAYER_SPEED. One number
-// drives everything (like walking and running in Diablo 2):
-//   pace      noise                 warmth a second      stamina a second
-//   0 (still) none                  -WARM_LOSS           +STAM.rest
-//   quiet     none (the sweet spot) 0, it holds steady   +STAM.quiet
-//   even      some                  a little             0, it holds steady
-//   1 (walk)  a lot                 +WARM_GAIN           draining
-//   run       the most              up to WARM_MAX_GAIN  STAM.run
-// Your top pace falls with your stamina, from `run` when fresh to `quiet` when spent, so a tired
-// party creeps along in silence rather than standing still. Creeping is always safe from being
-// heard; it's just very slow.
-const PACE = {
-  quiet: 0.32,     // at or below this you make no noise at all (about a third of a normal walk: safe, and very slow)
-  even: 0.7,       // the pace stamina neither drains nor refills at
-  run: 1.25,       // flat out, with full stamina
-  stickQuiet: 26,  // the stick's quiet zone: pushed less than this many pixels you creep...
-  stickFull: 56    // ...and pushed this far you run
-};
-const HEAR_MIN = 90;          // how far off it hears you just above the quiet pace...
-const HEAR_MAX = 430;         // ...and at a flat-out run (a normal walk is about 340)
-// Lurking: when it loses you it doesn't leave. It prowls the snow around you, on the screen or
-// just off it. It still only grabs when it's attacking, so one prowling past does nothing.
-const LURK = {
-  near: 100, far: 300,        // it prowls in a ring this far from you...
-  close: 0.4,                 // ...and this share of the time it cuts in much closer (60 to 130), right past you
-  speed: 62,                  // how fast it prowls
-  comeBack: 480               // farther off than this it stops prowling and comes straight back
-};
-// The helicopter: with all four at the helipad the mechanic can fix it. Fixing is loud.
-const FIX_TIME = 30;          // seconds of fixing it takes in all (progress is kept when you stop)
-const FIX_HEAR = 1500;        // how far off a leviathan hears the fixing
-const FIX_WARM = 13;          // warmth gained a second while fixing (the work keeps everyone warm)
-const FIX_REST = 4.5;           // one that came for the fixing noise and lost it stays deaf this long and backs off to the edge of its ring
+// The helipad fight. With all four at the pad the mechanic starts fixing the helicopter and stays
+// there. The work is loud; each leviathan goes for whichever noise it hears best, the repair or
+// your footsteps. One inside the ring around the pad stops the work until it leaves.
+const FIX_TIME = 30;          // seconds of fixing it takes in all
+const FIX_LOUD = 3;         // how loud the repair is next to your footsteps (they compare loudness / distance)
+const STICKY = 1.25;          // it favours whatever it is already after by this much, so it doesn't dither
+const PAD_RING = 200;         // a leviathan this close to the helipad stops the work
+const PAD_R = 60;             // the helipad's radius
 const HP_MAX = 100;
-const GRAB_HURT = 34;         // health a grab costs
-const KIT_HEAL = 40;          // health a health kit gives back
-const SAFE_TIME = 2.5;        // seconds nothing can grab anyone after a grab
-const HEAR_PER = 10;          // how much farther it hears you for each person following you
-const DRIFT_AFTER = 12;       // seconds into a run before the first leviathan comes looking for you
+const GRAB_HURT = 34;         // health a grab costs...
+const ESCORT_HURT = 25;       // ...and what it costs with the escort in the team
+const SAFE_TIME = 2.5;        // seconds nothing can grab you after a grab
 const NEAR_R = 36;            // a pass this close without a grab is a close call
 const NEAR_WARM = 20;         // warmth a close call gives back
-const LUNGE_FROM = 4;         // people found before it starts lunging (the whole team)
+const LUNGE_FROM = 1;         // people found before it starts lunging
 const LUNGE_WIND = 0.42;      // seconds it rears up before a lunge (your cue to step aside)
 const LUNGE_TIME = 0.3;       // seconds the lunge lasts
 const LUNGE_SPEED = 320;
-const LUNGE_EVERY = 5;        // seconds between lunges
-const SECOND_BEAST_AT = 3;    // people found before a second leviathan wakes...
-const SECOND_SPEED = 1;    // ...and how fast it hunts compared with the first (a little slower, so two aren't twice the trouble)
-const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
-const PILOT_SPEED = 1.1;      // how much faster everyone walks with the pilot...
-const PILOT_EDGE = 1.06;      // ...and how much of that the leviathan matches (so the pilot is still a small gain)
-const SUPPLY_HUTS = 14;       // supply buildings on the map (besides the four the team is in)
-const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
-const PAD_R = 60;             // the helipad's radius
+const LUNGE_EVERY = 4.5;        // seconds between lunges
+const SECOND_BEAST_AT = 2;    // people found before a second leviathan wakes...
+const SECOND_SPEED = 0.94;    // ...and how fast it hunts compared with the first
+const FOLLOW_GAP = 22;        // space between people in the train
+const PILOT_SPEED = 1.1;      // how much faster everyone walks with the pilot
 
-// The team. Each waits in a building of their own and has one skill that works by itself.
+// The team. Each stands out on the snow somewhere; run to them and they follow you.
 const ROLES = [
-  { id: 'sci', name: 'Scientist', the: 'the scientist', letter: 'S', color: '#8e5bd0', skill: 'you can now see how far your noise carries, and when the leviathan has heard you' },
-  { id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e', skill: 'throws a noisemaker by himself when it gets close, and fixes the helicopter' },
+  { id: 'sci', name: 'Scientist', the: 'the scientist', letter: 'S', color: '#8e5bd0', skill: 'warns you just before it lunges' },
+  { id: 'mech', name: 'Mechanic', the: 'the mechanic', letter: 'M', color: '#e08a1e', skill: 'throws a noisemaker by himself when it gets close' },
   { id: 'pilot', name: 'Pilot', the: 'the pilot', letter: 'P', color: '#2f7fd6', skill: 'everyone walks 10% faster' },
-  { id: 'escort', name: 'Military escort', the: 'the escort', letter: 'E', color: '#4c7a3a', skill: 'stuns the leviathan when it gets close' }
+  { id: 'escort', name: 'Escort', the: 'the escort', letter: 'E', color: '#4c7a3a', skill: 'grabs hurt less' }
 ];
-const has = id => G.party.some(f => f.role.id === id);
+// the mechanic leaves the train to fix the helicopter (G.mech), but he still counts as found
+const has = id => G.party.some(f => f.role.id === id) || (id === 'mech' && !!G.mech);
+const found = () => Math.min(G.party.length + (G.mech ? 1 : 0), 4);
 
-// How it hunts, by how many of the team you've found (0 to 4). It is always a little faster than
-// you in a straight line, so you can't simply walk away from it: you stop, hide, stun it or throw a
-// noisemaker. Early on it's fair because it reacts slowly, turns wide and guesses badly. Finding
-// people makes it only a little faster; most of the extra pressure is better guessing, quicker
-// reactions, the second leviathan (SECOND_BEAST_AT) and lunges (LUNGE_FROM).
+// How it hunts, by how many of the team you've found (0 to 4). It is always faster than you in a
+// straight line (unless you have a speed boost), so you can't just walk away: you stop and let it
+// charge past, sidestep its lunge, or throw a noisemaker.
 const CURVE = {
-  speed:  [1.10, 1.13, 1.16, 1.20, 1.25],   // its hunting speed, as a multiple of your normal walking speed
-  turn:   [1.35, 1.42, 1.50, 1.58, 1.66],   // how sharply it turns, radians a second
-  react:  [0.70, 0.64, 0.58, 0.52, 0.46],   // the beat before it comes after you, seconds
-  guess:  [0.50, 0.46, 0.42, 0.38, 0.34],   // how badly it guesses once you stop (bigger = worse guess)
-  listen: [1.6, 1.5, 1.4, 1.3, 1.2],        // how long it stops to listen, seconds
-  rest:   [2.2, 2, 1.8, 1.6, 1.4]           // after it gives up listening it is deaf for this long: a short window to get moving
+  speed:  [1.25, 1.30, 1.35, 1.40, 1.45],   // its hunting speed, as a multiple of your walking speed
+  turn:   [1.50, 1.60, 1.70, 1.80, 1.90],   // how sharply it turns, radians a second
+  react:  [0.60, 0.54, 0.48, 0.44, 0.40],   // the beat before it comes after you, seconds
+  guess:  [0.60, 0.54, 0.48, 0.42, 0.36],   // how badly it guesses once you stop (bigger = worse guess)
+  listen: [1.4, 1.3, 1.2, 1.1, 1.0]         // how long it stops to listen, seconds
 };
-const TUNE = { deaf: 18, wander: 66, grip: 2,
-  dazed: 0.7 };   // after a stun or a noisemaker it only rests this share of its usual time (they buy seconds, not a free walk)
-const found = () => Math.min(G.party.length, 4);
+// When it has lost you it doesn't leave: it prowls a ring around you (or around the helipad, if
+// the repair was what it came for) until it hears something.
+const LURK = { near: 60, far: 170, speed: 80, comeBack: 300 };
+const TUNE = { deaf: 18, grip: 2.6 };
 const hearing = () => CURVE.guess[found()];
 const listenTime = () => CURVE.listen[found()];
 const reactTime = () => CURVE.react[found()];
-const restTime = () => CURVE.rest[found()];
-// the fastest pace your stamina allows right now
-const topPace = () => PACE.quiet + (PACE.run - PACE.quiet) * Math.pow(clamp(G.stam / STAM.max, 0, 1), 0.7);
-// 0 at the quiet pace or below, 1 at a flat-out run
-const loudness = pace => pace <= PACE.quiet + 0.004 ? 0 : clamp((pace - PACE.quiet) / (PACE.run - PACE.quiet), 0.02, 1);
-// how far off a leviathan hears you at that loudness (0 = it can't)
-const hearRange = loud => loud <= 0 ? 0 : HEAR_MIN + (HEAR_MAX - HEAR_MIN) * loud + HEAR_PER * G.party.length;
-const lerp = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
-// warmth and stamina a second at a pace, outside (see PACE)
-const warmRate = pace => pace <= PACE.quiet ? -WARM_LOSS * (1 - pace / PACE.quiet) : Math.min(WARM_MAX_GAIN, WARM_GAIN * (pace - PACE.quiet) / (1 - PACE.quiet));
-const stamRate = (pace, rest) => pace <= PACE.quiet ? lerp(rest, STAM.quiet, pace / PACE.quiet)
-  : pace <= PACE.even ? lerp(STAM.quiet, 0, (pace - PACE.quiet) / (PACE.even - PACE.quiet))
-  : lerp(0, STAM.run, (pace - PACE.even) / (PACE.run - PACE.even));
-const walkSpeed = pace => PLAYER_SPEED * pace * (has('pilot') ? PILOT_SPEED : 1);
-const huntSpeed = () => PLAYER_SPEED * CURVE.speed[found()] * (has('pilot') ? PILOT_EDGE : 1);
+const walkSpeed = () => PLAYER_SPEED * (has('pilot') ? PILOT_SPEED : 1) * (G.boost > 0 ? BOOST_SPEED : 1);
+const huntSpeed = () => PLAYER_SPEED * CURVE.speed[found()];
 const huntTurn = () => CURVE.turn[found()];
+const grabHurt = () => has('escort') ? ESCORT_HURT : GRAB_HURT;
 
 const $ = id => document.getElementById(id);
 
@@ -195,87 +148,70 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- state ----------
 const G = {
-  mode: 'title',        // title | play | dying | over | won
+  mode: 'title',        // title | play | ending | dying | over | won
   t: 0, time: 0, warm: 100, hp: HP_MAX, started: false,
-  player: null, party: [], path: [], beasts: [], huts: [], scenery: [], pad: null,
+  player: null, party: [], mech: null, path: [], beasts: [], people: [], items: [], scenery: [], pad: null,
   prints: [], parts: [], rings: [], flakes: [], zaps: [],
-  lures: 0, stuns: 0, lure: null, shot: null, inside: null, escortCd: 0, mechCd: 0, padNote: 0,
-  stam: STAM.max, fix: { on: false, done: 0, tick: 0, seen: false }, atPad: false,
-  pace: 0, loud: 0, end: null, coldT: 0,
-  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
+  flags: 0, boost: 0, lures: 0, lure: null, shot: null, mechCd: 0, padNote: 0, kitT: 0,
+  fix: { active: false, done: 0, tick: 0, paused: false, complete: false, pauses: 0, noteT: 0 },
+  end: null, coldT: 0,
+  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, grabs: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: ''
 };
-window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__S = STAM; window.__P = PACE; window.__L = LURK;   // handy for poking at the game from the console
+window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__L = LURK;   // handy for poking at the game from the console
 window.__test = {
-  reset: () => reset(), setMove: f => { botMove = f; }, stun: () => fireStun(), throwLure: () => throwLure(), fix: on => setFix(on),
-  grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
+  reset: () => reset(), setMove: f => { botMove = f; }, throwLure: () => throwLure(),
+  grab: () => grab(G.beasts[0]), cam, onScreen, trackerArrows: () => lastArrows,
   speed: 1,   // tests can run the game several steps a frame
-  // start a run with some of the team already found (role ids, in order)
-  startWith: ids => {
-    reset(); show('title', false); show('over', false); G.mode = 'play'; G.started = true; G.time = DRIFT_AFTER + 1;
-    for (const id of ids) {
-      const h = G.huts.find(q => q.role && q.role.id === id); h.found = true;
-      G.party.push({ role: h.role, x: G.player.x, y: G.player.y + 12 * (G.party.length + 1), fx: 0 });
-      wakeIfDue();
-    }
+  begin: () => begin(),
+  // start a run with some of the team already found (role ids, in order); `atPad` puts you next to the helipad
+  startWith: (ids, atPad, hp) => {
+    reset(); show('title', false); show('over', false); G.mode = 'play'; G.started = true;
+    if (atPad) { G.player.x = G.pad.x; G.player.y = G.pad.y + PAD_R + 90; G.path = [{ x: G.player.x, y: G.player.y }]; aimCamera(1); }
+    for (const id of ids) { const h = G.people.find(q => q.role.id === id); h.x = G.player.x; h.y = G.player.y + 12; join(h, true); }
+    if (hp) G.hp = hp;
     hud();
   },
-  topPace: () => topPace(), hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), stamRate: (p, r) => stamRate(p, r),
-  win: () => startEnding(),
-  consts: { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, K, FIX_TIME, STUN_RANGE, ESCORT_EVERY, MECH_EVERY, PLAYER_SPEED, FREEZE_AT }
+  win: () => startEnding(), found: () => found(),
+  consts: { MAP_W, MAP_H, PAD_R, PAD_RING, K, FIX_TIME, PLAYER_SPEED, FREEZE_AT, CATCH_R, LUNGE_WIND }
 };
 
 // ---------- the map ----------
+const farFrom = (list, x, y, d) => list.every(o => Math.hypot(o.x - x, o.y - y) >= d);
 function makeMap() {
-  const start = { x: MAP_W / 2 + rand(-800, 800), y: MAP_H - 760 };   // far enough up that the camera can centre on you
-  G.pad = { x: clamp(MAP_W / 2 + rand(-1500, 1500), 300, MAP_W - 300), y: 560 };
-  G.huts = [];
-  const far = (x, y, d) => G.huts.every(h => Math.hypot(h.x - x, h.y - y) >= d);
-  const place = (ok) => {
-    for (let i = 0; i < 400; i++) {
-      const x = rand(160, MAP_W - 160), y = rand(420, MAP_H - 260);
-      if (ok(x, y, i)) return { x, y };
-    }
-    return { x: rand(160, MAP_W - 160), y: rand(520, MAP_H - 200) };
-  };
-  // the four the team is in: far from the start, the pad and each other (the limits ease off if it can't fit)
+  const start = { x: MAP_W / 2 + rand(-380, 380), y: MAP_H - 300 };
+  G.pad = { x: clamp(MAP_W / 2 + rand(-450, 450), 260, MAP_W - 260), y: 560 };   // far enough from the top edge that the pad sits clear of the HUD
+  // the four, out in the open: away from the start, the pad and each other
+  G.people = [];
   for (const role of [...ROLES].sort(() => Math.random() - 0.5)) {
-    const s = place((x, y, i) => {
-      const e = i > 200 ? 0.6 : 1;
-      return Math.hypot(x - start.x, y - start.y) > 1300 * e && Math.hypot(x - G.pad.x, y - G.pad.y) > 900 * e && far(x, y, 1250 * e);
-    });
-    G.huts.push({ ...s, kind: 'lab', role, found: false, see: 0 });
-  }
-  // supply buildings: one close to where you start, so the first thing you learn is that buildings are safe
-  const KINDS = ['cabin', 'shed', 'radio', 'cabin', 'shed', 'radio'];
-  const first = { x: clamp(start.x + (Math.random() < 0.5 ? -1 : 1) * rand(110, 170), 160, MAP_W - 160), y: start.y - rand(240, 300) };
-  G.huts.push({ ...first, kind: 'cabin', chest: true, open: false, see: 0 });
-  for (let i = 1; i < SUPPLY_HUTS; i++) {
-    const s = place((x, y) => far(x, y, 420) && Math.hypot(x - start.x, y - start.y) > 320 && Math.hypot(x - G.pad.x, y - G.pad.y) > 260);
-    G.huts.push({ ...s, kind: KINDS[i % KINDS.length], chest: true, open: false, see: 0 });
+    let s = null;
+    for (let i = 0; i < 400 && !s; i++) {
+      const e = i > 200 ? 0.6 : 1, x = rand(90, MAP_W - 90), y = rand(560, MAP_H - 480);
+      if (Math.hypot(x - start.x, y - start.y) > 700 * e && Math.hypot(x - G.pad.x, y - G.pad.y) > 520 * e && farFrom(G.people, x, y, 760 * e)) s = { x, y };
+    }
+    G.people.push({ ...(s || { x: rand(90, MAP_W - 90), y: rand(520, MAP_H - 420) }), role, found: false });
   }
   // trees and rocks: landmarks, nothing more (you walk straight through them)
   G.scenery = [];
-  for (let i = 0; i < 1150; i++) {
+  for (let i = 0; i < 360; i++) {
     const x = rand(20, MAP_W - 20), y = rand(40, MAP_H - 20);
-    if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70) continue;
+    if (Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 60 || Math.hypot(x - start.x, y - start.y) < 70) continue;
     G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
   }
   return start;
 }
-const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(y - h.y) < HUT_D / 2;
-const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
-// You can only cross a building's walls at the door, in the middle of its front (the side facing down the screen).
-function canStep(ox, oy, nx, ny) {
-  for (const h of G.huts) {
-    if (Math.abs(nx - h.x) > HUT_W && Math.abs(ox - h.x) > HUT_W) continue;
-    const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);
-    if (was === now) continue;
-    const outY = was ? ny : oy;
-    if (Math.abs(ox - h.x) < DOOR && Math.abs(nx - h.x) < DOOR && outY >= h.y + HUT_D / 2 - 1) continue;   // through the door
-    return false;
+// Puts a flag, boost, noisemaker or health kit somewhere on the snow: clear of the helipad and of
+// everything else, and at least `away` from you so it doesn't pop up under your feet.
+function spawnItem(kind, away) {
+  const p = G.player;
+  for (let i = 0; i < 200; i++) {
+    const x = rand(50, MAP_W - 50), y = rand(170, MAP_H - 70), e = i > 120 ? 0.5 : 1;
+    if (Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 70) continue;
+    if (p && Math.hypot(x - p.x, y - p.y) < away * e) continue;
+    if (!farFrom(G.items, x, y, 90 * e) || !farFrom(G.people.filter(h => !h.found), x, y, 60)) continue;
+    G.items.push({ x, y, kind, born: G.t });
+    return;
   }
-  return true;
 }
 
 // The point `back` units behind you along the way you came.
@@ -292,15 +228,22 @@ function pathBack(back) {
 
 function reset() {
   G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
+  G.player = null; G.items = [];
   const start = makeMap();
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
-  G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.escortCd = 0; G.mechCd = 0; G.padNote = 0;
-  G.stam = STAM.max; G.fix = { on: false, done: 0, tick: 0, seen: false }; G.atPad = false;
-  G.pace = 0; G.loud = 0; G.end = null; G.coldT = 0; stopEngine();
+  G.party = []; G.mech = null; G.path = [{ x: start.x, y: start.y }]; G.mechCd = 0; G.padNote = 0; G.kitT = KIT_EVERY;
+  G.fix = { active: false, done: 0, tick: 0, paused: false, complete: false, pauses: 0, noteT: 0 };
+  G.end = null; G.coldT = 0; G.fixTook = 0; G.fixStart = 0; G.fixGrabs0 = 0; G.fixHp0 = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
-  G.lures = START_LURES; G.stuns = START_STUNS; G.lure = null; G.shot = null;
-  G.beasts.push(makeBeast(1400));
+  G.flags = 0; G.boost = 0; G.lures = START_LURES; G.lure = null; G.shot = null;
+  // something to run for straight away: a flag and a boost a short way ahead of you
+  G.items.push({ x: clamp(start.x + rand(-90, 90), 60, MAP_W - 60), y: start.y - rand(150, 200), kind: 'flag', born: 0 });
+  G.items.push({ x: clamp(start.x + (Math.random() < 0.5 ? -1 : 1) * rand(120, 170), 60, MAP_W - 60), y: start.y - rand(300, 380), kind: 'boost', born: 0 });
+  for (let i = 1; i < FLAGS; i++) spawnItem('flag', 140);
+  for (let i = 1; i < BOOSTS; i++) spawnItem('boost', 200);
+  for (let i = 0; i < LURE_PICKS; i++) spawnItem('lure', 300);
+  G.beasts.push(makeBeast(470));
   aimCamera(1);
   hud();
 }
@@ -308,46 +251,26 @@ function reset() {
 // A leviathan, starting about `far` away from you, somewhere on the map.
 function makeBeast(far) {
   const p = G.player;
-  // a point `far` away that's on the map; failing that, the middle of the map or a far corner
-  let x = MAP_W / 2, y = MAP_H / 2;
-  if (Math.hypot(x - p.x, y - p.y) < far * 0.7) { x = p.x < MAP_W / 2 ? MAP_W - 100 : 100; y = p.y < MAP_H / 2 ? MAP_H - 100 : 100; }
+  let x = MAP_W / 2, y = clamp(p.y - far, 80, MAP_H - 80);
   for (let i = 0; i < 80; i++) {
     const a = rand(0, 6.283), tx = p.x + Math.cos(a) * far, ty = p.y + Math.sin(a) * far;
     if (tx > 60 && tx < MAP_W - 60 && ty > 60 && ty < MAP_H - 60) { x = tx; y = ty; break; }
   }
   return {
     x, y, a: Math.atan2(p.y - y, p.x - x), sp: 60,
-    state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: Math.random() * 6, trail: [], hunting: false, fed: false,
+    state: 'wander', tgt: null, camp: false, st: 0, react: 0, tx: 0, ty: 0, wt: 0, wp: null, wob: Math.random() * 6, trail: [], fed: false,
     hist: [], rise: 0.3, spine: 0, ear: 0, close: false, closeCd: 0, lungeCd: 3, leapt: false
   };
 }
 
 // ---------- things you carry ----------
-// Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
+// Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear anything else.
 function throwLure() {
   if (G.mode !== 'play' || G.lures < 1 || G.shot) return;
   const p = G.player;
   G.lures--;
   G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * THROW_RANGE, 16, MAP_W - 16), y1: clamp(p.y + p.fy * THROW_RANGE, 16, MAP_H - 16), t: 0 };
   sfx.throw(); buzz('light'); hud();
-}
-// The stun gun picks the nearest leviathan in range by itself. Out of range it doesn't fire, and keeps its charge.
-function fireStun() {
-  if (G.mode !== 'play' || G.stuns < 1) return false;
-  const p = G.player;
-  let best = null, bd = STUN_RANGE;
-  for (const b of G.beasts) { const d = dist(b, p); if (d <= bd && b.state !== 'stun' && !b.fed) { best = b; bd = d; } }
-  if (!best) {
-    G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'TOO FAR' }); sfx.dry();
-    return false;
-  }
-  G.stuns--; stun(best, p); hud();
-  return true;
-}
-function stun(b, from) {
-  b.state = 'stun'; b.st = 0; b.sp = 0; b.close = false; b.dazed = true;
-  G.zaps.push({ x0: from.x, y0: from.y, x1: b.x, y1: b.y, t: G.t });
-  G.shake = Math.max(G.shake, 4); sfx.zap(); buzz('medium');
 }
 
 // The mechanic lobs a noisemaker of his own when a leviathan closes in: off to the side it's
@@ -363,70 +286,72 @@ function mechThrow(b) {
   sfx.throw();
 }
 
-// Fixing the helicopter: only at the helipad with the whole team. It's loud, so you switch it
-// on and off: fix, watch them come, stop, wait for them to lose interest, fix again.
-function setFix(on) {
-  on = !!on && G.mode === 'play' && G.atPad && G.party.length === ROLES.length && has('mech');
-  if (on === G.fix.on) return;
-  G.fix.on = on; G.fix.tick = 0;
-  if (on) sfx.wrench(); else sfx.door();
-  buzz('light'); hud();
-}
-
-// What's in a supply chest: whatever you're shortest of is likeliest.
-function openChest(h) {
-  h.open = true;
-  const pool = [];
-  const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
-  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 5 : 3) : 1);
-  if (G.lures < MAX_LURES) add('lure', 2);
-  if (G.stuns < MAX_STUNS) add('stun', 2);
-  add('drink', G.warm < 50 ? 3 : 1);
-  const kind = pool[Math.floor(Math.random() * pool.length)];
-  let text;
-  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); text = '+ HEALTH KIT'; }
-  else if (kind === 'lure') { G.lures++; text = '+ NOISEMAKER'; }
-  else if (kind === 'stun') { G.stuns++; text = '+ STUN CHARGE'; }
-  else { G.warm = 100; text = '+ HOT DRINK'; }
-  h.loot = kind;
-  G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
-  sfx.pickup(); buzz('light'); hud();
+// Running over something on the snow picks it up, and another appears somewhere else.
+function take(it) {
+  G.items.splice(G.items.indexOf(it), 1);
+  puff(it.x, it.y, 10, 80, 0.5); buzz('light');
+  if (it.kind === 'flag') {
+    G.flags++; sfx.flag();
+    let text = '+1';
+    if (G.flags % FLAG_LURE_EVERY === 0 && G.lures < MAX_LURES) { G.lures++; text = '+1  +NOISEMAKER'; }
+    G.pops.push({ x: it.x, y: it.y - 30, t: G.t, text, gold: true });
+    spawnItem('flag', 260);
+  } else if (it.kind === 'boost') {
+    G.boost = BOOST_TIME; sfx.pickup();
+    G.pops.push({ x: it.x, y: it.y - 20, t: G.t, text: 'SPEED!', gold: true });
+    spawnItem('boost', 320);
+  } else if (it.kind === 'lure') {
+    sfx.pickup();
+    if (G.lures < MAX_LURES) G.lures++;
+    G.pops.push({ x: it.x, y: it.y - 20, t: G.t, text: '+NOISEMAKER', gold: true });
+    spawnItem('lure', 400);
+  } else {
+    sfx.pickup(); G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); G.kitT = KIT_EVERY;
+    G.pops.push({ x: it.x, y: it.y - 20, t: G.t, text: '+' + KIT_HEAL + ' HEALTH', gold: true });
+  }
+  hud();
 }
 
 // A second leviathan wakes once enough of the team has been found.
 function wakeIfDue() {
-  if (G.party.length < SECOND_BEAST_AT || G.beasts.length >= 2) return false;
-  const b = makeBeast(1100); b.second = true; G.beasts.push(b);
+  if (found() < SECOND_BEAST_AT || G.beasts.length >= 2) return false;
+  const b = makeBeast(620); b.second = true; G.beasts.push(b);
   return true;
 }
 
 // Someone joins the train.
-function join(h) {
+function join(h, quiet) {
   h.found = true;
-  G.party.push({ role: h.role, x: h.x + 22, y: h.y - 8, fx: 0 });
-  note(`${h.role.name} found: ${h.role.skill}`);
+  G.party.push({ role: h.role, x: h.x, y: h.y, fx: 0 });
+  const woke = wakeIfDue();
+  if (quiet) return;
+  note(`${h.role.name}: ${h.role.skill}`);
   G.pops.push({ x: h.x, y: h.y - 30, t: G.t, text: h.role.name.toUpperCase() + ' FOUND', gold: true, long: true });
   sfx.join(); buzz('medium');
-  if (wakeIfDue()) {
+  if (woke) {
     sfx.wake(); G.shake = 8;
     setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
-  } else if (G.party.length === ROLES.length) setTimeout(() => { if (G.mode === 'play') note('Everyone found: get to the helipad'); }, 2600);
+  } else if (found() === ROLES.length) setTimeout(() => { if (G.mode === 'play' && !G.fix.active) note('Everyone found: get to the helipad'); }, 2600);
   hud();
 }
 
 // ---------- input ----------
-const inp = { active: false, id: null, ax: 0, ay: 0, cx: 0, cy: 0, keys: new Set(), shift: false };
+const inp = { active: false, id: null, ax: 0, ay: 0, cx: 0, cy: 0, keys: new Set() };
+const STICK = 56;   // how far the stick travels, in pixels
 
+// Start, or go again. Only the buttons and the keyboard do this: the start and end screens can be
+// scrolled on a short screen, so a touch on them must not start a run.
 function begin() {
   audioInit();
-  if (G.mode === 'ending') { if (G.end.t > 1) finish(true); return; }   // a tap skips the take-off
-  if (G.mode === 'title') { G.mode = 'play'; show('title', false); }
-  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) { reset(); G.mode = 'play'; show('over', false); }
+  if (G.mode === 'title') { G.mode = 'play'; show('title', false); hud(); }
+  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) { reset(); G.mode = 'play'; show('over', false); hud(); }
 }
 
 window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
-  begin();
+  if (G.mode === 'ending') { audioInit(); if (G.end.t > 1) finish(true); return; }   // a tap skips the take-off
+  if (G.mode !== 'play') return;
+  audioInit();
   inp.active = true; inp.id = e.pointerId;
   inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;
 });
@@ -434,8 +359,8 @@ window.addEventListener('pointermove', e => {
   if (!inp.active || e.pointerId !== inp.id) return;
   inp.cx = e.clientX; inp.cy = e.clientY;
   // the stick's centre follows a long drag, so turning back is always quick
-  const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay, d = Math.hypot(dx, dy), max = PACE.stickFull;
-  if (d > max) { inp.ax = inp.cx - dx / d * max; inp.ay = inp.cy - dy / d * max; }
+  const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay, d = Math.hypot(dx, dy);
+  if (d > STICK) { inp.ax = inp.cx - dx / d * STICK; inp.ay = inp.cy - dy / d * STICK; }
 });
 const lift = e => { if (e.pointerId === inp.id) inp.active = false; };
 window.addEventListener('pointerup', lift);
@@ -444,36 +369,27 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 window.addEventListener('keydown', e => {
-  inp.shift = e.shiftKey;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
+  if (KEYS[k]) { if (G.mode === 'play') { e.preventDefault(); inp.keys.add(k); } }
   else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
-  else if (k === 'f') { if (G.mode === 'play') fireStun(); }
-  else if (k === 'r') { if (G.mode === 'play') setFix(!G.fix.on); }
   else if (k === 'Enter') begin();
 });
-window.addEventListener('keyup', e => { inp.shift = e.shiftKey; inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
+window.addEventListener('keyup', e => inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
 window.addEventListener('blur', () => { inp.keys.clear(); inp.active = false; });
 
-let botMove = null;   // tests can drive the player: return [x, y] or [x, y, pace], or null to stand still
-// Which way you want to go and how fast: [x, y, pace]. The stick is pressure-sensitive: inside its
-// quiet ring you creep without a sound, and the farther out you push the faster (and louder) you go.
-// On a keyboard the arrow keys run and holding Shift creeps.
+let botMove = null;   // tests can drive the player: return [x, y], or null to stand still
+// Which way you want to go. Push the stick and you walk at full speed; let go and you stop.
 function moveDir() {
-  if (botMove) { const r = botMove(G); return r ? [r[0], r[1], r[2] === undefined ? PACE.run : r[2]] : null; }
-  let x = 0, y = 0, want = inp.shift ? PACE.quiet : PACE.run;
+  if (botMove) { const r = botMove(G); if (!r) return null; const d = Math.hypot(r[0], r[1]) || 1; return [r[0] / d, r[1] / d]; }
+  let x = 0, y = 0;
   for (const k of inp.keys) { x += KEYS[k][0]; y += KEYS[k][1]; }
   if (inp.active) {
-    const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay, d = Math.hypot(dx, dy);
-    if (d > 9) {
-      x = dx; y = dy;
-      want = d <= PACE.stickQuiet ? PACE.quiet * lerp(0.6, 1, (d - 9) / (PACE.stickQuiet - 9))
-        : lerp(PACE.quiet, PACE.run, (d - PACE.stickQuiet) / (PACE.stickFull - PACE.stickQuiet));
-    }
+    const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay;
+    if (Math.hypot(dx, dy) > 9) { x = dx; y = dy; }
   }
   y /= K;   // so you walk the way your thumb points on the tilted ground
   const d = Math.hypot(x, y);
-  return d > 0 ? [x / d, y / d, want] : null;
+  return d > 0 ? [x / d, y / d] : null;
 }
 
 // ---------- sound ----------
@@ -569,7 +485,8 @@ const sfx = {
   dry: () => tone(180, 140, 0.12, 0.09, 'square'),
   door: () => noiseHit(500, 1.5, 0.2, 0.12, 'lowpass'),
   wrench: () => { tone(740, 520, 0.2, 0.1, 'square'); noiseHit(3200, 7, 0.25, 0.08); },
-  clank: () => { tone(rand(820, 1150), rand(500, 700), 0.2, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3, 0.09); },
+  clank: v => { v = v === undefined ? 1 : v; tone(rand(820, 1150), rand(500, 700), 0.2 * v, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3 * v, 0.09); },
+  flag: () => { tone(660, 0, 0.16, 0.18, 'triangle'); tone(990, 0, 0.16, 0.3, 'triangle', 0.09); },
   ready: () => tone(1320, 0, 0.1, 0.12, 'triangle'),
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },
   growl: () => tone(95, 55, 0.4, 0.4, 'sawtooth'),
@@ -587,11 +504,11 @@ $('mute').addEventListener('click', e => {
 });
 $('mute').classList.toggle('off', muted);
 $('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); throwLure(); });
-$('stun').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); fireStun(); });
-$('fix').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); setFix(!G.fix.on); });
+$('startBtn').addEventListener('click', begin);
+$('againBtn').addEventListener('click', begin);
 
 // ---------- screen text ----------
-const show = (id, on) => $(id).classList.toggle('on', on);
+const show = (id, on) => { $(id).classList.toggle('on', on); if (on) $(id).scrollTop = 0; };
 let noteTimer = 0;
 function note(text) {
   $('note').textContent = text; show('note', true);
@@ -599,47 +516,33 @@ function note(text) {
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
-$('party').innerHTML = ROLES.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}${r.id === 'escort' || r.id === 'mech' ? `<u><b id="charge-${r.id}"></b></u>` : ''}</i>`).join('');
-// how full the escort's stun and the mechanic's noisemaker are, 0 to 1 (1 = ready)
-const charge = id => id === 'escort' ? 1 - clamp(G.escortCd / ESCORT_EVERY, 0, 1) : 1 - clamp(G.mechCd / MECH_EVERY, 0, 1);
+$('party').innerHTML = ROLES.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}${r.id === 'mech' ? '<u><b id="charge-mech"></b></u>' : ''}</i>`).join('');
+// how far the mechanic's noisemaker has recharged, 0 to 1 (1 = ready)
+const charge = () => 1 - clamp(G.mechCd / MECH_EVERY, 0, 1);
 function hud() {
+  const play = G.mode === 'play';
   $('hpBar').style.width = clamp(G.hp / HP_MAX * 100, 0, 100) + '%';
   $('hp').classList.toggle('low', G.hp <= GRAB_HURT);
   $('warmBar').style.width = clamp(G.warm, 0, 100) + '%';
   $('warm').classList.toggle('low', G.warm < 35);
-  $('stamBar').style.width = clamp(G.stam / STAM.max * 100, 0, 100) + '%';
-  $('stam').classList.toggle('low', G.stam < STAM.max * 0.25);
+  $('flags').textContent = G.flags;
   for (const r of ROLES) $('slot-' + r.id).classList.toggle('on', has(r.id));
-  for (const id of ['escort', 'mech']) {
-    const k = charge(id);
-    $('charge-' + id).style.width = k * 100 + '%';
-    $('slot-' + id).classList.toggle('ready', has(id) && k >= 1);
-  }
-  const all = G.party.length === ROLES.length;
-  const fixBar = G.mode === 'play' && all && (G.atPad || G.fix.done > 0);
-  $('fixbar').classList.toggle('on', fixBar);
-  $('fixbar').classList.toggle('going', G.fix.on);
-  $('fixFill').style.width = clamp(G.fix.done / FIX_TIME * 100, 0, 100) + '%';
-  $('fixTxt').textContent = `${Math.floor(G.fix.done)} of ${FIX_TIME}s` + (G.fix.on ? '' : G.fix.done > 0 ? ' (stopped)' : '');
-  $('fix').hidden = !(G.mode === 'play' && all && G.atPad);
-  $('fix').classList.toggle('going', G.fix.on);
-  $('fixLabel').textContent = G.fix.on ? 'Stop fixing' : 'Fix helicopter';
-  const play = G.mode === 'play';
-  $('throw').hidden = !play; $('stun').hidden = !play;
-  $('throw').classList.toggle('none', G.lures < 1); $('stun').classList.toggle('none', G.stuns < 1);
-  $('lures').textContent = G.lures; $('stuns').textContent = G.stuns;
-  // the sound meter: the first part of the bar is the quiet zone, where nothing can hear you
-  const fill = !play || G.inside ? 0 : G.fix.on ? 1 : G.pace <= PACE.quiet ? 0.3 * G.pace / PACE.quiet : 0.3 + 0.7 * G.loud;
-  const loud = play && !G.inside && (G.fix.on || G.loud > 0);
-  $('noiseBar').style.width = fill * 100 + '%';
-  $('noise').classList.toggle('loud', loud);
-  $('noiseTxt').textContent = !play ? '' : G.inside ? "Inside: can't be heard" : G.fix.on ? 'Fixing: very loud'
-    : G.loud > 0 ? `Heard within ${Math.round(hearRange(G.loud) / 10)} m` : G.pace > 0 ? 'Creeping: silent' : 'Still: silent';
+  const k = G.mech ? 0 : charge();
+  $('charge-mech').style.width = k * 100 + '%';
+  $('slot-mech').classList.toggle('ready', has('mech') && !G.mech && k >= 1);
+  $('slot-mech').classList.toggle('busy', !!G.mech);
+  const fix = G.fix;
+  $('fixbar').classList.toggle('on', play && fix.active);
+  $('fixbar').classList.toggle('going', fix.active && !fix.paused && !fix.complete);
+  $('fixbar').classList.toggle('stopped', fix.active && fix.paused && !fix.complete);
+  $('fixFill').style.width = clamp(fix.done / FIX_TIME * 100, 0, 100) + '%';
+  $('fixTxt').textContent = fix.complete ? 'Done: go back!' : fix.paused ? 'Paused: too close' : `${Math.floor(fix.done)} of ${FIX_TIME}s`;
+  $('throw').hidden = !play;
+  $('throw').classList.toggle('none', G.lures < 1);
+  $('lures').textContent = G.lures;
   // freezing: big blue words and the sides of the screen pulsing
   const cold = play && G.started && G.warm <= FREEZE_AT;
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
-  if (cold) $('freezeTxt').textContent = G.inside ? "Get out and move, or you'll freeze to death"
-    : G.atPad && all ? "Move or fix, or you'll freeze to death" : "Move, or you'll freeze to death";
 }
 
 // ---------- update ----------
@@ -667,22 +570,21 @@ function die(cause, by) {
   } else sfx.froze();
 }
 
-// It got hold of someone in the train. Everyone shares one health bar: a grab costs GRAB_HURT,
-// whoever it was is tossed clear, the leviathans are dazed for a moment and nobody can be
-// grabbed again for SAFE_TIME. At zero health the run ends.
-function grab(b, who) {
-  G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
-  G.hp -= GRAB_HURT;
+// It got hold of you. A grab costs health, tosses you clear, leaves the leviathans listening for
+// a moment and nothing can grab you again for SAFE_TIME. At zero health the run ends.
+function grab(b) {
+  const who = G.player, hurt = grabHurt();
+  G.grabs++;
+  G.hp -= hurt;
   if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
   G.safe = SAFE_TIME;
   for (const o of G.beasts) {
     const d = Math.hypot(o.x - who.x, o.y - who.y) || 1;
     if (d < 90) { o.x += (o.x - who.x) / d * 45; o.y += (o.y - who.y) / d * 45; o.hist = []; }
-    if (o.state !== 'stun') { o.state = 'listen'; o.st = -1.2; }
-    o.sp = 0; o.close = false;
+    o.state = 'listen'; o.st = -1.2; o.tgt = null; o.sp = 0; o.close = false;
   }
   G.shake = 12; puff(who.x, who.y, 30, 170, 0.8); crack(who.x, who.y, 14, 150);
-  G.pops.push({ x: who.x, y: who.y - 18, t: G.t, text: '-' + GRAB_HURT + ' HEALTH' });
+  G.pops.push({ x: who.x, y: who.y - 18, t: G.t, text: '-' + hurt + ' HEALTH' });
   sfx.grab(); buzz('heavy'); hud();
 }
 
@@ -694,19 +596,29 @@ function closeCall() {
   sfx.close(); buzz('medium');
 }
 
-// The helicopter is fixed. Everyone runs for it and climbs in, the rotor winds up, it lifts off,
-// and a leviathan bursts out of the snow, snaps at it and just misses. Nothing can hurt you now.
+// The helipad fight starts: the mechanic leaves the train for the helicopter and gets to work.
+function startFix() {
+  const i = G.party.findIndex(f => f.role.id === 'mech');
+  if (i < 0) return;
+  G.mech = G.party.splice(i, 1)[0];
+  G.fix.active = true; G.fixStart = G.time; G.fixGrabs0 = G.grabs; G.fixHp0 = G.hp;
+  note('The mechanic is fixing the helicopter. Lure them away from it!');
+  sfx.wrench(); buzz('medium'); hud();
+}
+
+// The helicopter is fixed and you're back at it. Everyone runs for it and climbs in, the rotor
+// winds up, it lifts off, and a leviathan bursts out of the snow, snaps at it and just misses.
 function startEnding() {
-  G.mode = 'ending'; G.fix.on = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
+  G.mode = 'ending'; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
   G.end = { t: 0, spin: 0, rot: 0, z: 0, dx: 0, eng: false, bit: false, snap: false };
-  for (const b of G.beasts) { if (b.state !== 'stun') { b.state = 'listen'; b.st = 0; } b.hunting = false; }
-  note('Fixed! Everybody in!'); sfx.join(); hud();
+  for (const b of G.beasts) { b.state = 'listen'; b.st = 0; b.tgt = null; }
+  note('Everybody in!'); sfx.join(); hud();
 }
 function updateEnding(dt) {
   const e = G.end, pd = G.pad, p = G.player, door = { x: pd.x - 6, y: pd.y - 10 };
   e.t += dt;
   // everyone runs for the door, one after another, and is gone once they reach it
-  [p, ...G.party].forEach((f, i) => {
+  [p, ...G.party, ...(G.mech ? [G.mech] : [])].forEach((f, i) => {
     if (f.gone || e.t < i * 0.16) { f.moving = false; return; }
     const dx = door.x - f.x, dy = door.y - f.y, d = Math.hypot(dx, dy), step = 150 * dt;
     if (d <= step + 5) { f.gone = true; f.moving = false; if (AC) sfx.door(); return; }
@@ -734,19 +646,19 @@ function updateEnding(dt) {
 }
 
 function finish(won) {
-  stopEngine();
+  stopEngine(); clearTimeout(noteTimer); show('note', false);
   G.mode = won ? 'won' : 'over'; G.overT = 0;
-  for (const b of G.beasts) { b.fed = false; b.state = 'wander'; b.close = false; }
-  const n = G.party.length;
+  for (const b of G.beasts) { b.fed = false; b.state = 'wander'; b.tgt = null; b.close = false; }
+  const flags = `${G.flags} flag${G.flags === 1 ? '' : 's'}`;
   if (won) {
-    const best = store.get('bestTime', 0);
-    if (!best || G.time < best) store.set('bestTime', Math.round(G.time));
+    const best = store.get('chaseBest', 0);
+    if (!best || G.time < best) store.set('chaseBest', Math.round(G.time));
     $('overTitle').textContent = 'You got out';
-    $('overStats').textContent = `Everyone is on the helicopter. Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '');
+    $('overStats').textContent = `Everyone is on the helicopter. Time ${clock(G.time)}, ${flags}.` + (best ? ` Best time ${clock(Math.min(best, G.time))}.` : '');
     sfx.win();
   } else {
     $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
-    $('overStats').textContent = `You found ${n} of ${ROLES.length}  ·  Time: ${clock(G.time)}`;
+    $('overStats').textContent = `You found ${found()} of ${ROLES.length} and grabbed ${flags}. Time ${clock(G.time)}.`;
   }
   show('over', true); hud();
 }
@@ -758,88 +670,96 @@ function update(dt) {
   const playing = G.mode === 'play';
   if (playing && G.started) G.time += dt;
 
-  // you
+  // you: push the stick and you walk flat out, let go and you stop
   const dir = playing ? moveDir() : null;
-  p.moving = false;
-  let moved = false, pace = 0;
+  p.moving = !!dir;
   if (dir) {
     G.started = true;
     p.fx = dir[0]; p.fy = dir[1];
-    pace = clamp(dir[2], 0.15, topPace());   // as fast as you asked for, or as fast as your stamina allows
-    const sp = walkSpeed(pace);
-    const nx = clamp(p.x + dir[0] * sp * dt, 30, MAP_W - 30), ny = clamp(p.y + dir[1] * sp * dt, 60, MAP_H - 30);
-    const ox = p.x, oy = p.y;
-    if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
-    else if (canStep(ox, oy, nx, oy)) p.x = nx;      // slide along the wall
-    else if (canStep(ox, oy, ox, ny)) p.y = ny;
-    moved = p.x !== ox || p.y !== oy;
-    p.moving = true;   // pushing against a wall still counts as walking: it keeps you warm, tires you and makes noise
-  }
-  const was = G.inside;
-  G.inside = hutAt(p.x, p.y);
-  if (G.inside !== was && playing) sfx.door();
-  G.pace = pace;
-  G.loud = p.moving && !G.inside ? loudness(pace) : 0;   // how loud you are: nothing at the quiet pace or indoors
-  if (p.moving) {
-    p.walk += dt * 11 * Math.max(0.5, pace);
+    const sp = walkSpeed();
+    p.x = clamp(p.x + dir[0] * sp * dt, 24, MAP_W - 24);
+    p.y = clamp(p.y + dir[1] * sp * dt, 70, MAP_H - 24);
+    p.walk += dt * (G.boost > 0 ? 17 : 11);
     p.printT -= dt; p.stepT -= dt;
-    // out of breath: puffs of it in the cold air
-    if (G.stam < STAM.max * 0.3 && Math.random() < dt * 3.5) G.parts.push({ x: p.x + p.fx * 6, y: p.y, z: 26, vx: p.fx * 10 + rand(-6, 6), vy: rand(-4, 4), life: 0.7, max: 0.7, r: rand(1.6, 2.8) });
-    if (p.printT <= 0 && !G.inside && moved) {
+    if (G.boost > 0 && Math.random() < dt * 30) G.parts.push({ x: p.x - dir[0] * 8, y: p.y - dir[1] * 8, vx: rand(-25, 25), vy: rand(-25, 25), life: 0.4, max: 0.4, r: rand(1.2, 2.6) });
+    if (p.printT <= 0) {
       p.printT = 0.15; p.foot = -p.foot;
       G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
-    if (p.stepT <= 0) { p.stepT = 0.27 / Math.max(0.5, pace); if (!G.inside && moved) sfx.step(0.02 + 0.13 * G.loud); }
+    if (p.stepT <= 0) { p.stepT = G.boost > 0 ? 0.18 : 0.27; sfx.step(); }
     const last = G.path[G.path.length - 1];
     if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) { G.path.push({ x: p.x, y: p.y }); if (G.path.length > 400) G.path.shift(); }
   }
+  if (playing) G.boost = Math.max(0, G.boost - dt);
   // the train: each person walks to their place along the path you took
-  if (G.mode !== 'ending') G.party.forEach((f, i) => {
-    const want = pathBack((i + 1) * FOLLOW_GAP);
-    const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
-    const step = Math.min(d, 150 * dt);
-    f.moving = d > 1.5;
-    if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
-  });
+  if (G.mode !== 'ending') {
+    G.party.forEach((f, i) => {
+      const want = pathBack((i + 1) * FOLLOW_GAP);
+      const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
+      const step = Math.min(d, 190 * dt);
+      f.moving = d > 1.5;
+      if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
+    });
+    if (G.mech) {
+      // the mechanic walks to the helicopter's side and stays there
+      const m = G.mech, wx = G.pad.x - 34, wy = G.pad.y - 2, dx = wx - m.x, dy = wy - m.y, d = Math.hypot(dx, dy);
+      const step = Math.min(d, 150 * dt);
+      m.moving = d > 1.5; m.there = d < 3;
+      if (d > 0.01) { m.x += dx / d * step; m.y += dy / d * step; m.fx = m.there ? 1 : Math.sign(dx) || 1; }
+    }
+  }
   if (G.mode === 'ending') updateEnding(dt);
   aimCamera(Math.min(1, dt * 7));
 
   if (playing && G.started) {
-    // warmth and stamina both follow your pace (see PACE): still is coldest and most restful, a run is warmest and most tiring
-    const rate = G.inside ? -WARM_LOSS * INSIDE_LOSS : p.moving ? warmRate(pace) : G.fix.on ? FIX_WARM : -WARM_LOSS;
-    G.warm = clamp(G.warm + rate * dt, 0, 100);
-    G.stam = clamp(G.stam + stamRate(pace, G.inside ? STAM.restIn : STAM.rest) * dt, 0, STAM.max);
+    G.warm = clamp(G.warm + (p.moving ? WARM_GAIN : -WARM_LOSS) * dt, 0, 100);
     // freezing: a shiver every second or so while the warning is up
     if (G.warm <= FREEZE_AT) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
     G.safe = Math.max(0, G.safe - dt);
     if (G.warm <= 0) die('froze');
   }
 
-  // buildings: who's in there, what's in the chest
-  for (const h of G.huts) h.see += ((h === G.inside ? 1 : 0) - h.see) * Math.min(1, dt * 8);
-  if (playing && G.inside) {
-    const h = G.inside;
-    if (h.role && !h.found) join(h);
-    if (h.chest && !h.open && Math.hypot(h.x - 24 - p.x, h.y - 14 - p.y) < 26) openChest(h);
+  if (playing) {
+    // things on the snow, and people, are picked up by running to them
+    for (const it of [...G.items]) if (Math.hypot(it.x - p.x, it.y - p.y) < GRAB_AT) take(it);
+    for (const h of G.people) if (!h.found && Math.hypot(h.x - p.x, h.y - p.y) < GRAB_AT + 4) join(h);
+    // a health pickup turns up now and then while you're hurt
+    if (G.started && G.hp < HP_MAX && !G.items.some(it => it.kind === 'kit')) { G.kitT -= dt; if (G.kitT <= 0) { spawnItem('kit', 220); G.kitT = KIT_EVERY; } }
   }
-  // the helipad: with everyone there, the mechanic can fix the helicopter (see setFix)
-  const all = G.party.length === ROLES.length;
-  G.atPad = playing && dist(p, G.pad) < PAD_R;
-  if (G.atPad && !all && G.t > G.padNote) {
-    const missing = ROLES.filter(r => !has(r.id)).map(r => r.the);
-    note('Still missing: ' + missing.join(', ')); G.padNote = G.t + 6;
-  }
-  if (G.atPad && all && !G.fix.seen) { G.fix.seen = true; note('Fix the helicopter: it takes 30 seconds and it is loud. Stop when they get close'); }
-  if (G.fix.on && (!G.atPad || !all || !has('mech'))) setFix(false);   // walk off the pad and the work stops
-  if (G.fix.on) {
-    G.fix.done += dt; G.fix.tick -= dt;
-    if (G.fix.tick <= 0) {
-      G.fix.tick = rand(0.22, 0.4); sfx.clank();
-      G.rings.push({ x: G.pad.x, y: G.pad.y - 18, t: G.t });
-      for (let i = 0; i < 3; i++) G.zaps.push({ x0: G.pad.x + rand(-20, 20), y0: G.pad.y - 18, x1: G.pad.x + rand(-34, 34), y1: G.pad.y - 18 + rand(-10, 10), t: G.t, small: true, up: rand(14, 30) });
+
+  // the helipad
+  const all = found() === ROLES.length, fix = G.fix, dPad = dist(p, G.pad);
+  if (playing && dPad < PAD_R + 10) {
+    if (!all && G.t > G.padNote) {
+      const missing = ROLES.filter(r => !has(r.id)).map(r => r.the);
+      note('Still missing: ' + missing.join(', ')); G.padNote = G.t + 6;
     }
-    if (G.fix.done >= FIX_TIME) { G.fix.done = FIX_TIME; G.fix.on = false; startEnding(); return; }
+    if (all && !fix.active) startFix();
+    if (fix.complete) { startEnding(); return; }
   }
+  if (playing && fix.active && !fix.complete) {
+    // the work only goes on while the mechanic is at it and no leviathan is inside the ring
+    const was = fix.paused;
+    fix.paused = G.beasts.some(b => !b.fed && dist(b, G.pad) < PAD_RING);
+    if (fix.paused && !was) {
+      fix.pauses++; sfx.door();
+      if (G.t > fix.noteT) { note("Repair paused: it's too close. Draw it away!"); fix.noteT = G.t + 7; }
+    }
+    if (!fix.paused && G.mech && G.mech.there) {
+      fix.done += dt; fix.tick -= dt;
+      if (fix.tick <= 0) {
+        fix.tick = rand(0.22, 0.4);
+        if (dPad < 700) sfx.clank(clamp(1 - dPad / 700, 0.15, 1));
+        G.rings.push({ x: G.pad.x - 20, y: G.pad.y - 6, t: G.t });
+        for (let i = 0; i < 3; i++) G.zaps.push({ x0: G.pad.x - 22 + rand(-8, 8), y0: G.pad.y - 6, x1: G.pad.x - 22 + rand(-22, 22), y1: G.pad.y - 6 + rand(-8, 8), t: G.t, small: true, up: rand(14, 30) });
+      }
+      if (fix.done >= FIX_TIME) {
+        fix.done = FIX_TIME; fix.complete = true; fix.paused = false; G.fixTook = G.time - G.fixStart;
+        note('Fixed! Get back to the helicopter'); sfx.join(); buzz('medium');
+      }
+    }
+  }
+  const fixNoise = playing && fix.active && !fix.complete && !fix.paused && G.mech && G.mech.there;
 
   // a thrown noisemaker flies, lands and rattles
   if (G.shot) {
@@ -854,35 +774,32 @@ function update(dt) {
     if (G.lure.tick <= 0) { G.lure.tick = 0.16; sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); }
     if (G.lure.left <= 0 || !playing) G.lure = null;
   }
+  // the mechanic's own noisemaker recharging
+  const before = G.mechCd; G.mechCd = Math.max(0, before - dt);
+  if (before > 0 && G.mechCd <= 0 && playing && !G.mech) {
+    const f = G.party.find(q => q.role.id === 'mech');
+    if (f) { G.pops.push({ x: f.x, y: f.y - 22, t: G.t, text: 'NOISEMAKER READY', gold: true }); sfx.ready(); }
+  }
 
   // the leviathans
-  const hearR = hearRange(G.loud), lureR = 500 + HEAR_PER * G.party.length;
   let near = 9999, nearHunting = false;
-  for (const [id, key, text] of [['escort', 'escortCd', 'STUN READY'], ['mech', 'mechCd', 'NOISEMAKER READY']]) {
-    const before = G[key]; G[key] = Math.max(0, before - dt);
-    if (before > 0 && G[key] <= 0 && has(id) && playing) {   // just finished recharging
-      const f = G.party.find(q => q.role.id === id);
-      G.pops.push({ x: f.x, y: f.y - 22, t: G.t, text, gold: true }); sfx.ready();
-    }
-  }
   for (const b of G.beasts) {
-    const dp = Math.hypot(p.x - b.x, p.y - b.y);
-    // it hears you on the snow within hearR, which grows with how fast you're going. At the quiet
-    // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
-    b.rest = Math.max(0, (b.rest || 0) - dt);
-    b.hunting = playing && G.loud > 0 && !G.lure && G.safe <= 0 && b.rest <= 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6));
-    // fixing the helicopter is far louder than footsteps: it hears that from a long way off, whether you walk or not
-    if (playing && G.fix.on && !G.lure && G.safe <= 0 && b.rest <= 0 && dp < FIX_HEAR) { b.hunting = true; b.drawn = true; }
-    else if (b.hunting) b.drawn = false;   // it's after your footsteps now, not the fixing
+    const dp = Math.hypot(p.x - b.x, p.y - b.y), dpad = dist(b, G.pad);
+    b.lungeCd -= dt; b.closeCd -= dt;
+    // What it hears best right now: your footsteps (whenever you walk, however far off) or the
+    // repair, weighed by loudness over distance. Whatever it's already after gets the benefit of the doubt.
+    let src = null;
+    if (playing && G.safe <= 0) {
+      const you = p.moving ? 1 / Math.max(dp, 20) * (b.tgt === 'you' ? STICKY : 1) : 0;
+      const pad = fixNoise ? FIX_LOUD / Math.max(dpad, 20) * (b.tgt === 'pad' ? STICKY : 1) : 0;
+      src = you > 0 && you >= pad ? 'you' : pad > 0 ? 'pad' : null;
+      // One that's after you doesn't drop you for the repair the moment you go quiet: it finishes
+      // its charge at where it thinks you are first. So stopping is still a dodge you have to time.
+      if (src === 'pad' && b.tgt === 'you' && (b.state === 'hunt' || b.state === 'charge')) src = null;
+    }
     const hs = huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = huntTurn();
     let want, grip = 3.2;
-    b.lungeCd -= dt; b.closeCd -= dt;
     if (b.fed) { want = 0; grip = 9; }
-    else if (b.state === 'stun') {
-      // stunned: it stops dead, sparking, then listens
-      b.st += dt; want = 0; grip = 14;
-      if (b.st > STUN_TIME) { b.state = 'listen'; b.st = 0; }
-    }
     else if (b.state === 'lunge') {
       // rears up for a beat, then bursts out of the snow in a straight line and lands dazed
       b.st += dt;
@@ -897,32 +814,39 @@ function update(dt) {
         crack(b.x, b.y, 10, 120); puff(b.x, b.y, 12, 110, 0.6);
       }
     }
-    else if (G.lure && Math.hypot(G.lure.x - b.x, G.lure.y - b.y) < lureR) {
-      // the rattle drowns you out: it goes for the noise and sits on it
+    else if (G.lure) {
+      // the rattle drowns everything else out: it goes for the noise and sits on it
       const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
       b.a += clamp(angDiff(b.a, Math.atan2(G.lure.y - b.y, G.lure.x - b.x)), -ht * 1.3 * dt, ht * 1.3 * dt);
       want = d < 16 ? 0 : hs; if (d < 16) grip = 9;
-      b.state = 'listen'; b.st = 0; b.dazed = true;   // when the noise stops it listens, then wanders
+      b.state = 'listen'; b.st = 0; b.tgt = null; b.camp = false;   // when the noise stops it listens, then prowls
     }
-    else if (b.hunting) {
-      // it can hear you: it knows exactly where you are
-      // (after a beat to work out where the sound came from)
+    else if (src) {
+      // it can hear something: it knows exactly where that is (after a beat to work out where the sound came from)
+      const T = src === 'you' ? p : G.pad;
       if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(); }
-      b.react -= dt;
-      b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
+      b.tgt = src; b.react -= dt;
+      const to = Math.atan2(T.y - b.y, T.x - b.x);
+      b.a += clamp(angDiff(b.a, to), -ht * dt, ht * dt);
       want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
-      if (G.party.length >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
-          Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
+      if (src === 'you' && found() >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 && Math.abs(angDiff(b.a, to)) < 0.35) {
         b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
+        if (has('sci')) { G.pops.push({ x: p.x, y: p.y - 34, t: G.t, text: 'LUNGE! STEP ASIDE' }); sfx.ready(); }
       }
     } else {
       if (b.state === 'hunt') {
-        // you went quiet: it charges at where it thinks you are. The farther off it was
-        // when you stopped, the worse its guess, always off to one side of you.
-        const d = dp || 1;
-        const miss = clamp((d - TUNE.deaf) * hearing(), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
-        b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, MAP_W - 10);
-        b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, MAP_H - 10);
+        if (b.tgt === 'pad') {
+          // the repair went quiet (it got too close, or the work is done): it noses around the helipad
+          b.tx = G.pad.x + rand(-40, 40); b.ty = G.pad.y + rand(-40, 40); b.camp = true;
+        } else {
+          // you went quiet: it charges at where it thinks you are. The farther off it was
+          // when you stopped, the worse its guess, always off to one side of you.
+          const d = dp || 1;
+          const miss = clamp((d - TUNE.deaf) * hearing(), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
+          b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, MAP_W - 10);
+          b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, MAP_H - 10);
+          b.camp = false;
+        }
         b.state = 'charge'; b.st = 0;
         G.rings.push({ x: b.tx, y: b.ty, t: G.t });
       }
@@ -936,34 +860,27 @@ function update(dt) {
       } else if (b.state === 'listen') {
         // stops dead and listens
         want = 0; grip = 9;
-        if (b.st > listenTime()) { b.state = 'wander'; b.st = 0; b.wt = 0; b.wp = null; b.rest = b.drawn ? FIX_REST : restTime() * (b.dazed ? TUNE.dazed : 1); b.away = b.drawn; b.dazed = false; b.drawn = false; }   // it gives up, but it doesn't leave
+        if (b.st > listenTime()) { b.state = 'wander'; b.st = 0; b.wt = 0; b.wp = null; b.tgt = null; }
       } else {
-        // Lurking. It has lost you, but it doesn't leave: it prowls the snow in a ring around you,
-        // on the screen or just off it, going from one spot to the next, and now and then cutting
-        // in close. Right after giving up it is deaf for a couple of seconds: that's your window.
+        // Prowling. It has lost the noise, but it doesn't leave: it goes from spot to spot in a
+        // ring around you, or around the helipad if the repair is what it came for (and there it
+        // stays, holding up the work, until you draw it off).
         b.wt -= dt;
-        const m = 46, ring = b.second ? 1.2 : 1;
-        if (!G.started || G.time < DRIFT_AFTER) {
-          // the first seconds of a run: it hasn't come looking yet
-          if (b.wt <= 0) { b.wd = rand(-0.9, 0.9); b.wt = rand(0.7, 1.8); }
-          if (b.x < m || b.x > MAP_W - m || b.y < m || b.y > MAP_H - m) b.a += clamp(angDiff(b.a, Math.atan2(MAP_H / 2 - b.y, MAP_W / 2 - b.x)), -2.4 * dt, 2.4 * dt);
-          else b.a += b.wd * dt;
-          want = TUNE.wander;
-        } else if (dp > LURK.comeBack * ring) {
-          // too far off: it comes straight back, fast (faster than you walk) when it's a long way away
-          b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -1.4 * dt, 1.4 * dt);
-          want = dp > 1100 ? 175 : 125; b.wp = null;
+        const m = 46, camping = b.camp && fix.active && !fix.complete;
+        const C = camping ? G.pad : p, dc = camping ? dpad : dp;
+        const r0 = camping ? 20 : LURK.near, r1 = camping ? PAD_RING * 0.7 : LURK.far * (b.second ? 1.2 : 1);
+        if (dc > (camping ? PAD_RING : LURK.comeBack)) {
+          // too far off: it comes straight back
+          b.a += clamp(angDiff(b.a, Math.atan2(C.y - b.y, C.x - b.x)), -1.6 * dt, 1.6 * dt);
+          want = dc > 800 ? 170 : 120; b.wp = null;
         } else {
-          if (!b.wp || b.wt <= 0 || Math.hypot(b.wp.x - b.x, b.wp.y - b.y) < 22 || Math.hypot(b.wp.x - p.x, b.wp.y - p.y) > LURK.far * ring + 140) {
-            // (one that has just lost the fixing noise backs right off first: the monster goes away, for a while)
-            const a = b.away ? Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.6, 0.6) : rand(0, 6.283);
-            const r = b.away ? LURK.far * ring : b.rest <= 0 && Math.random() < LURK.close ? rand(60, 130) : rand(LURK.near, LURK.far) * ring;
-            b.away = false;
-            b.wp = { x: clamp(p.x + Math.cos(a) * r, m, MAP_W - m), y: clamp(p.y + Math.sin(a) * r, m, MAP_H - m) };
+          if (!b.wp || b.wt <= 0 || Math.hypot(b.wp.x - b.x, b.wp.y - b.y) < 22 || Math.hypot(b.wp.x - C.x, b.wp.y - C.y) > r1 + 140) {
+            const a = rand(0, 6.283), r = rand(r0, r1);
+            b.wp = { x: clamp(C.x + Math.cos(a) * r, m, MAP_W - m), y: clamp(C.y + Math.sin(a) * r, m, MAP_H - m) };
             b.wt = rand(4, 7);
           }
           b.a += clamp(angDiff(b.a, Math.atan2(b.wp.y - b.y, b.wp.x - b.x)), -1.7 * dt, 1.7 * dt);
-          want = b.rest > 0 ? LURK.speed * 1.6 : LURK.speed;
+          want = LURK.speed;
         }
       }
     }
@@ -971,7 +888,7 @@ function update(dt) {
     b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
     b.wob += dt * (b.state === 'wander' ? 5 : 13);
     // how far it has pushed up through the snow, how much of its back shows, and its ear fins
-    const up = { wander: [0.45, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1], stun: [1, 0.6] }[b.state];
+    const up = { wander: [0.45, 0], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];
     b.rise += (up[0] - b.rise) * Math.min(1, dt * 5);
     b.spine += (up[1] - b.spine) * Math.min(1, dt * 6);
     b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
@@ -987,34 +904,23 @@ function update(dt) {
       slab(b.x + Math.cos(a) * 13, b.y + Math.sin(a) * 13, a, rand(25, 75));
       if (b.sp > 110) G.parts.push({ x: b.x + Math.cos(a) * 12, y: b.y + Math.sin(a) * 12, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.45, max: 0.45, r: rand(1.2, 3) });
     }
-    if (b.state === 'stun' && Math.random() < dt * 26) G.zaps.push({ x0: b.x + rand(-22, 22), y0: b.y + rand(-16, 16), x1: b.x + rand(-34, 34), y1: b.y + rand(-24, 24), t: G.t, small: true });
 
-    if (dp < near) { near = dp; nearHunting = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge'; }
+    const afterYou = b.state === 'lunge' || ((b.state === 'hunt' || b.state === 'charge') && b.tgt === 'you');
+    if (dp < near) { near = dp; nearHunting = afterYou; }
     if (!playing) continue;
 
-    // the escort fires by himself when it comes close and means it
-    if (has('escort') && G.escortCd <= 0 && dp < ESCORT_RANGE && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
-      const e = G.party.find(f => f.role.id === 'escort');
-      stun(b, e); G.escortCd = ESCORT_EVERY;
-      G.pops.push({ x: e.x, y: e.y - 18, t: G.t, text: 'STUNNED!' });
-      continue;
-    }
-    // the mechanic throws a noisemaker of his own when one closes in (not while he's busy with the helicopter)
-    if (has('mech') && G.mechCd <= 0 && !G.fix.on && !G.inside && !G.lure && !G.shot && dp < MECH_RANGE && (b.state === 'hunt' || b.state === 'charge')) mechThrow(b);
-    // grabs: only you. The people following you are never grabbed: you can't steer them out of the
-    // way, so they would be hits you couldn't avoid. And only when it's after something (hunting,
-    // charging, lunging): one that's wandering or listening can pass right under you.
-    if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
-      const who = !G.inside && dp < CATCH_R ? p : null;
-      if (who) { grab(b, who); continue; }
-    }
-    if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && !G.inside) b.close = true;
+    // the mechanic throws a noisemaker of his own when one closes in on you (not once he's at the helicopter)
+    if (!G.mech && G.mechCd <= 0 && !G.lure && !G.shot && dp < MECH_RANGE && b.state === 'hunt' && b.tgt === 'you' && G.party.some(f => f.role.id === 'mech')) mechThrow(b);
+    // grabs: only you (the people following you can't be steered out of the way), and only by
+    // one that's after you. One that's prowling, listening or heading for the helipad passes right under you.
+    if (G.safe <= 0 && !b.fed && afterYou && dp < CATCH_R) { grab(b); continue; }
+    if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && afterYou) b.close = true;
     else if (b.close && dp > NEAR_R + 12) { b.close = false; b.closeCd = 1.5; closeCall(); }
   }
 
   if (rumbleGain) {
     const prox = clamp(1 - near / 300, 0, 1);
-    const vol = G.mode !== 'play' && G.mode !== 'dying' ? prox * 0.05 : Math.pow(prox, 1.4) * (nearHunting ? 0.42 : 0.2) * (G.inside ? 0.5 : 1);
+    const vol = G.mode !== 'play' && G.mode !== 'dying' ? prox * 0.05 : Math.pow(prox, 1.4) * (nearHunting ? 0.42 : 0.2);
     rumbleGain.gain.setTargetAtTime(vol, AC.currentTime, 0.08);
   }
   if (playing && nearHunting && near < 70) G.shake = Math.max(G.shake, (1 - near / 70) * 3);
@@ -1310,13 +1216,13 @@ function drawFigure(x, y, fx, step, coat, hat, sc, frozen) {
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx * 1.2, -31.5, 2.1, 0, 7); ctx.fill();
   ctx.restore();
 }
-// The little bar over the escort and the mechanic: how far their stun or noisemaker has recharged.
+// The little bar over the mechanic: how far his noisemaker has recharged.
 function drawCharge(f) {
-  const k = charge(f.role.id), w = 26, x = f.x - w / 2, y = Y(f.y) - 50;
-  const ready = k >= 1, col = f.role.id === 'escort' ? '#ffc21f' : '#2fc4b4';
+  const k = charge(), w = 26, x = f.x - w / 2, y = Y(f.y) - 50;
+  const ready = k >= 1;
   ctx.fillStyle = 'rgba(22,32,44,.7)'; ctx.fillRect(x - 2, y - 2, w + 4, 9);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x, y, w, 5);
-  ctx.fillStyle = ready ? col : '#9aa7b5'; ctx.fillRect(x, y, w * k, 5);
+  ctx.fillStyle = ready ? '#2fc4b4' : '#9aa7b5'; ctx.fillRect(x, y, w * k, 5);
   if (ready) {
     ctx.strokeStyle = `rgba(255,255,255,${0.55 + 0.45 * Math.sin(G.t * 7)})`; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2, y - 2, w + 4, 9);
   }
@@ -1352,85 +1258,6 @@ function drawScenery(o) {
   }
 }
 
-// ---- buildings ----
-const HUT_LOOK = {
-  cabin: { wall: '#7a563c', dark: '#5d4030', roof: '#5a4638', trim: '#3f2d22' },
-  shed: { wall: '#7f8fa3', dark: '#66758a', roof: '#566579', trim: '#3d4a5c' },
-  radio: { wall: '#b9502e', dark: '#96401f', roof: '#7b3519', trim: '#4f2412' },
-  lab: { wall: '#d9dee6', dark: '#b3bcc9', roof: '#8a96a8', trim: '#4a5568' }
-};
-// the floor and the far wall: what you see once the roof goes see-through
-function drawHutFloor(h) {
-  const L = HUT_LOOK[h.kind];
-  ctx.fillStyle = 'rgba(52,74,108,.3)';
-  ctx.fillRect(h.x - HUT_W / 2 + 8, h.y - HUT_D / 2 + 10, HUT_W + 6, HUT_D + 4);     // its shadow on the snow
-  ctx.fillStyle = '#b89a78'; ctx.fillRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
-  ctx.strokeStyle = 'rgba(90,64,44,.35)'; ctx.lineWidth = 1;
-  for (let i = 1; i < 6; i++) { const x = h.x - HUT_W / 2 + i * HUT_W / 6; ctx.beginPath(); ctx.moveTo(x, h.y - HUT_D / 2); ctx.lineTo(x, h.y + HUT_D / 2); ctx.stroke(); }
-  ctx.strokeStyle = L.trim; ctx.lineWidth = 3; ctx.strokeRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
-  ctx.fillStyle = '#d9c7ae'; ctx.fillRect(h.x - DOOR, h.y + HUT_D / 2 - 2, DOOR * 2, 12);   // the doorstep
-}
-function drawHutBack(h) {
-  const L = HUT_LOOK[h.kind], x0 = h.x - HUT_W / 2, yb = Y(h.y - HUT_D / 2);
-  ctx.fillStyle = L.dark; ctx.fillRect(x0, yb - HUT_H, HUT_W, HUT_H);
-  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x0, yb - HUT_H, HUT_W, 4);
-  ctx.fillStyle = '#9fc3e6'; ctx.fillRect(h.x - 9, yb - HUT_H + 9, 18, 12);            // a window in the far wall
-  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(h.x - 9, yb - HUT_H + 9, 18, 12);
-}
-// the front wall and the roof, which hide what's inside until you walk in
-function drawHutFront(h) {
-  const L = HUT_LOOK[h.kind], a = 1 - h.see * 0.88;
-  const x0 = h.x - HUT_W / 2, yf = Y(h.y + HUT_D / 2), yb = Y(h.y - HUT_D / 2);
-  ctx.globalAlpha = a;
-  // roof: the footprint, lifted to the top of the walls, with snow lying on it
-  const rt = yb - HUT_H - 6, rb = yf - HUT_H + 3, ridge = (rt + rb) / 2 - (h.kind === 'shed' ? 0 : 5);
-  ctx.fillStyle = L.roof; ctx.fillRect(x0 - 5, rt, HUT_W + 10, rb - rt);
-  ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 - 5, rt, HUT_W + 10, ridge - rt + 6);
-  ctx.fillStyle = '#e1e9f1'; ctx.fillRect(x0 - 5, ridge + 4, HUT_W + 10, 3);
-  ctx.fillStyle = '#f3f7fa';
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x0 + 6 + i * (HUT_W - 2) / 4, rb - 3, 6, 0, Math.PI); ctx.fill(); }   // snow curling over the eave
-  // front wall, with the door in the middle
-  ctx.fillStyle = L.wall; ctx.fillRect(x0, yf - HUT_H, HUT_W, HUT_H);
-  ctx.fillStyle = 'rgba(0,0,0,.12)';
-  for (let i = 1; i < 4; i++) ctx.fillRect(x0, yf - HUT_H + i * HUT_H / 4, HUT_W, 1.2);
-  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - 27, DOOR * 2, 27);
-  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - 24, DOOR * 2 - 6, 24);
-  ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 25, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 25, 15, 12);   // lit windows
-  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 25, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 25, 15, 12);
-  // what marks each kind out from a distance
-  if (h.kind === 'cabin') { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
-  if (h.kind === 'radio') {
-    ctx.strokeStyle = '#3d4a5c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x0 + 16, rt + 6); ctx.lineTo(x0 + 16, rt - 46); ctx.stroke();
-    ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x0 + 9, rt - 14 - i * 11); ctx.lineTo(x0 + 23, rt - 14 - i * 11); ctx.stroke(); }
-    ctx.fillStyle = Math.floor(G.t * 1.5) % 2 ? '#ff5a4a' : '#7b1e16'; ctx.beginPath(); ctx.arc(x0 + 16, rt - 48, 2.6, 0, 7); ctx.fill();
-  }
-  if (h.kind === 'lab') {
-    // a research hut: a dish, and a beacon in the colour of whoever is waiting inside
-    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + HUT_W - 18, rt + 4); ctx.lineTo(x0 + HUT_W - 18, rt - 10); ctx.stroke();
-    ctx.fillStyle = '#c9d2de'; ctx.beginPath(); ctx.ellipse(x0 + HUT_W - 18, rt - 12, 10, 5, -0.5, 0, 7); ctx.fill();
-    ctx.fillStyle = h.role.color; ctx.fillRect(x0, yf - HUT_H, HUT_W, 5);
-    const on = !h.found && Math.floor(G.t * 2) % 2;
-    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 14, rt + 4); ctx.lineTo(x0 + 14, rt - 16); ctx.stroke();
-    ctx.fillStyle = h.found ? '#8a96a8' : h.role.color; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, on ? 6 : 4.5, 0, 7); ctx.fill();
-    if (on) { ctx.globalAlpha = a * 0.3; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, 12, 0, 7); ctx.fill(); ctx.globalAlpha = a; }
-  }
-  ctx.globalAlpha = 1;
-}
-function drawChest(h) {
-  const x = h.x - 24, gy = Y(h.y - 14);
-  ctx.fillStyle = '#6b4526'; ctx.fillRect(x - 10, gy - 11, 20, 11);
-  ctx.fillStyle = '#e0a82e'; ctx.fillRect(x - 10, gy - 7, 20, 2.4); ctx.fillRect(x - 1.5, gy - 9, 3, 5);
-  if (h.open) {
-    ctx.fillStyle = '#4f321b'; ctx.fillRect(x - 10, gy - 20, 20, 5);       // lid up
-    ctx.fillStyle = '#1d2a3a'; ctx.fillRect(x - 8, gy - 14, 16, 3);
-  } else {
-    ctx.fillStyle = '#84582f'; ctx.beginPath(); ctx.ellipse(x, gy - 11, 10, 5.5, 0, Math.PI, Math.PI * 2); ctx.fill();
-    const tw = 0.5 + 0.5 * Math.sin(G.t * 5);
-    ctx.fillStyle = `rgba(255,222,120,${0.5 + 0.5 * tw})`; ctx.beginPath(); ctx.arc(x + 7, gy - 17 - tw * 2, 1.8, 0, 7); ctx.fill();
-  }
-}
-
-// the helipad: a pad on the snow (flat) and a helicopter waiting on it (upright)
 function drawPadFlat(pd) {
   ctx.fillStyle = 'rgba(52,74,108,.25)'; ctx.beginPath(); ctx.arc(pd.x + 6, pd.y + 8, PAD_R + 3, 0, 7); ctx.fill();
   ctx.fillStyle = '#8791a0'; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R, 0, 7); ctx.fill();
@@ -1438,7 +1265,7 @@ function drawPadFlat(pd) {
   ctx.strokeStyle = '#f6f9fc'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
   ctx.beginPath(); ctx.moveTo(pd.x - 15, pd.y + 8); ctx.lineTo(pd.x - 15, pd.y + 44); ctx.moveTo(pd.x + 15, pd.y + 8); ctx.lineTo(pd.x + 15, pd.y + 44);
   ctx.moveTo(pd.x - 15, pd.y + 26); ctx.lineTo(pd.x + 15, pd.y + 26); ctx.stroke();
-  const ready = G.party.length === ROLES.length, ring = (G.t * 0.6) % 1;
+  const ready = found() === ROLES.length && !G.fix.active, ring = (G.t * 0.6) % 1;
   const e = G.end, z = e ? e.z : 0;
   ctx.fillStyle = `rgba(30,40,58,${0.3 * Math.max(0, 1 - z / 320)})`;      // the helicopter's shadow
   ctx.beginPath(); ctx.ellipse(pd.x + 8 + (e ? e.dx : 0) + z * 0.25, pd.y - 14 + z * 0.3, 44 * (1 - Math.min(0.5, z / 500)), 16, 0, 0, 7); ctx.fill();
@@ -1469,27 +1296,73 @@ function drawHeli(pd) {
   ctx.restore();
 }
 
+// ---- things on the snow ----
+function drawFlag(f) {
+  const pop = Math.min(1, (G.t - f.born) * 4), gy = Y(f.y);
+  const top = gy - 40 * pop, wave = Math.sin(G.t * 6 + f.x) * 2.5;
+  ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(f.x, gy + 1); ctx.lineTo(f.x, top); ctx.stroke();
+  ctx.fillStyle = '#d83a2e';
+  ctx.beginPath(); ctx.moveTo(f.x, top); ctx.lineTo(f.x + 19, top + 6 + wave); ctx.lineTo(f.x, top + 13); ctx.fill();
+}
+const ITEM_COLOR = { flag: '#d83a2e', boost: '#f2a516', lure: '#12827a', kit: '#d83a2e' };
+// a speed boost (yellow bolt), a loose noisemaker (teal can) or a health kit (red cross), floating just off the snow
+function drawPickup(k) {
+  const pop = Math.min(1, (G.t - k.born) * 4), bob = Math.sin(G.t * 4 + k.x) * 2.5;
+  ctx.save(); ctx.translate(k.x, Y(k.y) - 17 + bob); ctx.scale(pop, pop);
+  ctx.fillStyle = k.kind === 'kit' ? '#f6f9fc' : '#1d2a3a'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, 7); ctx.fill();
+  if (k.kind === 'boost') {
+    ctx.fillStyle = '#ffc93c';
+    ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(-5, 1.5); ctx.lineTo(-0.5, 1.5); ctx.lineTo(-2, 8); ctx.lineTo(5, -1.5); ctx.lineTo(0.5, -1.5); ctx.closePath(); ctx.fill();
+  } else if (k.kind === 'lure') {
+    ctx.fillStyle = '#2fc4b4'; ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7fe3d6'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(0, 0, 6.8, s > 0 ? -0.8 : Math.PI - 0.8, s > 0 ? 0.8 : Math.PI + 0.8); ctx.stroke(); }
+  } else {
+    ctx.strokeStyle = '#d83a2e'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#d83a2e'; ctx.fillRect(-2.2, -6.5, 4.4, 13); ctx.fillRect(-6.5, -2.2, 13, 4.4);
+  }
+  ctx.restore();
+}
+// someone waiting to be found: their letter on a badge over their head, so you can tell who it is
+function drawWaiting(h) {
+  drawFigure(h.x, h.y, 1, 0, h.role.color, '#1d2a3a', 1, 0);
+  const y = Y(h.y) - 50 + Math.sin(G.t * 3 + h.x) * 2;
+  ctx.fillStyle = h.role.color; ctx.beginPath(); ctx.arc(h.x, y, 9, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(h.role.letter, h.x, y + 0.5); ctx.textBaseline = 'alphabetic';
+}
+// the mechanic at the helicopter: working, or ducked down while one is too close
+function drawMechanic(m) {
+  const duck = G.fix.active && G.fix.paused && !G.fix.complete && m.there;
+  const work = m.there && !duck && !G.fix.complete && G.mode === 'play';
+  drawFigure(m.x, m.y, m.fx || 1, m.moving ? Math.sin(G.t * 11) : work ? Math.sin(G.t * 16) * 0.4 : 0, m.role.color, '#1d2a3a', duck ? 0.68 : 1, 0);
+}
+
 // ---- the tracker: arrows at the edge of the screen for everything you're looking for ----
 let lastArrows = [];
 function drawTracker() {
   lastArrows = [];
   if (G.mode !== 'play') return;
   const p = G.player, targets = [];
-  for (const h of G.huts) if (h.role && !h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
-  targets.push({ x: G.pad.x, y: G.pad.y, color: G.party.length === ROLES.length ? '#f2a516' : '#4a5568', letter: 'H', id: 'pad' });
-  // every leviathan that's off the screen, always. With the scientist you can also tell whether
-  // it has heard you: red and flashing when it's after something, grey and steady when it isn't.
+  for (const h of G.people) if (!h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
+  const all = found() === ROLES.length;
+  targets.push({ x: G.pad.x, y: G.pad.y, color: all ? '#f2a516' : '#4a5568', letter: 'H', id: 'pad' });
+  // every leviathan that's off the screen, always: red and flashing when it's after you. With the
+  // scientist the marker is grey while it isn't after you, so you can tell at a glance.
   for (const b of G.beasts) {
-    const alert = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge';
+    const alert = b.state === 'lunge' || ((b.state === 'hunt' || b.state === 'charge') && b.tgt === 'you');
     const calm = has('sci') && !alert;
     targets.push({ x: b.x, y: b.y, color: calm ? '#5b6a80' : '#b3261e', letter: '!', id: 'beast', danger: !calm, alert });
   }
-  const left = 30, right = W - 30, top = $('fixbar').classList.contains('on') ? 176 : 124, bottom = H - 128;
+  const left = 30, right = W - 30, top = $('fixbar').classList.contains('on') ? 172 : 112, bottom = H - 128;
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
     const [sx, sy] = onScreen(t.x, t.y);
-    if (sx > left && sx < right && sy > top && sy < bottom) continue;      // it's on the screen: no arrow needed
+    // on the screen: no arrow needed (a leviathan counts as on screen right up to the edges, so its marker never sits beside it)
+    if (t.id === 'beast' ? sx > 0 && sx < W && sy > 70 && sy < H : sx > left && sx < right && sy > top && sy < bottom) continue;
     // from you towards it, stopped at the edge of the safe area
     const dx = sx - px, dy = sy - py;
     let k = 1e9;
@@ -1531,8 +1404,9 @@ function draw() {
   const vis = (x, y, m) => x > cam.x - m && x < cam.x + VW + m && y > cam.y - m && y < cam.y + VH + m;
   const beasts = G.beasts.filter(b => vis(b.x, b.y, 140));
   const shapes = beasts.map(b => [b, beastParts(b)]);
-  const huts = G.huts.filter(h => vis(h.x, h.y, 160));
-  const padOn = vis(G.pad.x, G.pad.y, 160);
+  const items = G.items.filter(it => vis(it.x, it.y, 60));
+  const waiting = G.people.filter(h => !h.found && vis(h.x, h.y, 60));
+  const padOn = vis(G.pad.x, G.pad.y, PAD_RING + 60);
 
   ctx.save();
   if (G.shake > 0) ctx.translate(rand(-1, 1) * G.shake, rand(-1, 1) * G.shake);
@@ -1549,8 +1423,16 @@ function draw() {
     ctx.fillStyle = `rgba(92,120,158,${0.55 * k})`;
     ctx.beginPath(); ctx.ellipse(q.x, q.y, 3.6, 2.1, q.a, 0, 7); ctx.fill();
   }
-  if (padOn) drawPadFlat(G.pad);
-  for (const h of huts) drawHutFloor(h);
+  if (padOn) {
+    drawPadFlat(G.pad);
+    if (G.fix.active && !G.fix.complete && G.mode === 'play') {
+      // the ring a leviathan mustn't be inside for the work to go on
+      const stop = G.fix.paused;
+      ctx.strokeStyle = stop ? `rgba(200,50,40,${0.55 + 0.3 * Math.sin(G.t * 8)})` : 'rgba(47,125,58,.55)'; ctx.lineWidth = 3;
+      ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.arc(G.pad.x, G.pad.y, PAD_RING, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      if (stop) { ctx.fillStyle = 'rgba(200,50,40,.07)'; ctx.beginPath(); ctx.arc(G.pad.x, G.pad.y, PAD_RING, 0, 7); ctx.fill(); }
+    }
+  }
   ctx.fillStyle = 'rgba(52,74,108,.22)';
   for (const o of G.scenery) if (vis(o.x, o.y, 40)) { ctx.beginPath(); ctx.ellipse(o.x + 7 * o.s, o.y + 5 * o.s, (o.rock ? 14 : 15) * o.s, 7 * o.s, 0.3, 0, 7); ctx.fill(); }
 
@@ -1561,7 +1443,23 @@ function draw() {
     ctx.strokeStyle = `rgba(52,74,108,${0.5 * (1 - k)})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(r.x, r.y, 8 + k * 30, 0, 7); ctx.stroke();
   }
-  // shadows under the things that stand up
+  // rings and shadows under the things that stand up
+  for (const it of items) {
+    const ring = (G.t * 0.75 + it.x * 0.01) % 1;
+    ctx.globalAlpha = 0.5 * (1 - ring); ctx.strokeStyle = ITEM_COLOR[it.kind]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(it.x, it.y, 9 + ring * 22, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(52,74,108,.33)';
+    ctx.beginPath();
+    if (it.kind === 'flag') ctx.ellipse(it.x + 12, it.y + 7, 15, 4, 0.5, 0, 7); else ctx.arc(it.x + 3, it.y + 3, 8, 0, 7);
+    ctx.fill();
+  }
+  for (const h of waiting) {
+    const ring = (G.t * 0.6) % 1;
+    ctx.globalAlpha = 0.7 * (1 - ring); ctx.strokeStyle = h.role.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(h.x, h.y, 12 + ring * 34, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(52,74,108,.4)';
+    ctx.beginPath(); ctx.ellipse(h.x + 7, h.y + 5, 11, 7, 0.4, 0, 7); ctx.fill();
+  }
   ctx.fillStyle = 'rgba(52,74,108,.35)';
   if (G.lure) { ctx.beginPath(); ctx.arc(G.lure.x + 2, G.lure.y + 3, 6, 0, 7); ctx.fill(); }
   if (G.shot) {
@@ -1570,22 +1468,22 @@ function draw() {
   }
   for (const [b, shape] of shapes) {
     beastShadows(b, shape);
-    // the ring it can grab inside, shown when it's close: up-and-down distances are hard to judge at this angle
+    // the ring it can grab inside, shown when it's close and after you: up-and-down distances are hard to judge at this angle
     const d = dist(b, p);
-    if (G.mode === 'play' && d < 170 && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
+    if (G.mode === 'play' && d < 170 && (b.state === 'lunge' || ((b.state === 'hunt' || b.state === 'charge') && b.tgt === 'you'))) {
       ctx.strokeStyle = `rgba(200,50,40,${0.55 * (1 - d / 170)})`; ctx.lineWidth = 2;
       ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, CATCH_R + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     }
   }
-  if (G.mode === 'play' && has('sci') && G.loud > 0) {
-    // the scientist's instruments: how far your noise carries right now
-    ctx.strokeStyle = 'rgba(18,130,122,.55)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.arc(p.x, p.y, hearRange(G.loud), 0, 7); ctx.stroke(); ctx.setLineDash([]);
-  }
   const psc = playerScale();
   ctx.fillStyle = 'rgba(52,74,108,.4)';
   if (psc > 0.02 && !p.gone) { ctx.beginPath(); ctx.ellipse(p.x + 7, p.y + 5, 11 * psc, 7 * psc, 0.4, 0, 7); ctx.fill(); }
-  for (const f of G.party) { if (f.gone) continue; ctx.beginPath(); ctx.ellipse(f.x + 7, f.y + 5, 11, 7, 0.4, 0, 7); ctx.fill(); }
+  for (const f of [...G.party, ...(G.mech ? [G.mech] : [])]) { if (f.gone) continue; ctx.beginPath(); ctx.ellipse(f.x + 7, f.y + 5, 11, 7, 0.4, 0, 7); ctx.fill(); }
+  if (G.boost > 0 && G.mode === 'play') {
+    // a speed boost counting down around your feet
+    ctx.strokeStyle = 'rgba(242,165,22,.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (G.boost / BOOST_TIME)); ctx.stroke();
+  }
   if (G.mode === 'dying' && G.cause === 'caught') {
     // the hole it leaves
     const hole = Math.max(0, 1 - Math.max(0, G.dieT - 0.5) / 0.6);
@@ -1597,15 +1495,11 @@ function draw() {
   // ----- everything that stands up, drawn upright, back to front -----
   ctx.scale(S, S);
   ctx.translate(-cam.x, -cam.y * K);
-  const items = [];
-  const put = (y, fn) => items.push({ y, fn });
+  const list = [];
+  const put = (y, fn) => list.push({ y, fn });
   for (const o of G.scenery) if (vis(o.x, o.y, 70)) put(o.y, () => drawScenery(o));
-  for (const h of huts) {
-    put(h.y - HUT_D / 2 - 1, () => drawHutBack(h));
-    if (h.chest) put(h.y - 14, () => drawChest(h));
-    if (h.role && !h.found) put(h.y - 8, () => drawFigure(h.x + 22, h.y - 8, -1, 0, h.role.color, '#1d2a3a', 1, 0));
-    put(h.y + HUT_D / 2, () => drawHutFront(h));
-  }
+  for (const it of items) put(it.y, () => it.kind === 'flag' ? drawFlag(it) : drawPickup(it));
+  for (const h of waiting) put(h.y, () => drawWaiting(h));
   if (padOn) put(G.pad.y - 18 + (G.end ? G.end.z * 4 : 0), () => drawHeli(G.pad));
   if (G.lure) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
   if (G.shot) { const s = G.shot, k = s.t; put(s.y0 + (s.y1 - s.y0) * k, () => drawCan(s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k, Math.sin(k * Math.PI) * 44)); }
@@ -1615,24 +1509,17 @@ function draw() {
     put(q.y, () => drawSlab(q.x, Y(q.y) - 4 * q.hop * t * (1 - t), q.s, q.rot, Math.min(1, q.life / 0.4)));
   }
   const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
-  G.party.forEach((f, i) => { if (!flash && psc > 0.02 && !f.gone) put(f.y, () => { drawFigure(f.x, f.y, f.fx || 1, f.moving ? Math.sin(p.walk + i * 1.7) : 0, f.role.color, '#1d2a3a', 1, 0); if (G.mode === 'play' && (f.role.id === 'escort' || f.role.id === 'mech')) drawCharge(f); }); });
-  if (!p.gone) put(p.y, () => drawPlayer(p));
+  G.party.forEach((f, i) => { if (psc > 0.02 && !f.gone) put(f.y, () => { drawFigure(f.x, f.y, f.fx || 1, f.moving ? Math.sin(p.walk + i * 1.7) : 0, f.role.color, '#1d2a3a', 1, 0); if (G.mode === 'play' && f.role.id === 'mech') drawCharge(f); }); });
+  if (G.mech && !G.mech.gone) put(G.mech.y, () => drawMechanic(G.mech));
+  if (!p.gone && !flash) put(p.y, () => drawPlayer(p));
   if (G.jaws) put(G.jaws.y + 1, () => drawJaws(G.jaws));
-  items.sort((a, b) => a.y - b.y);
-  for (const it of items) it.fn();
+  list.sort((a, b) => a.y - b.y);
+  for (const it of list) it.fn();
 
-  for (const b of beasts) if (b.state === 'stun') {
-    // dazed: stars circle its head while the stun lasts
-    const left = 1 - b.st / STUN_TIME;
-    for (let i = 0; i < 3; i++) {
-      const a = G.t * 5 + i * 2.094, sx = b.x + Math.cos(a) * 20, sy = Y(b.y) - 30 + Math.sin(a) * 6;
-      ctx.fillStyle = '#ffd21f'; ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.6 : 6, q = k * 0.628 + G.t * 3; ctx.lineTo(sx + Math.cos(q) * r, sy + Math.sin(q) * r); }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.strokeStyle = '#f2a516'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(b.x, Y(b.y) - 44, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  // a warning over one that's rearing up to lunge
+  for (const b of beasts) if (b.state === 'lunge' && b.st < LUNGE_WIND && G.mode === 'play') {
+    ctx.fillStyle = '#b3261e'; ctx.font = '900 26px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('!', b.x, Y(b.y) - 46);
   }
   for (const z of G.zaps) drawZap(z);
   for (const q of G.parts) {
@@ -1673,17 +1560,12 @@ function draw() {
 
   drawTracker();
 
-  // the stick under your thumb: the inner ring is the quiet zone (creep, no noise); push past it to walk, then run
+  // the stick under your thumb
   if (inp.active && G.mode === 'play') {
-    const d = Math.hypot(inp.cx - inp.ax, inp.cy - inp.ay), quiet = d <= PACE.stickQuiet;
     ctx.strokeStyle = 'rgba(22,32,44,.22)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickFull, 0, 7); ctx.stroke();
-    ctx.fillStyle = quiet ? 'rgba(47,125,58,.16)' : 'rgba(47,125,58,.07)';
-    ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickQuiet, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(47,125,58,.6)'; ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickQuiet, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = quiet ? 'rgba(47,125,58,.5)' : 'rgba(22,32,44,.26)';
-    ctx.beginPath(); ctx.arc(inp.cx, inp.cy, 18, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(inp.ax, inp.ay, STICK, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(22,32,44,.22)';
+    ctx.beginPath(); ctx.arc(inp.cx, inp.cy, 20, 0, 7); ctx.fill();
   }
 }
 
