@@ -21,11 +21,11 @@ import type { ChestState, World } from './world';
 export type StructureKind = 'pyramid' | 'ruins' | 'mineshaft' | 'portal' | 'shrine' | 'hut';
 
 /** A structure's spot: its centre (x, y, z) and a quarter-turn (rot) plus anything its layout needs. */
-interface Site { kind: StructureKind; x: number; y: number; z: number; rot: number; r: number; a: number; b: number; c: number }
-type Put = (x: number, y: number, z: number, id: number, meta?: number) => void;
-type Get = (x: number, y: number, z: number) => number;
+export interface Site { kind: StructureKind; x: number; y: number; z: number; rot: number; r: number; a: number; b: number; c: number }
+export type Put = (x: number, y: number, z: number, id: number, meta?: number) => void;
+export type Get = (x: number, y: number, z: number) => number;
 
-interface KindDef {
+export interface KindDef {
   kind: StructureKind; dim: number;
   /** Region size, grid offset and a salt for its hashes. */
   R: number; off: number; salt: number;
@@ -49,7 +49,7 @@ const turn = (rot: number, dx: number, dz: number): [number, number] =>
   rot === 0 ? [dx, dz] : rot === 1 ? [-dz, dx] : rot === 2 ? [-dx, -dz] : [dz, -dx];
 
 /** Local coordinates for a site: P(dx, y, dz, id, meta) puts a block; facing helpers turn with the site. */
-function local(s: Site, put: Put, get: Get) {
+export function local(s: Site, put: Put, get: Get) {
   return {
     P: (dx: number, y: number, dz: number, id: number, meta = 0) => { const [a, b] = turn(s.rot, dx, dz); put(s.x + a, y, s.z + b, id, meta); },
     G: (dx: number, y: number, dz: number) => { const [a, b] = turn(s.rot, dx, dz); return get(s.x + a, y, s.z + b); },
@@ -63,7 +63,7 @@ function local(s: Site, put: Put, get: Get) {
 /** Blocks that aren't the ground: air, plants, water, tree trunks and leaves, cacti. */
 let notGround: Uint8Array | null = null;
 /** The top of the ground in a column of the chunk being built (reads the chunk, cheaper than the height noise). */
-function groundAt(get: Get, x: number, z: number, from: number) {
+export function groundAt(get: Get, x: number, z: number, from: number) {
   if (!notGround) {
     notGround = new Uint8Array(256);
     for (let i = 0; i < 256; i++) {
@@ -75,7 +75,7 @@ function groundAt(get: Get, x: number, z: number, from: number) {
   return 0;
 }
 /** Is this local column outside the chunk being built? */
-const outside = (s: Site, get: Get, dx: number, dz: number) => { const [a, b] = turn(s.rot, dx, dz); return get(s.x + a, 1, s.z + b) === -1; };
+export const outside = (s: Site, get: Get, dx: number, dz: number) => { const [a, b] = turn(s.rot, dx, dz); return get(s.x + a, 1, s.z + b) === -1; };
 /** A generated chest's meta: its facing (0-3) and its loot kind (filled by fillLootChest when first opened). */
 export const chestMeta = (face: number, loot: number) => face | (loot << 4);
 const hasKey = (k: string) => B[k] !== undefined;
@@ -467,6 +467,8 @@ const hut: KindDef = {
 
 const KINDS: KindDef[] = [pyramid, ruins, mineshaft, portal, shrine, hut];
 const byKind = Object.fromEntries(KINDS.map(k => [k.kind, k])) as Record<StructureKind, KindDef>;
+/** A structure kind made in its own file (world/candyhouse.ts): it goes last, so it keeps clear of all the others. */
+export function addStructureKind(def: KindDef) { KINDS.push(def); byKind[def.kind] = def; }
 
 // ---------------------------------------------------------------- where they are
 const memo = new WeakMap<ChunkGen, Map<string, Site | null>>();

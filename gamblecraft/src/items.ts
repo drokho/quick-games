@@ -127,6 +127,22 @@ item('bow', 'Bow', 'bow', { stack: 1, fuel: 10, tool: { kind: 'bow', tier: 1, sp
 item('arrow', 'Arrow', 'arrow');
 item('shield', 'Shield', 'shield', { stack: 1, tool: { kind: 'shield', tier: 1, speed: 1, damage: 1, uses: 200 } });
 
+// ---- the Good Witch's candy house (witch.ts): candy to eat, an empty bottle and her boost potions (boosts.ts).
+// Appended last so every older id stays put. Potions are drunk by holding, like eating (game.ts).
+item('candy_cane', 'Candy Cane', 'candy_cane', { food: { hunger: 2 } });
+item('lollipop', 'Lollipop', 'lollipop', { food: { hunger: 2 } });
+item('chocolate_bar', 'Chocolate Bar', 'chocolate_bar', { food: { hunger: 3 } });
+item('gumdrop', 'Gumdrop', 'gumdrop', { food: { hunger: 1 }, tint: '#5ac850' });
+item('cupcake', 'Cupcake', 'cupcake', { food: { hunger: 4 } });
+item('glass_bottle', 'Empty Bottle', 'bottle', { stack: 16 });
+item('potion_speed', 'Speedy Feet Potion', 'potion', { stack: 8, tint: '#ffb020' });
+item('potion_gills', 'Fishgills Potion', 'potion', { stack: 8, tint: '#30a8f0' });
+item('potion_jump', 'Springy Jump Potion', 'potion', { stack: 8, tint: '#60e050' });
+item('potion_feather', 'Feather Fall Potion', 'potion', { stack: 8, tint: '#b8a0ff' });
+item('potion_hearty', 'Hearty Potion', 'potion', { stack: 8, tint: '#ff4a6a' });
+item('potion_tough', 'Toughskin Potion', 'potion', { stack: 8, tint: '#b07a3a' });
+item('potion_star', 'Starshine Potion', 'potion', { stack: 8, tint: '#ffe040' });
+
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
 export const itemName = (id: number) => itemDef(id).name;

@@ -29,6 +29,8 @@ export interface PlayerSave {
   inv: { slots: Slot[]; armor: Slot[]; sel: number }; spawn: [number, number, number] | null;
   /** The world they're in (absent: the overworld) and the overworld portal they left through (friends' saves). */
   dim?: number; home?: [number, number, number];
+  /** Active potion boosts (boosts.ts): [kind, seconds left] and golden hearts left. */
+  boosts?: { t: [string, number][]; gold?: number };
 }
 export interface WorldSave {
   info: WorldInfo; time: number; day: number; player: PlayerSave | null; entities: [string, BlockEntity][]; regions: string[];
@@ -44,6 +46,8 @@ export interface WorldSave {
   realmSpots?: Record<string, [number, number, number]>;
   /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
   villagers?: Record<string, { p: [number, number, number] }[]>;
+  /** The Good Witch's potions sold today, by candy house (witch.ts restocks them each day). */
+  witch?: Record<string, { day: number; sold: Record<string, number> }>;
 }
 
 export interface Settings {

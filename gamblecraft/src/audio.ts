@@ -109,7 +109,7 @@ function tone(f: number, len: number, g: number, type: OscillatorType = 'sine', 
   o.start(t); o.stop(t + len + 0.02);
 }
 
-const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250 };
+const FOLK_HUM: Record<string, number> = { farmer: 300, smith: 220, librarian: 340, shepherd: 280, fisher: 200, builder: 250, witch: 420 };
 export const sfx = {
   dig(m: Mat) { if (!clip(`dig_${m}`, 0.55)) { const p = MAT[m]; noise(p.f, p.q, p.len, p.g * 0.6); } },
   brk(m: Mat) { if (!clip(`break_${m}`, 0.8)) { const p = MAT[m]; noise(p.f, p.q, p.len * 2.2, p.g); noise(p.f * 0.6, p.q, p.len * 1.5, p.g * 0.6, 0.03); } },
@@ -148,6 +148,26 @@ export const sfx = {
   fade() { if (!clip('poof', 0.6)) tone(500, 0.5, 0.12, 'sine', -380); },
   /** A portal opening, and the shimmer of stepping through one (portal.ts). */
   portal() { [392, 523, 659, 880].forEach((f, i) => tone(f, 0.5, 0.08, 'sine', f * 0.5, i * 0.09)); noise(2400, 2, 0.9, 0.05, 0.05, 'highpass'); },
+  // ---- the Good Witch and her potions (witch.ts, boosts.ts)
+  /** Drinking a boost potion: a magical rising sparkle with a shimmer of bells. */
+  sparkle() {
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.22, 0.09, 'sine', f * 0.08, i * 0.05));
+    [2637, 3136, 2349].forEach((f, i) => tone(f, 0.12, 0.035, 'triangle', 0, 0.12 + i * 0.07));
+    noise(6000, 2, 0.4, 0.05, 0.05, 'highpass');
+  },
+  /** A sip while drinking. */
+  sip() { noise(500, 2, 0.07, 0.22); tone(340 + Math.random() * 60, 0.06, 0.06, 'sine', 120); },
+  /** The witch says "hel-lo!": two bright rising notes and a twinkle. */
+  witchHello() {
+    tone(587, 0.16, 0.13, 'triangle', 60); tone(784, 0.26, 0.13, 'triangle', 90, 0.16);
+    tone(1568, 0.3, 0.04, 'sine', 0, 0.3); tone(2093, 0.3, 0.03, 'sine', 0, 0.38);
+  },
+  /** Bumped: a little giggle. */
+  witchGiggle() { [700, 820, 760, 880].forEach((f, i) => tone(f, 0.07, 0.07, 'triangle', -40, i * 0.08)); },
+  /** Her pot going blub. */
+  bubble() { tone(180 + Math.random() * 80, 0.12, 0.08, 'sine', 160); },
+  /** Starshine: a blow that just bounces off you. */
+  ting() { tone(1760, 0.25, 0.08, 'sine', 0); tone(2637, 0.2, 0.04, 'sine', 0, 0.03); },
   levelUp() { if (!clip('chime', 0.6, 1, 0)) [523, 659, 784].forEach((f, i) => tone(f, 0.16, 0.14, 'triangle', 0, i * 0.08)); },
 };
 

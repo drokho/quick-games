@@ -22,6 +22,10 @@ import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 import { Villagers } from './villagers';
+// the Good Witch's candy house, her potions and their boosts (witch.ts, boosts.ts, world/candyhouse.ts)
+import { Witches, isWitch } from './witch';
+import { Boosts, POTION, isPotion, BOOSTS, SPRING_JUMP, FEATHER_FALL } from './boosts';
+import { fillCandyChest, candyCrumb } from './world/candyhouse';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -48,6 +52,8 @@ export interface GameUI {
   shake(): void;
   /** Swapping things with village folk (villagers.ts). */
   openTrade?(m: Mob): void;
+  /** Swapping with the Good Witch (witch.ts). */
+  openWitch?(m: Mob): void;
 }
 
 export class Game {
@@ -110,6 +116,10 @@ export class Game {
   portals: Portals;
   /** Village folk (villagers.ts). */
   villagers: Villagers;
+  /** The Good Witches of the candy houses (witch.ts). */
+  witches: Witches;
+  /** Potion boosts on you (boosts.ts). */
+  boosts = new Boosts();
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -125,6 +135,7 @@ export class Game {
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
     this.portals = new Portals(this);
     this.villagers = new Villagers(this);
+    this.witches = new Witches(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -132,6 +143,7 @@ export class Game {
       Object.assign(this.body, { x: p.x, y: p.y, z: p.z });
       this.yaw = p.yaw; this.pitch = p.pitch; this.health = p.health; this.hunger = p.hunger; this.flying = p.flying && this.creative;
       this.inv.load(p.inv); this.spawn = p.spawn;
+      this.boosts.load(p.boosts); // potions still working when you saved
     } else {
       this.findSpawn();
       if (this.creative) this.giveCreativeStarter();
@@ -236,6 +248,7 @@ export class Game {
       const cap = this.peaceful || this.dim ? 0 : this.save.info.difficulty === 'easy' ? 3 : 6;
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
       this.villagers.tick(dt);
+      this.witches.tick(dt);
       const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
@@ -343,7 +356,9 @@ export class Game {
     const feetId = w.get(Math.floor(b.x), Math.floor(b.y + 0.2), Math.floor(b.z));
     const inWater = feetId === B.water || headId === B.water;
     const sneak = inp.sneak && !this.flying;
+    if (this.boosts.tick(dt)) this.ui.hud(); // potion timers (the HUD shows each one's seconds)
     let speed = this.flying ? (inp.sprint ? 20 : 10.5) : sneak ? 1.4 : inp.sprint && this.hunger > 6 ? 5.8 : 4.3;
+    if (!this.flying) speed *= this.boosts.speedMul(); // Speedy Feet / a sugar rush
     if (inWater && !this.flying) speed *= 0.55;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     let mx = (fx * inp.move.z + rx * inp.move.x), mz = (fz * inp.move.z + rz * inp.move.x);
@@ -378,7 +393,8 @@ export class Game {
     } else {
       b.vy -= 28 * dt;
       b.vy = Math.max(b.vy, -55);
-      if ((inp.jump || inp.jumpPressed) && b.onGround) { b.vy = 8.6; this.exhaust(0.05); }
+      if ((inp.jump || inp.jumpPressed) && b.onGround) { b.vy = this.boosts.has('jump') ? SPRING_JUMP : 8.6; this.exhaust(0.05); }
+      if (this.boosts.has('feather') && b.vy < -FEATHER_FALL) b.vy = -FEATHER_FALL; // Feather Fall: float down slowly
       // auto-jump: walking into a one-block step hops up it
       if (prefs.autoJump && b.onGround && ml > 0.3 && !sneak) {
         const ax = b.x + mx / Math.max(ml, 1e-3) * 0.55, az = b.z + mz / Math.max(ml, 1e-3) * 0.55;
@@ -423,7 +439,8 @@ export class Game {
     else {
       if (this.fallStart !== null && b.onGround && !inWater) {
         const fall = this.fallStart - b.y;
-        if (fall > 3.5 && below !== B.bounce && below !== B.hay) this.damage(Math.floor(fall - 3), 'fall');
+        if (this.boosts.has('feather')) { /* Feather Fall: no fall damage */ }
+        else if (fall > 3.5 && below !== B.bounce && below !== B.hay) this.damage(Math.floor(fall - 3), 'fall');
         else if (fall > 3.5 && below === B.hay) this.damage(Math.floor((fall - 3) * 0.2), 'fall');
       }
       this.fallStart = null;
@@ -432,7 +449,7 @@ export class Game {
     if (ladder) this.fallStart = null;
     if (this.creative) { this.health = 20; this.hunger = 20; this.air = 10; return; }
     // air
-    if (headId === B.water) {
+    if (headId === B.water && !this.boosts.has('gills')) { // Fishgills: breathe under water
       this.air -= dt;
       if (this.air < 0) { this.drownCd -= dt; if (this.drownCd <= 0) { this.drownCd = 1; this.damage(2, 'drown'); } }
     } else this.air = Math.min(10, this.air + dt * 4);
@@ -459,7 +476,7 @@ export class Game {
       }
     }
     this.hurtCd -= dt;
-    if (b.y < -20) { this.damage(100, 'void'); }
+    if (b.y < -20) { if (this.boosts.has('star')) this.backToSafety(); else this.damage(100, 'void'); }
   }
 
   private sayT = 0;
@@ -479,6 +496,14 @@ export class Game {
       n = Math.max(1, Math.round(n * (1 - Math.min(20, armor) * 0.04)));
       this.inv.damageArmor();
     }
+    // potion boosts: Starshine stops it all, Toughskin halves it, Hearty's golden hearts go first
+    const gold = this.boosts.gold;
+    n = this.boosts.soften(n);
+    if (n <= 0) {
+      if (this.boosts.gold !== gold) { sfx.hurt(); this.ui.flash('rgba(255,210,60,0.35)'); this.ui.hud(); }
+      else if (this.boosts.has('star') && why !== 'hunger') sfx.ting();
+      return;
+    }
     this.health = Math.max(0, this.health - n);
     sfx.hurt();
     this.ui.flash('rgba(255,40,40,0.35)');
@@ -488,6 +513,7 @@ export class Game {
   hurtFrom(dmg: number, m: Mob) { this.hurtBy(dmg, m); }
   private hurtBy(dmg: number, m: Mob) {
     if (this.creative || this.hurtCd > 0) return;
+    if (this.boosts.has('star')) { this.hurtCd = 0.4; sfx.ting(); return; } // Starshine: nothing gets through, not even a push
     this.hurtCd = 0.4;
     let d = this.save.info.difficulty === 'easy' ? Math.ceil(dmg / 2) : dmg;
     const dx = this.body.x - m.body.x, dz = this.body.z - m.body.z, l = Math.hypot(dx, dz) || 1;
@@ -508,6 +534,7 @@ export class Game {
   }
   private die() {
     this.alive = false;
+    this.boosts.clear(); // potions wear off when you faint
     this.mining = null;
     this.renderer.hideTarget();
     if (!this.save.info.keepInventory) {
@@ -530,6 +557,16 @@ export class Game {
       this.body.x = x + 0.5; this.body.z = z + 0.5; this.body.y = y + 0.6;
     } else this.findSpawn();
     this.ui.hud();
+  }
+
+  /** Starshine and a fall into the void (in a realm): you're lifted back to your spawn instead of fainting. */
+  private backToSafety() {
+    const realmSpot = this.dim ? this.save.realmSpots?.[this.dim] : undefined;
+    if (realmSpot) this.teleport(realmSpot[0] + 0.5, realmSpot[1], realmSpot[2] + 0.5);
+    else if (this.spawn) this.teleport(this.spawn[0] + 0.5, this.spawn[1] + 0.6, this.spawn[2] + 0.5);
+    else this.findSpawn();
+    this.body.vy = 0; this.fallStart = null;
+    sfx.sparkle(); this.ui.toast('✨ Starshine caught you!');
   }
 
   // ---------------------------------------------------------------- camera and the held item
@@ -618,7 +655,9 @@ export class Game {
       const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
       const dl = this.dayLevel();
       const br = Math.max(this.dim === 2 ? 0.4 : 0.2, Math.max(sky * (0.2 + 0.8 * dl), bl));
-      for (const m of this.handMats) (m as THREE.MeshBasicMaterial).color.setScalar(br);
+      // Starshine: your hand shimmers gold
+      const star = this.boosts.has('star') ? 0.3 + Math.sin(performance.now() / 120) * 0.18 : 0;
+      for (const m of this.handMats) (m as THREE.MeshBasicMaterial).color.setRGB(br + star, br + star * 0.85, br + star * 0.2);
     }
     this.renderer.hand.visible = this.alive;
   }
@@ -665,16 +704,18 @@ export class Game {
     else this.renderer.hideTarget();
 
     // holding food (touch: tap and hold; mouse: hold right button; controller: hold LT) eats it
-    const food = this.inv.held ? itemDef(this.inv.held.id).food : undefined;
+    // a boost potion (boosts.ts) is drunk the same way: hold it
+    const potion = isPotion(this.inv.held?.id);
+    const food = this.inv.held ? itemDef(this.inv.held.id).food ?? (potion ? { hunger: 0 } : undefined) : undefined;
     const eatHold = !!food && (inp.useHeld || (inp.touch && inp.mine));
     if (eatHold) {
-      if (this.creative) { this.say('No need to eat in Creative!'); this.eating = 0; }
-      else if (this.hunger >= 20 && this.inv.held!.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); this.eating = 0; }
+      if (this.creative && !potion) { this.say('No need to eat in Creative!'); this.eating = 0; }
+      else if (!potion && this.hunger >= 20 && this.inv.held!.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); this.eating = 0; }
       else {
         this.eating += dt;
         this.crunchT -= dt;
-        if (this.crunchT <= 0) { this.crunchT = 0.24; sfx.crunch(); }
-        if (this.eating >= 1.1) { this.eat(); this.eating = 0.25; }
+        if (this.crunchT <= 0) { this.crunchT = potion ? 0.3 : 0.24; if (potion) sfx.sip(); else sfx.crunch(); }
+        if (this.eating >= 1.1) { if (potion) this.drink(); else this.eat(); this.eating = 0.25; }
       }
     } else this.eating = 0;
 
@@ -716,6 +757,7 @@ export class Game {
     this.swing = 1; sfx.whoosh();
     // village folk are never hurt: just a sad face and a little push
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; }
+    if (isWitch(m)) { this.witches.poke(m, this.body.x, this.body.z); return; } // nor is the Good Witch
     this.input.haptic('medium'); // once per hit (attackCd keeps a held finger to about 2 a second)
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
@@ -752,6 +794,7 @@ export class Game {
   /** One of your arrows hit a creature: hurt it and push it along the arrow's way. */
   private arrowHit(m: Mob, dmg: number, a: Arrow) {
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; } // village folk are never hurt
+    if (isWitch(m)) { this.witches.poke(m, this.body.x, this.body.z); return; }
     sfx.mobHurt(m.kind);
     m.hurt = 0.3;
     if (this.net?.isGuest && this.ents.puppet) { this.net.hitMob(m, dmg); return; } // the host decides, as for a hit
@@ -778,7 +821,7 @@ export class Game {
   }
   /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
   mobDamaged(m: Mob, by: string | null) {
-    if (this.villagers.isVillager(m)) { m.hp = MOBS[m.kind].hp; return; }
+    if (this.villagers.isVillager(m) || isWitch(m)) { m.hp = MOBS[m.kind].hp; return; }
     if (m.hp <= 0) {
       if (by) this.net?.loot(by, m);
       else if (!this.creative || MOBS[m.kind].hostile) this.ents.dropLoot(m.kind, m.body.x, m.body.y, m.body.z, !!m.shorn);
@@ -827,7 +870,7 @@ export class Game {
     if (!id || block(id).hardness < 0) return;
     sfx.brk(matOf(id));
     // spill a chest or furnace
-    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z); // generated chests (structures and villages) fill now
+    const ent = w.entities.get(pk(x, y, z)) ?? fillLootChest(w, x, y, z) ?? fillCandyChest(w, x, y, z); // generated chests (structures, villages, candy houses) fill now
     if (ent && !this.creative) {
       const items = ent.kind === 'chest' ? ent.items : [ent.input, ent.fuel, ent.out];
       for (const s of items) if (s) this.ents.drop(s.id, s.n, x + 0.5, y + 0.5, z + 0.5, s.d);
@@ -854,6 +897,7 @@ export class Game {
     const cx = x + 0.5, cy = y + 0.4, cz = z + 0.5;
     // shears snip leaves, tall grass and vines off whole
     if (tool?.kind === 'shears' && (d.key.includes('leaves') || id === B.tall_grass || d.key.includes('vine'))) { this.ents.drop(id, 1, cx, cy, cz); return; }
+    if (!natural) { const c = candyCrumb(id); if (c) this.ents.drop(c, 1, cx, cy, cz); } // candy blocks sometimes give a sweet
     const spec = d.drop;
     if (!spec) return;
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
@@ -882,6 +926,7 @@ export class Game {
     const { hit, mob } = this.target(held?.id === I.bucket);
     if (mob) {
       if (this.villagers.isVillager(mob) && this.ui.openTrade) { this.input.release(); this.input.exitLock(); this.ui.openTrade(mob); return; }
+      if (isWitch(mob) && this.ui.openWitch) { this.input.release(); this.input.exitLock(); this.ui.openWitch(mob); return; }
       if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
       if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk
       if (this.attackCd <= 0) this.attack(mob);
@@ -892,7 +937,7 @@ export class Game {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
       if (id === B.chest) {
-        let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t))) as ChestState | undefined;
+        let e = (w.entities.get(key) ?? fillLootChest(w, hit.x, hit.y, hit.z, t => this.ui.toast(t)) ?? fillCandyChest(w, hit.x, hit.y, hit.z)) as ChestState | undefined;
         if (!e) { e = { kind: 'chest', items: new Array(27).fill(null) }; w.entities.set(key, e); }
         sfx.chest(); this.input.release(); this.input.exitLock(); this.ui.openChest(key, e); return;
       }
@@ -928,6 +973,7 @@ export class Game {
       if (this.input.touch && !this.creative) this.say('Tap and hold to eat!');
       return;
     }
+    if (def && isPotion(def.id)) { if (this.input.touch) this.say('Tap and hold to drink it!'); return; }
     if (!hit || !held || !def) return;
     if (this.portals.tap(hit, held.id)) { this.swing = 1; return; }
     this.useBlockOrItem(hit, held, def);
@@ -940,11 +986,24 @@ export class Game {
     {
       this.hunger = Math.min(20, this.hunger + def.food.hunger);
       if (def.id === I.golden_apple) this.health = Math.min(20, this.health + 8);
+      if (def.id === I.chocolate_bar) this.boosts.give('sugar'); // a little sugar rush: 15% faster for 10 seconds
       sfx.eat();
       if (def.id === I.mushroom_stew) this.inv.slots[this.inv.sel] = { id: I.bowl, n: 1 };
       else this.takeOne();
       this.ui.hud();
     }
+  }
+
+  /** Finishes drinking the boost potion in your hand (boosts.ts): its boost starts and the bottle is kept. */
+  private drink() {
+    const held = this.inv.held, k = held ? POTION[held.id] : undefined;
+    if (!k) return;
+    this.boosts.give(k);
+    sfx.sparkle();
+    this.ui.flash(BOOSTS[k].color + '55');
+    this.ui.toast(`${BOOSTS[k].name}! ✨`);
+    if (!this.creative) this.replaceOne(I.glass_bottle);
+    this.ui.hud();
   }
 
   private useBlockOrItem(hit: Hit, held: NonNullable<Inventory['held']>, def: ReturnType<typeof itemDef>) {
@@ -1193,7 +1252,7 @@ export class Game {
     s.time = this.time; s.day = this.day; s.weather = this.weather.toJSON();
     s.player = {
       x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
-      flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn,
+      flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn, boosts: this.boosts.toJSON(),
       ...(this.dim ? { dim: this.dim } : {}), ...(s.home ? { home: s.home } : {}),
     };
     return s;

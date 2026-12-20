@@ -25,6 +25,16 @@ Minecraft names, textures, mobs or exact recipes.
   structures.ts, filled by `fillLootChest`). `villagers.ts`: the folk (one creature kind per job, `brain` called by entities.ts on the
   host), their outfits, daily trades (`openTrade` in menus.ts, existing items only) and `save.villagers`.
   Dev: `__gc.game.villagers.goVillage(dx, dy, dz, 'desert'|'plains'|'savanna'|'water')`, `.debug()`.
+- **Candy house + Good Witch:** `world/candyhouse.ts` is one more structure kind (`addStructureKind` in structures.ts puts it
+  last, so it keeps clear of the rest; cherry grove only, region 224, about 300-450 blocks of grove per house). Its blocks
+  are ids 243-253 (`candy_*`; sugar glass is pink tinted glass); breaking one sometimes drops a candy (`candyCrumb`). The
+  candy chest is marked by chest meta bits 4|8 with no loot kind and filled by `fillCandyChest` (next to `fillLootChest`
+  in game.ts). `witch.ts`: the 'witch' creature (appended to MOB_KINDS at load; never hurt, like folk), her brain (pot,
+  shelves, garden; indoors at night), her swap menu (`witchTrade`, opened by menus.ts `openWitch`) and daily stock
+  (`save.witch`). `boosts.ts`: the potion boosts (speed, gills, jump, feather, hearty golden hearts, tough, star, and a
+  chocolate sugar rush): timers in `game.boosts`, saved as `PlayerSave.boosts`, cleared on fainting, HUD badges under the
+  hearts. Potions are drunk by holding them like food (`drink` in game.ts). Dev: `__gc.game.witches.goCandy()`,
+  `.debug()`, `.survey()`, `__gc.game.findStructure('candy')`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
