@@ -3,6 +3,7 @@
 
 import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
+import { placeStructures } from './structures';
 
 export const CS = 16;
 export const H = 80;
@@ -374,6 +375,7 @@ export class Generator {
       const kind = bio === 'birch' ? 'birch' : bio === 'snowy' || bio === 'mountains' ? 'pine' : hash3(wx, 9, wz, s) < 0.15 ? 'birch' : 'oak';
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
+    placeStructures(this, s, 0, cx, cz, blocks, meta); // pyramids, ruins, mineshafts, ruined portals (structures.ts)
   }
 
   /** Ground of a mesa or swamp column (the other biomes use the shared rules in chunk()). */
