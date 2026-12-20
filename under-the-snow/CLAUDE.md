@@ -39,6 +39,14 @@ The mission: you're dropped at the bottom of the map. Find the scientist, the me
 - **How the seventh build was tested:** every dig result forced in the browser; placement checked over 20 maps (no bump in a building or the pad's ring); the same average-player bot as the sixth build won 5 of 8 full missions without digging and, digging bumps within 220 when nothing was after it, 4 of 10 (3:57 to 5:49, all four on 4 or 32 health), digging 1 to 6 bumps a mission. Win rates swing between batches of this size.
 - **Demo build:** `npm run build:demo` makes `dist-demo/` (no RUN or F12 code); that is what the test artifact is made from.
 
+
+### Messages stop the game
+- `note(text)` puts a message card in the middle of the screen (`#msg`) and the game stops completely until the player presses OK (or Enter / Space): `frame` doesn't call `update` while `msgs.open` is set, and the sound is suspended. Cards queue one at a time (`msgs.queue`, `pumpMsgs`). A new card ignores presses for `MSG_GUARD` ms so a thumb already on the screen can't dismiss it unread, and the press that closes it never counts as a step, a throw or a boost.
+- A card waits while you're under the parachute and is dropped if the run ends; the take-off is never interrupted.
+- `toast(text)` is the old passing line at the top, which stops nothing. It is used for "Everybody in!" and for a message the player has already had as a card this run: "Still missing: …" is a card the first time and whenever the list changes, then a toast; "Repair paused" is a card the first time in a run (`G.fix.pauseTold`), after that only the red bar and ring say it.
+- Not cards: the small floating pops ("CLOSE!", "BURST READY", "NOTHING HERE"), HUD labels and the freezing warning.
+- Tests: `__test.autoDismiss = true` lets cards through without stopping; `__test.message()` is the open card's text, `__test.messages()` everything sent, `__test.dismiss()` closes one.
+
 ## How it plays
 - Drag anywhere to walk (floating stick), or arrow keys / WASD. Letting go stops you.
 - While you walk, every bulge knows exactly where you are (`state: 'hunt'`), turns toward you at a limited rate and, after the first couple of flags, is faster than you.

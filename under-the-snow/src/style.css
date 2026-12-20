@@ -184,3 +184,16 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   background: #12827a; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 24px; text-align: center;
 }
 .throw em[hidden] { display: none; }
+
+/* a message card: stops the game until it's dismissed */
+.msg { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(22, 32, 44, .42); touch-action: manipulation; }
+.msg.on { display: flex; }
+.msgCard { width: min(360px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 16px;
+  padding: 22px 20px 18px; border-radius: 16px; background: #f4f8fb; border: 3px solid #16202c; color: #16202c;
+  box-shadow: 0 12px 40px rgba(10, 20, 35, .35); text-align: center; }
+.msgCard p { margin: 0; overflow-y: auto; font-size: clamp(19px, 5.4vw, 24px); line-height: 1.3; font-weight: 800; text-wrap: balance; }
+.msgOk { flex: none; align-self: center; min-width: 150px; padding: 13px 30px; border-radius: 999px; border: 0; cursor: pointer;
+  background: #16202c; color: #f4f8fb; font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .16em; }
+.msgOk:active { background: #d83a2e; }

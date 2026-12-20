@@ -223,6 +223,8 @@ window.__test = {
   reset: () => reset(), setMove: f => { botMove = f; }, boost: () => useBoost(), throwLure: () => throwLure(),
   grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
   speed: 1,   // tests can run the game several steps a frame
+  autoDismiss: false,   // tests: true lets message cards through without stopping (they still go in messages())
+  messages: () => msgs.log.slice(), message: () => msgs.open, dismiss: () => dismissMsg(true),
   // start a run with some of the team already found (role ids, in order)
   startWith: ids => {
     reset(); show('title', false); show('over', false); G.mode = 'play'; G.started = true; G.time = DRIFT_AFTER + 1;
@@ -331,7 +333,7 @@ function reset() {
   G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
   const start = makeMap();
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
-  G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.medicCd = 0; G.mechCd = 0; G.padNote = 0;
+  G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.medicCd = 0; G.mechCd = 0; G.padNote = 0; G.missTold = null;
   G.atPad = false; G.drop = null; G.boost = 0; G.boostOf = 1;
   // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
   G.fix = { started: false, on: false, paused: false, ready: false, done: 0, tick: 0, pauses: 0, noteT: 0 };
@@ -365,6 +367,7 @@ function makeBeast(far) {
 // ---------- things you carry ----------
 // Throws a noisemaker the way you're facing. While it rattles, they go for it and can't hear you.
 function throwLure() {
+  if (msgs.open) return;
   if (G.mode !== 'play' || G.lures + G.sticks < 1 || G.shot || dropping()) return;
   const p = G.player;
   // a stick goes first if you have one: it's a weaker noisemaker (shorter throw, shorter clatter, heard from less far)
@@ -376,6 +379,7 @@ function throwLure() {
 // A speed boost: the whole party moves BOOST_SPEED times faster for a few seconds. It's the only
 // way to outrun a leviathan, and it is loud.
 function useBoost() {
+  if (msgs.open) return;
   if (G.mode !== 'play' || G.boosts < 1 || dropping() || G.boost > 0.6) return false;
   const p = G.player;
   G.boosts--; G.boost = G.boostOf = BOOST_TIME;
@@ -509,6 +513,7 @@ function begin() {
 
 window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
+  if (msgs.open) return;   // a message card is up: nothing in the game takes a press
   if (G.mode === 'title') return;   // the title screen scrolls under your finger; only its Start button (or a key) starts a run
   begin();
   inp.active = true; inp.id = e.pointerId;
@@ -528,6 +533,7 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 window.addEventListener('keydown', e => {
+  if (msgs.open) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) dismissMsg(); } return; }
   inp.shift = e.shiftKey;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
@@ -679,11 +685,49 @@ $('boost').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(
 
 // ---------- screen text ----------
 const show = (id, on) => $(id).classList.toggle('on', on);
+// A passing line at the top of the screen that doesn't stop anything. Only for things you don't
+// need to read (and for a message you've already had as a card this run).
 let noteTimer = 0;
-function note(text) {
+function toast(text) {
   $('note').textContent = text; show('note', true);
   clearTimeout(noteTimer); noteTimer = setTimeout(() => show('note', false), 3200);
 }
+
+// Messages that matter come up as a card in the middle of the screen and STOP the game until you
+// press OK (or Enter / Space). They queue, one at a time. A card waits its turn while you're still
+// under the parachute, and the take-off at the end is never interrupted.
+const MSG_GUARD = 350;         // ms a new card ignores presses, so a thumb already down can't dismiss it unread
+const msgs = { queue: [], open: null, at: 0, log: [] };
+function note(text) {
+  msgs.log.push(text); if (msgs.log.length > 60) msgs.log.shift();
+  if (window.__test && window.__test.autoDismiss) return;   // tests can wave messages through
+  if (msgs.open === text || msgs.queue.includes(text)) return;
+  msgs.queue.push(text);
+}
+const msgReady = () => G.mode === 'play' && !dropping();
+function openMsg() {
+  msgs.open = msgs.queue.shift(); msgs.at = performance.now();
+  inp.active = false; inp.keys.clear(); inp.shift = false;
+  $('msgText').textContent = msgs.open; show('msg', true);
+  $('msgOk').focus({ preventScroll: true });
+  if (AC && !paused) AC.suspend().catch(() => {});   // the rumble and the engine stop with everything else
+}
+function dismissMsg(force) {
+  if (!msgs.open || (!force && performance.now() - msgs.at < MSG_GUARD)) return false;
+  msgs.open = null; show('msg', false);
+  inp.active = false; inp.keys.clear();   // the press that closed the card is not a step, a throw or a boost
+  lastT = performance.now();
+  if (msgs.queue.length && msgReady()) openMsg();
+  else if (AC && !paused) AC.resume().catch(() => {});
+  return true;
+}
+// called every frame: opens the next card when the game can be stopped, drops stale ones when a run ends
+function pumpMsgs() {
+  if (msgs.open) return;
+  if (G.mode === 'over' || G.mode === 'won' || G.mode === 'title' || G.mode === 'ending') { msgs.queue.length = 0; return; }
+  if (msgs.queue.length && msgReady()) openMsg();
+}
+$('msgOk').addEventListener('click', () => dismissMsg());
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
 $('party').innerHTML = ROLES.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}${r.id === 'medic' || r.id === 'mech' ? `<u><b id="charge-${r.id}"></b></u>` : ''}</i>`).join('');
@@ -781,7 +825,7 @@ function startEnding() {
   G.mode = 'ending'; G.fix.on = false; G.fix.paused = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
   G.end = { t: 0, spin: 0, rot: 0, z: 0, dx: 0, eng: false, bit: false, snap: false };
   for (const b of G.beasts) { b.state = 'listen'; b.st = 0; b.hunting = false; b.camp = false; }
-  note('Everybody in!'); sfx.join(); hud();
+  toast('Everybody in!'); sfx.join(); hud();
 }
 function updateEnding(dt) {
   const e = G.end, pd = G.pad, p = G.player, door = { x: pd.x - 6, y: pd.y - 10 };
@@ -953,14 +997,17 @@ function update(dt) {
   G.atPad = playing && dist(p, G.pad) < PAD_R;
   if (G.atPad && !all && G.t > G.padNote) {
     const missing = ROLES.filter(r => !has(r.id)).map(r => r.the);
-    note('Still missing: ' + missing.join(', ')); G.padNote = G.t + 6;
+    // a card the first time (and whenever the list has changed); after that just a passing line
+    const text = 'Still missing: ' + missing.join(', ');
+    if (G.missTold !== text) { G.missTold = text; note(text); } else toast(text);
+    G.padNote = G.t + 6;
   }
   if (playing && G.atPad && all && !fx.started) {
     fx.started = true; mechanic().atHeli = true;
     note('The mechanic is fixing the helicopter. Keep them away from it!'); sfx.wrench(); buzz('medium');
     // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none
     // (the "repair paused" message waits its turn, so this one can be read)
-    if (G.boosts < 1) { fx.noteT = G.t + 8; setTimeout(() => { if (G.mode === 'play' && G.boosts < 1) note('No speed boosts! Supply buildings and bumps have them'); }, 3600); }
+    if (G.boosts < 1) { setTimeout(() => { if (G.mode === 'play' && G.boosts < 1) note('No speed boosts! Supply buildings and bumps have them'); }, 3600); }
   }
   if (playing && fx.started && !fx.ready) {
     // he works whenever he's at the helicopter and no leviathan is inside the ring
@@ -969,7 +1016,8 @@ function update(dt) {
     fx.paused = G.beasts.some(b => !b.fed && dist(b, G.pad) < PAD_GUARD);
     if (fx.paused && !was) {
       fx.pauses++; sfx.door();
-      if (G.t > fx.noteT) { note("Repair paused: it's too close. Draw it away"); fx.noteT = G.t + 7; }
+      // a card the first time it happens in a run; after that the red bar and ring say it without stopping the fight
+      if (!fx.pauseTold) { fx.pauseTold = true; note("Repair paused: it's too close. Draw it away"); }
     }
     fx.on = inPlace && !fx.paused;
     if (fx.on) {
@@ -2008,7 +2056,7 @@ let paused = false;
 function setPaused(on) {
   if (paused === on) return;
   paused = on; inp.active = false; inp.keys.clear();
-  if (AC) (on ? AC.suspend() : AC.resume()).catch(() => {});
+  if (AC) (on || msgs.open ? AC.suspend() : AC.resume()).catch(() => {});
 }
 onPause(() => setPaused(true));
 onResume(() => setPaused(false));
@@ -2017,7 +2065,12 @@ document.addEventListener('visibilitychange', () => setPaused(document.hidden));
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (!paused) { for (let i = Math.max(1, window.__test.speed | 0); i > 0; i--) update(dt); draw(); }
+  if (!paused) {
+    pumpMsgs();
+    // a message card stops everything: the picture stays up, nothing moves
+    if (!msgs.open) for (let i = Math.max(1, window.__test.speed | 0); i > 0 && !msgs.open; i--) { update(dt); pumpMsgs(); }
+    draw();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
