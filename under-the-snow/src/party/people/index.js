@@ -21,3 +21,6 @@ import './medic.js';
 import './driver.js';
 import './locksmith.js';
 import './neighbor.js';
+import './child.js';
+import './panicker.js';
+import './injured.js';

@@ -15,6 +15,7 @@ import { F, G } from '../core/state.js';
 import { hearRange, lureRange } from './noise.js';
 import { MONSTERS } from '../registry.js';
 import './leviathan.js';
+import './tracker.js';
 
 export function spawnMonster(type, far, props) {
   const m = MONSTERS[type].spawn(far);

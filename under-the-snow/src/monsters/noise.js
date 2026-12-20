@@ -11,7 +11,7 @@ export const PULL = { base: 0.55, loud: 0.65 };
 export const HEAR_PER = 10;          // how much farther it hears you for each person following you
 
 // how far off a leviathan hears you at that loudness (0 = it can't)
-export const hearRange = loud => loud <= 0 ? 0 : HEAR_MIN + (HEAR_MAX - HEAR_MIN) * loud + HEAR_PER * G.party.length + (G.boost > 0 ? HEAR_BOOST : 0);
+export const hearRange = loud => loud <= 0 ? 0 : HEAR_MIN + (HEAR_MAX - HEAR_MIN) * loud + HEAR_PER * G.party.length + (G.boost > 0 ? HEAR_BOOST : 0) + (G.noiseBoost || 0);
 
 // you: how loud (0 = silent), from how far you can be heard, and whether you're digging
 export const playerNoise = () => ({ x: G.player.x, y: G.player.y, loud: G.loud, range: hearRange(G.loud), digging: G.digging && !G.inside });

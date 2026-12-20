@@ -4,5 +4,7 @@
 import { LEVEL_1 } from './level-1.js';
 import { LEVEL_2 } from './level2.js';
 import { LEVEL_3 } from './level3.js';
-export { LEVEL_1, LEVEL_2, LEVEL_3 };
-export const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3];
+import { LEVEL_4 } from './level4.js';
+import { LEVEL_5 } from './level5.js';
+export { LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5 };
+export const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5];

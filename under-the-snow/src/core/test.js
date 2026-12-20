@@ -9,7 +9,7 @@ import { FIX_TIME, PAD_GUARD, PAD_R, startEnding } from '../escapes/helicopter.j
 import { missionResult, quietStart, reset, startMission } from '../level.js';
 import { LEVELS, LEVEL_1 } from '../levels/index.js';
 import { wakeIfDue } from '../monsters/index.js';
-import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE } from '../monsters/leviathan.js';
+import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE, curvePos, hearing, huntSpeed, huntTurn, listenTime, lungeFrom, reactTime, restTime } from '../monsters/leviathan.js';
 import { PULL, hearRange } from '../monsters/noise.js';
 import { MECH_EVERY } from '../party/people/mechanic.js';
 import { MEDIC_BURST, MEDIC_EVERY, MEDIC_RANGE } from '../party/people/medic.js';
@@ -81,7 +81,7 @@ export function initTest() {
         b.x = clamp(pd.x + Math.cos(a) * r, 60, MAP_W - 60); b.y = clamp(pd.y + Math.sin(a) * r, 60, MAP_H - 60);
         b.hist = []; b.trail = []; b.state = 'wander'; b.rest = 0; b.wp = null;
       });
-      aimCamera(1); hud();
-    }
+      aimCamera(1); hud();},
+    curve: () => ({ pos: curvePos(), speed: huntSpeed(), turn: huntTurn(), react: reactTime(), guess: hearing(), listen: listenTime(), rest: restTime(), lungeFrom: lungeFrom() })
   };
 }

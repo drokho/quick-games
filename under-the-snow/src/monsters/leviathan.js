@@ -34,7 +34,8 @@ export const LUNGE_TIME = 0.3;       // seconds the lunge lasts
 export const LUNGE_SPEED = 320;
 export const LUNGE_EVERY = 5;        // seconds between lunges
 export const SECOND_SPEED = 1;    // ...and how fast it hunts compared with the first (a little slower, so two aren't twice the trouble)
-// How it hunts, by how many of the team you've found (0 to 4). It is always a little faster than
+// How it hunts, by how many of the team you've found (0 to 4; a level with more or fewer people
+// is spread over the same five steps, see curvePos). It is always a little faster than
 // you in a straight line, so you can't simply walk away from it: you stop, hide, use a speed boost or throw a
 // noisemaker. Early on it's fair because it reacts slowly, turns wide and guesses badly. Finding
 // people makes it only a little faster; most of the extra pressure is better guessing, quicker
@@ -52,12 +53,19 @@ export const TUNE = { deaf: 18, wander: 66, grip: 2,
   dazed: 0.7 };   // after a noisemaker it only rests this share of its usual time (they buy seconds, not a free walk)
 
 export const found = () => Math.min(G.party.length, 4);
-export const hearing = () => CURVE.guess[found()];
-export const listenTime = () => CURVE.listen[found()];
-export const reactTime = () => CURVE.react[found()];
-export const restTime = () => CURVE.rest[found()];
-export const huntSpeed = () => PLAYER_SPEED * CURVE.speed[found()] * partyEdge();
-export const huntTurn = () => CURVE.turn[found()];
+// Where a mission is on the curve: 0 with nobody found, 4 with everyone, however many people the
+// level has (3, 5, 6...). With four people it is exactly the number found, as the tables were written.
+export const curvePos = () => { const n = G.roles.length || 4; return clamp(G.party.length / n, 0, 1) * 4; };
+// a table's value there, sliding between the two entries either side
+export const curveAt = table => { const k = curvePos(), i = Math.min(3, Math.floor(k)); return k === Math.round(k) ? table[k] : table[i] + (table[i + 1] - table[i]) * (k - i); };
+// the whole team: when it starts lunging (LUNGE_FROM of every four people, rounded up)
+export const lungeFrom = () => Math.ceil(LUNGE_FROM * (G.roles.length || 4) / 4);
+export const hearing = () => curveAt(CURVE.guess);
+export const listenTime = () => curveAt(CURVE.listen);
+export const reactTime = () => curveAt(CURVE.react);
+export const restTime = () => curveAt(CURVE.rest);
+export const huntSpeed = () => PLAYER_SPEED * curveAt(CURVE.speed) * partyEdge();
+export const huntTurn = () => curveAt(CURVE.turn);
 
 // A leviathan, starting about `far` away from you, somewhere on the map.
 export function makeBeast(far) {
@@ -156,7 +164,7 @@ function update(b, dt, heard) {
     b.react -= dt;
     b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
     want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
-    if (G.party.length >= LUNGE_FROM && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
+    if (G.party.length >= lungeFrom() && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
         Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
       b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
     }
