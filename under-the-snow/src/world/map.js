@@ -7,7 +7,8 @@ export let MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a pho
 export function setMapSize(w, h) { MAP_W = w; MAP_H = h; }
 
 export function makeMap() {
-  const start = { x: MAP_W / 2 + rand(-800, 800), y: MAP_H - 760 };   // far enough up that the camera can centre on you
+  const sx = Math.max(0, Math.min(800, MAP_W / 2 - 300));       // (a narrow map keeps you off its edges)
+  const start = { x: MAP_W / 2 + rand(-sx, sx), y: MAP_H - 760 };   // far enough up that the camera can centre on you
   G.pad = G.escape.place(start);
   G.huts = [];
   const far = (x, y, d) => G.huts.every(h => Math.hypot(h.x - x, h.y - y) >= d);

@@ -6,8 +6,8 @@ import { G } from './state.js';
 import { clamp, rand } from './util.js';
 import { K, aimCamera, cam, onScreen } from './view.js';
 import { FIX_TIME, PAD_GUARD, PAD_R, startEnding } from '../escapes/helicopter.js';
-import { quietStart, reset, startMission } from '../level.js';
-import { LEVEL_1 } from '../levels/index.js';
+import { missionResult, quietStart, reset, startMission } from '../level.js';
+import { LEVELS, LEVEL_1 } from '../levels/index.js';
 import { wakeIfDue } from '../monsters/index.js';
 import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE } from '../monsters/leviathan.js';
 import { PULL, hearRange } from '../monsters/noise.js';
@@ -43,7 +43,8 @@ export function initTest() {
       hud();
     },
     hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), walkSpeed: p => walkSpeed(p),
-    win: () => startEnding(),
+    win: () => G.escape.ending.start(),
+    result: () => missionResult(),   // the promise for the run in progress
     // losing people (party/losses.js): have a monster seize someone; send out / recall a decoy; the minigame; the radio
     seize: (id, i) => { const f = G.party.find(q => q.role.id === id), b = G.beasts[i || 0]; b.x = f.x; b.y = f.y; b.hist = []; grab(b, f); return !!f.seized; },
     tail: () => { const t = tail(); return t ? t.role.id : null; }, catchWho: (i, r) => { const w = catchWho(G.beasts[i || 0], r || 14); return w ? (w === G.player ? 'you' : w.role.id) : null; },
@@ -67,6 +68,20 @@ export function initTest() {
     },
     get consts() { return { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME, DIG_TIME, DIG_R, DIG_HEAR, STICK_TIME, STICK_RANGE, STICK_HEAR, SQ_TIME, BUMPS: G.level.loot.bumps, WARM_LOSS, INSIDE_LOSS }; },
     // play a level: resolves with its result (see level.js)
-    startMission: (def, opts) => startMission(def || LEVEL_1, opts), LEVEL_1, PEOPLE, MONSTERS, ESCAPES
+    startMission: (def, opts) => startMission(def || LEVEL_1, opts), LEVEL_1, LEVELS, PEOPLE, MONSTERS, ESCAPES,
+    // start the level that's laid out with everyone found, standing at the way out, the monsters `far` away
+    toExit: (hp, far) => {
+      window.__test.startWith(G.roles.map(r => r.id));
+      const pd = G.pad, p = G.player;
+      p.x = pd.x; p.y = pd.y + 24; G.path = [{ x: p.x, y: p.y + 120 }, { x: p.x, y: p.y }];
+      G.party.forEach((f, i) => { f.x = p.x; f.y = p.y + (i + 1) * FOLLOW_GAP; });
+      if (hp) G.hp = hp;
+      G.beasts.forEach(b => {
+        const a = rand(0, 6.283), r = far || 650;
+        b.x = clamp(pd.x + Math.cos(a) * r, 60, MAP_W - 60); b.y = clamp(pd.y + Math.sin(a) * r, 60, MAP_H - 60);
+        b.hist = []; b.trail = []; b.state = 'wander'; b.rest = 0; b.wp = null;
+      });
+      aimCamera(1); hud();
+    }
   };
 }

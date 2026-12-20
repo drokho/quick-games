@@ -7,6 +7,7 @@ import { note, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { clamp, dist, rand } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
+import { exitPlace } from './common.js';
 import { runJob } from './job.js';
 import { beginJob } from './minigame.js';
 import { lost } from '../party/losses.js';
@@ -171,7 +172,7 @@ export const helicopter = {
   job: { label: 'Helicopter repair', total: FIX_TIME, hear: FIX_HEAR, guard: PAD_GUARD, performer: 'mech',
     // doing it yourself if the mechanic is dead (see minigame.js)
     minigame: { kind: 'timing', prompt: 'Tighten the bolts', hits: 10, zone: 0.22, speed: 1.2 }, selfHarder: 1.5 },
-  place: () => ({ x: clamp(MAP_W / 2 + rand(-1500, 1500), 300, MAP_W - 300), y: 560 }),   // where it is on the map
+  place: start => exitPlace(start),   // where it is on the map (near the far end, on a map of any size)
   workSpot: heliSpot,               // where the performer stands to work
   update,                           // every frame; returns 'ending' when the way out begins
   ending: { start: startEnding, update: updateEnding },

@@ -12,7 +12,12 @@
 //   onUpdate(f, dt)     every frame while they're with you
 //   onMonsterNear(f, monster, dist, kind)   every frame, for each monster; kind is its entry in MONSTERS
 //   onGrabModifier(hurt, f)    return what a grab should cost instead
+//   benefit             { text, apply(run, count) }: what having `count` of them safe at the base adds to every
+//                       mission from then on (run: the numbers a mission starts with, e.g. run.startLures, run.jobSpeed)
 import './scientist.js';
 import './mechanic.js';
 import './pilot.js';
 import './medic.js';
+import './driver.js';
+import './locksmith.js';
+import './neighbor.js';

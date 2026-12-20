@@ -2,5 +2,7 @@
 // To add one: write levels/<id>.js like level-1.js, import it here and put it in LEVELS. The map
 // screen (src/meta/) orders them by `overworld.order`.
 import { LEVEL_1 } from './level-1.js';
-export { LEVEL_1 };
-export const LEVELS = [LEVEL_1];
+import { LEVEL_2 } from './level2.js';
+import { LEVEL_3 } from './level3.js';
+export { LEVEL_1, LEVEL_2, LEVEL_3 };
+export const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3];
