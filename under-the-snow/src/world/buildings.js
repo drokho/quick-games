@@ -1,0 +1,147 @@
+// Buildings: walls and doors, who's waiting inside, and the chest.
+import { buzz } from '../run.js';
+import { sfx } from '../core/audio.js';
+import { hud } from '../core/hud.js';
+import { F, G } from '../core/state.js';
+import { Y, ctx } from '../core/view.js';
+import { HP_MAX } from '../party/player.js';
+import { figureOf, join } from '../party/train.js';
+import { MAX_BOOSTS, MAX_LURES } from './items.js';
+
+export const KIT_HEAL = 40;          // health a health kit gives back
+export const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
+
+export const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(y - h.y) < HUT_D / 2;
+export const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
+// You can only cross a building's walls at the door, in the middle of its front (the side facing down the screen).
+export function canStep(ox, oy, nx, ny) {
+  for (const h of G.huts) {
+    if (Math.abs(nx - h.x) > HUT_W && Math.abs(ox - h.x) > HUT_W) continue;
+    const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);
+    if (was === now) continue;
+    const outY = was ? ny : oy;
+    if (Math.abs(ox - h.x) < DOOR && Math.abs(nx - h.x) < DOOR && outY >= h.y + HUT_D / 2 - 1) continue;   // through the door
+    return false;
+  }
+  return true;
+}
+// Supplies, from a chest or from under a bump: whatever you're shortest of is likeliest.
+export function pickLoot(boostOdds) {
+  const pool = [];
+  const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
+  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 5 : 3) : 1);
+  if (G.lures < MAX_LURES) add('lure', 2);
+  if (G.boosts < MAX_BOOSTS) add('boost', boostOdds);
+  add('drink', G.warm < 50 ? 3 : 1);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+export function giveLoot(kind) {
+  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); return '+ HEALTH KIT'; }
+  if (kind === 'lure') { G.lures = Math.min(MAX_LURES, G.lures + 1); return '+ NOISEMAKER'; }
+  if (kind === 'boost') { G.boosts = Math.min(MAX_BOOSTS, G.boosts + 1); return '+ SPEED BOOST'; }
+  G.warm = 100; return '+ HOT DRINK';
+}
+export function openChest(h) {
+  h.open = true;
+  const kind = pickLoot(2), text = giveLoot(kind);
+  h.loot = kind;
+  G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
+  sfx.pickup(); buzz('light'); hud();
+}
+
+// buildings: who's in there, what's in the chest
+export function updateBuildings(dt) {
+  const p = G.player, playing = F.playing;
+  for (const h of G.huts) h.see += ((h === G.inside ? 1 : 0) - h.see) * Math.min(1, dt * 8);
+  if (playing && G.inside) {
+    const h = G.inside;
+    if (h.role && !h.found) join(h);
+    if (h.chest && !h.open && Math.hypot(h.x - 24 - p.x, h.y - 14 - p.y) < 26) openChest(h);
+  }
+}
+
+export const HUT_LOOK = {
+  cabin: { wall: '#7a563c', dark: '#5d4030', roof: '#5a4638', trim: '#3f2d22' },
+  shed: { wall: '#7f8fa3', dark: '#66758a', roof: '#566579', trim: '#3d4a5c' },
+  radio: { wall: '#b9502e', dark: '#96401f', roof: '#7b3519', trim: '#4f2412' },
+  lab: { wall: '#d9dee6', dark: '#b3bcc9', roof: '#8a96a8', trim: '#4a5568' }
+};
+// the floor and the far wall: what you see once the roof goes see-through
+export function drawHutFloor(h) {
+  const L = HUT_LOOK[h.kind];
+  ctx.fillStyle = 'rgba(52,74,108,.3)';
+  ctx.fillRect(h.x - HUT_W / 2 + 8, h.y - HUT_D / 2 + 10, HUT_W + 6, HUT_D + 4);     // its shadow on the snow
+  ctx.fillStyle = '#b89a78'; ctx.fillRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
+  ctx.strokeStyle = 'rgba(90,64,44,.35)'; ctx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { const x = h.x - HUT_W / 2 + i * HUT_W / 6; ctx.beginPath(); ctx.moveTo(x, h.y - HUT_D / 2); ctx.lineTo(x, h.y + HUT_D / 2); ctx.stroke(); }
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 3; ctx.strokeRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
+  ctx.fillStyle = '#d9c7ae'; ctx.fillRect(h.x - DOOR, h.y + HUT_D / 2 - 2, DOOR * 2, 12);   // the doorstep
+}
+export function drawHutBack(h) {
+  const L = HUT_LOOK[h.kind], x0 = h.x - HUT_W / 2, yb = Y(h.y - HUT_D / 2);
+  ctx.fillStyle = L.dark; ctx.fillRect(x0, yb - HUT_H, HUT_W, HUT_H);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x0, yb - HUT_H, HUT_W, 4);
+  ctx.fillStyle = '#9fc3e6'; ctx.fillRect(h.x - 9, yb - HUT_H + 9, 18, 12);            // a window in the far wall
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(h.x - 9, yb - HUT_H + 9, 18, 12);
+}
+// the front wall and the roof, which hide what's inside until you walk in
+export function drawHutFront(h) {
+  const L = HUT_LOOK[h.kind], a = 1 - h.see * 0.88;
+  const x0 = h.x - HUT_W / 2, yf = Y(h.y + HUT_D / 2), yb = Y(h.y - HUT_D / 2);
+  ctx.globalAlpha = a;
+  // roof: the footprint, lifted to the top of the walls, with snow lying on it
+  const rt = yb - HUT_H - 6, rb = yf - HUT_H + 3, ridge = (rt + rb) / 2 - (h.kind === 'shed' ? 0 : 5);
+  ctx.fillStyle = L.roof; ctx.fillRect(x0 - 5, rt, HUT_W + 10, rb - rt);
+  ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 - 5, rt, HUT_W + 10, ridge - rt + 6);
+  ctx.fillStyle = '#e1e9f1'; ctx.fillRect(x0 - 5, ridge + 4, HUT_W + 10, 3);
+  ctx.fillStyle = '#f3f7fa';
+  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x0 + 6 + i * (HUT_W - 2) / 4, rb - 3, 6, 0, Math.PI); ctx.fill(); }   // snow curling over the eave
+  // front wall, with the door in the middle
+  ctx.fillStyle = L.wall; ctx.fillRect(x0, yf - HUT_H, HUT_W, HUT_H);
+  ctx.fillStyle = 'rgba(0,0,0,.12)';
+  for (let i = 1; i < 4; i++) ctx.fillRect(x0, yf - HUT_H + i * HUT_H / 4, HUT_W, 1.2);
+  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - 27, DOOR * 2, 27);
+  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - 24, DOOR * 2 - 6, 24);
+  ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 25, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 25, 15, 12);   // lit windows
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 25, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 25, 15, 12);
+  // what marks each kind out from a distance
+  if (h.kind === 'cabin') { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
+  if (h.kind === 'radio') {
+    ctx.strokeStyle = '#3d4a5c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x0 + 16, rt + 6); ctx.lineTo(x0 + 16, rt - 46); ctx.stroke();
+    ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x0 + 9, rt - 14 - i * 11); ctx.lineTo(x0 + 23, rt - 14 - i * 11); ctx.stroke(); }
+    ctx.fillStyle = Math.floor(G.t * 1.5) % 2 ? '#ff5a4a' : '#7b1e16'; ctx.beginPath(); ctx.arc(x0 + 16, rt - 48, 2.6, 0, 7); ctx.fill();
+  }
+  if (h.kind === 'lab') {
+    // a research hut: a dish, and a beacon in the colour of whoever is waiting inside
+    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + HUT_W - 18, rt + 4); ctx.lineTo(x0 + HUT_W - 18, rt - 10); ctx.stroke();
+    ctx.fillStyle = '#c9d2de'; ctx.beginPath(); ctx.ellipse(x0 + HUT_W - 18, rt - 12, 10, 5, -0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = h.role.color; ctx.fillRect(x0, yf - HUT_H, HUT_W, 5);
+    const on = !h.found && Math.floor(G.t * 2) % 2;
+    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 14, rt + 4); ctx.lineTo(x0 + 14, rt - 16); ctx.stroke();
+    ctx.fillStyle = h.found ? '#8a96a8' : h.role.color; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, on ? 6 : 4.5, 0, 7); ctx.fill();
+    if (on) { ctx.globalAlpha = a * 0.3; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, 12, 0, 7); ctx.fill(); ctx.globalAlpha = a; }
+  }
+  ctx.globalAlpha = 1;
+}
+export function drawChest(h) {
+  const x = h.x - 24, gy = Y(h.y - 14);
+  ctx.fillStyle = '#6b4526'; ctx.fillRect(x - 10, gy - 11, 20, 11);
+  ctx.fillStyle = '#e0a82e'; ctx.fillRect(x - 10, gy - 7, 20, 2.4); ctx.fillRect(x - 1.5, gy - 9, 3, 5);
+  if (h.open) {
+    ctx.fillStyle = '#4f321b'; ctx.fillRect(x - 10, gy - 20, 20, 5);       // lid up
+    ctx.fillStyle = '#1d2a3a'; ctx.fillRect(x - 8, gy - 14, 16, 3);
+  } else {
+    ctx.fillStyle = '#84582f'; ctx.beginPath(); ctx.ellipse(x, gy - 11, 10, 5.5, 0, Math.PI, Math.PI * 2); ctx.fill();
+    const tw = 0.5 + 0.5 * Math.sin(G.t * 5);
+    ctx.fillStyle = `rgba(255,222,120,${0.5 + 0.5 * tw})`; ctx.beginPath(); ctx.arc(x + 7, gy - 17 - tw * 2, 1.8, 0, 7); ctx.fill();
+  }
+}
+
+export function drawHuts(huts, put) {
+  for (const h of huts) {
+    put(h.y - HUT_D / 2 - 1, () => drawHutBack(h));
+    if (h.chest) put(h.y - 14, () => drawChest(h));
+    if (h.role && !h.found) put(h.y - 8, () => figureOf(h.role, h.x + 22, h.y - 8, -1, 0, 1));
+    put(h.y + HUT_D / 2, () => drawHutFront(h));
+  }
+}

@@ -9,7 +9,8 @@ const demo = () => ({
   name: 'under-the-snow-demo',
   enforce: 'pre',
   resolveId(source, importer) {
-    if (source === './run.js' && importer && importer.endsWith('/src/main.js')) return fileURLToPath(new URL('./src/run-demo.js', import.meta.url));
+    // any of the game's modules importing run.js (the RUN SDK wrapper) gets the stand-in instead
+    if (/(^|\/)run\.js$/.test(source) && importer && importer.includes('/under-the-snow/src/')) return fileURLToPath(new URL('./src/run-demo.js', import.meta.url));
   },
   transformIndexHtml(html) {
     return html

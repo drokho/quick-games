@@ -1,0 +1,36 @@
+// A JOB: the loud piece of work that an escape needs (fixing the helicopter). It takes `total`
+// seconds in all, makes a noise monsters hear from `hear` away, and stops while a monster is
+// within `guard` of it. Progress is kept while it's stopped. An escape makes one with makeJob()
+// and steps it with runJob().
+import { G } from '../core/state.js';
+import { dist, rand } from '../core/util.js';
+export function makeJob(spec, site) {
+  return {
+    label: spec.label,          // what the bar on the screen says
+    total: spec.total,          // seconds of work it takes in all
+    hear: spec.hear,            // how far off a monster hears it
+    guard: spec.guard,          // a monster this close stops the work
+    performer: spec.performer,  // the id of the person who does it
+    x: site.x, y: site.y,       // where the noise comes from
+    started: false,             // the performer has gone to it
+    on: false,                  // they're working right now
+    paused: false,              // a monster is too close
+    ready: false,               // done
+    done: 0, tick: 0, pauses: 0, pauseTold: false
+  };
+}
+// One frame of a job that has started. h: { inPlace(): the performer is there; onPause(first); onTick(); onDone() }
+export function runJob(job, dt, h) {
+  const was = job.paused;
+  job.paused = G.beasts.some(b => !b.fed && dist(b, job) < job.guard);
+  if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold); job.pauseTold = true; }
+  job.on = h.inPlace() && !job.paused;
+  if (job.on) {
+    job.done += dt; job.tick -= dt;
+    if (job.tick <= 0) { job.tick = rand(0.22, 0.4); if (h.onTick) h.onTick(); }
+    if (job.done >= job.total) {
+      job.done = job.total; job.on = false; job.paused = false; job.ready = true;
+      if (h.onDone) h.onDone();
+    }
+  }
+}

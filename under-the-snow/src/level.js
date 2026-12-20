@@ -1,0 +1,147 @@
+// A MISSION: one level, played from the parachute drop to the way out (or not).
+//   startMission(levelDef, opts) plays a level and resolves with how it went:
+//     { levelId, outcome: 'escaped' | 'died' | 'froze' | 'quit', method, time, saved: [person ids], lost: [person ids] }
+//   A level definition is described in levels/index.js.
+import { store } from './run.js';
+import { audioInit, setRumble, sfx, stopEngine } from './core/audio.js';
+import { updateBits } from './core/fx.js';
+import { buildSlots, hud } from './core/hud.js';
+import { F, G } from './core/state.js';
+import { $, clock, show } from './core/util.js';
+import { aimCamera } from './core/view.js';
+import { makeJob } from './escapes/job.js';
+import { spawnMonsters, updateMonsters } from './monsters/index.js';
+import { CURVE, FIGHT, LURK, TUNE } from './monsters/leviathan.js';
+import { PULL } from './monsters/noise.js';
+import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
+import { updatePeople, updateTrain } from './party/train.js';
+import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
+import { updateBuildings } from './world/buildings.js';
+import { updateDig, updateSquirrel } from './world/bumps.js';
+import { updateThrown } from './world/items.js';
+import { makeMap, setMapSize } from './world/map.js';
+
+// the tables a level's `tuning` can override, and their values as shipped
+const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL });
+let shipped = null;
+let current = null, next = null, resolveResult = null, showResult = true, applied = null;
+
+function applyLevel(def) {
+  // (a level's overrides are laid over the shipped values each time, so one level can't leak into the next;
+  // anything a test has changed on the tables since the last level started is kept)
+  const T = tunables();
+  if (!shipped) shipped = JSON.parse(JSON.stringify(T));
+  if (applied) for (const k in applied) for (const f in applied[k]) T[k][f] = JSON.parse(JSON.stringify(shipped[k][f]));
+  applied = def.tuning && Object.keys(def.tuning).length ? def.tuning : null;
+  if (applied) for (const k in applied) Object.assign(T[k], JSON.parse(JSON.stringify(applied[k])));
+  current = def;
+  G.level = def;
+  G.roles = def.people.map(q => PEOPLE[q.type]);
+  G.escape = ESCAPES[def.escape.type];
+  setMapSize(def.mapSize[0], def.mapSize[1]);
+  buildSlots();
+}
+
+export function reset() {
+  if (!current) applyLevel(next);
+  G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
+  const start = makeMap();
+  G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
+  G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.medicCd = 0; G.mechCd = 0; G.padNote = 0; G.missTold = null;
+  G.atPad = false; G.drop = null; G.boost = 0; G.boostOf = 1;
+  // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
+  G.fix = makeJob(G.escape.job, G.pad);
+  G.pace = 0; G.loud = 0; G.end = null; G.coldT = 0; stopEngine();
+  G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
+  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
+  G.lures = G.level.loot.startLures; G.boosts = G.level.loot.startBoosts; G.lure = null; G.shot = null;
+  G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = 0; G.sq = null; G.finds = []; G.digLog = [];
+  spawnMonsters();
+  aimCamera(1);
+  hud();
+}
+
+// Gets a level ready without starting it (the title screen shows it behind the briefing).
+export function prepareMission(def) { applyLevel(def); next = def; reset(); }
+function launch(opts = {}) {
+  if (resolveResult) endMission('quit');
+  showResult = opts.showResult !== false;
+  G.mode = 'play'; show('title', false); show('over', false);
+  if (opts.drop !== false) startDrop();
+  return new Promise(r => { resolveResult = r; });
+}
+// (tests) starts the level that's laid out, with no parachute
+export function quietStart() { lastRun = launch({ drop: false }); }
+// Plays a level. opts: { showResult: false } leaves the result screen to the caller; { drop: false } skips the parachute.
+export function startMission(def, opts) { prepareMission(def); return (lastRun = launch(opts)); }
+let lastRun = null;
+export const missionResult = () => lastRun;      // the promise for the run in progress (or the last one)
+// which level Start and "go again" play
+export function setNextLevel(def) { next = def; }
+function endMission(outcome) {
+  const everyone = G.roles.map(r => r.id);
+  const result = {
+    levelId: current.id, outcome, method: outcome === 'escaped' ? G.escape.id : null, time: G.time,
+    saved: outcome === 'escaped' ? everyone : [],     // today everyone gets out, or nobody does
+    lost: []                                          // nobody can be lost yet
+  };
+  const r = resolveResult; resolveResult = null;
+  if (r) r(result);
+  return result;
+}
+
+export function begin() {
+  audioInit();
+  if (G.mode === 'ending') { if (G.end.t > 1) finish(true); return; }   // a tap skips the take-off
+  if (G.mode === 'play' && dropping()) { if (G.drop.t > 0.5) G.drop.t = DROP_TIME; return; }   // a tap skips to the landing
+  if (G.mode === 'title') lastRun = launch();   // the level is already laid out behind the title screen
+  else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) startMission(next);
+}
+
+export function finish(won) {
+  stopEngine();
+  G.mode = won ? 'won' : 'over'; G.overT = 0;
+  for (const b of G.beasts) MONSTERS[b.type].calm(b);
+  const n = G.party.length;
+  if (won) {
+    const best = store.get('bestTime', 0);
+    if (!best || G.time < best) store.set('bestTime', Math.round(G.time));
+    $('overTitle').textContent = 'You got out';
+    $('overStats').textContent = `${G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '');
+    sfx.win();
+  } else {
+    $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
+    $('overStats').textContent = `You found ${n} of ${G.roles.length}  ·  Time: ${clock(G.time)}`;
+  }
+  if (showResult) show('over', true);
+  hud();
+  endMission(won ? 'escaped' : G.cause === 'caught' ? 'died' : 'froze');
+}
+
+// One step of the game. The order matters: each piece reads what the ones before it set (see F in core/state.js).
+export function update(dt) {
+  if (G.slow > 0) { G.slow -= dt; dt *= 0.4; }
+  G.t += dt;
+  const playing = G.mode === 'play';
+  F.dt = dt; F.playing = playing;
+  if (playing && G.started) G.time += dt;
+  updateDrop(dt);                 // the parachute, and the speed boost running down
+  movePlayer(dt);                 // you
+  updateDig(dt);                  // bumps
+  updateSquirrel(dt);
+  updateSteps(dt);                // inside or out, how loud, footprints
+  updateTrain(dt);                // the people following you
+  if (G.mode === 'ending') G.escape.ending.update(dt);
+  aimCamera(Math.min(1, dt * 7));
+  updateWarmth(dt);
+  updateBuildings(dt);            // who's in there, what's in the chest
+  if (G.escape.update(dt) === 'ending') return;     // the way out, and its loud job
+  updateThrown(dt);               // noisemakers and sticks
+  updatePeople(dt);               // skills recharging
+  updateMonsters(dt);
+  setRumble();
+  if (playing && F.nearHunting && F.near < 70) G.shake = Math.max(G.shake, (1 - F.near / 70) * 3);
+  updateDeath(dt);
+  updateBits(dt);
+  hud();
+}

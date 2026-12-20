@@ -2,7 +2,133 @@
 
 One-thumb survival game, made for the "Snow Surprise" winter jam: something tunnels under the snow and hunts you by your footsteps. The live game (`main`) is top-down and about grabbing flags; this branch is a test of a different game built on it (see "Rescue test").
 
-Built with Vite (`index.html`, `src/main.js` game, `src/run.js` RUN SDK wrapper, `src/style.css`). All art is drawn in code on one canvas; all sound is made with WebAudio.
+Built with Vite (`index.html`, the game in modules under `src/` (see "Architecture"), `src/run.js` RUN SDK wrapper, `src/style.css`). All art is drawn in code on one canvas; all sound is made with WebAudio.
+
+## Architecture (branch `claude/under-the-snow-saga`)
+The rescue game is split into ES modules under `src/`. Nothing about how it plays changed in the split. **Below this section, `src/main.js` in older notes means "the game code": find a name with a search.** Tuning constants sit at the top of the module that owns them, with a comment each.
+
+### Module map
+| File | What's in it |
+|---|---|
+| `main.js` | Entry: loads the registries, calls the `init…()`s, `prepareMission(LEVEL_1)`, starts the loop |
+| `registry.js` | `PEOPLE`, `MONSTERS`, `ESCAPES` (empty objects; imports nothing; each kind's file adds itself) |
+| `level.js` | A mission: `startMission`, `prepareMission`, `setNextLevel`, `missionResult`, `reset`, `begin`, `finish`, and `update(dt)`, the fixed order of a game step |
+| `levels/index.js` | `LEVEL_1`, `LEVELS` (plain data; imports nothing) |
+| `core/state.js` | `G` (all mission state) and `F` (this frame: `dt, playing, dir, pace, moved, near, nearHunting`); imports nothing |
+| `core/util.js` | `clamp, rand, angDiff, dist, lerp, $, show, clock` |
+| `core/view.js` | canvas, `W H S VW VH dpr`, `K`, `Y()`, `cam`, `resize`, `aimCamera`, `onScreen`, `vis` |
+| `core/input.js` | stick, keys, `moveDir()`, `setBotMove`, `initInput()` |
+| `core/audio.js` | WebAudio, `sfx`, `setRumble`, `initAudio()` |
+| `core/messages.js` | `note()` (card that stops the game), `toast()`, `msgs`, `pumpMsgs`, `dismissMsg` |
+| `core/hud.js` | `buildSlots()`, `hud()`, `charge(id)`, `drawTracker()` |
+| `core/fx.js` | snow puffs, crust slabs, rings, pops, snowflakes, dusk |
+| `core/loop.js` | `frame`, pause, `startLoop()` |
+| `core/render.js` | `draw()`: the flat pass, then the upright pass sorted by `y` |
+| `core/test.js` | `window.__G`, `__T`, `__C`, `__P`, `__L`, `__F`, `__PULL`, `__test` |
+| `world/map.js` | `MAP_W`, `MAP_H`, `setMapSize`, `makeMap()` |
+| `world/buildings.js` | huts, doors, `canStep`, chests, `pickLoot` / `giveLoot` |
+| `world/bumps.js` | bumps, digging, sticks, the squirrel |
+| `world/props.js` | trees and rocks |
+| `world/items.js` | noisemakers, sticks in the air, speed boost |
+| `party/player.js` | you: pace, noise, warmth, health, `grab`, `die`, parachute, drawing the party |
+| `party/train.js` | followers: `join`, `updateTrain`, `updatePeople`, `has`, `member`, `allFound`, `partySpeed`, `partyEdge`, `partyShows`, `monsterNear`, `grabHurt`, `drawFigure` |
+| `party/people/*.js` | one file per kind of person; `index.js` imports them all |
+| `monsters/index.js` | `spawnMonster`, `spawnMonsters`, `wakeIfDue`, `updateMonsters`, `kindOf` |
+| `monsters/noise.js` | what can be heard: `hearRange`, `playerNoise`, `lureNoise`, `lureRange`, `jobNoise`, `prefersPlayer`, `PULL` |
+| `monsters/leviathan.js` | the leviathan: `CURVE`, `TUNE`, `LURK`, `FIGHT`, its states and drawing |
+| `escapes/index.js` | imports every escape |
+| `escapes/job.js` | `makeJob(spec, site)`, `runJob(job, dt, hooks)`: the loud timed job an escape needs |
+| `escapes/helicopter.js` | the helipad, the repair, the take-off ending |
+
+### Import rule (read this before adding a file)
+Modules import each other in circles (a person imports `train.js`, which the monsters import, and so on). That works **only if no module reads an imported value while it is loading**. So: at the top level of a file, only declare things. Do not write `const X = OTHER.something` or call an imported function at the top level; do it inside a function, or in an `initX()` that `main.js` calls. The one top-level side effect allowed is a kind adding itself to its registry (`PEOPLE.vet = vet;`), which is safe because `registry.js` imports nothing. `core/state.js`, `registry.js` and `levels/index.js` must keep importing nothing.
+
+### A person (`party/people/<id>.js`, add an import to `party/people/index.js`)
+Fields: `id`, `name`, `the` ("the medic"), `letter` (HUD slot and tracker arrow), `color`, `joinText`. Optional: `look(x, y, fx, step, sc)` (draw them; default is a coat in `color`), `speed` (multiplies the party's walking speed), `monsterEdge` (how much of that the monster matches), `shows: { noiseRing, monsterMood }`, `recharge: { cd, every, readyText, color }` (`cd` is the name of a countdown field on `G`; gives the bar over their head and under their slot), `onJoin(f)`, `onUpdate(f, dt)`, `onMonsterNear(f, monster, dist, kind)` (every frame for each monster; `kind` is its `MONSTERS` entry), `onGrabModifier(hurt, f)` (returns the health a grab costs). `f` is the follower: `{ role, x, y, fx, atJob }`.
+```js
+import { G } from '../../core/state.js';
+import { PEOPLE } from '../../registry.js';
+export const GUARD_SAVES = 0.5;    // a grab costs half with the guard along
+export const guard = {
+  id: 'guard', name: 'Guard', the: 'the guard', letter: 'G', color: '#556b2f',
+  joinText: 'a grab hurts half as much',
+  onGrabModifier: (hurt, f) => hurt * GUARD_SAVES
+};
+PEOPLE.guard = guard;
+// then: import './guard.js' in party/people/index.js, and { type: 'guard' } in a level's people
+```
+
+### A monster (`monsters/<id>.js`, add an import to `monsters/index.js`)
+Each one in `G.beasts` is whatever `spawn` returns plus `type` (set by `spawnMonster`); it needs `x`, `y` and `fed`. Fields of the kind: `id`, `name`, `spawn(far)`, `update(m, dt, heard)` (`heard = { hearR, lureR }`; use `monsters/noise.js` for what it can hear, `F.near` / `F.nearHunting` to report how close it is, `monsterNear(m, distToPlayer, kind)` so people's skills fire, and `grab` / `die` / `closeCall` from `party/player.js`), `isAttacking(m)`, `isChasing(m)`, `isAfterYou(m)`, `daze(m)` (after a grab that didn't kill), `calm(m)` (run over), `standDown(m)` (the escape's ending began), `snapAt(m, x, y, tx, ty)` (come up and miss, for an ending), `marker(m)` (the tracker arrow: `{ x, y, color, letter, id: 'beast', danger, alert, pad }`), `shape(m)`, `drawTrail(m)`, `drawFlat(m, shape)`, `drawUpright(m, shape, put)` (`put(y, fn)` queues an upright piece), `drawTag(m)`, `drawCatch(jaws)`.
+```js
+import { F, G } from '../core/state.js';
+import { dist } from '../core/util.js';
+import { hearRange } from './noise.js';
+import { MONSTERS } from '../registry.js';
+export const WORM_SPEED = 60;
+function update(m, dt) {
+  const d = dist(m, G.player);
+  if (d < F.near) { F.near = d; F.nearHunting = m.state === 'hunt'; }
+  m.state = d < hearRange(G.loud) ? 'hunt' : 'wander';
+  // ...move, and call grab(m, G.player) from party/player.js when it reaches you
+}
+export const worm = { id: 'worm', name: 'Worm', spawn: far => ({ x: G.player.x, y: G.player.y - far, state: 'wander', fed: false }),
+  update, isAttacking: m => m.state === 'hunt', isChasing: m => m.state === 'hunt', isAfterYou: m => m.state === 'hunt',
+  daze(m) { m.state = 'wander'; }, calm(m) { m.state = 'wander'; }, standDown(m) { m.state = 'wander'; }, snapAt() {},
+  marker: m => ({ x: m.x, y: m.y, color: '#b3261e', letter: '!', id: 'beast', danger: true, alert: m.state === 'hunt' }), shape: m => null, drawTrail() {}, drawFlat() {}, drawUpright() {}, drawTag() {}, drawCatch() {} };
+MONSTERS.worm = worm;
+```
+
+### An escape (`escapes/<id>.js`, add an import to `escapes/index.js`)
+Fields: `id`, `name`, `winText`, `requires` (person ids), `job: { label, total, hear, guard, performer }`, `place(start)` (returns the site `{ x, y }`, kept as `G.pad`), `workSpot()` (where the performer stands), `update(dt)` (every frame; return `'ending'` on the frame the ending starts), `ending: { start(), update(dt) }` (sets `G.mode = 'ending'` and `G.end`, and calls `finish(true)` from `level.js` when over), `visible()`, `marker()` (`{ x, y, color, letter, id }` for the tracker), `drawFlat()`, `drawUpright(put)`.
+The job state is `G.fix`, made by `makeJob(escape.job, G.pad)` at reset: `{ label, total, hear, guard, performer, x, y, started, on, paused, ready, done, tick, pauses, pauseTold }`. Step it with `runJob(G.fix, dt, { inPlace(), onPause(first), onTick(), onDone() })`; monsters read `G.fix.hear` and `G.fix.guard`, the HUD bar reads `label`, `done`, `total`, `paused`.
+```js
+import { G, F } from '../core/state.js';
+import { dist } from '../core/util.js';
+import { note } from '../core/messages.js';
+import { runJob } from './job.js';
+import { member, allFound } from '../party/train.js';
+import { ESCAPES } from '../registry.js';
+export const RADIO_TIME = 20;
+function update(dt) {
+  const fx = G.fix, near = dist(G.player, G.pad) < 70;
+  if (F.playing && near && allFound() && !fx.started) { fx.started = true; member('sci').atJob = true; note('Calling for a pickup. Keep them away!'); }
+  if (F.playing && fx.started && !fx.ready) runJob(fx, dt, { inPlace: () => true, onDone: () => note('They are coming. Get back!') });
+  if (F.playing && fx.ready && near) { radio.ending.start(); return 'ending'; }
+}
+export const radio = { id: 'radio', name: 'Radio', winText: 'The plane got you out.', requires: ['sci'],
+  job: { label: 'Radio call', total: RADIO_TIME, hear: 600, guard: 120, performer: 'sci' },
+  place: start => ({ x: start.x, y: 500 }), workSpot: () => G.pad, update, ending: { start() { /* G.mode = 'ending'; G.end = {...} */ }, update(dt) { /* ...then finish(true) */ } },
+  visible: () => true, marker: () => ({ x: G.pad.x, y: G.pad.y, color: '#f2a516', letter: 'R', id: 'pad' }), drawFlat() {}, drawUpright(put) {} };
+ESCAPES.radio = radio;
+```
+
+### A level (`levels/index.js`)
+Plain data: `id`, `name`, `zone`, `mapSize: [w, h]`, `terrain`, `monsters: [{ type, count, wakeAtPeople, far, props }]` (`wakeAtPeople: 0` = there from the start; `props` are copied onto each one), `people: [{ type }]`, `escape: { type }`, `loot: { supplyHuts, bumps, startLures, startBoosts }`, `tuning: { CURVE | TUNE | PACE | LURK | FIGHT | PULL: { field: value } }` (laid over the shipped values for that level only and put back for the next).
+```js
+export const LEVEL_2 = {
+  id: 'level-2', name: 'The weather station', zone: 'glacier', mapSize: [3600, 4800], terrain: 'pines',
+  monsters: [{ type: 'leviathan', count: 1, wakeAtPeople: 0, far: 1200 }],
+  people: [{ type: 'sci' }, { type: 'medic' }],
+  escape: { type: 'helicopter' },
+  loot: { supplyHuts: 10, bumps: 30, startLures: 1, startBoosts: 2 },
+  tuning: { LURK: { near: 260 } }
+};
+```
+`CURVE` tables are indexed by people found (0 to 4), so a level with more than four people needs longer tables. The helicopter's `place()` assumes a map at least 3,600 wide.
+
+### `startMission(levelDef, opts)` (`level.js`, also `__test.startMission`)
+Lays the level out and plays it; returns a promise of the result when the mission ends:
+`{ levelId, outcome: 'escaped' | 'died' | 'froze' | 'quit', method, time, saved, lost }`. `method` is the escape's id when `outcome` is `'escaped'`, else `null`; `time` is seconds of mission time; `saved` and `lost` are person ids (today `saved` is everyone on an escape and `lost` is always empty: fill them in when followers can die). `'quit'` is what a mission resolves with when another is started over it.
+`opts`: `{ showResult: false }` leaves the built-in result screen (`#over`) hidden so the caller shows its own; `{ drop: false }` skips the parachute. `prepareMission(def)` lays a level out without starting it (behind the title screen); `setNextLevel(def)` picks what Start and "go again" play; `missionResult()` is the promise of the mission in progress.
+
+### Parallel work rules
+- **Own your directory.** New people: `party/people/`. New monsters: `monsters/<id>.js`. New escapes: `escapes/<id>.js`. New levels and zones: `levels/`. Anything outside a mission (overworld, home base, briefings, saving) goes in **new** top-level folders under `src/` (for example `src/meta/`) and talks to the game only through `startMission`, `prepareMission`, `setNextLevel` and the result.
+- **Shared files get small additive edits only**, and say so in your report: `core/state.js` (a new field on `G`, with a comment, and its reset in `level.js` `reset()`), `level.js` (one new call in `update`, a new field on the result), `core/render.js` (one new call in the right pass), `core/hud.js`, `core/messages.js`, `core/test.js` (new hooks), the three `index.js` import lists, `registry.js` (never needs editing), `index.html` and `style.css` (add, don't restyle).
+- Don't rename or change the meaning of an existing export, a field on `G`, or a registry field; add a new one.
+- Followers that can be eaten: the natural places are `party/train.js` (who is in the train), `party/player.js` `grab` (who gets hurt), `level.js` `endMission` (`saved` / `lost`).
+- Known loose ends: the leviathan still reads `G.lure` and `G.fix` directly in places rather than through `monsters/noise.js`; `G.medicCd` / `G.mechCd` are fixed fields on `G` (a new person with a `recharge` needs its own field there); `G.pad` and `G.fix` keep their helicopter-era names for every escape; the `START_LURES` / `START_BOOSTS` constants are unused (the level's `loot` decides).
+- Test with the bot hooks: `__test.autoDismiss = true`, `__test.startWith(ids)`, `__test.toPad(hp, far)`, `__test.startMission(level, opts)`, `__test.speed`. All three builds must pass: `npm run build`, `npm run build:pwa`, `npm run build:demo` (the demo build swaps `src/run.js` for `src/run-demo.js` wherever it is imported from).
 
 ## Rescue test (branch `claude/under-the-snow-rescue`)
 This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.
@@ -41,7 +167,7 @@ The mission: you're dropped at the bottom of the map. Find the scientist, the me
 
 
 ### Messages stop the game
-- `note(text)` puts a message card in the middle of the screen (`#msg`) and the game stops completely until the player presses OK (or Enter / Space): `frame` doesn't call `update` while `msgs.open` is set, and the sound is suspended. Cards queue one at a time (`msgs.queue`, `pumpMsgs`). A new card ignores presses for `MSG_GUARD` ms so a thumb already on the screen can't dismiss it unread, and the press that closes it never counts as a step, a throw or a boost.
+- `note(text)` puts a message card in the middle of the screen (`#msg`) and the game stops completely until the player presses OK (or Enter / Space): `frame` (`core/loop.js`) doesn't call `update` while `msgs.open` is set, and the sound is suspended. Cards queue one at a time (`msgs.queue`, `pumpMsgs`). A new card ignores presses for `MSG_GUARD` ms so a thumb already on the screen can't dismiss it unread, and the press that closes it never counts as a step, a throw or a boost.
 - A card waits while you're under the parachute and is dropped if the run ends; the take-off is never interrupted.
 - `toast(text)` is the old passing line at the top, which stops nothing. It is used for "Everybody in!" and for a message the player has already had as a card this run: "Still missing: …" is a card the first time and whenever the list changes, then a toast; "Repair paused" is a card the first time in a run (`G.fix.pauseTold`), after that only the red bar and ring say it.
 - Not cards: the small floating pops ("CLOSE!", "BURST READY", "NOTHING HERE"), HUD labels and the freezing warning.
