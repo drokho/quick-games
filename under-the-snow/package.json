@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "build:pwa": "vite build --mode pwa",
     "dev:pwa": "vite --mode pwa",
-    "release": "node ../f12-games/tools/release.mjs"
+    "release": "node ../f12-games/tools/release.mjs",
+    "build:demo": "vite build --mode demo"
   },
   "devDependencies": {
     "vite": "^6.4.5"
