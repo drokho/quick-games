@@ -20,6 +20,7 @@ export const LEVEL_1 = {
     { id: 'l1-medic', type: 'medic', name: 'Tomas', kind: 'useful' }
   ],
   escape: { type: 'helicopter' },   // a kind from ESCAPES
+  grabHurt: 22,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: {
     supplyHuts: 14,             // supply buildings on the map (besides the ones the team is in)
     bumps: 40,                  // bumps in the snow to dig up

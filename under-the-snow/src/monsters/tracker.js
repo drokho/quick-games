@@ -33,13 +33,13 @@ export const TR = {
   reach: 48,         // once it's this close to you it bursts out
   wind: 0.45,        // seconds it rears up first, turning to face you (your cue to step ASIDE: walking straight on isn't enough)
   dash: 0.4,         // seconds the burst lasts, in a straight line
-  lock: 0.18,        // it stops turning this long before it leaps: move aside then and it goes past
+  lock: 0.15,        // it stops turning this long before it leaps: move aside then and it goes past
   dashSpeed: 330,
   daze: 2.2,         // seconds it lies still after a burst, hit or miss
   prowl: 62,         // how fast it searches
   near: 150, far: 380, // searching, it circles this far from you
   comeBack: 640,     // farther off than this it comes straight back
-  catchR: 15,        // how close its head has to get, in the burst, to grab you
+  catchR: 17,        // how close its head has to get, in the burst, to grab you
   turn: 3.1          // radians a second on a trail
 };
 export const TR_TRAIL_LIFE = 3.2;   // seconds its furrow stays on the snow

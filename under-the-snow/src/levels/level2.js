@@ -15,15 +15,10 @@ export const LEVEL_2 = {
     { id: 'l2-neighbor', type: 'neighbor', name: 'Mrs. Alder', kind: 'rescue', family: 'l2-driver', relation: 'mother' }   // Hank's mother
   ],
   escape: { type: 'truck' },
+  grabHurt: 25,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 11, bumps: 34, startLures: 2, startBoosts: 2 },
   // a little harder than level 1: it reacts and guesses slightly better at every step
-  tuning: {
-    CURVE: {
-      speed: [1.11, 1.14, 1.17, 1.21, 1.26],
-      react: [0.66, 0.60, 0.55, 0.49, 0.44],
-      guess: [0.48, 0.44, 0.40, 0.36, 0.33]
-    }
-  },
+  tuning: {},                     // the shipped curve: the narrow map is what makes this one harder (a raised curve won bots 1 in 4)
   overworld: { order: 2, zone: 'pines', needs: 3 },
   briefing: {
     text: "The logging road is gone under the snow, and Hank's truck with it. Hank can dig it out and get it started, but he won't leave without his mother. Find all four and bring them to the truck; the digging is loud, so keep the leviathan off it."

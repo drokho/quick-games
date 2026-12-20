@@ -14,6 +14,7 @@ export const LEVEL_3 = {
     { id: 'l3-medic', type: 'medic', name: 'Dr. Brandt', kind: 'useful' }
   ],
   escape: { type: 'garage' },
+  grabHurt: 28,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 16, bumps: 46, startLures: 2, startBoosts: 2 },   // a wider map with more on it to find
   tuning: {
     CURVE: {

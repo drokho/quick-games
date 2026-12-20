@@ -19,6 +19,7 @@ export const PANIC_EVERY = 9;        // and then they hold together for at least
 
 export const panicker = {
   id: 'panicker', name: 'Panicker', the: 'the panicker', letter: 'K', color: '#e2552f', kind: 'rescue',
+  harder: 'screams when a monster gets close, and everything hears it',
   joinText: 'loses their head. When it gets close they bolt and scream, and everything hears that. Keep it away from them',
   onMonsterNear(f, m, dp, kind) {
     if (f.panic || (f.calmT || 0) > G.t || G.inside || f.atJob || !kind.isAttacking(m) || dist(m, f) > PANIC_R) return;

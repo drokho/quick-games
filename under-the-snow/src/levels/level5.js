@@ -20,6 +20,7 @@ export const LEVEL_5 = {
     { id: 'l5-injured', type: 'injured', name: 'Walt', kind: 'rescue', family: 'l5-pilot', relation: 'father' }
   ],
   escape: { type: 'helicopter' },
+  grabHurt: 32,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 14, bumps: 30, startLures: 2, startBoosts: 2 },
   tuning: {}
 };

@@ -19,6 +19,7 @@ import { TERRAINS } from './registry.js';
 export const LAKE = {
   top: 1000, bottom: 1250,   // the ice starts this far below the top of the map and ends this far above the bottom
   side: 330,                 // snowy shore left at each side
+  iceSlow: 0.85,             // a leviathan under bare ice moves at this share of its speed (you can out-walk it out there, but not for long: see chill)
   chill: 1.5,                // warmth lost a second out on the ice, on top of everything else
   crackHear: 520,            // thin ice cracking is heard this much farther off than a walk
   crackTime: 0.9,            // ...for this long after the last crack

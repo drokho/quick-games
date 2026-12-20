@@ -11,6 +11,7 @@ import { monsterNear, partyEdge, partyShows } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { DIG_HEAR } from '../world/bumps.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { LAKE, bareIce } from '../world/terrain/lake.js';
 
 export const CATCH_R = 14;           // how close its head has to get to grab someone
 export const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
@@ -220,7 +221,9 @@ function update(b, dt, heard) {
     }
   }
   b.sp += (want - b.sp) * Math.min(1, dt * grip);
-  b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
+  // under bare lake ice it has to break its way along: slower there (not in the air on a lunge)
+  const ice = G.lake && b.state !== 'lunge' && bareIce(b.x, b.y) ? LAKE.iceSlow : 1;
+  b.x += Math.cos(b.a) * b.sp * ice * dt; b.y += Math.sin(b.a) * b.sp * ice * dt;
   b.wob += dt * (b.state === 'wander' ? 5 : 13);
   // how far it has pushed up through the snow, how much of its back shows, and its ear fins
   const up = { wander: [0.45, 0], pad: [0.9, 0.45], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];

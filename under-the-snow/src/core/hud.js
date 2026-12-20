@@ -3,7 +3,7 @@ import { paintControls } from './settings.js';
 import { G } from './state.js';
 import { $, clamp } from './util.js';
 import { H, W, ctx, onScreen } from './view.js';
-import { FREEZE_AT, GRAB_HURT, HP_MAX } from '../party/player.js';
+import { FREEZE_AT, HP_MAX, grabCost } from '../party/player.js';
 import { has } from '../party/train.js';
 import { MONSTERS, PEOPLE } from '../registry.js';
 
@@ -17,7 +17,7 @@ export const charge = id => { const r = PEOPLE[id].recharge; return 1 - clamp(G[
 
 export function hud() {
   $('hpBar').style.width = clamp(G.hp / HP_MAX * 100, 0, 100) + '%';
-  $('hp').classList.toggle('low', G.hp <= GRAB_HURT);
+  $('hp').classList.toggle('low', G.hp <= grabCost());
   $('warmBar').style.width = clamp(G.warm, 0, 100) + '%';
   $('warm').classList.toggle('low', G.warm < 35);
   for (const r of G.roles) $('slot-' + r.id).classList.toggle('on', has(r.id));

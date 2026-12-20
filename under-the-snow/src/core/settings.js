@@ -142,7 +142,7 @@ export function initSettings() {
   $('wipeSave').addEventListener('click', () => {
     const b = $('wipeSave');
     if (performance.now() < wipeArmed) { wipeSave(); wipeArmed = 0; b.textContent = 'Save wiped'; setTimeout(() => { b.textContent = 'Wipe save'; }, 2500); return; }
-    wipeArmed = performance.now() + 4000; b.textContent = 'Tap again to wipe everything';
+    wipeArmed = performance.now() + 4000; b.textContent = 'Tap again to wipe';
     setTimeout(() => { if (wipeArmed && performance.now() >= wipeArmed) { wipeArmed = 0; b.textContent = 'Wipe save'; } }, 4100);
   });
   $('editLayout').addEventListener('click', editLayout);

@@ -11,6 +11,7 @@ const medicHere = () => G.party.some(f => f.role.id === 'medic' && !f.gone);
 
 export const injured = {
   id: 'injured', name: 'Injured', the: 'the injured one', letter: 'I', color: '#6c7f93', kind: 'rescue',
+  harder: 'slows the whole group down until the medic is with you',
   joinText: 'can barely walk, and everyone goes at their pace. With the medic along they keep up',
   get speed() { return medicHere() ? 1 : INJURED_SLOW; },
   // a grey coat, a bandaged head, and a crutch they lean on until the medic has seen to them

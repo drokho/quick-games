@@ -40,7 +40,8 @@ export const PACE = {
   stickFull: 56    // ...and pushed this far you walk
 };
 export const HP_MAX = 100;
-export const GRAB_HURT = 34;         // health a grab costs
+export const GRAB_HURT = 34;         // health a grab costs (a level can set its own: `grabHurt` in its data)
+export const grabCost = () => (G.level && G.level.grabHurt) || GRAB_HURT;
 export const SAFE_TIME = 2.5;        // seconds nothing can grab anyone after a grab
 export const NEAR_R = 36;            // a pass this close without a grab is a close call
 export const NEAR_WARM = 20;         // warmth a close call gives back
@@ -153,7 +154,7 @@ export function die(cause, by) {
 export function grab(b, who) {
   if (who !== G.player) { seize(b, who); return; }   // one of your people: it drags them off (party/losses.js)
   G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
-  const hurt = grabHurt(GRAB_HURT);
+  const hurt = grabHurt(grabCost());
   G.hp -= hurt;
   if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
   G.safe = SAFE_TIME;
