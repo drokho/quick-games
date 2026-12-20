@@ -1,11 +1,11 @@
 # Something Under the Snow
 
-One-thumb survival game, made for the "Snow Surprise" winter jam: something tunnels under the snow and hunts you by your footsteps. The live game (`main`) is top-down and about grabbing flags; this branch is a test of a different game built on it (see "Rescue test").
+One-thumb survival game, made for the "Snow Surprise" winter jam: something tunnels under the snow and hunts you by your footsteps. Since 2026-12-20 the live game (`main`, RUN and F12) is the rescue mission described under "Rescue mission" below: a big scrolling map in the tilted view where you find four people and get them to a helicopter. The original top-down flag game it replaced was live as versions 1.0.0 to 1.0.4 and is still in git history (last flag-game commit on `main`: `5b8a967`) and on `claude/under-the-snow-tilt`.
 
 Built with Vite (`index.html`, `src/main.js` game, `src/run.js` RUN SDK wrapper, `src/style.css`). All art is drawn in code on one canvas; all sound is made with WebAudio.
 
-## Rescue test (branch `claude/under-the-snow-rescue`)
-This branch turns the game into a rescue mission on a big scrolling map, in the tilted view. It is a test: it is not on `main`, RUN or F12, and the icon, thumbnail and F12 text still describe the flag game. **On this branch, the sections below about flags, floor pickups, money, run upgrades, the store and the leaderboard describe code that has been removed here** (it lives on `main` and `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code.
+## Rescue mission (the live game)
+The game is a rescue mission on a big scrolling map, in the tilted view. It was built as a test on `claude/under-the-snow-rescue` and shipped to `main`, RUN and F12 on 2026-12-20 (that branch's eighth build, commit `665d1cb`). **The sections further down about flags, floor pickups, money, run upgrades, the store and the leaderboard describe the old flag game's code, which is no longer in `src/`** (it is in git history and on `claude/under-the-snow-tilt`); the monster, the tilted drawing and the sound are the same code. Nothing posts to the leaderboard now, and the old save's `money` and `shop` values are left in place but unused.
 
 The mission: you're dropped at the bottom of the map. Find the scientist, the mechanic, the pilot and the medic, each waiting in a building of their own, and lead all four to the helipad at the top. `G.mode` is `title | play | dying | ending | over | won`. A run starts with a parachute drop (see below).
 
@@ -100,10 +100,10 @@ Everything is at the top of `src/main.js` (`TUNE` and the constants above it). T
 - The game pauses on RUN's `onPause` and when the tab is hidden.
 
 ## Art
-`f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) are screenshots of a staged scene from the game itself, with the title added on the thumbnail.
+`f12/icon-*.png` and `public/thumbnail.jpg` (512×512, required by `rundot deploy`) are screenshots of a staged scene from the game itself (the party of five by a cabin with the leviathan coming), with the title added on the thumbnail.
 
 ## RUN.world
-- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, 1.0.3 added money, run upgrades, lives and the store, and 1.0.4 capped the flag doubling and the run upgrades; public versions go through RUN's review.
+- Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, 1.0.3 added money, run upgrades, lives and the store, and 1.0.4 capped the flag doubling and the run upgrades. 1.1.0 on 2026-12-20 replaced the flag game with the rescue mission. Public versions go through RUN's review.
 - Update it with `npm run build`, then `rundot deploy --public --bump patch --changelog "<notes>"` from this folder.
 - Signing in from a cloud session: start `rundot login`, open the link it prints in a browser, and pass the `http://localhost:20000/callback?...` address the browser ends on to the waiting login with `curl`. The login only waits 5 minutes. The sign-in is gone when the session ends.
 
