@@ -55,6 +55,8 @@ Everything is at the top of `src/main.js` (`TUNE` and the constants above it). T
 
 ## F12 Games
 
+Listed on F12 as an older-people-only game (`"audience": "older"` in `f12.config.json`, the owner's choice on 2026-12-20): hidden from the portal list until the older-games password is entered; the direct link still opens it.
+
 This game is also on F12 Games (https://games.f12crowd.com/games/under-the-snow/), built with `npm run build:pwa`
 (the RUN SDK is swapped for `../f12-games/platform/run-shim.ts`).
 - Release to F12 with `npm run release -- --pwa`; a `rundot deploy` that Claude runs also updates F12 (hook).
