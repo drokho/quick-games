@@ -1,6 +1,6 @@
 // The leviathan: a long thing under the snow that hunts by sound.
 import { sfx } from '../core/audio.js';
-import { crack, drawSlab, puff, slab } from '../core/fx.js';
+import { TRAIL_BANDS, crack, drawSlab, puff, slab, slabPath, strokeTrail } from '../core/fx.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx } from '../core/view.js';
@@ -264,30 +264,27 @@ function update(b, dt, heard) {
 export function drawTrail(b) {
   const tr = b.trail;
   if (tr.length < 2) return;
-  ctx.lineCap = 'round';
-  for (let pass = 0; pass < 3; pass++) {
-    for (let i = 1; i < tr.length; i++) {
-      const a = tr[i - 1], c = tr[i], k = 1 - (G.t - c.t) / TRAIL_LIFE;
-      if (k <= 0) continue;
-      ctx.beginPath();
-      if (pass === 0) {           // shadow side of the ridge
-        ctx.strokeStyle = `rgba(96,126,164,${0.36 * k})`; ctx.lineWidth = 18;
-        ctx.moveTo(a.x + 3, a.y + 4.5); ctx.lineTo(c.x + 3, c.y + 4.5);
-      } else if (pass === 1) {    // lit top of the ridge
-        ctx.strokeStyle = `rgba(250,253,255,${0.95 * k})`; ctx.lineWidth = 14;
-        ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y);
-      } else {                    // the split down the middle
-        ctx.strokeStyle = `rgba(74,100,138,${0.6 * k})`; ctx.lineWidth = 3.2;
-        ctx.moveTo(a.x + a.j, a.y + a.j); ctx.lineTo(c.x + c.j, c.y + c.j);
+  strokeTrail(tr, TRAIL_LIFE, '96,126,164', 0.36, 18, 3, 4.5, false);      // shadow side of the ridge
+  strokeTrail(tr, TRAIL_LIFE, '250,253,255', 0.95, 14, 0, 0, false);       // lit top of the ridge
+  strokeTrail(tr, TRAIL_LIFE, '74,100,138', 0.6, 3.2, 0, 0, true);         // the split down the middle
+  // broken crust along the edges: slabs that have faded about as much share a fill (shadows, then tops)
+  for (let pass = 0; pass < 2; pass++) {
+    let band = -1, open = false;
+    for (let i = 0; i < tr.length; i += 2) {
+      const c = tr[i], k = 1 - (G.t - c.t) / TRAIL_LIFE;
+      if (k <= 0 || c.h === undefined) continue;
+      const bn = Math.min(TRAIL_BANDS, Math.ceil(k * TRAIL_BANDS));
+      if (bn !== band) {
+        if (open) ctx.fill();
+        band = bn; open = true;
+        const kk = (bn - 0.5) / TRAIL_BANDS;
+        ctx.fillStyle = pass ? `rgba(252,254,255,${kk})` : `rgba(84,112,150,${0.45 * kk})`;
+        ctx.beginPath();
       }
-      ctx.stroke();
+      const side = c.c < 0 ? -1 : 1, off = 8 + Math.abs(c.c) * 5;
+      slabPath(c.x - Math.sin(c.h) * off * side + (pass ? 0 : 1.5), c.y + Math.cos(c.h) * off * side + (pass ? 0 : 2.5), c.cs, c.cr);
     }
-  }
-  for (let i = 0; i < tr.length; i += 2) {
-    const c = tr[i], k = 1 - (G.t - c.t) / TRAIL_LIFE;
-    if (k <= 0 || c.h === undefined) continue;
-    const side = c.c < 0 ? -1 : 1, off = 8 + Math.abs(c.c) * 5;
-    drawSlab(c.x - Math.sin(c.h) * off * side, c.y + Math.cos(c.h) * off * side, c.cs, c.cr, k);
+    if (open) ctx.fill();
   }
 }
 // Where the body is: points trailing back along the path its head took.

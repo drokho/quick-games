@@ -7,7 +7,7 @@ import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
 import { drawLossesFlat, drawLossesUp } from '../party/losses.js';
 import { G } from './state.js';
 import { rand } from './util.js';
-import { H, K, S, VH, VW, W, cam, ctx, dpr, snowPattern, vis } from './view.js';
+import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
@@ -18,8 +18,9 @@ import { drawSceneryShadows, drawSceneryUp } from '../world/props.js';
 import { terrainDrawFlat, terrainDrawUp } from '../world/terrain/index.js';
 
 export function draw() {
+  const shx = G.shake > 0 ? rand(-1, 1) * G.shake : 0, shy = G.shake > 0 ? rand(-1, 1) * G.shake : 0;
+  drawSnow(shx, shy);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#dfe7ef'; ctx.fillRect(0, 0, W, H);
 
   const beasts = G.beasts.filter(b => vis(b.x, b.y, 140));
   const shapes = beasts.map(b => [b, MONSTERS[b.type].shape(b)]);
@@ -27,13 +28,12 @@ export function draw() {
   const padOn = G.escape.visible();
 
   ctx.save();
-  if (G.shake > 0) ctx.translate(rand(-1, 1) * G.shake, rand(-1, 1) * G.shake);
+  if (G.shake > 0) ctx.translate(shx, shy);
 
   // ----- everything that lies flat on the snow, drawn squashed -----
   ctx.save();
   ctx.scale(S, S * K);
   ctx.translate(-cam.x, -cam.y);
-  ctx.fillStyle = snowPattern; ctx.fillRect(cam.x - 20, cam.y - 20, VW + 40, VH + 40);
 
   terrainDrawFlat();              // the level's ground, under the footprints
   drawPrints();

@@ -29,6 +29,43 @@ export function drawSlab(x, y, s, rot, alpha) {
     ctx.fill();
   }
 }
+// ----- drawing a fading trail cheaply -----
+// A trail is a list of points, oldest first, each with the time `t` it was laid. It used to be
+// stroked one short piece at a time (hundreds of strokes a frame for one monster). Now pieces
+// that have faded about as much are stroked together as one line: TRAIL_BANDS strokes at most.
+// The short pieces overlapped at their round ends, which made the colour deeper than its alpha;
+// `1 - (1 - a)^n`, with n the number of pieces that covered a point, keeps that depth.
+export const TRAIL_BANDS = 12;
+export function strokeTrail(tr, life, rgb, alpha, width, ox, oy, jit) {
+  let len = 0, cnt = 0;
+  for (let i = 1; i < tr.length; i++) { len += Math.hypot(tr[i].x - tr[i - 1].x, tr[i].y - tr[i - 1].y); cnt++; }
+  if (!cnt) return;
+  const n = 1 + 0.5 * width / Math.max(3, len / cnt);
+  ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  let band = -1, open = false;
+  for (let i = 1; i < tr.length; i++) {
+    const a = tr[i - 1], c = tr[i], k = 1 - (G.t - c.t) / life;
+    if (k <= 0) continue;
+    const bn = Math.min(TRAIL_BANDS, Math.ceil(k * TRAIL_BANDS));
+    if (bn !== band) {
+      if (open) ctx.stroke();
+      band = bn; open = true;
+      ctx.strokeStyle = `rgba(${rgb},${1 - Math.pow(1 - alpha * (bn - 0.5) / TRAIL_BANDS, n)})`;
+      ctx.beginPath(); ctx.moveTo(a.x + ox + (jit ? a.j : 0), a.y + oy + (jit ? a.j : 0));
+    }
+    ctx.lineTo(c.x + ox + (jit ? c.j : 0), c.y + oy + (jit ? c.j : 0));
+  }
+  if (open) ctx.stroke();
+}
+// adds one crust slab's outline to the path being built (see drawSlab)
+export function slabPath(x, y, s, rot) {
+  const c = Math.cos(rot), n = Math.sin(rot);
+  ctx.moveTo(x + c * s, y + n * s);
+  ctx.lineTo(x - n * s * 0.8, y + c * s * 0.8);
+  ctx.lineTo(x - c * s * 0.9, y - n * s * 0.9);
+  ctx.lineTo(x + n * s * 0.6, y - c * s * 0.6);
+  ctx.closePath();
+}
 // A jagged spark from one point to another (the mechanic's welding), drawn above the snow.
 export function drawZap(z) {
   const n = z.small ? 3 : 7, lift = z.up || (z.small ? 10 : 16);
@@ -95,25 +132,39 @@ export function drawPops() {
 }
 
 export function drawFlakes() {
-  for (const k of G.flakes) {
-    ctx.fillStyle = 'rgba(110,138,172,.22)';
-    ctx.beginPath(); ctx.arc(k.x + 3, k.y + 5, k.r, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.95)';
-    ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, 7); ctx.fill();
-  }
+  // all the shadows as one shape and all the flakes as another: two fills, not two for every flake
+  ctx.fillStyle = 'rgba(110,138,172,.22)'; ctx.beginPath();
+  for (const k of G.flakes) { ctx.moveTo(k.x + 3 + k.r, k.y + 5); ctx.arc(k.x + 3, k.y + 5, k.r, 0, 7); }
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath();
+  for (const k of G.flakes) { ctx.moveTo(k.x + k.r, k.y); ctx.arc(k.x, k.y, k.r, 0, 7); }
+  ctx.fill();
 }
 
-// dusk at the edges, and frost creeping in as you get colder
+// dusk at the edges, and frost creeping in as you get colder. Both are soft full-screen gradients,
+// which are slow to fill every frame, so they are painted small (1/DUSK_DOWN of the screen) only
+// when the cold changes, and stretched over the screen as one picture.
+const DUSK_DOWN = 6;
+let duskCv = null, duskKey = '';
 export function drawDusk() {
-  const R = Math.hypot(W, H) / 2;
-  let g = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
-  g.addColorStop(0, 'rgba(30,48,78,0)'); g.addColorStop(1, 'rgba(30,48,78,.3)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const cold = Math.pow(1 - clamp(G.warm / 100, 0, 1), 1.25);
-  if (cold > 0.01) {
-    g = ctx.createRadialGradient(W / 2, H / 2, R * (0.95 - cold * 0.85), W / 2, H / 2, R);
-    g.addColorStop(0, 'rgba(214,234,252,0)'); g.addColorStop(0.5, `rgba(214,234,252,${0.75 * cold})`);
-    g.addColorStop(1, `rgba(236,246,255,${Math.min(1, cold * 1.3)})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const cold = Math.round(Math.pow(1 - clamp(G.warm / 100, 0, 1), 1.25) * 200) / 200;
+  const w = Math.ceil(W / DUSK_DOWN), h = Math.ceil(H / DUSK_DOWN), key = w + 'x' + h + ':' + cold;
+  if (key !== duskKey) {
+    duskKey = key;
+    if (!duskCv) duskCv = document.createElement('canvas');
+    if (duskCv.width !== w || duskCv.height !== h) { duskCv.width = w; duskCv.height = h; }
+    const x = duskCv.getContext('2d');
+    x.setTransform(w / W, 0, 0, h / H, 0, 0); x.clearRect(0, 0, W, H);
+    const R = Math.hypot(W, H) / 2;
+    let g = x.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
+    g.addColorStop(0, 'rgba(30,48,78,0)'); g.addColorStop(1, 'rgba(30,48,78,.3)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    if (cold > 0.01) {
+      g = x.createRadialGradient(W / 2, H / 2, R * (0.95 - cold * 0.85), W / 2, H / 2, R);
+      g.addColorStop(0, 'rgba(214,234,252,0)'); g.addColorStop(0.5, `rgba(214,234,252,${0.75 * cold})`);
+      g.addColorStop(1, `rgba(236,246,255,${Math.min(1, cold * 1.3)})`);
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+    }
   }
+  ctx.drawImage(duskCv, 0, 0, W, H);
 }

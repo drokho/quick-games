@@ -15,40 +15,47 @@ export function buildSlots() {
 // how far a person's skill has recharged, 0 to 1 (1 = ready); see `recharge` in party/people
 export const charge = id => { const r = PEOPLE[id].recharge; return 1 - clamp(G[r.cd] / r.every, 0, 1); };
 
+// The HUD is written every frame, but the page is only touched when a value changes: writing
+// the same text or width again still makes the browser restyle (and lay out) the page.
+const txt = (id, v) => { const e = $(id); v = String(v); if (e.textContent !== v) e.textContent = v; };
+const hide = (id, v) => { const e = $(id); if (e.hidden !== v) e.hidden = v; };
+// bar widths move in half-percent steps so a slowly changing bar isn't a new layout every frame
+const wide = (id, pct) => { const e = $(id), v = Math.round(pct * 2) / 2 + '%'; if (e.style.width !== v) e.style.width = v; };
+
 export function hud() {
-  $('hpBar').style.width = clamp(G.hp / HP_MAX * 100, 0, 100) + '%';
+  wide('hpBar', clamp(G.hp / HP_MAX * 100, 0, 100));
   $('hp').classList.toggle('low', G.hp <= grabCost());
-  $('warmBar').style.width = clamp(G.warm, 0, 100) + '%';
+  wide('warmBar', clamp(G.warm, 0, 100));
   $('warm').classList.toggle('low', G.warm < 35);
   for (const r of G.roles) $('slot-' + r.id).classList.toggle('on', has(r.id));
   for (const r of G.roles) {
     if (!r.recharge) continue;
     const id = r.id, k = charge(id);
-    $('charge-' + id).style.width = k * 100 + '%';
+    wide('charge-' + id, k * 100);
     $('slot-' + id).classList.toggle('ready', has(id) && k >= 1);
   }
   const fx = G.fix;
-  $('fixLbl').textContent = fx.label;
+  txt('fixLbl', fx.label);
   $('fixbar').classList.toggle('on', G.mode === 'play' && fx.started);
   $('fixbar').classList.toggle('going', fx.on);
   $('fixbar').classList.toggle('stopped', fx.paused && !fx.ready);
   $('fixbar').classList.toggle('ready', fx.ready);
-  $('fixFill').style.width = clamp(fx.done / fx.total * 100, 0, 100) + '%';
-  $('fixTxt').textContent = fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`;
+  wide('fixFill', clamp(fx.done / fx.total * 100, 0, 100));
+  txt('fixTxt', fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`);
   const play = G.mode === 'play';
-  $('throw').hidden = !play; $('boost').hidden = !play;
+  hide('throw', !play); hide('boost', !play);
   paintControls();            // the fixed joystick, if that's the one in use
   $('throw').classList.toggle('none', G.lures + G.sticks < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
   // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
   $('throw').classList.toggle('stick', G.sticks > 0);
-  $('throwLbl').textContent = G.sticks > 0 ? 'Stick' : 'Throw';
-  $('lureBadge').textContent = G.lures; $('lureBadge').hidden = G.sticks < 1;
+  txt('throwLbl', G.sticks > 0 ? 'Stick' : 'Throw');
+  txt('lureBadge', G.lures); hide('lureBadge', G.sticks < 1);
   $('boost').classList.toggle('going', G.boost > 0);
-  $('lures').textContent = G.sticks > 0 ? G.sticks : G.lures; $('boosts').textContent = G.boosts;
+  txt('lures', G.sticks > 0 ? G.sticks : G.lures); txt('boosts', G.boosts);
   // freezing: big blue words and the sides of the screen pulsing
   const cold = play && G.started && G.warm <= FREEZE_AT;
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
-  if (cold) $('freezeTxt').textContent = "Move, or you'll freeze to death";
+  if (cold) txt('freezeTxt', "Move, or you'll freeze to death");
 }
 
 export let lastArrows = [];

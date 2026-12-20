@@ -49,7 +49,8 @@ export function startRadio() {
 export function updateRadio(dt) {
   if (!inited) init();
   const r = G.radio, playing = F.playing, p = G.player;
-  $('radio').hidden = !canCall();
+  const off = !canCall(), rb = $('radio');
+  if (rb.hidden !== off) rb.hidden = off;       // (written only when it changes: this runs every frame)
   $('radiobar').classList.toggle('on', !!r && G.mode === 'play');
   if (!r || !playing) return;
   r.on = !G.inside;
@@ -63,8 +64,9 @@ export function updateRadio(dt) {
     else if (b.preyBy === 'radio') { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; if (!r.on) MONSTERS[b.type].standDown(b); }
   }
   $('radiobar').classList.toggle('stopped', !r.on);
-  $('radioTxt').textContent = r.on ? 'Pickup in ' + clock(Math.max(0, r.total - r.t) + 0.99) : 'No signal indoors';
-  $('radioFill').style.width = clamp(r.t / r.total * 100, 0, 100) + '%';
+  const txt = r.on ? 'Pickup in ' + clock(Math.max(0, r.total - r.t) + 0.99) : 'No signal indoors', wide = Math.round(clamp(r.t / r.total * 100, 0, 100) * 2) / 2 + '%';
+  if ($('radioTxt').textContent !== txt) $('radioTxt').textContent = txt;
+  if ($('radioFill').style.width !== wide) $('radioFill').style.width = wide;
   if (r.t >= r.total) startRadioEnding();
 }
 
