@@ -130,3 +130,29 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .fix i { flex: none; width: 0; height: 0; border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 14px solid #2f7d3a; }
 .fix.going { border-color: #b3261e; background: rgba(250, 226, 222, .94); }
 .fix.going i { width: 14px; height: 14px; border: 0; background: #b3261e; border-radius: 2px; }
+
+/* the sound meter: how loud you are, with the quiet zone marked */
+.noise { margin-left: auto; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 132px; }
+.noise small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: rgba(223, 231, 239, .8); padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.nbar { position: relative; width: 132px; height: 9px; border-radius: 5px; background: rgba(22, 32, 44, .16); overflow: hidden; }
+.nbar b { display: block; height: 100%; width: 0; background: #3d9a4a; border-radius: 5px; }
+.noise.loud .nbar b { background: #d8562e; }
+.nbar i { position: absolute; left: 30%; top: 0; bottom: 0; width: 2px; background: #16202c; opacity: .7; }
+.noise.loud small { color: #a3200f; }
+
+/* freezing: big blue words, and the sides of the screen pulse blue */
+.freeze {
+  position: fixed; left: 50%; top: 33%; transform: translateX(-50%); width: 92vw; text-align: center; pointer-events: none; display: none;
+  color: #0f5fd6; text-transform: uppercase; text-wrap: balance;
+  text-shadow: 0 0 6px #fff, 0 0 2px #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff;
+}
+.freeze.on { display: block; animation: shiver .5s ease-in-out infinite; }
+.freeze b { display: block; font-size: clamp(34px, 11vw, 64px); line-height: 1; font-weight: 900; letter-spacing: .03em; }
+.freeze span { display: block; margin-top: 6px; font-size: clamp(15px, 4.4vw, 22px); font-weight: 900; letter-spacing: .05em; }
+@keyframes shiver { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } }
+.chill { position: fixed; inset: 0; pointer-events: none; display: none; }
+.chill.on { display: block; animation: chill .8s ease-in-out infinite; }
+.chill::before, .chill::after { content: ""; position: absolute; top: 0; bottom: 0; width: 13vw; max-width: 72px; }
+.chill::before { left: 0; background: linear-gradient(90deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
+.chill::after { right: 0; background: linear-gradient(270deg, rgba(20, 110, 255, .7), rgba(20, 110, 255, 0)); }
+@keyframes chill { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
