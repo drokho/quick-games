@@ -17,27 +17,55 @@ export const CLEAR = 0, RAIN = 1, STORM = 2;
 export type WeatherSave = [number, number];
 
 // ---------------------------------------------------------------- clouds
-const CELLS = 48, CELL = 8, TILE = CELLS * CELL; // the cloud pattern repeats every 384 blocks
-const CLOUD_Y = 118, CLOUD_TH = 4; // well above the world (80 high)
+// Puffy blocky clouds: a grid of small cells, each a box whose height comes from how cloudy that spot
+// is, so a cloud is a stepped dome with a flat-ish base that sags a little under its thick middle.
+// The heights are worked out in the vertex shader from the cover (which rises in the rain), so
+// the clouds swell and spread as the weather turns without rebuilding anything. Colour is per corner
+// too: lit tops, a darker belly (peach over grey-lilac at sunset), thin edges fainter than the middle.
+const CELLS = 56, CELL = 6, TILE = CELLS * CELL; // the cloud pattern repeats every 336 blocks
+const CLOUD_Y = 122; // well above the world (80 high)
+const TOP_H = 6, BELLY = 2; // how far the thickest middles rise and sag
 
 const CLOUD_VERT = `
-attribute vec4 cl;
-attribute float sh;
+attribute vec3 cl;
+attribute vec2 ls;
 uniform float drift;
 uniform float cover;
 uniform float alpha;
 uniform vec3 cloudCol;
+uniform vec3 baseCol;
 uniform vec3 fogCol;
+uniform vec3 zenithCol;
+uniform vec3 hazeCol;
+uniform vec3 sunDir;
+uniform float sunVis;
 varying vec4 vC;
+float thick(float v) { return clamp((v - cover) * 6.0, 0.0, 1.0); }
+// the top and bottom of a cell (0 for a clear one, so a cloud's sides reach down to its edge)
+float topY(float v) { return step(cover, v) * (1.0 + sqrt(thick(v)) * ${TOP_H.toFixed(1)}); }
+float botY(float v) { return -step(cover, v) * thick(v) * ${BELLY.toFixed(1)}; }
 void main() {
-  // a face shows when its cell is cloud and the cell beside it isn't (the cover rises in the rain)
-  float show = step(cover, cl.z) * (1.0 - step(cover, cl.w));
+  float show = step(cover, cl.z);
+  // a cell that's clear sky now: nothing to draw (off screen, skipping the rest)
+  if (show < 0.5) { vC = vec4(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // ls.x: which height this corner sits at (1 the top of this cell, -1 its bottom)
+  float y = ls.x > 0.0 ? topY(cl.z) : botY(cl.z);
   // the cells wrap around the camera, so the layer never ends
   vec2 rel = mod(cl.xy + vec2(drift, drift * 0.35) - cameraPosition.xz + ${TILE / 2}.0, ${TILE}.0) - ${TILE / 2}.0;
-  vec3 wp = vec3(cameraPosition.x + rel.x, ${CLOUD_Y}.0, cameraPosition.z + rel.y) + position * show;
+  vec3 wp = vec3(cameraPosition.x + rel.x, ${CLOUD_Y}.0 + y, cameraPosition.z + rel.y) + vec3(position.x, 0.0, position.z) * show;
   float d = length(wp.xz - cameraPosition.xz);
-  float fade = smoothstep(${Math.round(TILE * 0.22)}.0, ${Math.round(TILE * 0.49)}.0, d);
-  vC = vec4(mix(cloudCol * sh, fogCol, min(1.0, fade * 0.8 + d * 0.0012)), alpha * (1.0 - fade) * show);
+  float fade = smoothstep(${Math.round(TILE * 0.2)}.0, ${Math.round(TILE * 0.48)}.0, d);
+  // lit from above: the higher the corner, the more it takes the top colour; ls.y shades each side
+  float lit = clamp((y + ${BELLY.toFixed(1)}) / ${(TOP_H + BELLY - 2).toFixed(1)}, 0.0, 1.0);
+  vec3 col = mix(baseCol, cloudCol, lit * lit * (3.0 - 2.0 * lit)) * ls.y;
+  // far away they melt into the sky behind them (worked out like the sky's own gradient), and only
+  // turn see-through at the very end, so the boxes never show through each other
+  vec3 dir = normalize(wp - cameraPosition);
+  float toSun = max(dot(dir, sunDir), 0.0); toSun *= toSun; toSun *= toSun;
+  vec3 sky = mix(fogCol, zenithCol, sqrt(clamp(dir.y, 0.0, 1.0))) + hazeCol * (toSun * toSun * 0.45 * sunVis);
+  // thin cells (the edges) are a little see-through, so the outline is softer than a hard sheet
+  float soft = 0.8 + 0.2 * smoothstep(0.0, 0.15, thick(cl.z));
+  vC = vec4(mix(col, sky, min(1.0, fade + d * 0.0015)), alpha * soft * (1.0 - smoothstep(0.7, 1.0, fade)) * show);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
   // past the far end of the view: keep it, just behind everything else (like the sky)
   gl_Position.z = min(gl_Position.z, gl_Position.w * 0.99999);
@@ -63,37 +91,42 @@ function tiledNoise(p: number, seed: number) {
 }
 
 function cloudGeometry() {
-  const big = tiledNoise(8, 4242), small = tiledNoise(16, 777);
+  const big = tiledNoise(CELLS / 8, 4242), mid = tiledNoise(CELLS / 4, 777), fine = tiledNoise(CELLS / 2, 9001);
   const val = new Float32Array(CELLS * CELLS);
   for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
-    val[j * CELLS + i] = big(i / 6, j / 6) * 0.68 + small(i / 3, j / 3) * 0.32;
+    val[j * CELLS + i] = big(i / 8, j / 8) * 0.56 + mid(i / 4, j / 4) * 0.3 + fine(i / 2, j / 2) * 0.14;
   }
   const at = (i: number, j: number) => val[(((j % CELLS) + CELLS) % CELLS) * CELLS + (((i % CELLS) + CELLS) % CELLS)];
-  const MIN = 0.38; // the thickest the clouds ever get (in storms)
-  const pos: number[] = [], cl: number[] = [], sh: number[] = [], index: number[] = [];
+  const MIN = 0.47; // the thickest the clouds ever get (in storms)
+  const pos: number[] = [], cl: number[] = [], ls: number[] = [], index: number[] = [];
   const h = CELL / 2;
-  const quad = (cx: number, cz: number, a: number, b: number, shade: number, c: number[]) => {
+  // c: four corners [x, level, z] (level as in the shader's ls.x)
+  const quad = (cx: number, cz: number, a: number, shade: number, c: number[]) => {
     const n = pos.length / 3;
-    for (let k = 0; k < 12; k += 3) { pos.push(c[k], c[k + 1], c[k + 2]); cl.push(cx, cz, a, b); sh.push(shade); }
+    for (let k = 0; k < 12; k += 3) { pos.push(c[k], 0, c[k + 2]); ls.push(c[k + 1], shade); cl.push(cx, cz, a); }
     index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
+  // a side: this cell's full height (the part beside a thinner cloud cell is hidden inside it)
+  const side = (cx: number, cz: number, v: number, shade: number, x0: number, z0: number, x1: number, z1: number) =>
+    quad(cx, cz, v, shade, [x0, -1, z0, x1, -1, z1, x1, 1, z1, x0, 1, z0]);
   for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
     const v = at(i, j);
     if (v < MIN) continue;
-    const cx = i * CELL + h, cz = j * CELL + h, t = CLOUD_TH;
-    quad(cx, cz, v, -1, 1, [-h, t, -h, -h, t, h, h, t, h, h, t, -h]); // top
-    quad(cx, cz, v, -1, 0.8, [-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h]); // bottom
-    // sides only where the next cell is thinner (it may be clear when this one is cloud)
+    const cx = i * CELL + h, cz = j * CELL + h;
+    quad(cx, cz, v, 1, [-h, 1, -h, -h, 1, h, h, 1, h, h, 1, -h]); // top
+    quad(cx, cz, v, 0.92, [-h, -1, -h, h, -1, -h, h, -1, h, -h, -1, h]); // bottom
+    // sides only where the next cell is lower (it may be clear when this one is cloud)
     const e = at(i + 1, j), w = at(i - 1, j), s = at(i, j + 1), nn = at(i, j - 1);
-    if (e < v) quad(cx, cz, v, e, 0.9, [h, 0, -h, h, t, -h, h, t, h, h, 0, h]);
-    if (w < v) quad(cx, cz, v, w, 0.86, [-h, 0, -h, -h, 0, h, -h, t, h, -h, t, -h]);
-    if (s < v) quad(cx, cz, v, s, 0.84, [-h, 0, h, h, 0, h, h, t, h, -h, t, h]);
-    if (nn < v) quad(cx, cz, v, nn, 0.93, [-h, 0, -h, -h, t, -h, h, t, -h, h, 0, -h]);
+    // (corners in the order that faces outward)
+    if (e < v) side(cx, cz, v, 0.97, h, h, h, -h);
+    if (w < v) side(cx, cz, v, 0.9, -h, -h, -h, h);
+    if (s < v) side(cx, cz, v, 0.93, -h, h, h, h);
+    if (nn < v) side(cx, cz, v, 0.99, h, -h, -h, -h);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('cl', new THREE.Float32BufferAttribute(cl, 4));
-  g.setAttribute('sh', new THREE.Float32BufferAttribute(sh, 1));
+  g.setAttribute('cl', new THREE.Float32BufferAttribute(cl, 3));
+  g.setAttribute('ls', new THREE.Float32BufferAttribute(ls, 2));
   g.setIndex(index);
   return g;
 }
@@ -177,7 +210,7 @@ export class Weather {
   private drift = 0;
   private clouds: THREE.Mesh;
   private cloudU = {
-    drift: { value: 0 }, cover: { value: 0.55 }, alpha: { value: 0.82 }, cloudCol: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color() },
+    drift: { value: 0 }, cover: { value: 0.55 }, alpha: { value: 0.82 }, cloudCol: { value: new THREE.Color(1, 1, 1) }, baseCol: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() },
   };
   // rain and snow
   private precip: THREE.Mesh;
@@ -192,7 +225,8 @@ export class Weather {
   constructor(private r: Renderer, private world: World, save?: unknown) {
     this.load(save);
     this.clouds = new THREE.Mesh(cloudGeometry(), new THREE.ShaderMaterial({
-      vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, uniforms: this.cloudU, ...keepAlpha, depthWrite: true,
+      vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, ...keepAlpha, depthWrite: true,
+      uniforms: { ...this.cloudU, zenithCol: r.uniforms.zenithCol, hazeCol: r.uniforms.hazeCol, sunDir: r.uniforms.sunDir, sunVis: r.uniforms.sunVis },
     }));
     this.clouds.frustumCulled = false; this.clouds.renderOrder = 11; this.clouds.matrixAutoUpdate = false;
     r.scene.add(this.clouds);
@@ -322,8 +356,8 @@ export class Weather {
     this.clouds.visible = !under;
     this.drift = (this.drift + dt * (1.6 + storm * 2.5)) % TILE;
     cu.drift.value = this.drift;
-    cu.cover.value = 0.56 - rain * 0.13 - storm * 0.05;
-    cu.alpha.value = 0.8 + rain * 0.15;
+    cu.cover.value = 0.615 - rain * 0.095 - storm * 0.045;
+    cu.alpha.value = 0.98 + rain * 0.02;
     // white at noon, pink and orange at sunset, dim blue-grey at night (the day colours from setTime)
     const day = Math.max(0, (u.daylight.value - 0.2) / 0.8);
     const c = cu.cloudCol.value;
@@ -337,6 +371,11 @@ export class Weather {
       const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
       c.lerp(this.tmp.setRGB(l, l, l * 1.06), rain * 0.7).multiplyScalar(1 - rain * 0.35 - storm * 0.3);
     }
+    // the belly: lit only by the sky, so a dimmer grey-lilac under the lit top (darker in storms)
+    const b = cu.baseCol.value;
+    b.copy(c).multiplyScalar(0.6).add(this.tmp.copy(u.zenithCol.value).multiplyScalar(0.14)).add(this.tmp.copy(u.ambCol.value).multiplyScalar(0.1));
+    const bl = b.r * 0.3 + b.g * 0.59 + b.b * 0.11;
+    b.lerp(this.tmp.setRGB(bl * 0.97, bl * 0.94, bl * 1.08), 0.7).multiplyScalar(1 - rain * 0.3 - storm * 0.25);
     cu.fogCol.value.copy(u.fogCol.value);
   }
 
