@@ -645,8 +645,8 @@ export function helpContent(): HTMLElement {
     <li><b>Arrows</b> (bottom left) walk. Slide your thumb between them to go sideways. Tap ▲ twice and hold to run.</li>
     <li><b>In water</b> you float up. Swim into the shore to climb out; ⬇ dives.</li>
     <li><b>Drag</b> anywhere else to look around.</li>
-    <li><b>Tap</b> a spot to place a block or use something (doors, chests, beds). Tap a creature to hit it.</li>
-    <li><b>Hold</b> on a block to dig or chop it.</li>
+    <li><b>Tap</b> anywhere to place a block or use something (doors, chests, beds) where the <b>+</b> in the middle points. Tap with a creature under the + to hit it.</li>
+    <li><b>Hold</b> anywhere to dig or chop the block under the <b>+</b>.</li>
     <li><b>To eat</b>, pick the food in your hotbar, then tap and hold.</li>
     <li><b>▲</b> jumps. In Creative, tap it twice to fly; then use <b>⇧ ⇩</b> to go up and down.</li>
     <li><b>⬇</b> sneaks: you won't fall off edges.</li>

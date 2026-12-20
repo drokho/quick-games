@@ -1,11 +1,9 @@
 // Controls for every device:
 //  - Computer: mouse look (pointer lock), WASD, left click mine/hit, right click place/use.
-//  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit, hold to mine at the crosshair.
+//  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit and hold to mine, both at the crosshair (screen centre), like right/left click.
 //  - Game controller: sticks, triggers, bumpers.
 
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
-
-export interface Tap { sx: number | null; sy: number | null }
 
 export const prefs = { sensitivity: 1, invertY: false, autoJump: true, controlSize: 1 };
 
@@ -16,10 +14,10 @@ export class Input {
   jumpPressed = false;
   sneak = false;
   sprint = false;
-  /** Mining/hitting: held, at a screen point (null = crosshair). */
-  mine: Tap | null = null;
-  /** Taps to place/use (screen point or crosshair). */
-  uses: Tap[] = [];
+  /** Mining/hitting held, at the crosshair. */
+  mine = false;
+  /** Taps / right clicks to place/use at the crosshair, not yet handled. */
+  uses = 0;
   /** Held right mouse: keeps placing. */
   useHeld = false;
   hotbarDelta = 0;
@@ -41,7 +39,7 @@ export class Input {
     this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     addEventListener('keydown', e => this.key(e, true), { signal: this.ac.signal });
     addEventListener('keyup', e => this.key(e, false), { signal: this.ac.signal });
-    addEventListener('blur', () => { this.keys.clear(); this.mine = null; this.useHeld = false; this.syncKeys(); }, { signal: this.ac.signal });
+    addEventListener('blur', () => { this.keys.clear(); this.mine = false; this.useHeld = false; this.syncKeys(); }, { signal: this.ac.signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     layer.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -49,12 +47,12 @@ export class Input {
     layer.addEventListener('mousedown', e => {
       if (!this.enabled || this.isTouchEvent) return;
       if (!this.locked) { this.requestLock(); return; }
-      if (e.button === 0) this.mine = { sx: null, sy: null };
-      else if (e.button === 2) { this.uses.push({ sx: null, sy: null }); this.useHeld = true; }
+      if (e.button === 0) this.mine = true;
+      else if (e.button === 2) { this.uses++; this.useHeld = true; }
       else if (e.button === 1) { this.actions.push('pick'); e.preventDefault(); }
     });
     addEventListener('mouseup', e => {
-      if (e.button === 0) this.mine = null;
+      if (e.button === 0) this.mine = false;
       if (e.button === 2) this.useHeld = false;
     }, { signal: this.ac.signal });
     addEventListener('mousemove', e => {
@@ -173,7 +171,7 @@ export class Input {
     const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), mode: 'pending' as 'pending' | 'look' | 'mine', timer: 0 };
     lp.timer = window.setTimeout(() => {
       // a hold mines whatever is under the crosshair (screen centre), like holding the mouse button
-      if (this.lookPtr === lp && lp.mode === 'pending') { lp.mode = 'mine'; this.mine = { sx: null, sy: null }; }
+      if (this.lookPtr === lp && lp.mode === 'pending') { lp.mode = 'mine'; this.mine = true; }
     }, 260);
     this.lookPtr = lp;
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* fine */ }
@@ -197,8 +195,9 @@ export class Input {
     const lp = this.lookPtr;
     if (!lp || e.pointerId !== lp.id) return;
     clearTimeout(lp.timer);
-    if (lp.mode === 'pending' && e.type === 'pointerup') this.uses.push({ sx: lp.sx, sy: lp.sy });
-    if (lp.mode === 'mine') this.mine = null;
+    // a quick tap places/uses at the crosshair (screen centre), like a right click, wherever the finger was
+    if (lp.mode === 'pending' && e.type === 'pointerup') this.uses++;
+    if (lp.mode === 'mine') this.mine = false;
     this.lookPtr = null;
   }
   /** A touch button that's held (jump, sneak, fly). */
@@ -235,8 +234,8 @@ export class Input {
     if (b(0) || this.padPrev[0]) this.jump = b(0);
     if (b(1) !== !!this.padPrev[1]) this.sneak = b(1);
     if (b(10) !== !!this.padPrev[10]) this.sprint = b(10);
-    if (b(7)) { if (!this.mine) this.mine = { sx: null, sy: null }; } else if (this.padPrev[7]) this.mine = null;
-    if (pressed(6)) { this.uses.push({ sx: null, sy: null }); }
+    if (b(7)) { if (!this.mine) this.mine = true; } else if (this.padPrev[7]) this.mine = false;
+    if (pressed(6)) { this.uses++; }
     this.useHeld = b(6);
     if (pressed(4)) this.hotbarDelta -= 1;
     if (pressed(5)) this.hotbarDelta += 1;
@@ -251,7 +250,7 @@ export class Input {
   destroy() { this.ac.abort(); this.exitLock(); }
   /** Forget everything held (when a menu opens). */
   release() {
-    this.mine = null; this.uses = []; this.useHeld = false; this.jump = false; this.sneak = false; this.sprint = false;
+    this.mine = false; this.uses = 0; this.useHeld = false; this.jump = false; this.sneak = false; this.sprint = false;
     this.move.x = 0; this.move.z = 0; this.flyUp = false; this.flyDown = false;
     this.keys.clear();
     if (this.lookPtr) clearTimeout(this.lookPtr.timer);

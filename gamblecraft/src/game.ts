@@ -68,7 +68,6 @@ export class Game {
   private swingAgain() { if (this.swing <= 0) this.swing = 1; }
   private handKey = -1;
   private handMats: THREE.Material[] = [];
-  private raycaster = new THREE.Raycaster();
   private running = false;
   private last = 0;
   private fpsT = 0; private fpsN = 0; fps = 60;
@@ -556,19 +555,16 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- mining, building, using
-  private rayFrom(sx: number | null, sy: number | null) {
+  /** The ray from the eye through the crosshair (screen centre): every mine, hit, tap and click aims along it. */
+  private rayFrom() {
     const cam = this.renderer.camera;
     const dir = new THREE.Vector3();
-    if (sx === null || sy === null) cam.getWorldDirection(dir);
-    else {
-      this.raycaster.setFromCamera(new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1), cam);
-      dir.copy(this.raycaster.ray.direction);
-    }
+    cam.getWorldDirection(dir);
     return { o: cam.position.clone(), d: dir };
   }
   get reach() { return this.creative ? 7 : 5; }
-  private target(sx: number | null, sy: number | null, water = false): { hit: Hit | null; mob: Mob | null } {
-    const { o, d } = this.rayFrom(sx, sy);
+  private target(water = false): { hit: Hit | null; mob: Mob | null } {
+    const { o, d } = this.rayFrom();
     const hit = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, this.reach, water);
     const mr = this.ents.rayMob(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(this.reach, 4));
     if (mr && (!hit || mr.dist < hit.dist)) return { hit: null, mob: mr.mob };
@@ -591,17 +587,17 @@ export class Game {
     if (inp.hotbarPick >= 0) { this.inv.sel = inp.hotbarPick; this.inv.changed(); }
     this.mineCd -= dt; this.attackCd -= dt; this.useCd -= dt;
 
-    // outline the block the crosshair at the screen centre points at (a touch hold mines there too).
+    // outline the block the crosshair at the screen centre points at (holds and taps act there too).
     // Mining below still only happens while inp.mine is held.
-    const look = this.target(inp.mine?.sx ?? null, inp.mine?.sy ?? null);
+    const look = this.target();
     // brighten the crosshair over something in reach (Hud.setAim only touches the DOM when it changes)
-    if (inp.mine?.sx == null) this.ui.setAim(!!(look.hit || look.mob));
+    this.ui.setAim(!!(look.hit || look.mob));
     if (look.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
     else this.renderer.hideTarget();
 
     // holding food (touch: tap and hold; mouse: hold right button; controller: hold LT) eats it
     const food = this.inv.held ? itemDef(this.inv.held.id).food : undefined;
-    const eatHold = !!food && (inp.useHeld || (inp.touch && !!inp.mine));
+    const eatHold = !!food && (inp.useHeld || (inp.touch && inp.mine));
     if (eatHold) {
       if (this.creative) { this.say('No need to eat in Creative!'); this.eating = 0; }
       else if (this.hunger >= 20 && this.inv.held!.id !== I.golden_apple && !this.peaceful) { this.say('You\'re full! Eat when the 🍗 bar goes down.'); this.eating = 0; }
@@ -614,12 +610,12 @@ export class Game {
     } else this.eating = 0;
 
     // taps / right clicks
-    const uses = inp.uses.splice(0);
-    if (inp.useHeld && this.useCd <= 0 && !uses.length && !food) uses.push({ sx: null, sy: null });
-    for (const u of uses) {
+    let uses = inp.uses; inp.uses = 0;
+    if (inp.useHeld && this.useCd <= 0 && !uses && !food) uses = 1;
+    for (; uses > 0; uses--) {
       const tool = !this.inv.held || !!itemDef(this.inv.held.id).tool;
       const before = this.swing;
-      this.use(u.sx, u.sy); this.useCd = 0.25;
+      this.use(); this.useCd = 0.25;
       // a tap with an empty hand or a tool always swings it (unless it already swung, like a hit)
       if (tool && this.swing <= before) { this.swing = 1; sfx.whoosh(); }
     }
@@ -752,9 +748,9 @@ export class Game {
     this.ents.drop(I[m[1]], Number(m[2] ?? 1), cx, cy, cz);
   }
 
-  private use(sx: number | null, sy: number | null) {
+  private use() {
     const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
-    const { hit, mob } = this.target(sx, sy, held?.id === I.bucket);
+    const { hit, mob } = this.target(held?.id === I.bucket);
     if (mob) { if (this.attackCd <= 0) this.attack(mob); return; }
     // tapping a useful block opens it (unless sneaking to build against it)
     if (hit && !this.input.sneak) {
@@ -978,7 +974,7 @@ export class Game {
   }
   /** Middle click: in creative, get the block you're looking at. */
   private pickBlock() {
-    const { hit } = this.target(null, null);
+    const { hit } = this.target();
     if (!hit) return;
     let id = hit.id;
     if (id === B.door) id = I.door_item; else if (id === B.bed) id = I.bed_item; else if (id === B.furnace_lit) id = B.furnace; else if (id === B.wheat) id = I.seeds;
