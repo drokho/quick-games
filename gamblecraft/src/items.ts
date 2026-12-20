@@ -135,8 +135,9 @@ export const fuelOf = (id: number) => itemDef(id).fuel ?? (isBlockItem(id) ? blo
 
 /** Item ids for a "tag" used in recipes: any planks, any log, any wool. */
 export const TAGS: Record<string, number[]> = {
-  planks: [B.oak_planks, B.birch_planks, B.pine_planks, B.crystalwood_planks],
-  log: [B.oak_log, B.birch_log, B.pine_log, B.peeled_oak_log, B.peeled_birch_log, B.peeled_pine_log, B.crystalwood_log],
+  planks: [B.oak_planks, B.birch_planks, B.pine_planks, B.crystalwood_planks, B.jungle_planks, B.sunwood_planks, B.blossom_planks],
+  log: [B.oak_log, B.birch_log, B.pine_log, B.peeled_oak_log, B.peeled_birch_log, B.peeled_pine_log, B.crystalwood_log,
+    B.jungle_log, B.sunwood_log, B.blossom_log, B.peeled_jungle_log, B.peeled_sunwood_log, B.peeled_blossom_log],
   wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
   cobbles: [B.cobble, B.mossy_cobble],
   meat_raw: [I.raw_meat, I.raw_chicken],

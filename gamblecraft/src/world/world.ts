@@ -1,8 +1,8 @@
 // The live world: loaded chunks, the player's edits, chests and furnaces, and things that change
 // over time (falling sand, flowing water, growing crops and saplings).
 
-import { B, block, isOpaque, isSolid, TORCH_WALL } from '../blocks';
-import { CS, H, idx } from './gen';
+import { B, block, isOpaque, isSolid, SAPLING_KIND, TORCH_WALL } from '../blocks';
+import { CS, H, idx, treeShape } from './gen';
 import { ChunkGen, makeGen } from './realms';
 import { hash3 } from '../noise';
 import { I, fuelOf, maxStack } from '../items';
@@ -92,7 +92,7 @@ export class World {
     if (ed) for (const [i, v] of ed) {
       c.blocks[i] = v & 255; c.meta[i] = v >> 8;
       const id = v & 255;
-      if (id === B.wheat || id === B.oak_sapling || id === B.birch_sapling || id === B.pine_sapling) {
+      if (id === B.wheat || SAPLING_KIND[id]) {
         const x = i % CS, z = Math.floor(i / CS) % CS, y = Math.floor(i / (CS * CS));
         this.growing.add(pk(cx * CS + x, y, cz * CS + z));
       }
@@ -156,7 +156,7 @@ export class World {
       // a chest or furnace that's gone spills nothing here; the game drops its items first
       if ((old === B.chest || old === B.furnace || old === B.furnace_lit) && id !== B.furnace && id !== B.furnace_lit) this.entities.delete(p);
       this.growing.delete(p);
-      if (id === B.wheat || id === B.oak_sapling || id === B.birch_sapling || id === B.pine_sapling) this.growing.add(p);
+      if (id === B.wheat || SAPLING_KIND[id]) this.growing.add(p);
     }
     this.markAround(x, y, z, block(old).light !== block(id).light || isOpaque[old] !== isOpaque[id]);
     if (quiet) return true; // changes from other players: their game already did the falling and flowing
@@ -229,7 +229,7 @@ export class World {
         const m = this.getMeta(x, y, z);
         if (m < 3) this.set(x, y, z, B.wheat, m + 1);
         else this.growing.delete(p);
-      } else if (id === B.oak_sapling || id === B.birch_sapling || id === B.pine_sapling) {
+      } else if (SAPLING_KIND[id]) {
         this.growTree(x, y, z, id);
       } else this.growing.delete(p);
     }
@@ -278,7 +278,7 @@ export class World {
     }
     if (d.needsFloor && id !== B.lily) {
       const below = this.get(x, y - 1, z);
-      const ok = id === B.cactus ? below === B.cactus || below === B.sand : isSolid[below] || below === B.farmland;
+      const ok = id === B.cactus ? below === B.cactus || below === B.sand || below === B.red_sand : isSolid[below] || below === B.farmland;
       if (!ok) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
       return;
     }
@@ -319,7 +319,20 @@ export class World {
   }
 
   growTree(x: number, y: number, z: number, sapling: number) {
-    const kind = sapling === B.birch_sapling ? 'birch' : sapling === B.pine_sapling ? 'pine' : 'oak';
+    const kind = SAPLING_KIND[sapling] ?? 'oak';
+    if (kind === 'jungle' || kind === 'sunwood' || kind === 'blossom') {
+      // the new woods grow the same shapes as the ones in the wild (gen.ts treeShape)
+      const tall = kind === 'jungle' ? 10 : 7;
+      for (let k = 1; k <= tall; k++) if (this.get(x, y + k, z) !== 0 && !block(this.get(x, y + k, z)).replaceable) return;
+      if (y + tall + 3 >= H) return;
+      this.set(x, y, z, 0);
+      treeShape((a, b, c, id, force) => {
+        if (b < 0 || b >= H) return;
+        const o = this.get(a, b, c);
+        if (o === 0 || block(o).replaceable || (force && (o === B[`${kind}_leaves`] || SAPLING_KIND[o]))) this.set(a, b, c, id);
+      }, x, y, z, kind, hash3(x, y, z, 1));
+      return;
+    }
     const log = kind === 'birch' ? B.birch_log : kind === 'pine' ? B.pine_log : B.oak_log;
     const leaf = kind === 'birch' ? B.birch_leaves : kind === 'pine' ? B.pine_leaves : B.oak_leaves;
     const th = kind === 'pine' ? 6 : 4 + Math.floor(hash3(x, y, z, 1) * 3);

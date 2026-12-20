@@ -10,7 +10,8 @@ Minecraft names, textures, mobs or exact recipes.
 - **main.ts**: boot, title, `startWorld` (own worlds), `joinWorld` (a friend's world), `runWorld`, `quit`.
 - **game.ts**: the `Game` class: player physics, mining/placing (`use`, `breakBlock`), combat, hunger,
   day/night (`DAY_LEN`), chunk streaming, other players' avatars, `persist` (skipped for guests).
-- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`), `world.ts` (blocks,
+- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`; 11 biomes from `pick()`: the newer mesa,
+  swamp, jungle, savanna and cherry grove are carved from the old plains/desert climates, `column()` gives height + biome), `world.ts` (blocks,
   edits as diffs, water, falling, crops, furnaces), `mesher.ts` (faces, AO, flood-fill light).
 - **Other worlds:** `world/realms.ts` (Glimmer Realm = dim 1, Underglow = dim 2: generators and sky palettes) and
   `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`

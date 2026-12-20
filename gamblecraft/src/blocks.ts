@@ -204,6 +204,43 @@ def(198, 'emberite_ore', 'Emberite Ore', 'emberite_ore', { ...ore(10, 2), drop: 
 def(199, 'emberite_block', 'Block of Emberite', 'emberite_block', { ...ore(12, 1), light: 13, fuel: 600 });
 def(200, 'duskstone_bricks', 'Duskstone Bricks', 'duskstone_bricks', { hardness: 7.5, tool: 'pick', tier: 1 });
 
+// ---- new biomes (ids 201-242): mesa terracotta, swamp, jungle, savanna and cherry grove (see world/gen.ts)
+def(201, 'red_sand', 'Red Sand', 'red_sand', { hardness: 0.75, tool: 'shovel', gravity: true });
+const clayFired = { hardness: 6, tool: 'pick' as Tool, tier: 1 };
+def(202, 'terracotta', 'Terracotta', 'terracotta', clayFired);
+/** Terracotta colours, in the order of their ids (203-209); glazed ones follow at 210-217 (plain first). */
+export const TERRACOTTA: [string, string][] = [['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['white', 'White'], ['brown', 'Brown'], ['light_gray', 'Light Gray'], ['pink', 'Pink']];
+TERRACOTTA.forEach(([k, n], i) => def(203 + i, `terracotta_${k}`, `${n} Terracotta`, `terracotta_${k}`, clayFired));
+// Glazed: meta & 3 turns the pattern (it faces whoever placed it), so four blocks can make one big picture.
+def(210, 'glazed_terracotta', 'Glazed Terracotta', 'glazed_plain', { ...clayFired, facing: true });
+TERRACOTTA.forEach(([k, n], i) => def(211 + i, `glazed_terracotta_${k}`, `${n} Glazed Terracotta`, `glazed_${k}`, { ...clayFired, facing: true }));
+def(218, 'mud', 'Mud', 'mud', { hardness: 0.75, tool: 'shovel' });
+def(219, 'reed', 'Reed', { t: 'reed_top', s: 'reed_bottom' }, { ...plant, shape: 'tall', drop: 'self' });
+def(220, 'vines', 'Vines', 'vines', { ...plant, drop: 'self', needsFloor: false });
+def(221, 'swamp_grass', 'Swamp Grass', { t: 'swamp_grass_top', s: 'swamp_grass_side', b: 'dirt' }, { hardness: 0.9, tool: 'shovel', drop: 'dirt' });
+def(222, 'golden_grass', 'Golden Grass', { t: 'golden_grass_top', s: 'golden_grass_side', b: 'dirt' }, { hardness: 0.9, tool: 'shovel', drop: 'dirt' });
+def(223, 'fern', 'Fern', 'fern', { ...plant, drop: 'seeds?0.1' });
+// three new woods: Jungle, Sunwood (savanna) and Blossom (cherry grove)
+const NEW_WOODS: [string, string, number][] = [['jungle', 'Jungle', 224], ['sunwood', 'Sunwood', 229], ['blossom', 'Blossom', 234]];
+for (const [k, n, id] of NEW_WOODS) {
+  def(id, `${k}_log`, `${n} Log`, { t: `${k}_log_top`, s: `${k}_log` }, wood);
+  def(id + 1, `${k}_leaves`, k === 'blossom' ? 'Blossom Leaves' : `${n} Leaves`, `${k}_leaves`, { hardness: 0.3, cutout: true, opaque: false, drop: `leaves:${k}` });
+  def(id + 2, `${k}_planks`, `${n} Planks`, `${k}_planks`, wood);
+  def(id + 3, `${k}_sapling`, `${n} Sapling`, `${k}_sapling`, { ...plant, fuel: 5 });
+  def(id + 4, `peeled_${k}_log`, `Peeled ${n} Log`, { t: `peeled_${k}_log_top`, s: `peeled_${k}_log` }, wood);
+}
+def(239, 'pink_petals', 'Pink Petals', 'pink_petals', { ...plant, drop: 'self' });
+steps(240, 'jungle_steps', 'Jungle Steps', 'jungle_planks', wood);
+steps(241, 'sunwood_steps', 'Sunwood Steps', 'sunwood_planks', wood);
+steps(242, 'blossom_steps', 'Blossom Steps', 'blossom_planks', wood);
+/** Every sapling, and the tree kind it grows into (world.ts growTree, gen.ts growTreeShape). */
+export const SAPLING_KIND: Record<number, string> = {
+  [B.oak_sapling]: 'oak', [B.birch_sapling]: 'birch', [B.pine_sapling]: 'pine',
+  [B.jungle_sapling]: 'jungle', [B.sunwood_sapling]: 'sunwood', [B.blossom_sapling]: 'blossom',
+};
+/** Grass-topped ground blocks (saplings, flowers and animals like them). */
+export const isGrassy = (id: number) => id === B.grass || id === B.snowy_grass || id === B.swamp_grass || id === B.golden_grass;
+
 export const isOpaque = new Uint8Array(256);
 export const isSolid = new Uint8Array(256);
 export const lightOf = new Uint8Array(256);
@@ -279,4 +316,5 @@ export function paneArms(get: (x: number, y: number, z: number) => number, x: nu
 }
 /** Plants that fit in a planter (meta = index; 0 is empty). */
 export const POT_PLANTS: number[] = [0, B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy,
-  B.oak_sapling, B.birch_sapling, B.pine_sapling, B.red_mushroom, B.brown_mushroom, B.dead_bush, B.glowshroom];
+  B.oak_sapling, B.birch_sapling, B.pine_sapling, B.red_mushroom, B.brown_mushroom, B.dead_bush, B.glowshroom,
+  B.jungle_sapling, B.sunwood_sapling, B.blossom_sapling, B.fern];

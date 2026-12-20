@@ -1333,6 +1333,250 @@ ptile('emberite_ore', r => rzOre(r, imgs.get('duskstone')!, [255, 130, 50], true
 ptile('emberite_block', r => rzCrystal(r, [232, 104, 34], [255, 210, 120]));
 ptile('duskstone_bricks', r => rzBricks(r, [104, 88, 98], [50, 42, 50]));
 
+// ---------------------------------------------------------------- new biomes: mesa, swamp, jungle, savanna, cherry grove
+ptile('red_sand', r => {
+  const im = newImg(), lo = fbm(r, [[4, 0.6], [8, 0.4]]), warp = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, rip = Math.sin(((x + 2 * y) / T) * Math.PI * 4 + warp[k] * 1.5);
+    let kk = rip * 0.035 + lo[k] * 0.05 + (r() - 0.5) * 0.08;
+    const q = r();
+    if (q < 0.05) kk -= 0.15; else if (q > 0.97) kk += 0.14;
+    setp(im, x, y, toneH(lerpc([196, 110, 56], [178, 96, 48], clamp01(lo[k] * 0.5 + 0.5)), kk, WARM_SH));
+  }
+  return im;
+});
+/** Fired clay: smooth and matte, with faint soft blotches and a few tiny grains. */
+function terracottaImg(r: () => number, c: RGB): Img {
+  const im = newImg(), lo = fbm(r, [[2, 0.5], [4, 0.35], [8, 0.15]]), fine = vnoise(r, 16);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    setp(im, x, y, toneH(c, lo[k] * 0.05 + fine[k] * 0.025 + (r() - 0.5) * 0.035, WARM_SH));
+  }
+  for (let i = 0; i < 7; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); tweak(im, x, y, r() > 0.5 ? 0.07 : -0.09); }
+  return im;
+}
+const CLAY: Record<string, { c: RGB; base: RGB; ink: RGB; acc: RGB }> = {
+  plain: { c: [160, 96, 66], base: [238, 218, 178], ink: [176, 84, 46], acc: [234, 172, 44] },
+  red: { c: [146, 62, 48], base: [158, 40, 42], ink: [248, 230, 204], acc: [242, 186, 52] },
+  orange: { c: [166, 88, 40], base: [228, 128, 44], ink: [30, 92, 112], acc: [250, 236, 200] },
+  yellow: { c: [188, 136, 40], base: [240, 202, 66], ink: [42, 58, 124], acc: [252, 250, 240] },
+  white: { c: [212, 180, 162], base: [242, 238, 228], ink: [40, 82, 172], acc: [124, 164, 222] },
+  brown: { c: [82, 54, 38], base: [112, 68, 44], ink: [64, 176, 164], acc: [240, 214, 164] },
+  light_gray: { c: [138, 110, 100], base: [180, 184, 190], ink: [58, 128, 70], acc: [224, 102, 80] },
+  pink: { c: [166, 82, 82], base: [238, 152, 172], ink: [140, 40, 92], acc: [252, 244, 248] },
+};
+for (const [k, v] of Object.entries(CLAY)) ptile(k === 'plain' ? 'terracotta' : `terracotta_${k}`, r => terracottaImg(r, v.c));
+/** Glazed tile motifs: 0 glaze, 1 ink, 2 accent. Coordinates are pixel centres (0..16); each has a quarter
+ *  ring in one corner so four tiles turned the right ways make a big ring round their shared corner. */
+const ring = (x: number, y: number, cx: number, cy: number, a: number, b: number) => { const d = Math.hypot(x - cx, y - cy); return d >= a && d < b; };
+const MOTIF: Record<string, (x: number, y: number) => number> = {
+  // a little sun with eight rays
+  plain: (x, y) => {
+    const dx = x - 7, dy = y - 7, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+    if (d < 2.1) return 2;
+    if (d >= 2.6 && d < 3.4) return 1;
+    if (d >= 3.8 && d < 6 && Math.abs(Math.cos(4 * th)) > 0.62 + (d - 3.8) * 0.12) return 1;
+    if (ring(x, y, 16, 16, 3.4, 4.6)) return 2;
+    if (ring(x, y, 16, 16, 0, 1.6)) return 1;
+    return 0;
+  },
+  // a four-petal rosette with small leaves between the petals
+  red: (x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+    if (d < 1.5) return 2;
+    const petal = 1.4 + 4.2 * Math.pow(Math.abs(Math.cos(2 * th)), 1.6), leaf = 1.2 + 4.4 * Math.pow(Math.abs(Math.sin(2 * th)), 6);
+    if (d < petal) return 1;
+    if (d < leaf && d > 3) return 2;
+    if (ring(x, y, 16, 16, 2.8, 3.8) || ring(x, y, 0, 0, 0, 1.3)) return 1;
+    return 0;
+  },
+  // rolling waves with a rising sun in the corner
+  orange: (x, y) => {
+    if (ring(x, y, 0, 0, 0, 3.4)) return 2;
+    if (ring(x, y, 0, 0, 3.9, 4.6)) return 1;
+    for (const y0 of [6, 12]) {
+      const w = y0 + 1.7 * Math.sin((x / 8) * Math.PI * 2 + (y0 === 12 ? Math.PI : 0));
+      if (y >= w && y < w + 1.3) return 1;
+      if (y >= w - 1 && y < w && x % 8 > 2 && x % 8 < 5) return 2;
+    }
+    return 0;
+  },
+  // an eight-point star with dots that meet the next tile's
+  yellow: (x, y) => {
+    const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+    if (d < 1.6) return 2;
+    if (d < 2.2 + 4.2 * Math.pow(Math.abs(Math.cos(4 * th)), 5)) return 1;
+    if (ring(x, y, 8, 0, 0, 1.5) || ring(x, y, 0, 8, 0, 1.5) || ring(x, y, 16, 8, 0, 1.5) || ring(x, y, 8, 16, 0, 1.5)) return 2;
+    if (ring(x, y, 16, 16, 3.2, 4.2)) return 1;
+    return 0;
+  },
+  // a blue spiral, like a painted shell
+  white: (x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+    const th = (Math.atan2(dy, dx) + Math.PI * 2) % (Math.PI * 2);
+    const turn = (d - th * 0.62 + 50) % (Math.PI * 2 * 0.62);
+    if (d < 6.3 && turn < 1.2) return 1;
+    if (d < 6.3 && turn < 1.7) return 2;
+    if (ring(x, y, 16, 16, 2.5, 3.5) || ring(x, y, 0, 16, 0, 1.4) || ring(x, y, 16, 0, 0, 1.4)) return 2;
+    return 0;
+  },
+  // a diamond inside a diamond; the corners join into more diamonds
+  brown: (x, y) => {
+    const m = Math.abs(x - 8) + Math.abs(y - 8);
+    if (m < 2.4) return 2;
+    if (m >= 4 && m < 5.4) return 1;
+    const c = Math.min(x + y, 16 - x + y, x + 16 - y, 32 - x - y);
+    if (c < 2.6) return 2;
+    if (c >= 3.6 && c < 4.6) return 1;
+    return 0;
+  },
+  // a leafy vine running corner to corner, with berries
+  light_gray: (x, y) => {
+    const u = (x + (16 - y)) / 2, v = (x - (16 - y)) / Math.SQRT2; // along and across the diagonal
+    const wave = 1.5 * Math.sin((u / 16) * Math.PI * 2);
+    if (Math.abs(v - wave) < 0.75) return 1;
+    for (const [lu, side] of [[3, 1], [7, -1], [11, 1], [15, -1]] as [number, number][]) {
+      const cu = lu, cv = 1.5 * Math.sin((lu / 16) * Math.PI * 2) + side * 2.2;
+      const a = (u - cu) / 1.9, b = (v - cv) / 1.05;
+      if (a * a + b * b < 1) return 1;
+    }
+    if (ring(x, y, 3.5, 3.5, 0, 1.2) || ring(x, y, 12.5, 12.5, 0, 1.2)) return 2;
+    return 0;
+  },
+  // a scallop fan with ribs
+  pink: (x, y) => {
+    const dx = x - 8, dy = y - 14, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+    if (dy < 0.5 && d < 8.2) {
+      const edge = 7.2 + 0.7 * Math.cos(th * 9);
+      if (d > edge) return 0;
+      if (d > edge - 1.1) return 1;
+      if (Math.abs(Math.sin(th * 4.5)) < 0.22 && d > 1.6) return 1;
+      return d < 1.6 ? 1 : 2;
+    }
+    if (ring(x, y, 0, 0, 2.5, 3.5)) return 1;
+    return 0;
+  },
+};
+for (const [k, v] of Object.entries(CLAY)) ptile(`glazed_${k}`, r => {
+  const im = newImg(), lo = fbm(r, [[2, 0.6], [4, 0.4]]), f = MOTIF[k];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    // three samples per pixel so the curves come out smooth
+    const a = f(x + 0.3, y + 0.3), b = f(x + 0.7, y + 0.7), c0 = f(x + 0.5, y + 0.5);
+    const code = a === b ? a : c0;
+    const col = code === 1 ? v.ink : code === 2 ? v.acc : v.base;
+    let kk = lo[y * T + x] * 0.04 + (r() - 0.5) * 0.03;
+    if (code === 0 && (a !== c0 || b !== c0)) kk -= 0.1; // a soft line where the glaze meets the paint
+    // glossy: a soft sheen across the upper left, the rim a touch darker where the glaze pooled
+    kk += 0.16 * Math.exp(-((x + y - 8) ** 2) / 6);
+    if (x === 0 || y === 0) kk += 0.05;
+    if (x === T - 1 || y === T - 1) kk -= 0.1;
+    setp(im, x, y, toneH(col, kk, WARM_SH, [255, 252, 244]));
+  }
+  for (const [gx, gy] of [[3, 2], [4, 2], [2, 3]]) tweak(im, gx, gy, 0.45);
+  return im;
+});
+ptile('mud', r => {
+  const im = newImg(), lo = fbm(r, [[2, 0.5], [4, 0.3], [8, 0.2]]), wet = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x;
+    let c = lerpc([74, 56, 44], [92, 70, 52], clamp01(lo[k] * 0.6 + 0.5));
+    if (wet[k] > 0.45) c = lerpc(c, [70, 66, 62], 0.5); // shiny wet patches
+    setp(im, x, y, toneH(c, lo[k] * 0.06 + (r() - 0.5) * 0.06 + (wet[k] > 0.62 ? 0.12 : 0), WARM_SH, [200, 205, 215]));
+  }
+  for (let i = 0; i < 5; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); tweak(im, x, y, -0.25); tweak(im, x + 1, y, 0.08); }
+  // a couple of root threads
+  for (let i = 0; i < 2; i++) { let x = Math.floor(r() * T); const y0 = Math.floor(r() * T); for (let s = 0; s < 5; s++) { setp(im, x, y0 + s, [128, 100, 66]); x += r() < 0.5 ? 1 : 0; } }
+  return im;
+});
+/** Grass top in any colours (the same look as the green grass block). */
+function grassOf(r: () => number, base: RGB, yel: RGB, blue: RGB): Img {
+  const im = newImg(), lo = fbm(r, [[2, 0.5], [4, 0.35], [8, 0.15]]), hue = vnoise(r, 4);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const k = y * T + x, h = hue[k];
+    const c = h > 0 ? lerpc(base, yel, h * 0.75) : lerpc(base, blue, -h * 0.7);
+    setp(im, x, y, tone(c, lo[k] * 0.08 + (r() - 0.5) * 0.11));
+  }
+  for (let i = 0; i < 26; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); tweak(im, x, y, 0.13); tweak(im, x, y + 1, -0.12); }
+  return im;
+}
+for (const [k, c] of [['swamp_grass', [[78, 112, 54], [104, 116, 50], [56, 98, 70]]], ['golden_grass', [[188, 170, 74], [210, 178, 76], [160, 160, 70]]]] as [string, RGB[]][]) {
+  ptile(`${k}_top`, r => grassOf(r, c[0], c[1], c[2]));
+  ptile(`${k}_side`, r => { const top = imgs.get(`${k}_top`)!; return overhangImg(r, (x, y, edge) => tone(getp(top, x, y + 5), edge ? -0.2 : -0.04 * y)); });
+}
+ptile('reed_bottom', rzCard((im, r) => {
+  for (const x0 of [3, 7, 10, 13]) {
+    let x = x0;
+    for (let y = 15; y >= 0; y--) { setp(im, x, y, toneH([96, 138, 62], (r() - 0.5) * 0.12 - (15 - y) * -0.01)); if (r() < 0.08) x += r() < 0.5 ? -1 : 1; }
+  }
+  for (let i = 0; i < 3; i++) { const x = 2 + Math.floor(r() * 12), y = 5 + Math.floor(r() * 9); setp(im, x, y, [120, 160, 74]); setp(im, x + 1, y - 1, [120, 160, 74]); }
+}));
+ptile('reed_top', rzCard((im, r) => {
+  for (const [x0, top] of [[3, 7], [7, 3], [10, 6], [13, 9]]) {
+    for (let y = 15; y >= top; y--) setp(im, x0, y, toneH([104, 146, 66], (r() - 0.5) * 0.12));
+    if (x0 !== 13) for (let y = top + 1; y < top + 6; y++) { setp(im, x0, y, toneH([112, 70, 40], (r() - 0.5) * 0.12 + (y === top + 1 ? 0.12 : 0), WARM_SH)); setp(im, x0 + 1, y, toneH([88, 54, 32], (r() - 0.5) * 0.1, WARM_SH)); }
+    setp(im, x0, top - 1, [150, 170, 100]);
+  }
+}));
+ptile('vines', rzCard((im, r) => {
+  for (const x0 of [2, 7, 12]) {
+    let x = x0 + Math.floor(r() * 2);
+    for (let y = 0; y < T; y++) {
+      setp(im, x, y, toneH([52, 104, 40], (r() - 0.5) * 0.14));
+      if (r() < 0.35) { const s = r() < 0.5 ? -1 : 1; setp(im, x + s, y, toneH([70, 136, 52], (r() - 0.5) * 0.18)); if (r() < 0.5) setp(im, x + 2 * s, y, toneH([84, 150, 60], (r() - 0.5) * 0.15)); }
+      if (r() < 0.2) x += r() < 0.5 ? -1 : 1;
+    }
+  }
+}));
+ptile('fern', rzCard((im, r) => {
+  // arching fronds from the root, each with little leaflets either side
+  for (let f = 0; f < 5; f++) {
+    const ang = -Math.PI / 2 + (f - 2) * 0.5 + (r() - 0.5) * 0.2, len = 9 + r() * 5, bend = (f - 2) * 0.09;
+    let x = 7.5, y = 15.5, a = ang;
+    for (let s = 0; s < len; s++) {
+      x += Math.cos(a); y += Math.sin(a); a += bend;
+      const t = s / len, c = toneH([62, 140, 56], -0.25 + t * 0.35 + (r() - 0.5) * 0.06);
+      setp(im, Math.floor(x), Math.floor(y), c);
+      if (s > 1 && s % 2 === 0) {
+        const nx = -Math.sin(a), ny = Math.cos(a), w = 2.2 * (1 - t) + 0.6;
+        for (const sd of [-1, 1]) for (let q = 1; q <= w; q++) setp(im, Math.floor(x + nx * q * sd), Math.floor(y + ny * q * sd - q * 0.3), tone(c, 0.06));
+      }
+    }
+  }
+}));
+ptile('pink_petals', rzCard((im, r) => {
+  for (let i = 0; i < 9; i++) {
+    const cx = 1 + r() * 13, cy = 1 + r() * 13, c: RGB = r() > 0.3 ? [244, 160, 196] : [250, 206, 224];
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (r() > 0.2) setp(im, Math.floor(cx + a), Math.floor(cy + b), tone(c, (r() - 0.5) * 0.12 - b * 0.08));
+    if (r() > 0.6) setp(im, Math.floor(cx) + 1, Math.floor(cy) + 1, [240, 200, 90]);
+  }
+  for (let i = 0; i < 3; i++) { const x = Math.floor(r() * 15), y = Math.floor(r() * 15); setp(im, x, y, [80, 136, 56]); setp(im, x + 1, y + 1, [64, 118, 46]); }
+}));
+// the three new woods, drawn with the same bark, rings, planks and leaves as oak, birch and pine
+const NEW_WOODS: Record<string, { bark: string; inner: string; plank: string; leaf: string }> = {
+  jungle: { bark: '#5c4a2e', inner: '#c08a56', plank: '#a8744a', leaf: '#2c8a2a' },
+  sunwood: { bark: '#6e6660', inner: '#d07a42', plank: '#c06a3c', leaf: '#6a9a2e' },
+  blossom: { bark: '#4a2e34', inner: '#e8b4aa', plank: '#e4b0a4', leaf: '#f0a8cc' },
+};
+for (const [k, w] of Object.entries(NEW_WOODS)) {
+  const inner = hex(w.inner);
+  ptile(`${k}_log`, r => barkImg(r, k, hex(w.bark)));
+  ptile(`${k}_log_top`, r => logTopImg(r, hex(w.bark), inner));
+  ptile(`${k}_planks`, r => planksImg(r, hex(w.plank)));
+  ptile(`${k}_leaves`, r => {
+    const im = leavesImg(r, k, hex(w.leaf));
+    if (k === 'blossom') for (let i = 0; i < 14; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); if (alphaAt(im, x, y)) setp(im, x, y, r() > 0.5 ? [255, 236, 244] : [220, 110, 160]); }
+    if (k === 'jungle') for (let i = 0; i < 4; i++) { const x = Math.floor(r() * T), y = Math.floor(r() * T); if (alphaAt(im, x, y)) setp(im, x, y, [150, 200, 70]); }
+    return im;
+  });
+  tile(`${k}_leaves_fast`, g => { g.fillStyle = shade(w.leaf, -0.55); g.fillRect(0, 0, T, T); g.drawImage(tileCanvases.get(`${k}_leaves`)!, 0, 0); });
+  tile(`${k}_sapling`, (g, r) => {
+    for (let y = 9; y < 16; y++) px(g, 7, y, w.bark);
+    for (let i = 0; i < 26; i++) { const x = 4 + Math.floor(r() * 8), y = 2 + Math.floor(r() * 8); px(g, x, y, shade(w.leaf, (r() - 0.5) * 0.3)); }
+  });
+  ptile(`peeled_${k}_log`, r => peeledImg(r, inner));
+  ptile(`peeled_${k}_log_top`, r => logTopImg(r, toneH(inner, -0.24, WARM_SH), inner, true));
+}
+
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
   stick: { tool: true, rows: ['', '', '............h', '...........h', '..........h', '.........h', '........h', '.......h', '......h', '.....h', '....h', '...h', '..h'] },

@@ -2,7 +2,7 @@
 // world around you a few chunks at a time so slower tablets stay smooth.
 
 import * as THREE from 'three';
-import { B, block, BLOCKS, DIR4, isSolid, POT_PLANTS, TORCH_WALL, torchMetaFor } from './blocks';
+import { B, block, BLOCKS, DIR4, isGrassy, isSolid, POT_PLANTS, SAPLING_KIND, TORCH_WALL, torchMetaFor } from './blocks';
 import { I, isBlockItem, itemDef, ITEMS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
@@ -171,7 +171,7 @@ export class Game {
         this.world.load(Math.floor(x / CS), Math.floor(z / CS));
         const y = this.world.surface(x, z);
         const id = this.world.get(x, y, z);
-        if (y > SEA && (id === B.grass || id === B.sand || id === B.snowy_grass || id === B.dirt)) {
+        if (y > SEA && (isGrassy(id) || id === B.sand || id === B.red_sand || id === B.dirt)) {
           this.body.x = x + 0.5; this.body.z = z + 0.5; this.body.y = y + 1;
           return;
         }
@@ -935,11 +935,12 @@ export class Game {
   private useBlockOrItem(hit: Hit, held: NonNullable<Inventory['held']>, def: ReturnType<typeof itemDef>) {
     const w = this.world;
     // tools used on blocks
-    if (def.tool?.kind === 'hoe' && (hit.id === B.grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
+    if (def.tool?.kind === 'hoe' && (isGrassy(hit.id) && hit.id !== B.snowy_grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
       w.set(hit.x, hit.y, hit.z, B.farmland); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
     }
     // an axe peels the bark off a log
-    const PEEL: Record<number, number> = { [B.oak_log]: B.peeled_oak_log, [B.birch_log]: B.peeled_birch_log, [B.pine_log]: B.peeled_pine_log };
+    const PEEL: Record<number, number> = { [B.oak_log]: B.peeled_oak_log, [B.birch_log]: B.peeled_birch_log, [B.pine_log]: B.peeled_pine_log,
+      [B.jungle_log]: B.peeled_jungle_log, [B.sunwood_log]: B.peeled_sunwood_log, [B.blossom_log]: B.peeled_blossom_log };
     if (def.tool?.kind === 'axe' && PEEL[hit.id]) {
       w.set(hit.x, hit.y, hit.z, PEEL[hit.id], w.getMeta(hit.x, hit.y, hit.z)); sfx.place('wood'); this.inv.useHeld(1); this.swing = 1; return;
     }
@@ -970,9 +971,9 @@ export class Game {
     } else if (place === B.torch && py === hit.y - 1) { this.say('Torches go on the floor or on a wall.'); return; }
     if (pd.needsFloor && place !== B.lily && !torchMeta) {
       const below = w.get(px, py - 1, pz);
-      if (place === B.cactus ? below !== B.sand && below !== B.cactus : !isSolid[below] && below !== B.farmland) { this.ui.toast(`${pd.name} needs ground under it.`); return; }
-      if (place === B.oak_sapling || place === B.birch_sapling || place === B.pine_sapling) {
-        if (below !== B.grass && below !== B.dirt && below !== B.snowy_grass && below !== B.farmland) { this.ui.toast('Saplings grow in dirt or grass.'); return; }
+      if (place === B.cactus ? below !== B.sand && below !== B.red_sand && below !== B.cactus : !isSolid[below] && below !== B.farmland) { this.ui.toast(`${pd.name} needs ground under it.`); return; }
+      if (SAPLING_KIND[place]) {
+        if (!isGrassy(below) && below !== B.dirt && below !== B.farmland && below !== B.mud) { this.ui.toast('Saplings grow in dirt or grass.'); return; }
       }
     }
     if (place === B.lily && w.get(px, py - 1, pz) !== B.water) return;

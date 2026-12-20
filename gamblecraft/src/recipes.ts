@@ -2,7 +2,7 @@
 // the pattern, but crafting just needs the ingredients: no fiddly dragging on a tablet.
 // 2x2 recipes work anywhere; bigger ones need a workbench.
 
-import { WOOL_COLORS } from './blocks';
+import { TERRACOTTA, WOOL_COLORS } from './blocks';
 import { I, TAGS, TIERS } from './items';
 
 export interface Recipe {
@@ -148,13 +148,31 @@ r('shears', 1, 'Tools', [' I', 'I '], { I: 'iron_bar' });
 r('bow', 1, 'Tools', [' SW', 'S W', ' SW'], { S: 'stick', W: 'string' });
 r('arrow', 4, 'Tools', ['C', 'S', 'F'], { C: 'cobble', S: 'stick', F: 'feather' });
 r('shield', 1, 'Tools', ['PIP', 'PPP', ' P '], { P: '#planks', I: 'iron_bar' });
+// ---- new biomes: the three new woods, and terracotta dyed in the mesa's colours
+for (const k of ['jungle', 'sunwood', 'blossom']) {
+  r(`${k}_planks`, 4, 'Basics', ['L'], { L: `${k}_log` });
+  r(`${k}_planks`, 4, 'Basics', ['L'], { L: `peeled_${k}_log` });
+  r(`${k}_steps`, 4, 'Building', ['M ', 'MM'], { M: `${k}_planks` });
+}
+const CLAY_DYES: Record<string, string[]> = {
+  red: ['dye_red'], orange: ['dye_red', 'dye_yellow'], yellow: ['dye_yellow'], white: ['dye_white'],
+  brown: ['dye_red', 'dye_black'], light_gray: ['dye_white', 'dye_black'], pink: ['dye_red', 'dye_white'],
+};
+for (const [c] of TERRACOTTA) {
+  const key: Record<string, string> = { T: 'terracotta' };
+  const row = CLAY_DYES[c].map((d, i) => { key[String.fromCharCode(65 + i)] = d; return String.fromCharCode(65 + i); }).join('');
+  r(`terracotta_${c}`, 4, 'Colors', ['TT', 'TT', row], key);
+}
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
   ['peeled_oak_log', 'charcoal'], ['peeled_birch_log', 'charcoal'], ['peeled_pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
   ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
-  ['clay', 'bricks'], ['stone', 'slate'], ['crystalwood_log', 'charcoal'],
+  ['clay', 'terracotta'], ['stone', 'slate'], ['crystalwood_log', 'charcoal'],
+  ['jungle_log', 'charcoal'], ['sunwood_log', 'charcoal'], ['blossom_log', 'charcoal'],
+  ['peeled_jungle_log', 'charcoal'], ['peeled_sunwood_log', 'charcoal'], ['peeled_blossom_log', 'charcoal'], ['red_sand', 'glass'],
+  ['terracotta', 'glazed_terracotta'], ...TERRACOTTA.map(([c]) => [`terracotta_${c}`, `glazed_terracotta_${c}`]),
 ].map(([a, b]) => ({ input: I[a], out: I[b] }));
 SMELTS.push({ input: I.stone_bricks, out: I.cracked_stone_bricks });
 export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);

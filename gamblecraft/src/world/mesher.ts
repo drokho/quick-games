@@ -98,6 +98,11 @@ let queue = new Int32Array(RR * (H + 1));
 /** Extra light lost going through a block (water and leaves dim the light a little). */
 const EXTRA = new Uint8Array(256);
 EXTRA[B.water] = 1; EXTRA[B.oak_leaves] = 1; EXTRA[B.birch_leaves] = 1; EXTRA[B.pine_leaves] = 1; EXTRA[B.ice] = 1;
+EXTRA[B.jungle_leaves] = 1; EXTRA[B.sunwood_leaves] = 1; EXTRA[B.blossom_leaves] = 1;
+/** Leaves that sway, see through when fancy and have a '_fast' tile; glazed terracotta turns its pattern with meta & 3. */
+const LEAF = new Uint8Array(256), TURNS = new Uint8Array(256);
+for (const k of ['oak', 'birch', 'pine', 'jungle', 'sunwood', 'blossom']) LEAF[B[`${k}_leaves`]] = 1;
+for (const d of BLOCKS) if (d && d.key.startsWith('glazed_terracotta')) TURNS[d.id] = 1;
 const opq = isOpaque;
 const ri = (x: number, y: number, z: number) => ((y < 0 ? 0 : y) * R + (z + M)) * R + (x + M);
 
@@ -184,7 +189,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
   const fancy = settings.fancyLeaves;
   const ox = cx * CS, oz = cz * CS;
 
-  const isLeaf = (id: number) => id === B.oak_leaves || id === B.birch_leaves || id === B.pine_leaves;
+  const isLeaf = (id: number) => LEAF[id] === 1;
   // does a face of block `id` next to neighbour `nid` need drawing?
   const show = (id: number, nid: number) => {
     if (opq[nid]) return false;
@@ -212,7 +217,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         const n = N[f], j = ri(x + n[0], y + n[1], z + n[2]);
         if (y + n[1] < 0) continue;
         if (!show(id, ids[j])) continue;
-        cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0);
+        cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] ? KIND_GLOW : 0, TURNS[id] ? metas[i] & 3 : 0);
       }
     } else if (d.shape === 'liquid') {
       const above = ids[ri(x, y + 1, z)];
@@ -228,7 +233,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
 }
 
 const AO = [140, 178, 216, 255];
-function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number, wz: number, tile: string, kind: number) {
+function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number, wz: number, tile: string, kind: number, turn = 0) {
   const n = N[f], [u0, v0, u1, v1] = tileUV(tile);
   const ax = x + n[0], ay = y + n[1], az = z + n[2];
   const a = ri(ax, ay, az);
@@ -249,7 +254,8 @@ function cubeFace(b: Buf, f: number, x: number, y: number, z: number, wx: number
     if (!o2) { sk += sky[s2]; bl += blk[s2]; cnt++; }
     if (!o3 && !(o1 && o2)) { sk += sky[cc]; bl += blk[cc]; cnt++; }
     aos[k] = ao;
-    const [fu, fv] = faceUV(f, c[0], c[1], c[2]);
+    let [fu, fv] = faceUV(f, c[0], c[1], c[2]);
+    for (let q = 0; q < turn; q++) { const t = fu; fu = fv; fv = 1 - t; }
     b.vert(wx + c[0], y + c[1], wz + c[2], u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv,
       Math.round((sk / cnt) * 17), Math.round((bl / cnt) * 17), AO[ao], code(f, kind));
   }
@@ -292,8 +298,8 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
   const tiles = faceTiles(id);
   switch (s) {
     case 'cross': {
-      if (id === B.lily) {
-        const [u0, v0, u1, v1] = tileUV('lily');
+      if (id === B.lily || id === B.pink_petals) {
+        const [u0, v0, u1, v1] = tileUV(tiles[0]);
         const sk = Math.round(sky[i] * 17), bl = Math.round(blk[i] * 17), w = code(2, 0);
         b.vert(wx, y + 0.02, wz, u0, v0, sk, bl, 255, w); b.vert(wx, y + 0.02, wz + 1, u0, v1, sk, bl, 255, w);
         b.vert(wx + 1, y + 0.02, wz + 1, u1, v1, sk, bl, 255, w); b.vert(wx + 1, y + 0.02, wz, u1, v0, sk, bl, 255, w);
