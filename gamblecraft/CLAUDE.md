@@ -58,6 +58,14 @@ Minecraft names, textures, mobs or exact recipes.
   seat and the eye drops to 1.05; jump or move stands you up. Paint buckets (`paint_<c>`, `uses` worn like a tool,
   an empty bucket when done) and wallpaper rolls (`wallpaper_<c>`) work on `PAINTABLE` walls (game.ts `decorate`);
   a roll on wallpaper of its own colour cycles the pattern (`WALLPAPER`) for free. The atlas is 32x32 tiles now.
+- **Camera views (game.ts `updateCamera`):** `settings.view` 0 first person, 1 over the shoulder, 2 front view (camera
+  looking at you); cycled by the 📷 touch button (hud.ts, beside pause), V / F5, or the right stick click (`cycleView`).
+  The third-person camera is pulled in by solid blocks (`camRoom`: a grid ray from the eyes plus a small box check).
+  Your own body is `avatar()` from net.ts built in one helper, `selfModel()` (swap it for a wardrobe look there), and
+  animated in `updateSelf`; it's local only (never sent) and hidden in first person, where `renderer.hand` shows instead.
+  Over the shoulder, `rayFrom` casts through the crosshair from the point on that ray nearest your eyes and `target`
+  drops hits farther than `reach` from your eyes, so you aim at the crosshair but reach no farther than in first person.
+  The front view turns off mining, placing and the crosshair (the HUD shows how to go back).
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is

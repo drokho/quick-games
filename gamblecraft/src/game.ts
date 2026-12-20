@@ -9,7 +9,7 @@ import { Input, prefs } from './input';
 import { Renderer } from './render';
 import { World, ck, pk, FurnaceState, ChestState, BlockEntity } from './world/world';
 import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
-import { COLORS } from './net';
+import { COLORS, avatar } from './net';
 import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm, setShorn, REGROW } from './entities';
@@ -17,7 +17,7 @@ import { Arrows, Arrow } from './arrows';
 import { spriteCanvas } from './textures';
 import { fillLootChest, findStructure, StructureKind } from './world/structures';
 import { sfx, matOf, unlockAudio } from './audio';
-import { saveWorld, Settings, WorldSave } from './save';
+import { saveWorld, saveSettings, Settings, WorldSave } from './save';
 import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
@@ -104,6 +104,13 @@ export class Game {
   private shieldHit = 0;
   private bowTex = new Map<number, THREE.Texture>();
   private handMats: THREE.Material[] = [];
+  /** Your own body, drawn only in the third-person views. Local only: friends already see you through their own updateOthers. */
+  private self: { group: THREE.Group; key: string; held: number; heldMats: THREE.Material[]; walk: number } | null = null;
+  /** Where your eyes are (the third-person camera sits away from them; reach is measured from them). */
+  private eyeP = new THREE.Vector3();
+  /** How far the third-person camera is from your eyes right now (pulled in by walls). */
+  private camDist = 0;
+  private camTmp = new THREE.Vector3();
   private running = false;
   private last = 0;
   private fpsT = 0; private fpsN = 0; fps = 60;
@@ -268,7 +275,8 @@ export class Game {
     this.net?.tick(dt);
     this.updateOthers(dt);
     this.updateCamera(dt);
-    const under = this.world.get(Math.floor(this.body.x), Math.floor(this.renderer.camera.position.y), Math.floor(this.body.z)) === B.water;
+    const cp = this.renderer.camera.position;
+    const under = this.world.get(Math.floor(cp.x), Math.floor(cp.y), Math.floor(cp.z)) === B.water;
     if (this.dim) this.renderer.setRealmSky(realmSky(this.dim, performance.now() / 1000));
     else this.renderer.setTime(this.time, under);
     // the overworld's weather keeps going while you're in a realm, but only shows at home
@@ -597,10 +605,29 @@ export class Game {
     const cam = this.renderer.camera, b = this.body;
     const eye = this.seat ? 1.05 : this.input.sneak && !this.flying ? 1.45 : 1.62;
     const sp = Math.hypot(b.vx, b.vz);
-    const bob = b.onGround && sp > 0.5 && !this.seat ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
-    cam.position.set(b.x, b.y + eye + bob, b.z);
+    const view = this.alive ? this.view : 0;
+    const bob = view === 0 && b.onGround && sp > 0.5 && !this.seat ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
+    this.eyeP.set(b.x, b.y + eye, b.z);
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(this.pitch, this.yaw, 0);
+    if (view === 0) {
+      cam.position.set(b.x, b.y + eye + bob, b.z);
+      cam.rotation.set(this.pitch, this.yaw, 0);
+    } else {
+      // where you look (f) and your right (r)
+      const cp = Math.cos(this.pitch), fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
+      const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+      // over the shoulder: 3.5 back and a little right and up; front view: 3 out in front of your face
+      const [dx, dy, dz] = view === 1 ? [-fx * 3.5 + rx * 0.7, -fy * 3.5 + 0.3, -fz * 3.5 + rz * 0.7] : [fx * 3, fy * 3, fz * 3];
+      const len = Math.hypot(dx, dy, dz), ux = dx / len, uy = dy / len, uz = dz / len;
+      // pushed in by walls at once, eased back out when they're gone
+      const free = this.camRoom(ux, uy, uz, len);
+      this.camDist = Math.min(free, this.camDist + dt * 8);
+      cam.position.set(this.eyeP.x + ux * this.camDist, this.eyeP.y + uy * this.camDist, this.eyeP.z + uz * this.camDist);
+      if (view === 1) cam.rotation.set(this.pitch, this.yaw, 0);
+      else cam.lookAt(this.eyeP);
+    }
+    cam.updateMatrixWorld();
+    this.updateSelf(dt, view);
     // held item
     const held = this.inv.held, id = held ? held.id : 0;
     // the bow shows its pulled-back frames while drawn
@@ -682,7 +709,109 @@ export class Game {
       const star = this.boosts.has('star') ? 0.3 + Math.sin(performance.now() / 120) * 0.18 : 0;
       for (const m of this.handMats) (m as THREE.MeshBasicMaterial).color.setRGB(br + star, br + star * 0.85, br + star * 0.2);
     }
-    this.renderer.hand.visible = this.alive;
+    this.renderer.hand.visible = this.alive && view === 0;
+  }
+
+  /** The camera view: 0 first person, 1 over the shoulder, 2 front view (looking at you). Kept in settings. */
+  get view() { return Math.max(0, Math.min(2, this.settings.view | 0)); }
+  cycleView() {
+    this.settings.view = (this.view + 1) % 3;
+    void saveSettings(this.settings);
+    this.camDist = 0.3; // start close and ease out
+    this.ui.toast(['📷 First person', '📷 Over the shoulder', '📷 Front view'][this.view]);
+    this.ui.hud();
+  }
+  /** How far the camera can go from your eyes along (ux, uy, uz), up to `max`, before a solid block (a ray through the grid). */
+  private camRoom(ux: number, uy: number, uz: number, max: number) {
+    const w = this.world, o = this.eyeP;
+    let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+    const sx = ux > 0 ? 1 : -1, sy = uy > 0 ? 1 : -1, sz = uz > 0 ? 1 : -1;
+    const tdx = Math.abs(1 / ux), tdy = Math.abs(1 / uy), tdz = Math.abs(1 / uz);
+    let tx = (ux > 0 ? x + 1 - o.x : o.x - x) * tdx, ty = (uy > 0 ? y + 1 - o.y : o.y - y) * tdy, tz = (uz > 0 ? z + 1 - o.z : o.z - z) * tdz;
+    let t = 0, room = max;
+    for (let i = 0; i < 24; i++) {
+      if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; } else if (ty < tz) { y += sy; t = ty; ty += tdy; } else { z += sz; t = tz; tz += tdz; }
+      if (t >= max) break;
+      if (isSolid[w.get(x, y, z)]) { room = t; break; }
+    }
+    // stop just before the hit, and keep the camera's little box out of blocks beside the ray too
+    let d = Math.max(0.15, room - 0.3);
+    const p = this.camTmp, r = 0.18;
+    for (; d > 0.2; d -= 0.2) {
+      p.set(o.x + ux * d, o.y + uy * d, o.z + uz * d);
+      let hit = false;
+      for (let k = 0; k < 8 && !hit; k++) hit = !!isSolid[w.get(Math.floor(p.x + (k & 1 ? r : -r)), Math.floor(p.y + (k & 2 ? r : -r)), Math.floor(p.z + (k & 4 ? r : -r)))];
+      if (!hit) break;
+    }
+    return Math.max(0.15, d);
+  }
+  /** Your body as friends see it (net.ts avatar). One small helper, so a wardrobe look can replace it later. */
+  private selfModel(): { group: THREE.Group; key: string } {
+    const key = String(this.settings.color);
+    return { group: avatar(COLORS[this.settings.color] ?? COLORS[0]), key };
+  }
+  /** Draws and animates your own body in the third-person views (hidden in first person). */
+  private updateSelf(dt: number, view: number) {
+    const show = view !== 0 && this.alive;
+    if (!show) { if (this.self) this.self.group.visible = false; return; }
+    const b = this.body;
+    if (!this.self || this.self.key !== String(this.settings.color)) {
+      if (this.self) this.dropSelf();
+      const m = this.selfModel();
+      this.renderer.scene.add(m.group);
+      this.self = { ...m, held: -1, heldMats: [], walk: 0 };
+    }
+    const me = this.self, g = me.group;
+    // squeezed right up against you by a wall, the camera would be inside your body: hide it
+    g.visible = this.camDist > 0.6;
+    g.position.set(b.x, b.y - (this.input.sneak && !this.flying ? 0.12 : 0), b.z);
+    g.rotation.y = this.yaw;
+    const part = (n: string) => g.getObjectByName(n);
+    const head = part('head'), armL = part('armL'), armR = part('armR'), legL = part('legL'), legR = part('legR');
+    if (head) { head.rotation.x = Math.max(-1.1, Math.min(1.1, this.pitch)); head.visible = this.camDist > 0.9; }
+    // walking swings arms and legs (by distance, so running swings faster)
+    const sp = Math.hypot(b.vx, b.vz);
+    me.walk += dt * Math.min(sp, 8) * 2.2;
+    const sw = this.flying ? 0 : Math.sin(me.walk) * Math.min(1, sp / 3) * 0.75;
+    if (legL) legL.rotation.x = sw;
+    if (legR) legR.rotation.x = -sw;
+    if (armL) armL.rotation.x = -sw;
+    // the right arm holds the item a little forward and swings it when mining or hitting
+    const id = this.inv.held?.id ?? 0;
+    const ph = this.swing > 0 ? 1 - this.swing : 0, s = Math.sin(ph * Math.PI);
+    let ax = (id ? 0.3 : 0) + sw * (id ? 0.4 : 1) + s * (1.4 + this.pitch * 0.6);
+    if (this.eating > 0) ax = 1.5 + Math.sin(this.eating * 24) * 0.1;
+    if (id === I.bow && this.bowDraw > 0) { ax = 1.45 + this.pitch; if (armL) armL.rotation.x = 1.45 + this.pitch; }
+    if (armR) { armR.rotation.x = ax; armR.rotation.z = s * 0.25; }
+    // the held item, in the right hand
+    if (id !== me.held && armR) {
+      me.held = id;
+      for (const c of [...armR.children]) armR.remove(c);
+      for (const m of me.heldMats) m.dispose();
+      me.heldMats = [];
+      if (id) {
+        const { mesh, mats } = itemMesh(id, this.renderer.tex);
+        const flat = !(isBlockItem(id) && ['cube', 'slab', 'cactus', 'bed', 'fence'].includes(block(id).shape));
+        if (flat) { mesh.scale.setScalar(1.1); mesh.rotation.set(0, Math.PI / 2, 0); mesh.position.set(0, -0.5, -0.2); }
+        else { mesh.scale.setScalar(0.24); mesh.position.set(0, -0.7, -0.12); }
+        armR.add(mesh);
+        me.heldMats = mats;
+      }
+    }
+    // lit like friends' avatars: darker at night and in caves, bright by torches
+    if ((this.fpsN & 3) === 0) {
+      const [sky, bl] = lightAt(this.world, b.x, b.y + 1.2, b.z);
+      const br = Math.max(this.dim === 2 ? 0.4 : 0.15, Math.max(sky * (0.2 + 0.8 * this.dayLevel()), bl));
+      (g.userData.mat as THREE.MeshBasicMaterial | undefined)?.color.setScalar(br);
+      for (const m of me.heldMats) (m as THREE.MeshBasicMaterial).color.setScalar(br);
+    }
+  }
+  private dropSelf() {
+    if (!this.self) return;
+    this.renderer.scene.remove(this.self.group);
+    for (const m of this.self.heldMats) m.dispose();
+    (this.self.group.userData.mat as THREE.Material | undefined)?.dispose();
+    this.self = null;
   }
 
   // ---------------------------------------------------------------- mining, building, using
@@ -691,13 +820,23 @@ export class Game {
     const cam = this.renderer.camera;
     const dir = new THREE.Vector3();
     cam.getWorldDirection(dir);
-    return { o: cam.position.clone(), d: dir };
+    const o = cam.position.clone();
+    // over the shoulder: the ray still goes through the crosshair, but starts level with your head
+    // (the point on it nearest your eyes), so nothing behind you is picked
+    if (this.view === 1) { const t = this.camTmp.copy(this.eyeP).sub(o).dot(dir); if (t > 0) o.addScaledVector(dir, t); }
+    return { o, d: dir };
   }
   get reach() { return this.creative ? 7 : 5; }
   private target(water = false): { hit: Hit | null; mob: Mob | null } {
     const { o, d } = this.rayFrom();
-    const hit = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, this.reach, water);
-    const mr = this.ents.rayMob(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(this.reach, 4));
+    let hit = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, this.reach, water);
+    let mr = this.ents.rayMob(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(this.reach, 4));
+    if (this.view === 1) {
+      // third person: reach is measured from you, never farther than in first person
+      const far = (t: number, max: number) => this.camTmp.copy(o).addScaledVector(d, t).distanceTo(this.eyeP) > max;
+      if (hit && far(hit.dist, this.reach)) hit = null;
+      if (mr && far(mr.dist, Math.min(this.reach, 4))) mr = null;
+    }
     if (mr && (!hit || mr.dist < hit.dist)) return { hit: null, mob: mr.mob };
     return { hit, mob: null };
   }
@@ -712,11 +851,18 @@ export class Game {
       else if (a === 'pick') this.pickBlock();
       else if (a === 'stats') this.stats.show = !this.stats.show;
       else if (a === 'talk' && this.net) { this.input.release(); this.input.exitLock(); this.ui.openEmotes(); }
+      else if (a === 'view') this.cycleView();
     }
     if (!this.alive) return;
     if (inp.hotbarDelta) { this.inv.sel = ((this.inv.sel + inp.hotbarDelta) % 9 + 9) % 9; this.inv.changed(); }
     if (inp.hotbarPick >= 0) { this.inv.sel = inp.hotbarPick; this.inv.changed(); }
     this.mineCd -= dt; this.attackCd -= dt; this.useCd -= dt;
+    if (this.view === 2) {
+      // front view: you're looking at yourself, so no aiming, mining or placing (the HUD shows how to go back)
+      inp.uses = 0; this.mining = null; this.eating = 0; this.bowDraw = 0;
+      this.ui.setAim(false); this.ui.charge(0); this.renderer.hideTarget();
+      return;
+    }
 
     // outline the block the crosshair at the screen centre points at (holds and taps act there too).
     // Mining below still only happens while inp.mine is held.

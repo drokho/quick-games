@@ -2,6 +2,7 @@
 //  - Computer: mouse look (pointer lock), WASD, left click mine/hit, right click place/use.
 //  - Touch: a D-pad on the left (slide between arrows; double-tap up to run), drag anywhere else to look, tap to place/use/hit and hold to mine, both at the crosshair (screen centre), like right/left click.
 //  - Game controller: sticks, triggers, bumpers.
+//  - Camera view (first person / over the shoulder / front): V or F5, the right stick click, the 📷 touch button.
 
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 
@@ -92,6 +93,7 @@ export class Input {
       else if (k === 'KeyQ') this.actions.push('drop');
       else if (k === 'KeyT' || k === 'Enter') this.actions.push('talk');
       else if (k === 'F3' || k === 'F1') { this.actions.push('stats'); e.preventDefault(); }
+      else if (k === 'KeyV' || k === 'F5') { if (!e.repeat) this.actions.push('view'); e.preventDefault(); }
       else if (k.startsWith('Digit') && k !== 'Digit0') this.hotbarPick = Number(k.slice(5)) - 1;
       else if (k === 'Space') {
         if (!this.keys.has('Space')) {
@@ -242,6 +244,7 @@ export class Input {
     if (pressed(3)) this.actions.push('inventory');
     if (pressed(9)) this.actions.push('escape');
     if (pressed(2)) this.actions.push('drop');
+    if (pressed(11)) this.actions.push('view'); // right stick click: change the camera view
     this.flyUp = b(0); this.flyDown = b(1);
     this.padPrev = p.buttons.map(x => x.pressed);
   }

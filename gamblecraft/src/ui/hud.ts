@@ -65,6 +65,9 @@ export class Hud {
   jumpBtn: HTMLDivElement; sneakBtn: HTMLDivElement; upBtn: HTMLDivElement; downBtn: HTMLDivElement;
   loading: HTMLDivElement;
   talk: HTMLDivElement;
+  /** The camera view button (touch) and the front view's "how to go back" hint. */
+  viewBtn: HTMLDivElement; viewHint: HTMLDivElement;
+  private viewKey = '';
   private msgTimer = 0;
   private tipTimer = 0;
   private lastSel = -1;
@@ -133,6 +136,11 @@ export class Hud {
     this.touchBtns = el('div', 'touch', this.root);
     const pause = this.pauseBtn = el('div', 'tbtn pause', this.touchBtns, '<span>❚❚</span>');
     pause.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('pause'); });
+    // camera view: first person, over the shoulder, front view (V / F5 on a keyboard)
+    this.viewBtn = el('div', 'tbtn view', this.touchBtns, '<span>📷</span>');
+    this.viewBtn.title = 'Camera view (V)';
+    this.viewBtn.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); game.input.actions.push('view'); });
+    this.viewHint = el('div', 'viewhint', this.root);
     const pad = el('div', 'dpad', this.touchBtns, '<b class="u">▲</b><b class="l">◀</b><b class="r">▶</b><b class="d">▼</b><i></i>');
     game.input.bindDpad(pad);
     this.jumpBtn = el('div', 'tbtn jump', this.touchBtns, '<span>⤒</span>');
@@ -239,6 +247,19 @@ export class Hud {
       this.fitB = Math.max(40, Math.floor((t.height - liftL - this.pauseBtn.offsetTop - 8) / 4.25));
     }
     this.touchBtns.style.setProperty('--b', `${Math.min(bpx, this.fitB)}px`);
+    // the front view hides the crosshair and says how to go back (beside the 📷 button on touch)
+    const v = g.view, vk = `${v}:${g.input.touch}:${innerWidth}x${innerHeight}:${Math.min(bpx, this.fitB)}`;
+    if (vk !== this.viewKey) {
+      this.viewKey = vk;
+      this.root.classList.toggle('view-front', v === 2);
+      this.viewBtn.classList.toggle('on', v !== 0);
+      this.viewHint.textContent = g.input.touch ? 'Front view: tap 📷 to go back' : 'Front view: press V to go back';
+      if (v === 2 && g.input.touch) {
+        const r = this.viewBtn.getBoundingClientRect(), o = this.root.getBoundingClientRect();
+        this.viewHint.style.left = `${Math.round(r.right - o.left + 10)}px`; this.viewHint.style.top = `${Math.round(r.top - o.top + r.height / 2)}px`;
+        this.viewHint.classList.add('side');
+      } else { this.viewHint.style.left = ''; this.viewHint.style.top = ''; this.viewHint.classList.remove('side'); }
+    }
     this.loading.style.display = g.loadedOnce ? 'none' : 'flex';
     if (!g.loadedOnce) (this.loading.querySelector('b') as HTMLElement).style.width = `${Math.round(g.loadProgress() * 100)}%`;
   }
