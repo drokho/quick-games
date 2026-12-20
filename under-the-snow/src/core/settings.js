@@ -42,8 +42,9 @@ export function setKnob(dx, dy, k) {
 // shows the fixed stick during play (and in the layout editor), hides it otherwise
 export function paintControls() {
   const s = $('stick');
-  if (fixedStick()) { delete s.dataset.off; if (!editing()) s.hidden = G.mode !== 'play'; }
-  else { s.dataset.off = '1'; s.hidden = true; }
+  // only written when it changes (this runs every frame)
+  if (fixedStick()) { if (s.dataset.off) delete s.dataset.off; if (!editing() && s.hidden !== (G.mode !== 'play')) s.hidden = G.mode !== 'play'; }
+  else { if (s.dataset.off !== '1') s.dataset.off = '1'; if (!s.hidden) s.hidden = true; }
 }
 function setStick(mode) {
   opts.stick = mode; store.set('stick', mode);

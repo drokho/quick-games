@@ -6,17 +6,25 @@ import { MAP_H, MAP_W } from '../world/map.js';
 export const cv = $('game');
 export const ctx = cv.getContext('2d');
 export let W = 0, H = 0, S = 1, VW = 0, VH = 0, dpr = 1, snowPattern = null;
+let snowBase = null, snowTile = null, resized = true;
+// true once after the canvas changed size (which wipes it), so a stopped game knows to draw again
+export function wasResized() { const r = resized; resized = false; return r; }
 // The tilted view: the ground is drawn squashed to K of its depth, so you look across the snow
 // and not straight down. VW x VH is how much of the world fits on the screen.
 export const K = 0.62;
 export const Y = y => y * K;           // how far down the screen a ground point is drawn (before the camera)
 export const cam = { x: 0, y: 0 };     // the world point at the top-left of the screen
+// How sharp the canvas is drawn: 1 is the screen's own pixels (2x at most), less is a softer
+// picture that is quicker to fill. core/loop.js lowers it on a device that can't keep up.
+let quality = 1;
+export function setQuality(q) { if (q !== quality) { quality = q; resize(); } }
 export function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dpr = Math.max(Math.min(1, window.devicePixelRatio || 1), Math.min(window.devicePixelRatio || 1, 2) * quality);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470));
   VW = W / S; VH = H / S / K;
+  resized = true; buildSnowTile();
   if (G.player) aimCamera(1);
 }
 // The camera keeps you a little below the middle of the screen (the HUD is at the top).
@@ -49,6 +57,29 @@ export function makeSnowPattern() {
     x.fillRect(Math.random() * TW, Math.random() * TH, 1.2, 1.8);
   }
   snowPattern = ctx.createPattern(c, 'repeat');
+  snowBase = c; buildSnowTile();
+}
+// The ground is the biggest thing drawn each frame, so the snow tile is scaled to the screen once
+// (here, and again when the screen changes size) and then copied to the canvas pixel for pixel by
+// drawSnow(). Filling the screen with the unscaled pattern every frame cost more than all the rest.
+function buildSnowTile() {
+  if (!snowBase || !W) return;
+  const tw = Math.max(8, Math.round(snowBase.width * S * dpr)), th = Math.max(8, Math.round(snowBase.height * S * K * dpr));
+  const c = document.createElement('canvas'); c.width = tw; c.height = th;
+  const x = c.getContext('2d');
+  x.scale(tw / snowBase.width, th / snowBase.height);     // filled as a pattern so the edges still wrap
+  x.fillStyle = x.createPattern(snowBase, 'repeat'); x.fillRect(0, 0, snowBase.width, snowBase.height);
+  snowTile = c;
+}
+// the snow under everything; (sx, sy) is this frame's screen shake in CSS pixels
+export function drawSnow(sx, sy) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!snowTile) { ctx.fillStyle = '#dfe7ef'; ctx.fillRect(0, 0, cv.width, cv.height); return; }
+  const tw = snowTile.width, th = snowTile.height;
+  let ox = Math.round((sx - cam.x * S) * dpr) % tw, oy = Math.round((sy - cam.y * K * S) * dpr) % th;
+  if (ox > 0) ox -= tw;
+  if (oy > 0) oy -= th;
+  for (let y = oy; y < cv.height; y += th) for (let x = ox; x < cv.width; x += tw) ctx.drawImage(snowTile, x, y);
 }
 
 // is this ground point near enough to the screen to bother drawing? (m = margin)

@@ -103,7 +103,7 @@ export function syncMini() {
   if (!inited) init();
   const job = G.fix, on = !!(job && job.self && job.started && !job.ready && G.mode === 'play');
   const el = $('mini');
-  el.hidden = !on;
+  if (el.hidden === on) el.hidden = !on;
   if (!on) { if (current && (!job || job !== current)) current = null; return; }
   current = job;
   const m = job.mini;

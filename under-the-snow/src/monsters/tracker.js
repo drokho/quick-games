@@ -7,7 +7,7 @@
 // At the end of the trail, if you're standing there, it rears up and bursts out at you: step aside.
 // It only grabs in that burst. Noisemakers, sticks and squirrels mean nothing to it.
 import { sfx } from '../core/audio.js';
-import { crack, puff } from '../core/fx.js';
+import { crack, puff, strokeTrail } from '../core/fx.js';
 import { note } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
@@ -187,16 +187,9 @@ export function drawTrackedPrints() {
 function drawTrail(m) {
   const tr = m.trail;
   if (tr.length < 2) return;
-  ctx.lineCap = 'round';
-  for (let pass = 0; pass < 3; pass++) for (let i = 1; i < tr.length; i++) {
-    const a = tr[i - 1], c = tr[i], k = 1 - (G.t - c.t) / TR_TRAIL_LIFE;
-    if (k <= 0) continue;
-    ctx.beginPath();
-    if (pass === 0) { ctx.strokeStyle = `rgba(96,126,164,${0.34 * k})`; ctx.lineWidth = 9; ctx.moveTo(a.x + 2, a.y + 3); ctx.lineTo(c.x + 2, c.y + 3); }
-    else if (pass === 1) { ctx.strokeStyle = `rgba(250,253,255,${0.95 * k})`; ctx.lineWidth = 6.5; ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); }
-    else { ctx.strokeStyle = `rgba(110,70,50,${0.5 * k})`; ctx.lineWidth = 1.4; ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); }
-    ctx.stroke();
-  }
+  strokeTrail(tr, TR_TRAIL_LIFE, '96,126,164', 0.34, 9, 2, 3, false);
+  strokeTrail(tr, TR_TRAIL_LIFE, '250,253,255', 0.95, 6.5, 0, 0, false);
+  strokeTrail(tr, TR_TRAIL_LIFE, '110,70,50', 0.5, 1.4, 0, 0, false);
 }
 const BODY = [[9, 8.5], [18, 8], [27, 7.5], [36, 7], [45, 6.2], [54, 5.2], [62, 4]];   // [distance behind the head, size]: long and narrow
 function shape(m) {

@@ -4,6 +4,8 @@ import { AC } from './audio.js';
 import { inp } from './input.js';
 import { msgs, pumpMsgs } from './messages.js';
 import { draw } from './render.js';
+import { G } from './state.js';
+import { setQuality, wasResized } from './view.js';
 import { uiOpen, uiTick } from './settings.js';
 import { update } from '../level.js';
 
@@ -18,15 +20,48 @@ export function setPaused(on) {
 let lastT = performance.now();
 export function resetClock() { lastT = performance.now(); }
 
+// One step of the game never covers more than STEP seconds. A slow frame is played as up to
+// MAX_STEPS steps, so the game keeps real time down to about 7 frames a second (it used to go
+// into slow motion below 20).
+const STEP = 0.05, MAX_STEPS = 3;
+// The picture's sharpness follows the device. Frame times are averaged over ADAPT_MS of play; if
+// the average is over SLOW_MS (under about 45 frames a second) the canvas drops to the next
+// entry of QUALITY. If a drop doesn't make frames at least 12% quicker (a screen held at 30
+// frames a second, say) it is put back and left alone. A fast device never leaves 1.
+const QUALITY = [1, 0.75, 0.6, 0.5], ADAPT_MS = 1500, SLOW_MS = 22;
+let qi = 0, qSum = 0, qN = 0, qBefore = 0, qLocked = false, qSkip = 0;
+export const quality = () => QUALITY[qi];
+function adapt(ms) {
+  if (qLocked || window.__test.speed > 1) return;
+  if (ms > 250) { qSum = qN = 0; return; }           // a hitch or a tab switch: not a measurement
+  if (qSkip > 0) { qSkip--; return; }
+  qSum += ms; qN++;
+  if (qSum < ADAPT_MS || qN < 12) return;
+  const avg = qSum / qN; qSum = qN = 0;
+  if (qBefore) {
+    if (avg > qBefore * 0.88) { qi--; qLocked = true; setQuality(QUALITY[qi]); return; }
+    qBefore = 0;
+  }
+  if (avg > SLOW_MS && qi < QUALITY.length - 1) { qBefore = avg; qi++; qSkip = 4; setQuality(QUALITY[qi]); }
+}
+let still = 0;      // frames drawn since the game last stopped for a card or a menu
 export function frame(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const ms = now - lastT, dt = Math.min(STEP * MAX_STEPS, ms / 1000); lastT = now;
   if (!paused) {
     pumpMsgs();
     // a message card stops everything: the picture stays up, nothing moves
     // (so do the pause menu, the settings and the layout editor)
     uiTick();
-    if (!msgs.open && !uiOpen()) for (let i = Math.max(1, window.__test.speed | 0); i > 0 && !msgs.open; i--) { update(dt); pumpMsgs(); }
-    draw();
+    const stopped = msgs.open || uiOpen();
+    if (!stopped) {
+      const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)), h = dt / n;
+      for (let i = Math.max(1, window.__test.speed | 0) * n; i > 0 && !msgs.open; i--) { update(h); pumpMsgs(); }
+    }
+    // Nothing on the canvas changes while the game is stopped, and the map, camp and briefing
+    // cover it completely, so it isn't redrawn then (a resize wipes the canvas, so that redraws).
+    still = stopped || G.mode === 'meta' ? still + 1 : 0;
+    if (wasResized() || still < 3) draw();
+    if (!still) adapt(ms);
   }
   requestAnimationFrame(frame);
 }

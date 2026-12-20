@@ -5,6 +5,7 @@ import { dismissMsg, msgs } from './messages.js';
 import { G } from './state.js';
 import { clamp, rand } from './util.js';
 import { K, aimCamera, cam, onScreen } from './view.js';
+import { quality } from './loop.js';
 import { FIX_TIME, PAD_GUARD, PAD_R, startEnding } from '../escapes/helicopter.js';
 import { missionResult, quietStart, reset, startMission } from '../level.js';
 import { LEVELS, LEVEL_1 } from '../levels/index.js';
@@ -30,6 +31,7 @@ export function initTest() {
     reset: () => reset(), setMove: f => setBotMove(f), boost: () => useBoost(), throwLure: () => throwLure(),
     grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
     speed: 1,   // tests can run the game several steps a frame
+    quality: () => quality(),   // how sharp the canvas is being drawn (core/loop.js)
     autoDismiss: false,   // tests: true lets message cards through without stopping (they still go in messages())
     messages: () => msgs.log.slice(), message: () => msgs.open, dismiss: () => dismissMsg(true),
     // start a run with some of the team already found (role ids, in order)

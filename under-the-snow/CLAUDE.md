@@ -327,6 +327,17 @@ The bot is the "careful average player" used since the boost build (0.3s reactio
 - **Whole game:** one bot from a fresh save through the real screens finished all five levels in 7 missions (levels 1 and 2 took two tries each), with a reload of the page after level 2 (save identical, back on the map), 20 of 21 people saved, three reunions, 6 batteries at the end, no errors.
 - **Weak spots:** level 4 is probably easier than level 3 now (58% against 45%, inside the noise); level 5 sits near the 1-in-3 floor; nothing here says what a person finds fun. The bot rarely loses the expert, so the minigame, decoys and the radio were tested by script (each escape finished by hand with its expert dead, a decoy out and back, radio escapes on levels 1 and 4, the no-battery Restart), not in bot missions.
 
+## Performance
+Measured on 2026-12-20 after the owner said the full game ran slowly (Playwright Chromium, 390x780 at pixel ratio 3, CPU slowed 4x; headless Chromium fills the canvas in software, so the numbers compare builds, they aren't a phone's). The script was never the cost (4 to 8 ms a frame at 4x); filling the canvas was, and it was just as slow in the single-mission build before it. What was done, biggest first:
+- **The snow** was a pattern scaled and filled over the whole screen every frame (about half the frame), on top of a solid fill. Now the tile is scaled once (`buildSnowTile` in `core/view.js`, again on resize) and copied pixel for pixel by `drawSnow()`.
+- **Dusk and frost** were one or two full-screen radial gradients a frame. `drawDusk` (`core/fx.js`) paints them small (1/`DUSK_DOWN`) only when the cold changes and stretches that picture.
+- **Trails** were stroked a piece at a time (about 400 strokes and 140 fills a frame for one leviathan). `strokeTrail` and `slabPath` (`core/fx.js`) draw pieces of about the same fade together (`TRAIL_BANDS`). Snowflakes and scenery shadows are one fill each.
+- **Slow motion.** A step was capped at 0.05s, so under 20 frames a second the game itself slowed down. `core/loop.js` now plays a slow frame as up to `MAX_STEPS` steps of `STEP`, keeping real time down to about 7 frames a second.
+- **Sharpness follows the device** (`adapt` in `core/loop.js`, `setQuality` in `core/view.js`): if frames average over `SLOW_MS` for `ADAPT_MS` of play the canvas drops to the next entry of `QUALITY` (1, 0.75, 0.6, 0.5 of the screen's pixels, never under 1x); a drop that doesn't help is undone and it stops trying. A fast device stays at 1. `__test.quality()` reads it.
+- **The page.** `hud()` and the radio / minigame bars write to the page only when a value changes (it was a restyle every frame and a layout every frame while standing). The canvas isn't redrawn behind the map, camp and briefing, or while a card or menu has the game stopped (`still` in `core/loop.js`; a resize redraws).
+- Results at 4x slowdown, median frame: walking with a party about 65 ms before and 19 to 22 after; the job at the way out about 100 before and 21 to 28 after; inside a building 85 to 97 before and 17 to 20 after; map, camp and briefing 52 to 60 before and 10 to 17 after. The target of 17 ms was not quite met while walking or at the way out.
+- If more is needed: trees and rocks are still drawn as paths every frame (a sprite for each would be the next step), and the title screen still draws the game behind it.
+
 ## Not built yet
 - Saving in the middle of a mission (leave and that run is gone).
 - Skill upgrades for people, or anything to spend at camp: benefits are fixed and always on.

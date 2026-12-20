@@ -23,7 +23,12 @@ export function drawScenery(o) {
 
 export function drawSceneryShadows() {
   ctx.fillStyle = 'rgba(52,74,108,.22)';
-  for (const o of G.scenery) if (vis(o.x, o.y, 40)) { ctx.beginPath(); ctx.ellipse(o.x + 7 * o.s, o.y + 5 * o.s, (o.rock ? 14 : 15) * o.s, 7 * o.s, 0.3, 0, 7); ctx.fill(); }
+  ctx.beginPath();      // one shape for all of them, filled once
+  for (const o of G.scenery) if (vis(o.x, o.y, 40)) {
+    const cx = o.x + 7 * o.s, cy = o.y + 5 * o.s, rx = (o.rock ? 14 : 15) * o.s;
+    ctx.moveTo(cx + rx * Math.cos(0.3), cy + rx * Math.sin(0.3)); ctx.ellipse(cx, cy, rx, 7 * o.s, 0.3, 0, 7);
+  }
+  ctx.fill();
 }
 
 export function drawSceneryUp(put) {
