@@ -144,6 +144,8 @@ export const sfx = {
   craft() { if (!clip('craft', 0.6, 1, 0.03)) { tone(660, 0.07, 0.15, 'triangle'); tone(990, 0.1, 0.15, 'triangle', 0, 0.07); } },
   splash() { if (!clip('splash', 0.6)) noise(900, 0.5, 0.35, 0.35, 0, 'lowpass'); },
   door() { if (!clip('door', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
+  /** A fridge door: the soft pop of the seal, then a cool low hum. */
+  fridge() { noise(900, 1.5, 0.08, 0.35); tone(118, 0.9, 0.07, 'sine', 4, 0.05); tone(236, 0.7, 0.025, 'sine', -6, 0.08); tone(59, 0.9, 0.06, 'triangle', 0, 0.05); },
   chest() { if (!clip('chest', 0.7)) { noise(380, 4, 0.12, 0.5); tone(140, 0.08, 0.15, 'triangle'); } },
   fade() { if (!clip('poof', 0.6)) tone(500, 0.5, 0.12, 'sine', -380); },
   /** A portal opening, and the shimmer of stepping through one (portal.ts). */

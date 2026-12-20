@@ -209,6 +209,11 @@ button { font-family: inherit; font-weight: 600; touch-action: manipulation; }
 .farrow b { display: block; height: 100%; width: 0; background: #fff; }
 .slot.big { width: calc(var(--slot) * 1.25); height: calc(var(--slot) * 1.25); }
 .grid9.chest { padding-bottom: 6px; }
+/* the refrigerator: the chest screen with a cold, light-blue inside */
+.menu[data-kind=fridge] .panel { background: linear-gradient(#cfe9f6, #a9d4ec); border-color: #e8f6ff; color: #12324a; }
+.menu[data-kind=fridge] .grid9.chest .slot { background: rgba(255,255,255,0.55); border-color: rgba(30,90,140,0.35); }
+.menu[data-kind=fridge] .phead { background: #8cc8e6; }
+.menu[data-kind=fridge] .baghelp, .menu[data-kind=fridge] .sub, .menu[data-kind=fridge] .ptitle { color: #12324a; }
 .help { font-size: 17px; line-height: 1.45; }
 .help h3 { margin: 10px 0 4px; color: #ffd23d; }
 .help ul, .help ol { margin: 0; padding-left: 22px; }

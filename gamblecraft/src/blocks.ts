@@ -2,7 +2,8 @@
 // Add a block: give it the next id, a texture (drawn in textures.ts) and its rules here.
 
 export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed'
-  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal';
+  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal'
+  | 'table' | 'chair' | 'couch' | 'nightstand' | 'desk' | 'curtain';
 export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
 export type Tex = string | { t: string; s: string; b?: string; f?: string };
 
@@ -127,10 +128,36 @@ def(72, 'furnace_lit', 'Lit Furnace', { t: 'furnace_top', s: 'furnace_side', b: 
 def(73, 'chest', 'Chest', { t: 'chest_top', s: 'chest_side', b: 'chest_top', f: 'chest_front' }, { ...wood, facing: true });
 def(74, 'torch', 'Torch', 'torch', { shape: 'torch', solid: false, opaque: false, cutout: true, hardness: 0, light: 14, needsFloor: true });
 def(75, 'bed', 'Bed', { t: 'bed_top', s: 'bed_side', b: 'oak_planks' }, { shape: 'bed', opaque: false, hardness: 0.3, facing: true, drop: 'bed_item', creative: false });
+// ---- home furniture (ids 76-79 and 92-99; see "Home" in CLAUDE.md). Facing ones: meta & 3 = which way the front
+// points (0 +z, 1 -x, 2 -z, 3 +x: toward whoever placed it, like a furnace).
+def(76, 'table', 'Table', { t: 'table_top', s: 'furn_oak' }, { shape: 'table', ...wood, hardness: 2 });
+def(77, 'chair', 'Chair', { t: 'chair_seat', s: 'furn_oak' }, { shape: 'chair', ...wood, hardness: 1.5, facing: true });
+// Two blocks tall (cupboard, refrigerator): meta & 8 = the top half. Their storage is kept at the bottom half.
+def(78, 'cupboard', 'Cupboard', { t: 'furn_oak_top', s: 'cupboard_side', f: 'cupboard_front_low' }, { ...wood, hardness: 2.5, facing: true });
+def(79, 'night_stand', 'Night Stand', { t: 'nightstand_top', s: 'nightstand_side', f: 'nightstand_front' }, { shape: 'nightstand', ...wood, hardness: 1.5, facing: true, light: 9 });
 // ---- wool
 const WOOL: [string, string][] = [['white', 'White'], ['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['lime', 'Lime'], ['green', 'Green'], ['cyan', 'Cyan'], ['blue', 'Blue'], ['purple', 'Purple'], ['pink', 'Pink'], ['brown', 'Brown'], ['black', 'Black']];
 WOOL.forEach(([k, n], i) => def(80 + i, `wool_${k}`, `${n} Wool`, `wool_${k}`, wool));
 export const WOOL_COLORS = WOOL.map(w => w[0]);
+// Couch: meta & 3 facing, (meta >> 2) & 15 = colour (a WOOL_COLORS index). Curtain: meta & 3 facing (its front, away
+// from the wall or window it hangs on), & 4 = open, meta >> 4 = colour. Painted Wall: meta = colour. Wallpaper: meta & 15
+// colour, meta >> 4 = pattern (WALLPAPER). The coloured ones are placed by their own items (items.ts, `placeMeta`).
+def(92, 'couch', 'Couch', 'couch_white', { shape: 'couch', hardness: 1.5, fuel: 10, facing: true, creative: false });
+def(93, 'fridge', 'Refrigerator', { t: 'fridge_top', s: 'fridge_side', f: 'fridge_front_low' }, { hardness: 4, tool: 'pick', facing: true });
+def(94, 'stove', 'Stove', { t: 'stove_top', s: 'stove_side', b: 'stove_side', f: 'stove_front' }, { hardness: 4, tool: 'pick', facing: true });
+def(95, 'stove_lit', 'Lit Stove', { t: 'stove_top_lit', s: 'stove_side', b: 'stove_side', f: 'stove_front_lit' }, { hardness: 4, tool: 'pick', facing: true, light: 10, drop: 'stove', creative: false });
+def(96, 'desk', 'Desk', { t: 'table_top', s: 'furn_oak', f: 'desk_front' }, { shape: 'desk', ...wood, hardness: 2, facing: true });
+def(97, 'curtain', 'Curtain', 'curtain_white', { shape: 'curtain', solid: false, cutout: true, hardness: 0.4, fuel: 5, creative: false });
+def(98, 'painted_wall', 'Painted Wall', 'paint_white', { hardness: 2, tool: 'axe', creative: false });
+def(99, 'wallpaper', 'Wallpaper Wall', 'wp_0_white', { hardness: 2, tool: 'axe', creative: false });
+/** Wallpaper patterns (meta >> 4 of a Wallpaper Wall). */
+export const WALLPAPER = ['Stripes', 'Flowers', 'Stars', 'Polka Dots', 'Diamonds', 'Waves', 'Hearts', 'Checks'];
+/** Furniture with storage, and how many slots (cupboard and fridge: at the bottom half). */
+export const STORAGE: Record<number, number> = { [B.cupboard]: 27, [B.fridge]: 27, [B.night_stand]: 9, [B.desk]: 9 };
+/** Two-block-tall furniture (meta & 8 = top half). */
+export const isTwoTall = (id: number) => id === B.cupboard || id === B.fridge;
+/** Things you sit on, and how high the seat is. */
+export const SEAT_Y: Record<number, number> = { [B.chair]: 9 / 16, [B.couch]: 7 / 16 };
 // ---- plants and food blocks
 def(100, 'tall_grass', 'Tall Grass', 'tall_grass', { ...plant, drop: 'seeds?0.15' });
 def(101, 'red_flower', 'Red Tulip', 'red_flower', { ...plant, drop: 'self' });
@@ -302,8 +329,29 @@ export function boxesOf(id: number, meta: number): number[][] {
     case 'hatch': return [hatchBox(meta)];
     case 'lantern': return [meta ? [5 / 16, 2 / 16, 5 / 16, 11 / 16, 1, 11 / 16] : [5 / 16, 0, 5 / 16, 11 / 16, 9 / 16, 11 / 16]];
     case 'pot': return [[5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16]];
+    case 'table': return [[0, 13 / 16, 0, 1, 1, 1]];
+    case 'desk': return [[0, 13 / 16, 0, 1, 1, 1], rotBox([1 / 16, 0, 1 / 16, 6 / 16, 13 / 16, 15 / 16], meta)];
+    case 'chair': return [[2 / 16, 0, 2 / 16, 14 / 16, 9 / 16, 14 / 16], rotBox([2 / 16, 9 / 16, 2 / 16, 14 / 16, 1, 4 / 16], meta)];
+    case 'couch': return [rotBox([0, 0, 4 / 16, 1, 7 / 16, 1], meta), rotBox([0, 0, 0, 1, 13 / 16, 4 / 16], meta)];
+    case 'nightstand': return [[1 / 16, 0, 1 / 16, 15 / 16, 10 / 16, 15 / 16]];
     default: return [[0, 0, 0, 1, 1, 1]];
   }
+}
+
+/** A box drawn with its front toward +z, turned to face meta & 3 (0 +z, 1 -x, 2 -z, 3 +x). */
+export function rotBox(bx: number[], meta: number): number[] {
+  let [x0, y0, z0, x1, y1, z1] = bx;
+  for (let k = meta & 3; k > 0; k--) {
+    // a quarter turn: +z -> -x, +x -> +z
+    const nx0 = 1 - z1, nx1 = 1 - z0, nz0 = x0, nz1 = x1;
+    x0 = nx0; x1 = nx1; z0 = nz0; z1 = nz1;
+  }
+  return [x0, y0, z0, x1, y1, z1];
+}
+/** Which world face (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z) a turned box's face f (as drawn facing +z) ends up on. */
+export function rotFace(f: number, meta: number): number {
+  for (let k = meta & 3; k > 0; k--) f = f === 0 ? 4 : f === 1 ? 5 : f === 4 ? 1 : f === 5 ? 0 : f;
+  return f;
 }
 
 /** Directions for steps and hatches (meta & 3): 0 +z, 1 -x, 2 -z, 3 +x (the same as a furnace's front). */

@@ -1,18 +1,19 @@
 // The live world: loaded chunks, the player's edits, chests and furnaces, and things that change
 // over time (falling sand, flowing water, growing crops and saplings).
 
-import { B, block, isOpaque, isSolid, SAPLING_KIND, TORCH_WALL } from '../blocks';
+import { B, block, isOpaque, isSolid, SAPLING_KIND, STORAGE, TORCH_WALL } from '../blocks';
 import { CS, H, idx, treeShape } from './gen';
 import { ChunkGen, makeGen } from './realms';
 import { hash3 } from '../noise';
 import { I, fuelOf, maxStack } from '../items';
-import { smeltOf, SMELT_TIME } from '../recipes';
+import { cookOf, cookTime } from '../recipes';
 
 export interface Stack { id: number; n: number; /** uses worn off a tool or armour */ d?: number }
 export type Slot = Stack | null;
 
 export interface ChestState { kind: 'chest'; items: Slot[] }
-export interface FurnaceState { kind: 'furnace'; input: Slot; fuel: Slot; out: Slot; burn: number; burnMax: number; cook: number }
+/** `stove`: a Stove (blocks.ts): it only cooks food, twice as fast. */
+export interface FurnaceState { kind: 'furnace'; input: Slot; fuel: Slot; out: Slot; burn: number; burnMax: number; cook: number; stove?: boolean }
 export type BlockEntity = ChestState | FurnaceState;
 
 export class Chunk {
@@ -155,6 +156,8 @@ export class World {
     if (old !== id) {
       // a chest or furnace that's gone spills nothing here; the game drops its items first
       if ((old === B.chest || old === B.furnace || old === B.furnace_lit) && id !== B.furnace && id !== B.furnace_lit) this.entities.delete(p);
+      // furniture storage and stoves too (a stove lighting up keeps its things)
+      if ((STORAGE[old] || old === B.stove || old === B.stove_lit) && !((old === B.stove || old === B.stove_lit) && (id === B.stove || id === B.stove_lit))) this.entities.delete(p);
       this.growing.delete(p);
       if (id === B.wheat || SAPLING_KIND[id]) this.growing.add(p);
     }
@@ -237,7 +240,7 @@ export class World {
   }
 
   tickFurnace(f: FurnaceState, dt: number) {
-    const recipe = f.input ? smeltOf(f.input.id) : undefined;
+    const recipe = f.input ? cookOf(f.input.id, f.stove) : undefined;
     const canOut = recipe && (!f.out || (f.out.id === recipe.out && f.out.n < maxStack(recipe.out)));
     if (f.burn <= 0 && canOut && f.fuel) {
       const fuel = fuelOf(f.fuel.id);
@@ -251,7 +254,7 @@ export class World {
       f.burn -= dt;
       if (canOut) {
         f.cook += dt;
-        if (f.cook >= SMELT_TIME && recipe) {
+        if (f.cook >= cookTime(f.stove) && recipe) {
           f.cook = 0;
           if (f.out) f.out.n++;
           else f.out = { id: recipe.out, n: 1 };

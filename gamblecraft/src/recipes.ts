@@ -3,7 +3,7 @@
 // 2x2 recipes work anywhere; bigger ones need a workbench.
 
 import { TERRACOTTA, WOOL_COLORS } from './blocks';
-import { I, TAGS, TIERS } from './items';
+import { I, TAGS, TIERS, itemDef } from './items';
 
 export interface Recipe {
   id: number;
@@ -13,7 +13,7 @@ export interface Recipe {
   /** letter -> item key, or #tag */
   key: Record<string, string>;
   bench: boolean;
-  group: 'Basics' | 'Tools' | 'Armor' | 'Building' | 'Food' | 'Colors' | 'Useful';
+  group: 'Basics' | 'Tools' | 'Armor' | 'Building' | 'Food' | 'Colors' | 'Useful' | 'Home';
 }
 export interface Smelt { input: number; out: number }
 
@@ -164,6 +164,28 @@ for (const [c] of TERRACOTTA) {
   r(`terracotta_${c}`, 4, 'Colors', ['TT', 'TT', row], key);
 }
 
+// ---- home: furniture, paint and wallpaper (game.ts: sitting, storage, painting; world.ts: the stove)
+r('table', 1, 'Home', ['PPP', 'S S'], { P: '#planks', S: 'stick' });
+r('chair', 2, 'Home', ['S  ', 'PPP', 'S S'], { P: '#planks', S: 'stick' });
+r('cupboard', 1, 'Home', ['PSP', 'PCP', 'PSP'], { P: '#planks', S: 'stick', C: 'chest' });
+r('night_stand', 1, 'Home', [' T ', 'PPP', 'P P'], { P: '#planks', T: 'torch' });
+r('desk', 1, 'Home', ['PPP', 'B S'], { P: '#planks', B: 'book', S: 'stick' });
+r('fridge', 1, 'Home', ['II', 'IC', 'II'], { I: 'iron_bar', C: 'chest' });
+r('stove', 1, 'Home', ['III', 'CFC'], { I: 'iron_bar', C: '#cobbles', F: 'furnace' });
+/** The dyes for each colour (white wool and paper need White Dye too). */
+const dyesFor = (c: string) => (c === 'white' ? ['dye_white'] : MIX[c]);
+const dyeRow = (c: string, key: Record<string, string>) => dyesFor(c).map((d, i) => { key[String.fromCharCode(65 + i)] = d; return String.fromCharCode(65 + i); }).join('');
+for (const c of WOOL_COLORS) {
+  r(`couch_${c}`, 2, 'Home', ['W W', 'WWW', 'S S'], { W: `wool_${c}`, S: 'stick' });
+  r(`curtain_${c}`, 2, 'Home', ['S', 'W', 'W'], { W: `wool_${c}`, S: 'stick' });
+  const pw: Record<string, string> = { P: '#planks' };
+  r(`painted_wall_${c}`, 6, 'Home', ['PPP', 'PPP', dyeRow(c, pw)], pw);
+  const pb: Record<string, string> = { U: 'bucket' };
+  r(`paint_${c}`, 1, 'Home', ['U', dyeRow(c, pb)], pb);
+  const wp: Record<string, string> = { P: 'paper' };
+  r(`wallpaper_${c}`, 6, 'Home', ['PPP', dyeRow(c, wp)], wp);
+}
+
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
@@ -179,6 +201,10 @@ export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);
 
 /** Seconds to smelt one item. */
 export const SMELT_TIME = 4;
+/** The stove (blocks.ts) only cooks food, and twice as fast as a furnace. */
+export const STOVE_SPEED = 2;
+export const cookOf = (id: number, stove?: boolean) => { const s = smeltOf(id); return s && (!stove || itemDef(s.out).food) ? s : undefined; };
+export const cookTime = (stove?: boolean) => (stove ? SMELT_TIME / STOVE_SPEED : SMELT_TIME);
 
 /** The item ids a recipe letter accepts. */
 export function accepts(v: string): number[] {
