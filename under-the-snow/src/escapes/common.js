@@ -10,6 +10,8 @@ import { F, G } from '../core/state.js';
 import { dist, rand } from '../core/util.js';
 import { ctx } from '../core/view.js';
 import { runJob } from './job.js';
+import { beginJob } from './minigame.js';
+import { lost } from '../party/losses.js';
 import { allFound, has, member } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -26,6 +28,7 @@ export function exitPlace(start, spread = 1500, edge = 300) {
 
 // One frame of a way out. o:
 //   startText, pauseText, doneText   the cards for: the job starting, the first time it stops, it being done
+//   selfText          the card when the performer is dead and you have to do the job yourself (minigame.js)
 //   inPlace(m)        the performer (m) is where they work (default: within 6 of workSpot())
 //   onStart(), onTick(job, m), onDone(), step(job, dt, m)   optional extras
 // Returns 'ending' once the job is done and you're back at it.
@@ -34,26 +37,28 @@ export function exitUpdate(dt, o) {
   const all = allFound();
   G.atPad = playing && dist(p, pd) < EXIT_R;
   if (G.atPad && !all && G.t > G.padNote) {
-    const missing = G.roles.filter(r => !has(r.id)).map(r => r.the);
+    const missing = G.roles.filter(r => !has(r.id) && !lost(r.id)).map(r => r.the);
     // a card the first time (and whenever the list has changed); after that just a passing line
     const text = 'Still missing: ' + missing.join(', ');
     if (G.missTold !== text) { G.missTold = text; note(text); } else toast(text);
     G.padNote = G.t + 6;
   }
-  const m = member(fx.performer);
-  if (playing && G.atPad && all && m && !fx.started) {
-    fx.started = true; m.atJob = true;
-    note(o.startText); sfx.wrench(); buzz('medium');
+  if (playing && G.atPad && all && !fx.started) {
+    // the performer gets on with it; or, if they're dead, you do it yourself (minigame.js)
+    if (beginJob(fx) === 'performer') note(o.startText);
+    else note(o.selfText || "There's nobody left to do it, so you'll have to. Stand at it and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
+    sfx.wrench(); buzz('medium');
     if (o.onStart) o.onStart();
     // boosts are how you pull them off it and live: say so, once, to someone who turned up with none
     if (G.boosts < 1) { setTimeout(() => { if (G.mode === 'play' && G.boosts < 1) note('No speed boosts! Supply buildings and bumps have them'); }, 3600); }
   }
-  if (playing && fx.started && !fx.ready && m) {
+  const m = member(fx.performer);                 // (null when you're doing it yourself)
+  if (playing && fx.started && !fx.ready) {
     if (o.step) o.step(fx, dt, m);
     runJob(fx, dt, {
-      inPlace: () => o.inPlace ? o.inPlace(m) : dist(m, G.escape.workSpot()) < 6,
+      inPlace: () => !!m && (o.inPlace ? o.inPlace(m) : dist(m, G.escape.workSpot()) < 6),
       onPause(first) { sfx.door(); if (first) note(o.pauseText); },
-      onTick() { if (o.onTick) o.onTick(fx, m); },
+      onTick() { if (o.onTick) o.onTick(fx, m || G.player); },
       onDone() {
         for (const b of G.beasts) b.camp = false;
         note(o.doneText); sfx.join(); buzz('medium');

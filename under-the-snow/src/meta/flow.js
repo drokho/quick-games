@@ -6,7 +6,7 @@ import './meta.css';
 import { msgs } from '../core/messages.js';
 import { G } from '../core/state.js';
 import { show } from '../core/util.js';
-import { setFlowHooks, startMission } from '../level.js';
+import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
 import { LEVELS } from '../levels/index.js';
 import { baseOpen, hideBase, initBase, showBase } from './base.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
@@ -15,7 +15,7 @@ import { bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
 import { initSave, persist, save, wipeSave } from './save.js';
 
-let levels = [], fake = null, runNo = 0, lastChange = null;
+let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 
 function enterMeta() { G.mode = 'meta'; msgs.queue.length = 0; show('title', false); show('over', false); }
 function hideAll() { hideMap(); hideBriefing(); hideBase(); hideResult(); }
@@ -40,7 +40,9 @@ export async function play(lv) {
   const s = save(); s.played = true; s.at = lv.id; persist();
   const def = { ...lv, loot: { ...lv.loot, radio: s.batteries > 0 }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
   const mine = ++runNo;
+  inRun = true;
   const res = await (fake ? fake(def) : startMission(def, { showResult: false }));
+  inRun = false;
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
   if (res.outcome === 'quit') { if (res.restart) play(lv); else openMap(lv.id); return; }   // left from the pause menu
@@ -77,6 +79,9 @@ export function initMeta() {
   levels = LEVELS;
   initSave(); initOverworld(); initBriefing(); initBase(); initResult();
   setFlowHooks({ start: titleStart, again() {} });
+  // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and
+  // play() above deals with it; one started some other way (a test) just goes back to the map
+  setQuitHandler(() => { if (!inRun) openMap(); });
   window.addEventListener('keydown', onKey, true);
   if (window.__test) window.__test.meta = {
     save, wipe: () => { wipeSave(); }, persist,

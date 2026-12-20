@@ -52,17 +52,19 @@
 <div class="overlay on" id="title">
   <div class="intro" id="intro" tabindex="0">
     <h1>Something Under the Snow</h1>
-    <p>You've been dropped on a mountain to rescue a scientist and his team, who were studying an ancient snow leviathan.</p>
-    <p>Find the scientist, the mechanic, the pilot and the medic, and lead them to the helipad.</p>
-    <p>It can't see. It hunts sound and vibration. Use that.</p>
+    <p>A storm buried the mountain, and things that hide in the snow came with it. People are still out there.</p>
+    <p>Drop in, find everyone on each part of the mountain and get them to the way out. Everyone you save comes back to camp and helps on the next rescue.</p>
+    <p>The leviathan can't see. It hunts sound and vibration. Use that.</p>
     <ul>
       <li><b>Move:</b> push the stick a little to creep silently, further to walk. Walking is louder, and warmer. Standing still is silent, but coldest.</li>
       <li><b>Speed boost</b> (2): everyone runs for 6 seconds. It's the only way to outrun it, and it's loud.</li>
       <li><b>Noisemakers</b> (2) draw it away.</li>
-      <li><b>Tracker:</b> arrows point to each person and the helipad. The ! is the leviathan.</li>
+      <li><b>Arrows</b> point to each person and the way out. The ! is a monster.</li>
+      <li><b>Your people can be taken.</b> If one is seized you have 3 seconds: throw a noisemaker near it, or boost into it.</li>
       <li><b>Buildings</b> are safe, and their chests hold supplies.</li>
       <li><b>Bumps</b> in the snow: stand still on one to dig it up.</li>
-      <li><b>Helipad:</b> the mechanic fixes the helicopter by himself. It takes 30 seconds and it's loud. Make noise to draw them away from it. You'll want speed boosts for this: look in chests and under bumps.</li>
+      <li><b>The way out</b> needs a loud job done first (the first is a helicopter repair). One of your people does it. Make noise to draw the monsters away from it. You'll want speed boosts for this: look in chests and under bumps.</li>
+      <li><b>Radio:</b> if it all goes wrong, call for a pickup. It costs a battery and leaves behind anyone you haven't found.</li>
     </ul>
   </div>
   <div class="startbar">
@@ -104,6 +106,11 @@
       <div>
         <label>Sound</label>
         <div class="tabs" role="radiogroup" aria-label="Sound"><button class="tab" role="radio" id="soundOn">On</button><button class="tab" role="radio" id="soundOff">Off</button></div>
+      </div>
+      <div>
+        <label>Saved game</label>
+        <p class="set-note">Wiping it forgets everyone you've saved, the levels you've opened and your radio batteries. Your settings stay.</p>
+        <div class="set-row"><button class="mbtn ghost" id="wipeSave">Wipe save</button></div>
       </div>
     </div>
     <button class="mbtn" id="settingsDone">Done</button>

@@ -470,7 +470,7 @@ function drawTag(b) {
   ctx.fillStyle = you ? '#b3261e' : '#c98a00'; ctx.beginPath(); ctx.arc(tx, ty, 9, 0, 7); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.font = '900 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(you ? '!' : 'H', tx, ty + 0.5); ctx.textBaseline = 'alphabetic';
+  ctx.fillText(you ? '!' : (G.escape.tag || 'H'), tx, ty + 0.5); ctx.textBaseline = 'alphabetic';
 }
 // its arrow at the edge of the screen. With someone who shows a monster's mood (the scientist) you can
 // tell whether it has heard you: red and flashing when it's after something, grey and steady when it isn't.

@@ -25,6 +25,7 @@ const sledCount = () => Math.ceil((G.party.length + 1) / 2);
 function update(dt) {
   return exitUpdate(dt, {
     startText: 'The locksmith is forcing the garage door. Keep them away from it!',
+    selfText: "The locksmith is gone, so you'll have to force the door yourself. Stand at the door and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
     pauseText: "Work on the door stopped: it's too close. Draw it away",
     doneText: 'The door is open! Get back to the garage',
     onTick(job) {
@@ -159,6 +160,7 @@ export const garage = {
   requires: ['lock'],
   winText: 'Everyone rode out on the snowmobiles.',
   goText: 'Everyone found: get to the snowmobile garage',
+  tag: 'G', readyText: 'Open: get back to it',
   // the loud job (see job.js). minigame: for when you have to do it yourself.
   job: {
     label: 'Forcing the garage door', total: GARAGE_TIME, hear: GARAGE_HEAR, guard: GARAGE_GUARD, performer: 'lock',

@@ -34,7 +34,7 @@ export function hud() {
   $('fixbar').classList.toggle('stopped', fx.paused && !fx.ready);
   $('fixbar').classList.toggle('ready', fx.ready);
   $('fixFill').style.width = clamp(fx.done / fx.total * 100, 0, 100) + '%';
-  $('fixTxt').textContent = fx.ready ? 'Fixed: get back to it' : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`;
+  $('fixTxt').textContent = fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`;
   const play = G.mode === 'play';
   $('throw').hidden = !play; $('boost').hidden = !play;
   paintControls();            // the fixed joystick, if that's the one in use

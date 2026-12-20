@@ -16,7 +16,7 @@ export const G = {
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: '',
   // losing people (party/losses.js): ids eaten, blood on the snow, who it has hold of, who it's about to reach
-  lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, saves: 0,
+  lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
   // the radio (escapes/radio.js): the pickup on its way, its ending, and how you got out if not by the level's escape
   radio: null, rend: null, method: null,
   // the mission being played (see level.js): its definition, the people to find, the way out

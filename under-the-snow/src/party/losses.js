@@ -25,6 +25,7 @@ import { syncMini } from '../escapes/minigame.js';
 export const SEIZE_TIME = 3;         // seconds you have to make it let go of someone
 export const SAVE_R = 48;            // a speed boost run this close to its head makes it let go
 export const MARK_R = 135;           // it's this close to the last person, and nearer them than you: they're marked
+export const SEIZE_GAP = 50;         // seconds after one of the line is seized before another can be (about one scare a mission, not three)
 export const TAIL_R = 13;            // how close its head has to get to the last person to seize them
 export const DRAG_SPEED = 26;        // how fast it drags someone it has hold of
 export const EAT_REST = 7;           // seconds it is busy (deaf) after eating someone
@@ -41,6 +42,7 @@ export function resetLosses() {
   G.seize = null;       // someone it has hold of right now: { f, b, t, told }
   G.mark = null;        // the person it's about to reach: { f, b }
   G.markT = 0;
+  G.seizeAt = -999;     // mission time of the last seizure of someone in the line (see SEIZE_GAP)
   G.seizeTold = false;  // the "how to save them" card has been shown this run
   G.method = null;      // how you got out, when it wasn't the level's own escape ('radio')
 }
@@ -62,13 +64,14 @@ export function catchWho(m, R) {
   if (m.prey && m.prey !== p && m.prey.decoy && dist(m, m.prey) < R) return m.prey;
   if (G.inside) return null;                                 // the line is indoors with you
   const t = tail();
-  if (t && kind.isChasing(m) && dist(m, t) < Math.min(R, TAIL_R)) return t;
+  if (t && G.time - G.seizeAt > SEIZE_GAP && kind.isChasing(m) && dist(m, t) < Math.min(R, TAIL_R)) return t;
   return null;
 }
 
 // It has hold of one of your people. (party/player.js grab() sends followers here.)
 export function seize(b, f) {
   if (G.seize || f.seized) return;
+  if (!f.decoy) G.seizeAt = G.time;
   f.seized = true; f.decoy = null; b.fed = true; b.prey = null; b.preyBy = null;
   G.seize = { f, b, t: 0 };
   G.mark = null;
@@ -201,7 +204,7 @@ export function updateLosses(dt) {
 
   // the cue: it's closing on the last person in the line
   G.mark = null;
-  if (playing && !G.seize && G.safe <= 0) {
+    const t = G.inside || G.time - G.seizeAt <= SEIZE_GAP ? null : tail();
     const t = G.inside ? null : tail();
     if (t) for (const b of G.beasts) {
       const kind = MONSTERS[b.type];

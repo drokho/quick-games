@@ -27,7 +27,7 @@ export const locksmith = {
   },
   benefit: {
     text: 'One more noisemaker at the start of every mission',
-    apply(run, count) { run.startLures = (run.startLures || 0) + Math.min(count, 2); }
+    apply(run, count) { run.lures += Math.min(count, 2); }
   }
 };
 PEOPLE.lock = locksmith;

@@ -11,7 +11,7 @@ export const driver = {
   // once one is safe at the base, for good. run: the numbers a mission starts with.
   benefit: {
     text: "The way out's loud job goes 10% quicker",
-    apply(run, count) { run.jobSpeed = (run.jobSpeed || 1) * (1 + 0.1 * Math.min(count, 2)); }
+    apply(run, count) { run.fixTime *= Math.pow(1 / 1.1, Math.min(count, 2)); }
   }
 };
 PEOPLE.driver = driver;

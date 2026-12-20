@@ -57,7 +57,8 @@ export function showReunions(pairs, done) {
   const next = () => {
     const pair = list.shift();
     if (!pair) { modal.classList.remove('on'); done(); return; }
-    const [a, b] = pair;
+    let [a, b] = pair;
+    if (a.relation && !b.relation) [a, b] = [b, a];   // the relation word describes the second one
     clear(modal);
     modal.append(el('div', { class: 'mCard' },
       el('p', { class: 'mKicker', text: 'At camp' }),

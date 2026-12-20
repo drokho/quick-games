@@ -14,6 +14,7 @@ import { angDiff, clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx } from '../core/view.js';
 import { capTop, dome, drawJaws, makeBeast } from './leviathan.js';
 import { NEAR_R, PLAYER_SPEED, closeCall, dropping, grab } from '../party/player.js';
+import { catchWho } from '../party/losses.js';
 import { monsterNear, partyEdge } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -76,19 +77,28 @@ function update(m, dt) {
   if (m.fed) { want = 0; grip = 9; }
   else if (m.state === 'burst') {
     // rears up, then bursts out in a straight line and lies dazed where it lands
-    if (m.st < TR.wind) { want = 0; grip = 12; if (G.mode !== 'ending' && m.st < TR.wind - TR.lock) steer(m, p.x, p.y, 2.6, dt); }
+    const aim = m.aim || p;   // you, or a decoy it was sent after
+    if (m.st < TR.wind) { want = 0; grip = 12; if (G.mode !== 'ending' && m.st < TR.wind - TR.lock) steer(m, aim.x, aim.y, 2.6, dt); }
     else if (m.st < TR.wind + TR.dash) {
       if (!m.leapt) { m.leapt = true; sfx.lunge(); crack(m.x, m.y, 9, 140); G.shake = Math.max(G.shake, 4); }
       m.sp = want = TR.dashSpeed;
     } else { m.state = 'dazed'; m.st = 0; m.sp = 20; want = 0; m.high = 0; m.lastT = G.t; puff(m.x, m.y, 10, 100, 0.5); }
   }
   else if (m.state === 'dazed') { want = 0; grip = 9; if (m.st > TR.daze) { m.state = 'seek'; m.st = 0; m.blind = 1; } }
+  else if (m.prey && playing) {
+    // a noise even it can't ignore: a decoy sent out from the job, or you with the radio on
+    // (party/losses.js, escapes/radio.js). It goes straight there and bursts out when it arrives.
+    const q = m.prey, dq = Math.hypot(q.x - m.x, q.y - m.y);
+    m.state = 'trail'; m.joining = false; m.lastT = G.t;
+    if (dq < TR.reach && G.safe <= 0 && !(q === p && G.inside)) { m.state = 'burst'; m.st = 0; m.leapt = false; m.aim = q; want = 0; sfx.growl(); }
+    else { steer(m, q.x, q.y, TR.turn * (m.preyTurn || 1), dt); want = PLAYER_SPEED * TR.speedFresh * (m.preyEdge || 1); grip = 4; }
+  }
   else if (m.state === 'trail' && playing) {
     // everything within a nose of its head is behind it now
     const P = G.prints;
     for (let i = P.length - 1; i >= 0 && P[i].t > m.lastT; i--) if (Math.hypot(P[i].x - m.x, P[i].y - m.y) < TR.nose) { m.lastT = P[i].t; m.joining = false; break; }
     const next = printAfter(m.lastT);
-    if (!G.inside && dp < TR.reach && G.safe <= 0) { m.state = 'burst'; m.st = 0; m.leapt = false; want = 0; sfx.growl(); }   // it has caught up with you
+    if (!G.inside && dp < TR.reach && G.safe <= 0) { m.state = 'burst'; m.st = 0; m.leapt = false; m.aim = null; want = 0; sfx.growl(); }   // it has caught up with you
     else if (!next) {
       // the end of the trail. If you're standing at it, it has you; if you've gone (inside, or over bare ice), it hasn't.
       if (!G.inside && dp < TR.gap) {
@@ -151,8 +161,8 @@ function update(m, dt) {
   if (dp < F.near) { F.near = dp; F.nearHunting = tracker.isAttacking(m); }
   if (!F.playing) return;
   monsterNear(m, dp, tracker);     // anyone with a skill for when one closes in
-  // it grabs only in its burst, and only you
-  if (m.state === 'burst' && m.st >= TR.wind && G.safe <= 0 && !m.fed && !G.inside && dp < TR.catchR) { grab(m, p); return; }
+  // it grabs only in its burst: you, or a decoy it was sent after (never the line behind you: they can't step aside)
+  if (m.state === 'burst' && m.st >= TR.wind && G.safe <= 0 && !m.fed) { const who = catchWho(m, TR.catchR); if (who) { grab(m, who); return; } }
   if (dp < NEAR_R && m.sp > 150 && m.closeCd <= 0 && !G.inside) m.close = true;
   else if (m.close && dp > NEAR_R + 12) { m.close = false; m.closeCd = 1.5; closeCall(); }
 }

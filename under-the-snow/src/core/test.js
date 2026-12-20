@@ -42,6 +42,29 @@ export function initTest() {
       }
       hud();
     },
+    // in the mission that's running (no restart, so a mission started from the map stays the map's):
+    // put people in the party as if found (role ids; default everyone alive), and stand everyone at the way out
+    addPeople: ids => {
+      for (const id of ids || G.roles.map(r => r.id)) {
+        if (G.party.some(f => f.role.id === id) || (G.lost || []).includes(id)) continue;
+        const h = G.huts.find(q => q.role && q.role.id === id); if (!h) continue;
+        h.found = true; G.party.push({ role: h.role, x: G.player.x, y: G.player.y + 12 * (G.party.length + 1), fx: 0 });
+        wakeIfDue();
+      }
+      G.started = true; hud();
+    },
+    atExit: (hp, far) => {
+      const pd = G.pad, p = G.player;
+      p.x = pd.x; p.y = pd.y + 24; G.path = [{ x: p.x, y: p.y + 120 }, { x: p.x, y: p.y }];
+      G.party.forEach((f, i) => { f.x = p.x; f.y = p.y + (i + 1) * FOLLOW_GAP; });
+      if (hp) G.hp = hp;
+      G.beasts.forEach(b => {
+        const a = rand(0, 6.283), r = far || 650;
+        b.x = clamp(pd.x + Math.cos(a) * r, 60, MAP_W - 60); b.y = clamp(pd.y + Math.sin(a) * r, 60, MAP_H - 60);
+        b.hist = []; b.trail = []; b.state = MONSTERS[b.type].id === 'tracker' ? 'seek' : 'wander'; b.rest = 0; b.wp = null;
+      });
+      aimCamera(1); hud();
+    },
     hearRange: l => hearRange(l), loudness: p => loudness(p), warmRate: p => warmRate(p), walkSpeed: p => walkSpeed(p),
     win: () => G.escape.ending.start(),
     result: () => missionResult(),   // the promise for the run in progress

@@ -17,7 +17,7 @@ export const LEVEL_5 = {
     { id: 'l5-mechanic', type: 'mech', name: 'Bram', kind: 'useful' },
     { id: 'l5-pilot', type: 'pilot', name: 'Kaya', kind: 'useful' },
     { id: 'l5-medic', type: 'medic', name: 'Noor', kind: 'useful' },
-    { id: 'l5-injured', type: 'injured', name: 'Walt', kind: 'rescue', family: 'l5-pilot' }
+    { id: 'l5-injured', type: 'injured', name: 'Walt', kind: 'rescue', family: 'l5-pilot', relation: 'father' }
   ],
   escape: { type: 'helicopter' },
   loot: { supplyHuts: 14, bumps: 30, startLures: 2, startBoosts: 2 },

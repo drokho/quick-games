@@ -2,8 +2,8 @@
   "slug": "under-the-snow",
   "title": "Something Under the Snow",
   "shortName": "Under Snow",
-  "description": "Something under the snow hears your footsteps. Grab the flags, and stop before it gets close.",
-  "about": "Drag anywhere to walk across the snow and grab the red flags. Something is tunnelling under the snow, and it hears every step you take.\n\nStop early and it charges at the wrong spot, then wanders off. Stop too late and it finds you. Stand still too long and you freeze. Every flag makes it faster, and it isn't alone down there.",
+  "description": "Lead a stranded science team off a mountain while a leviathan under the snow hunts every sound you make.",
+  "about": "You've been dropped onto a mountain to rescue a scientist's team that was studying an ancient snow leviathan. Find the scientist, the mechanic, the pilot and the medic, then get everyone to the helicopter.\n\nThe leviathan can't see. It hunts sound. Creep to stay silent, hide in buildings, dig up bumps in the snow for supplies, throw noisemakers to send it the wrong way and use speed boosts to break away. At the helipad the mechanic needs 30 seconds to fix the helicopter, and the noise brings it straight to him: keep it away until he's done.",
   "themeColor": "#d83a2e",
   "background": "#dfe7ef",
   "orientation": "any",
@@ -16,5 +16,5 @@
   "lazy": [],
   "order": 50,
   "added": "2026-12-18",
-  "leaderboard": "shared"
+  "audience": "older"
 }

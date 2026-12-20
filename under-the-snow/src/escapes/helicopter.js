@@ -11,7 +11,9 @@ import { exitPlace } from './common.js';
 import { runJob } from './job.js';
 import { beginJob } from './minigame.js';
 import { lost } from '../party/losses.js';
-import { finish } from '../level.js';
+import { finish, quitMission } from '../level.js';
+import { radioAllowed } from './radio.js';
+import { ask } from '../core/messages.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
 import { MAP_W } from '../world/map.js';
@@ -45,7 +47,10 @@ function update(dt) {
   const grounded = (helicopter.needsAlive || []).filter(lost);
   if (playing && G.atPad && all && grounded.length && G.missTold !== 'grounded') {
     G.missTold = 'grounded';
-    note(`${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} is gone, and nobody else can fly it. Call for a pickup on the radio.`.replace(/^t/, 'T'));
+    const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} is gone, and nobody else can fly it.`.replace(/^t/, 'T');
+    if (radioAllowed()) note(who + ' Call for a pickup on the radio.');
+    // no radio battery either: there is no way out of this one
+    else ask(who + ' You have no radio battery left, so there is no way out this time. Start the mission again?', 'Restart', 'Not yet', () => quitMission(true));
   }
   if (playing && G.atPad && all && !grounded.length && !fx.started) {
     // the mechanic gets on with it; or, if he's dead, you do it yourself (minigame.js)
@@ -166,6 +171,7 @@ export function drawHeli(pd, end) {
 export const helicopter = {
   id: 'helicopter', name: 'Helicopter',
   requires: ['mech'],               // who has to be there for the job (today everyone must be found as well)
+  tag: 'H', readyText: 'Fixed: get back to it',
   needsAlive: ['pilot'],            // who it can't leave without: if they've been eaten, only the radio is left
   winText: 'Everyone is on the helicopter.',
   // the loud job (see job.js)

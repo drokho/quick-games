@@ -13,8 +13,8 @@ export const LEVEL_4 = {
   ],
   people: [
     { id: 'l4-mechanic', type: 'mech', name: 'Odile', kind: 'useful' },
-    { id: 'l4-pilot', type: 'pilot', name: 'Tomas', kind: 'useful' },
-    { id: 'l4-child', type: 'child', name: 'Milo', kind: 'rescue', family: 'l1-medic' },
+    { id: 'l4-pilot', type: 'pilot', name: 'Jonas', kind: 'useful' },
+    { id: 'l4-child', type: 'child', name: 'Milo', kind: 'rescue', family: 'l1-medic', relation: 'son' },
     { id: 'l4-panicker', type: 'panicker', name: 'Gus', kind: 'rescue' }
   ],
   escape: { type: 'helicopter' },

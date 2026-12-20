@@ -36,12 +36,13 @@ function cough(job) {
 function update(dt) {
   return exitUpdate(dt, {
     startText: 'The driver is digging out the truck. Keep them away from it!',
+    selfText: "The driver is gone, so you'll have to dig it out and start it yourself. Stand at the truck and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
     pauseText: "Digging stopped: it's too close. Draw it away",
     doneText: "The truck's running! Get back to it",
     step(job, dtt) {
       if (job.coughs === undefined) { job.coughs = 0; job.loudT = 0; }
       job.label = starting() ? 'Starting the truck' : 'Digging out the truck';
-      if (job.loudT > 0) { job.loudT -= dtt; if (job.loudT <= 0) job.hear = TRUCK_HEAR; }
+      if (!job.self && job.loudT > 0) { job.loudT -= dtt; if (job.loudT <= 0) job.hear = TRUCK_HEAR; }
       // the engine turns over, coughs and dies a couple of times before it catches
       if (job.coughs < TRUCK_COUGHS.length && job.done >= TRUCK_DIG + TRUCK_COUGHS[job.coughs]) cough(job);
     },
@@ -174,6 +175,7 @@ export const truck = {
   requires: ['driver'],
   winText: 'Everyone is in the truck.',
   goText: 'Everyone found: get to the buried truck',
+  tag: 'T', readyText: 'Running: get back to it',
   // the loud job (see job.js): digging, then starting, on one bar. minigame: for when you have to do it yourself.
   job: {
     label: 'Digging out the truck', total: TRUCK_DIG + TRUCK_START, hear: TRUCK_HEAR, guard: TRUCK_GUARD, performer: 'driver',

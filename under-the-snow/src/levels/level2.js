@@ -11,8 +11,8 @@ export const LEVEL_2 = {
   people: [
     { id: 'l2-driver', type: 'driver', name: 'Hank', kind: 'useful' },
     { id: 'l2-sci', type: 'sci', name: 'Dr. Okafor', kind: 'useful' },
-    { id: 'l2-medic', type: 'medic', name: 'Rosa', kind: 'useful' },
-    { id: 'l2-neighbor', type: 'neighbor', name: 'Mrs. Alder', kind: 'rescue', family: 'l2-driver' }   // Hank's mother
+    { id: 'l2-medic', type: 'medic', name: 'Dr. Vance', kind: 'useful' },
+    { id: 'l2-neighbor', type: 'neighbor', name: 'Mrs. Alder', kind: 'rescue', family: 'l2-driver', relation: 'mother' }   // Hank's mother
   ],
   escape: { type: 'truck' },
   loot: { supplyHuts: 11, bumps: 34, startLures: 2, startBoosts: 2 },

@@ -10,6 +10,7 @@ import { msgs, toast } from './messages.js';
 import { G } from './state.js';
 import { $, show } from './util.js';
 import { quitMission } from '../level.js';
+import { wipeSave } from '../meta/save.js';
 import { PACE } from '../party/player.js';
 
 export const STICK_REACH = 1.3;      // a touch this many stick-radii from the fixed stick's centre still takes hold of it
@@ -135,6 +136,14 @@ export function initSettings() {
   for (const [id, wantOff] of [['soundOn', false], ['soundOff', true]]) $(id).addEventListener('click', () => {
     if ($('mute').classList.contains('off') !== wantOff) $('mute').click();   // the mute button owns the sound setting
     paintSettings();
+  });
+  // wipe the saved game: a second tap within a few seconds confirms it
+  let wipeArmed = 0;
+  $('wipeSave').addEventListener('click', () => {
+    const b = $('wipeSave');
+    if (performance.now() < wipeArmed) { wipeSave(); wipeArmed = 0; b.textContent = 'Save wiped'; setTimeout(() => { b.textContent = 'Wipe save'; }, 2500); return; }
+    wipeArmed = performance.now() + 4000; b.textContent = 'Tap again to wipe everything';
+    setTimeout(() => { if (wipeArmed && performance.now() >= wipeArmed) { wipeArmed = 0; b.textContent = 'Wipe save'; } }, 4100);
   });
   $('editLayout').addEventListener('click', editLayout);
   $('resetLayout').addEventListener('click', () => { resetLayout(); toast('Layout reset'); });
