@@ -7,9 +7,9 @@ import { clamp, rand } from './util.js';
 import { K, aimCamera, cam, onScreen } from './view.js';
 import { FIX_TIME, PAD_GUARD, PAD_R, startEnding } from '../escapes/helicopter.js';
 import { quietStart, reset, startMission } from '../level.js';
-import { LEVEL_1 } from '../levels/index.js';
+import { LEVELS, LEVEL_1 } from '../levels/index.js';
 import { wakeIfDue } from '../monsters/index.js';
-import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE } from '../monsters/leviathan.js';
+import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE, curvePos, hearing, huntSpeed, huntTurn, listenTime, lungeFrom, reactTime, restTime } from '../monsters/leviathan.js';
 import { PULL, hearRange } from '../monsters/noise.js';
 import { MECH_EVERY } from '../party/people/mechanic.js';
 import { MEDIC_BURST, MEDIC_EVERY, MEDIC_RANGE } from '../party/people/medic.js';
@@ -59,6 +59,7 @@ export function initTest() {
     },
     get consts() { return { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME, DIG_TIME, DIG_R, DIG_HEAR, STICK_TIME, STICK_RANGE, STICK_HEAR, SQ_TIME, BUMPS: G.level.loot.bumps, WARM_LOSS, INSIDE_LOSS }; },
     // play a level: resolves with its result (see level.js)
-    startMission: (def, opts) => startMission(def || LEVEL_1, opts), LEVEL_1, PEOPLE, MONSTERS, ESCAPES
+    startMission: (def, opts) => startMission(def || LEVEL_1, opts), LEVEL_1, PEOPLE, MONSTERS, ESCAPES,
+    LEVELS, curve: () => ({ pos: curvePos(), speed: huntSpeed(), turn: huntTurn(), react: reactTime(), guess: hearing(), listen: listenTime(), rest: restTime(), lungeFrom: lungeFrom() })
   };
 }

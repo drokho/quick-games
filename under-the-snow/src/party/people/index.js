@@ -16,3 +16,6 @@ import './scientist.js';
 import './mechanic.js';
 import './pilot.js';
 import './medic.js';
+import './child.js';
+import './panicker.js';
+import './injured.js';

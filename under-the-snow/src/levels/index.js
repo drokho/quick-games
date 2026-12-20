@@ -1,10 +1,13 @@
-// THE LEVELS. A level is plain data; startMission(level) in level.js plays it. This file imports nothing.
+// THE LEVELS. A level is plain data; startMission(level) in level.js plays it. This file imports
+// nothing but the other level files (one file per level), which import nothing at all.
+import { LEVEL_4 } from './level4.js';
+import { LEVEL_5 } from './level5.js';
 
 // Level 1: the rescue test as it has been played so far.
 export const LEVEL_1 = {
   id: 'level-1', name: 'The research team', zone: 'mountain',
   mapSize: [4400, 5800],        // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
-  terrain: 'pines',             // only 'pines' exists so far
+  terrain: 'pines',             // 'pines' (plain snow) or a kind from world/terrain (e.g. 'lake'); options for it go in terrainOpts
   // What's under the snow. type: a kind from MONSTERS; count; wakeAtPeople: how many people must be found
   // before they wake (0 = there from the start); far: how far from you they start; props: set on each one.
   monsters: [
@@ -23,3 +26,5 @@ export const LEVEL_1 = {
   tuning: {}
 };
 export const LEVELS = [LEVEL_1];
+LEVELS.push(LEVEL_4, LEVEL_5);      // zone 2, the frozen lake
+export { LEVEL_4, LEVEL_5 };

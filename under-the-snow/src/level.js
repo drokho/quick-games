@@ -20,6 +20,7 @@ import { updateBuildings } from './world/buildings.js';
 import { updateDig, updateSquirrel } from './world/bumps.js';
 import { updateThrown } from './world/items.js';
 import { makeMap, setMapSize } from './world/map.js';
+import { terrainUpdate } from './world/terrain/index.js';
 
 // the tables a level's `tuning` can override, and their values as shipped
 const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL });
@@ -51,7 +52,7 @@ export function reset() {
   G.atPad = false; G.drop = null; G.boost = 0; G.boostOf = 1;
   // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
   G.fix = makeJob(G.escape.job, G.pad);
-  G.pace = 0; G.loud = 0; G.end = null; G.coldT = 0; stopEngine();
+  G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.end = null; G.coldT = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
   G.lures = G.level.loot.startLures; G.boosts = G.level.loot.startBoosts; G.lure = null; G.shot = null;
@@ -130,6 +131,7 @@ export function update(dt) {
   updateDig(dt);                  // bumps
   updateSquirrel(dt);
   updateSteps(dt);                // inside or out, how loud, footprints
+  terrainUpdate(dt);              // what the ground does about it (thin ice, no prints on bare ice)
   updateTrain(dt);                // the people following you
   if (G.mode === 'ending') G.escape.ending.update(dt);
   aimCamera(Math.min(1, dt * 7));

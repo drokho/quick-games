@@ -2,6 +2,7 @@
 import { G } from '../core/state.js';
 import { clamp, rand } from '../core/util.js';
 import { PAD_GUARD, PAD_R } from '../escapes/helicopter.js';
+import { terrainLayout } from './terrain/index.js';
 
 export let MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
 export function setMapSize(w, h) { MAP_W = w; MAP_H = h; }
@@ -49,5 +50,6 @@ export function makeMap() {
     if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70 || !clearOf(x, y, 30)) continue;
     G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
   }
+  terrainLayout(start);   // the level's ground, if it's more than plain snow (a frozen lake...)
   return start;
 }

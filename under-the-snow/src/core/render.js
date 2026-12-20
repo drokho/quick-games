@@ -7,11 +7,13 @@ import { G } from './state.js';
 import { rand } from './util.js';
 import { H, K, S, VH, VW, W, cam, ctx, dpr, snowPattern, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
+import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
 import { drawSceneryShadows, drawSceneryUp } from '../world/props.js';
+import { terrainDrawFlat, terrainDrawUp } from '../world/terrain/index.js';
 
 export function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -31,7 +33,9 @@ export function draw() {
   ctx.translate(-cam.x, -cam.y);
   ctx.fillStyle = snowPattern; ctx.fillRect(cam.x - 20, cam.y - 20, VW + 40, VH + 40);
 
+  terrainDrawFlat();              // the level's ground, under the footprints
   drawPrints();
+  drawTrackedPrints();            // the ones a tracker is following, lit red
   if (padOn) G.escape.drawFlat();
   for (const h of huts) drawHutFloor(h);
   drawSceneryShadows();
@@ -51,6 +55,7 @@ export function draw() {
   const items = [];
   const put = (y, fn) => items.push({ y, fn });
   drawSceneryUp(put);
+  terrainDrawUp(put);
   drawHuts(huts, put);
   if (padOn) G.escape.drawUpright(put);
   drawBumps(put);
