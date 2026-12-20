@@ -22,6 +22,7 @@ import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 import { Villagers } from './villagers';
+import { Farming, farmDrops, farmlandWetAt, plantWhat, slowsYou } from './farming';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -103,6 +104,8 @@ export class Game {
     flush(): void; saveSides(): Promise<void>; worldOf(dim: number): Promise<{ edits: Record<string, string>; ents: [string, BlockEntity][] } | null>;
     /** Host: you're moving between worlds (friends may still be in the old one). */
     hostMoving(from: number, to: number): void;
+    /** Guest: you fed one of the host's animals (farming.ts). */
+    feed?(m: Mob, item: number): void;
   } | null = null;
   others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement }>();
   stats = { show: false };
@@ -110,6 +113,8 @@ export class Game {
   portals: Portals;
   /** Village folk (villagers.ts). */
   villagers: Villagers;
+  /** Crops, farm animals, eggs (farming.ts). */
+  farming: Farming;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -125,6 +130,7 @@ export class Game {
     this.inv.onBreakTool = () => { sfx.brk('wood'); this.ui.toast('Your tool broke!'); };
     this.portals = new Portals(this);
     this.villagers = new Villagers(this);
+    this.farming = new Farming(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -238,6 +244,7 @@ export class Game {
       this.villagers.tick(dt);
       const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
+      this.farming.tick(dt);
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
       this.arrows.update(dt, me, daylight, (m, d, a) => this.arrowHit(m, d, a), () => sfx.thunk(), () => this.pickupArrow());
     }
@@ -345,6 +352,7 @@ export class Game {
     const sneak = inp.sneak && !this.flying;
     let speed = this.flying ? (inp.sprint ? 20 : 10.5) : sneak ? 1.4 : inp.sprint && this.hunger > 6 ? 5.8 : 4.3;
     if (inWater && !this.flying) speed *= 0.55;
+    if (slowsYou(feetId) && !this.flying) speed *= 0.6; // berry bushes (farming.ts)
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     let mx = (fx * inp.move.z + rx * inp.move.x), mz = (fz * inp.move.z + rz * inp.move.x);
     const ml = Math.hypot(mx, mz);
@@ -858,6 +866,7 @@ export class Game {
     if (!spec) return;
     if (id === B.planter && POT_PLANTS[meta]) this.ents.drop(POT_PLANTS[meta], 1, cx, cy, cz);
     if (spec === 'self') { this.ents.drop(id, 1, cx, cy, cz); return; }
+    if (spec === 'farm') { for (const [it, n] of farmDrops(id, meta)) this.ents.drop(it, n, cx, cy, cz); return; }
     if (spec === 'crop') {
       if ((meta & 3) >= 3) { this.ents.drop(I.wheat_item, 1, cx, cy, cz); this.ents.drop(I.seeds, 1 + Math.floor(Math.random() * 3), cx, cy, cz); }
       else this.ents.drop(I.seeds, 1, cx, cy, cz);
@@ -883,6 +892,7 @@ export class Game {
     if (mob) {
       if (this.villagers.isVillager(mob) && this.ui.openTrade) { this.input.release(); this.input.exitLock(); this.ui.openTrade(mob); return; }
       if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
+      if (this.farming.feed(mob)) { this.swing = 1; return; } // their food: breeding (farming.ts)
       if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk
       if (this.attackCd <= 0) this.attack(mob);
       return;
@@ -915,6 +925,7 @@ export class Game {
         return;
       }
       if (id === B.planter && this.usePlanter(hit.x, hit.y, hit.z)) return;
+      if (this.farming.tap(hit)) { this.swing = 1; return; } // pick berries, eat cake
       if (id === B.bed) {
         this.spawn = [hit.x, hit.y + 1, hit.z];
         const night = this.time > 0.5 && this.time < 0.98;
@@ -922,6 +933,12 @@ export class Game {
         else this.ui.toast('Spawn point set! You can sleep here at night.');
         return;
       }
+    }
+    // planting carrots, potatoes, berries, pumpkin and melon seeds, sugar cane (farming.ts)
+    const fp = hit && held ? plantWhat(w, hit, held.id) : null;
+    if (fp) {
+      if (fp.ok) { this.takeOne(); sfx.place('plant'); this.swing = 1; } else if (fp.msg) this.say(fp.msg);
+      return;
     }
     // food is eaten by holding (see handleActions); a quick tap just gives a hint
     if (def?.food) {
@@ -951,7 +968,7 @@ export class Game {
     const w = this.world;
     // tools used on blocks
     if (def.tool?.kind === 'hoe' && (isGrassy(hit.id) && hit.id !== B.snowy_grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
-      w.set(hit.x, hit.y, hit.z, B.farmland); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
+      w.set(hit.x, hit.y, hit.z, B.farmland, farmlandWetAt(w, hit.x, hit.y, hit.z) ? 1 : 0); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
     }
     // an axe peels the bark off a log
     const PEEL: Record<number, number> = { [B.oak_log]: B.peeled_oak_log, [B.birch_log]: B.peeled_birch_log, [B.pine_log]: B.peeled_pine_log,
@@ -1191,6 +1208,7 @@ export class Game {
   snapshot(): WorldSave {
     const s = this.save;
     s.time = this.time; s.day = this.day; s.weather = this.weather.toJSON();
+    s.farm = this.farming.toJSON();
     s.player = {
       x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
       flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn,

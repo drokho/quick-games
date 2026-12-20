@@ -5,6 +5,7 @@ import { B } from '../blocks';
 import { Simplex, hash3 } from '../noise';
 import { placeStructures } from './structures';
 import { villageChunk, villageNoTree } from './villages';
+import { farmGen } from '../farming';
 
 export const CS = 16;
 export const H = 80;
@@ -336,6 +337,8 @@ export class Generator {
         else if (r < 0.012) blocks[above] = B.dead_bush;
       }
     }
+
+    farmGen(s, x0, z0, blocks, meta, heights, biomes); // wild carrots, potatoes, sugar cane, berry bushes (farming.ts)
 
     // trees: look at columns around this chunk too, so trees on the edge are drawn on both sides
     // (the new trees reach up to 5 blocks out from their trunk, the old ones 3)

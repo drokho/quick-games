@@ -289,6 +289,8 @@ export class Net {
   loot(to: string, m: Mob) { this.send('loot', [MOB_KINDS.indexOf(m.kind), m.body.x, m.body.y, m.body.z, m.shorn ? 1 : 0], to); }
   /** Guest: tell the host you sheared its sheep (older hosts ignore this; the wool is already yours). */
   shear(m: Mob) { this.send('shear', [m.id], this.hostId || undefined); }
+  /** Guest: you fed one of the host's animals (farming.ts; older hosts ignore it). */
+  feed(m: Mob, item: number) { this.send('feed', [m.id, item], this.hostId || undefined); }
   entity(key: string) { const e = this.game?.world.entities.get(key) ?? null; this.send('ent', [key, e, this.game?.dim ?? 0]); }
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
 
@@ -391,6 +393,12 @@ export class Net {
         if (this.isGuest || !Array.isArray(d) || !g) break;
         const mob = g.ents.mobs.find(x => x.id === d[0]);
         if (mob && mob.kind === 'sheep' && !mob.shorn) { setShorn(mob, true); mob.regrow = REGROW; }
+        break;
+      }
+      case 'feed': {
+        if (this.isGuest || !Array.isArray(d) || !g) break;
+        const mob = g.ents.mobs.find(x => x.id === d[0]), item = num(d[1], 0, 4095);
+        if (mob && item !== null) g.farming.fedBy(mob, item);
         break;
       }
       case 'loot': {

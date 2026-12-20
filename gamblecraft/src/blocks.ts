@@ -2,7 +2,7 @@
 // Add a block: give it the next id, a texture (drawn in textures.ts) and its rules here.
 
 export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed'
-  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal';
+  | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal' | 'cake';
 export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
 export type Tex = string | { t: string; s: string; b?: string; f?: string };
 
@@ -78,6 +78,12 @@ def(13, 'slate', 'Slate', 'slate', { hardness: 9, tool: 'pick', tier: 1 });
 def(14, 'mossy_cobble', 'Mossy Cobblestone', 'mossy_cobble', { hardness: 10, tool: 'pick', tier: 1 });
 def(15, 'sandstone', 'Sandstone', { t: 'sandstone_top', s: 'sandstone' }, { hardness: 4, tool: 'pick', tier: 1 });
 def(16, 'farmland', 'Farmland', { t: 'farmland', s: 'dirt' }, { hardness: 0.75, tool: 'shovel', drop: 'dirt', creative: false });
+// ---- farming (farming.ts): crops keep their growth stage in meta (0-3); 'farm' drops are worked out in farming.ts
+const farmCrop = { shape: 'crop' as Shape, solid: false, opaque: false, cutout: true, hardness: 0, needsFloor: true, drop: 'farm', creative: false };
+def(17, 'carrots', 'Carrot Crop', 'carrots_3', farmCrop);
+def(18, 'potatoes', 'Potato Crop', 'potatoes_3', farmCrop);
+// Stems: meta & 7 = stage (0-3), & 8 = a fruit grows next to it, toward DIR4[(meta >> 4) & 3].
+def(19, 'pumpkin_stem', 'Pumpkin Stem', 'stem_3', farmCrop);
 // ---- trees
 def(20, 'oak_log', 'Oak Log', { t: 'oak_log_top', s: 'oak_log' }, wood);
 def(21, 'oak_leaves', 'Oak Leaves', 'oak_leaves', { hardness: 0.3, cutout: true, opaque: false, drop: 'leaves:oak', fuel: 0 });
@@ -106,6 +112,13 @@ def(41, 'gold_block', 'Block of Gold', 'gold_block', ore(15, 3));
 def(42, 'glimmer_block', 'Block of Diamond', 'glimmer_block', ore(15, 3));
 def(43, 'coal_block', 'Block of Coal', 'coal_block', { ...ore(15, 1), fuel: 800 });
 def(44, 'sparkstone', 'Sparkstone', 'sparkstone', { hardness: 1.5, light: 15, drop: 'sparkdust*4' });
+// ---- more farming (farming.ts)
+def(45, 'melon_stem', 'Melon Stem', 'stem_3', farmCrop);
+def(46, 'sugar_cane', 'Sugar Cane', 'sugar_cane', { ...plant, replaceable: false, drop: 'self' });
+// Berry bush: meta = stage, 3 is ripe (tap to pick). Slows you down a little (game.ts).
+def(47, 'berry_bush', 'Berry Bush', 'berry_bush_3', { ...plant, replaceable: false, hardness: 0.3, drop: 'farm', creative: false });
+// Cake: meta = slices eaten (0-5); tap to eat one.
+def(48, 'cake', 'Cake', { t: 'cake_top', s: 'cake_side', b: 'cake_side' }, { shape: 'cake', hardness: 0.5, drop: 'farm', needsFloor: true });
 // ---- building
 def(50, 'bricks', 'Bricks', 'bricks', { hardness: 10, tool: 'pick', tier: 1 });
 def(51, 'stone_bricks', 'Stone Bricks', 'stone_bricks', { hardness: 7.5, tool: 'pick', tier: 1 });
@@ -289,6 +302,7 @@ export function boxesOf(id: number, meta: number): number[][] {
     case 'hatch': return [hatchBox(meta)];
     case 'lantern': return [meta ? [5 / 16, 2 / 16, 5 / 16, 11 / 16, 1, 11 / 16] : [5 / 16, 0, 5 / 16, 11 / 16, 9 / 16, 11 / 16]];
     case 'pot': return [[5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16]];
+    case 'cake': return [[1 / 16 + (meta & 7) * 2 / 16, 0, 1 / 16, 15 / 16, 0.5, 15 / 16]];
     default: return [[0, 0, 0, 1, 1, 1]];
   }
 }

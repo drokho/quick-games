@@ -1,7 +1,8 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, block, boxesOf, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, TORCH_WALL } from '../blocks';
+import { B, BLOCKS, block, boxesOf, DIR4, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, TORCH_WALL } from '../blocks';
+import { cropTile, isStem, plantTile, WET_FARMLAND } from '../farming';
 import { faceTiles, tileUV } from '../textures';
 import { CS, H } from './gen';
 import { ck, World } from './world';
@@ -207,6 +208,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
     if (d.shape === 'cube') {
       const tiles = faceTiles(id);
       let tl = tiles;
+      if (id === B.farmland && metas[i] & 1) tl = WET_FARMLAND; // wet farmland is darker (farming.ts)
       if (d.facing) {
         const front = FRONT_FACE[metas[i] & 3];
         tl = [tiles[0], tiles[0], tiles[2], tiles[3], tiles[0], tiles[0]];
@@ -306,13 +308,25 @@ function shape(s: string, id: number, i: number, x: number, y: number, z: number
         b.quad(false);
         return;
       }
-      const t = tiles[0];
+      const t = plantTile(id, m) ?? tiles[0];
       card(b, wx, y, wz, 0.12, 0.12, 0.88, 0.88, t, i);
       card(b, wx, y, wz, 0.12, 0.88, 0.88, 0.12, t, i);
       return;
     }
     case 'crop': {
-      const t = `wheat_${Math.min(3, m & 3)}`;
+      if (isStem(id)) {
+        // a stem: one stalk, or bent over toward the pumpkin or melon it grew (meta & 8, direction in meta >> 4)
+        if (m & 8) {
+          const [dx, dz] = DIR4[(m >> 4) & 3];
+          if (dx) card(b, wx, y, wz, dx > 0 ? 0 : 1, 0.5, dx > 0 ? 1 : 0, 0.5, 'stem_attached', i);
+          else card(b, wx, y, wz, 0.5, dz > 0 ? 0 : 1, 0.5, dz > 0 ? 1 : 0, 'stem_attached', i);
+        } else {
+          const t = cropTile(id, m);
+          card(b, wx, y, wz, 0.15, 0.15, 0.85, 0.85, t, i); card(b, wx, y, wz, 0.15, 0.85, 0.85, 0.15, t, i);
+        }
+        return;
+      }
+      const t = cropTile(id, m);
       card(b, wx, y, wz, 0.25, 0, 0.25, 1, t, i); card(b, wx, y, wz, 0.75, 0, 0.75, 1, t, i);
       card(b, wx, y, wz, 0, 0.25, 1, 0.25, t, i); card(b, wx, y, wz, 0, 0.75, 1, 0.75, t, i);
       return;
@@ -450,6 +464,12 @@ function moreShapes(s: string, id: number, m: number, i: number, x: number, y: n
         card(b, wx, y, wz, 0.25, 0.25, 0.75, 0.75, t, i, 0.75, 5 / 16);
         card(b, wx, y, wz, 0.25, 0.75, 0.75, 0.25, t, i, 0.75, 5 / 16);
       }
+      return;
+    }
+    case 'cake': {
+      // a half-height cake; eaten slices (meta) come off the -x side, showing the layers inside
+      const x0 = 1 / 16 + (m & 7) * 2 / 16, a = 1 / 16, c = 15 / 16;
+      for (let f = 0; f < 6; f++) if (f !== 3 || sideOpen(3)) box(b, f, y, wx, wz, x0, 0, a, c, 0.5, c, f === 2 ? 'cake_top' : f === 1 && m & 7 ? 'cake_inner' : 'cake_side', i);
       return;
     }
     case 'tall': {

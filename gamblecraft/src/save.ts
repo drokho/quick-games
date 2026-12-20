@@ -44,6 +44,8 @@ export interface WorldSave {
   realmSpots?: Record<string, [number, number, number]>;
   /** Village folk by village ("rx,rz" of its region): where each one is (villagers.ts). */
   villagers?: Record<string, { p: [number, number, number] }[]>;
+  /** Farm animals (farming.ts): [kind, x, y, z, baby seconds left, breeding cooldown, dim]. */
+  farm?: { a: [string, number, number, number, number, number, number][] };
 }
 
 export interface Settings {
