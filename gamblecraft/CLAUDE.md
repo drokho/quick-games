@@ -83,6 +83,23 @@ Minecraft names, textures, mobs or exact recipes.
   Over the shoulder, `rayFrom` casts through the crosshair from the point on that ray nearest your eyes and `target`
   drops hits farther than `reach` from your eyes, so you aim at the crosshair but reach no farther than in first person.
   The front view turns off mining, placing and the crosshair (the HUD shows how to go back).
+- **Farming (farming.ts):** crops on farmland keep their stage in meta 0-3: wheat (110), carrots (17), potatoes (18),
+  pumpkin / melon stems (19 / 45: meta & 7 stage, & 8 a fruit is attached toward `DIR4[(meta >> 4) & 3]`; a grown
+  stem puts a pumpkin or melon on empty grass, dirt or farmland beside it). Also sugar cane (46, up to 3 tall next to
+  water), berry bushes (47, meta 3 ripe: tap to pick, they slow you) and cake (48, meta = slices eaten, tap to eat).
+  Farmland meta 1 = wet (water within 4 blocks, or rain on it; `WET_FARMLAND` tiles): crops there grow twice as fast;
+  bare dry farmland goes back to dirt. Everything grows only through world.ts's crop tick (`growing` set ->
+  `farmTick`; `farmScan` adds wild cane and bushes when a chunk loads, `unload` drops a chunk's entries), so water is
+  looked for only when a crop ticks. Dev: `__gc.game.world.boost = 50` speeds all growing up. Wild carrot/potato
+  patches, cane and bushes come from `farmGen` (gen.ts, before trees). Block drops `'farm'` -> `farmDrops`; planting
+  goes through `plantWhat` (game.ts `use`, before the food hint).
+  **Animals:** `Mob.farm` (`FarmState`): feed two of a kind their food (cows/sheep wheat, pigs carrots/potatoes,
+  chickens seeds) -> 30 s in love, they meet, a baby after 3 s (hearts), 5 min cooldown; babies are small with a big
+  head, follow a parent and grow up in 10 min. Animals follow you while you hold their food (`Entities.steer`). Hens lay
+  an egg every 5-10 min. Breeding stops with a puff at 30 animals within 16 blocks or 60 about. Fed and born animals
+  are `keep`: they don't despawn; farming.ts puts them away past 60 blocks (or through a portal) and back within 48,
+  saved as `save.farm.a`. Multiplayer: the host's mobs list adds baby and in-love as the 9th and 10th numbers; guests
+  send `feed` [mobId, item].
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is

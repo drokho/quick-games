@@ -7,6 +7,7 @@ import { ChunkGen, makeGen } from './realms';
 import { hash3 } from '../noise';
 import { I, fuelOf, maxStack } from '../items';
 import { cookOf, cookTime } from '../recipes';
+import { farmScan, farmTick, floorOk, growsAlone } from '../farming';
 
 export interface Stack { id: number; n: number; /** uses worn off a tool or armour */ d?: number }
 export type Slot = Stack | null;
@@ -40,6 +41,8 @@ export class World {
   entities = new Map<string, BlockEntity>();
   /** Plants grow a little faster in the rain (set by weather.ts). */
   growth = 1;
+  /** Dev: multiplies how often plants get a growth step (`__gc.game.world.boost = 50`). */
+  boost = 1;
   /** Crops and saplings that grow over time. */
   growing = new Set<string>();
   /** Called after every block change (the renderer remeshes, multiplayer shares it). */
@@ -93,7 +96,7 @@ export class World {
     if (ed) for (const [i, v] of ed) {
       c.blocks[i] = v & 255; c.meta[i] = v >> 8;
       const id = v & 255;
-      if (id === B.wheat || SAPLING_KIND[id]) {
+      if (growsAlone(id) || SAPLING_KIND[id]) {
         const x = i % CS, z = Math.floor(i / CS) % CS, y = Math.floor(i / (CS * CS));
         this.growing.add(pk(cx * CS + x, y, cz * CS + z));
       }
@@ -101,6 +104,7 @@ export class World {
     let top = 0;
     for (let i = c.blocks.length - 1; i >= 0; i--) if (c.blocks[i]) { top = Math.floor(i / (CS * CS)) + 1; break; }
     c.top = top;
+    farmScan(this, c.blocks, c.meta, cx, cz, top); // wild sugar cane and berry bushes keep growing (farming.ts)
     this.chunks.set(key, c);
     // neighbours need new edges now that this chunk exists
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -111,6 +115,12 @@ export class World {
   }
   unload(key: string) {
     this.chunks.delete(key);
+    // its growing plants leave the crop tick (edited ones come back from the edits when it loads again)
+    const [cx, cz] = key.split(',').map(Number);
+    for (const p of this.growing) {
+      const a = p.indexOf(','), b = p.lastIndexOf(',');
+      if (Math.floor(Number(p.slice(0, a)) / CS) === cx && Math.floor(Number(p.slice(b + 1)) / CS) === cz) this.growing.delete(p);
+    }
   }
 
   get(x: number, y: number, z: number): number {
@@ -159,7 +169,7 @@ export class World {
       // furniture storage and stoves too (a stove lighting up keeps its things)
       if ((STORAGE[old] || old === B.stove || old === B.stove_lit) && !((old === B.stove || old === B.stove_lit) && (id === B.stove || id === B.stove_lit))) this.entities.delete(p);
       this.growing.delete(p);
-      if (id === B.wheat || SAPLING_KIND[id]) this.growing.add(p);
+      if (growsAlone(id) || SAPLING_KIND[id]) this.growing.add(p);
     }
     this.markAround(x, y, z, block(old).light !== block(id).light || isOpaque[old] !== isOpaque[id]);
     if (quiet) return true; // changes from other players: their game already did the falling and flowing
@@ -224,17 +234,12 @@ export class World {
     }
     // growing things: each gets a small chance every tick (the host's game grows them for everyone)
     if (!this.isGuest) for (const p of this.growing) {
-      if (rand() > dt * 0.02 * this.growth) continue;
+      if (rand() > dt * 0.02 * this.growth * this.boost) continue;
       const [x, y, z] = p.split(',').map(Number);
       if (!this.isLoaded(x, z)) continue;
       const id = this.get(x, y, z);
-      if (id === B.wheat) {
-        const m = this.getMeta(x, y, z);
-        if (m < 3) this.set(x, y, z, B.wheat, m + 1);
-        else this.growing.delete(p);
-      } else if (SAPLING_KIND[id]) {
-        this.growTree(x, y, z, id);
-      } else this.growing.delete(p);
+      if (SAPLING_KIND[id]) this.growTree(x, y, z, id);
+      else if (!farmTick(this, x, y, z, id)) this.growing.delete(p); // crops, farmland, cane, bushes (farming.ts)
     }
     for (const e of this.entities.values()) if (e.kind === 'furnace') this.tickFurnace(e, dt);
   }
@@ -281,7 +286,7 @@ export class World {
     }
     if (d.needsFloor && id !== B.lily) {
       const below = this.get(x, y - 1, z);
-      const ok = id === B.cactus ? below === B.cactus || below === B.sand || below === B.red_sand : isSolid[below] || below === B.farmland;
+      const ok = id === B.cactus ? below === B.cactus || below === B.sand || below === B.red_sand : isSolid[below] || below === B.farmland || floorOk(id, below);
       if (!ok) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
       return;
     }

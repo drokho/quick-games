@@ -1124,6 +1124,7 @@ function drawShapeIcon(g: P, id: number, meta = 0): boolean {
       return true;
     case 'curtain': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
     case 'tall': g.drawImage(tileCanvases.get(f[2])!, 0, 0, ICON, ICON); return true;
+    case 'cake': isoBox([1 / 16, 0, 1 / 16, 15 / 16, 0.5, 15 / 16], 'cake_top', 'cake_side', 'cake_side'); return true;
   }
   return false;
 }
@@ -1804,6 +1805,89 @@ for (const [k, w] of Object.entries(NEW_WOODS)) {
     return im;
   });
 }
+// ---------------------------------------------------------------- farming (farming.ts): wet farmland, crops at each
+// stage, stems, sugar cane, berry bushes and cake. Plant cards are drawn from the bottom up (crop cards stand on the ground).
+tile('farmland_wet', (g, r) => {
+  g.drawImage(tileCanvases.get('farmland')!, 0, 0);
+  g.fillStyle = 'rgba(26,14,30,0.42)'; g.fillRect(0, 0, T, T);
+  for (let i = 0; i < 7; i++) px(g, Math.floor(r() * T), 2 + 4 * Math.floor(r() * 4), 'rgba(170,190,220,0.35)'); // a glint of water in the furrows
+});
+{
+  const LEAF: RGB = [74, 160, 58], LEAF_DK: RGB = [44, 112, 40], LEAF_YEL: RGB = [140, 178, 60];
+  /** A stalk from (x, 15) up h pixels, dark at the root and lit at the tip, leaning a little. */
+  const stalk = (im: Img, r: () => number, x0: number, h: number, c: RGB, lean: number) => {
+    let x = x0;
+    for (let s = 0; s < h; s++) {
+      const t = s / Math.max(1, h - 1);
+      if (s > 1 && r() < Math.abs(lean)) x += Math.sign(lean);
+      setp(im, x, 15 - s, toneH(c, -0.32 + t * 0.4 + (r() - 0.5) * 0.06, WARM_SH));
+    }
+    return x;
+  };
+  const crop = (kind: 'carrots' | 'potatoes', stage: number) => ptile(`${kind}_${stage}`, r => {
+    const im = newImg(), h = 3 + stage * 3;
+    for (const x0 of [1, 5, 9, 13]) {
+      const hh = h - Math.floor(r() * 2), lean = (r() - 0.5) * 0.5;
+      if (kind === 'carrots') {
+        // feathery tops: a stalk with little side fronds
+        const tip = stalk(im, r, x0 + 1, hh, LEAF, lean);
+        for (let s = 2; s < hh; s += 2) { const y = 15 - s, d = s % 4 ? 1 : -1; setp(im, tip + d, y, toneH(LEAF, -0.1 + s / hh * 0.3)); if (stage > 1) setp(im, tip + d * 2, y - 1, toneH(LEAF_YEL, -0.05)); }
+        if (stage === 3) { setp(im, x0, 15, [232, 128, 40]); setp(im, x0 + 1, 15, [250, 160, 64]); setp(im, x0 + 2, 15, [200, 100, 30]); setp(im, x0 + 1, 14, [240, 140, 50]); }
+      } else {
+        // broad leaves in pairs, white flowers when ripe, potatoes peeking out of the soil
+        const tip = stalk(im, r, x0 + 1, hh, LEAF_DK, lean);
+        for (let s = 1; s < hh; s += 2) for (const d of [-1, 1]) { setp(im, tip + d, 15 - s, toneH(LEAF, -0.15 + s / hh * 0.35 + (d > 0 ? -0.08 : 0))); if (stage > 1 && s % 4 === 1) setp(im, tip + d * 2, 15 - s, toneH(LEAF, -0.25)); }
+        if (stage === 3) { setp(im, tip, 15 - hh, [246, 244, 236]); setp(im, tip + 1, 15 - hh, [236, 226, 250]); setp(im, tip, 14 - hh, [250, 220, 90]); setp(im, x0, 15, [176, 136, 84]); setp(im, x0 + 2, 15, [196, 156, 100]); }
+      }
+    }
+    return im;
+  });
+  for (let s = 0; s < 4; s++) { crop('carrots', s); crop('potatoes', s); }
+  // stems: one stalk with a few leaves, greener as it grows, then a bend toward the fruit it grew
+  for (let s = 0; s < 4; s++) ptile(`stem_${s}`, r => {
+    const im = newImg(), h = 4 + s * 3, c = lerpc(LEAF, [168, 176, 64], s / 3);
+    const tip = stalk(im, r, 7, h, c, 0.15);
+    for (let k = 2; k < h; k += 3) { const d = k % 2 ? 1 : -1; setp(im, tip + d, 15 - k, toneH(LEAF, -0.05)); setp(im, tip + d * 2, 14 - k, toneH(LEAF, -0.2)); }
+    return im;
+  });
+  ptile('stem_attached', r => {
+    const im = newImg(), c: RGB = [150, 140, 60];
+    // up from the middle, then curling over to the right edge where the fruit sits
+    let x = 7, y = 15;
+    for (; y > 8; y--) setp(im, x, y, toneH(c, -0.3 + (15 - y) * 0.04));
+    for (; x < 16; x++) { setp(im, x, y, toneH(c, -0.05 + (r() - 0.5) * 0.08)); if (x > 10 && x % 3 === 0 && y < 11) y++; }
+    setp(im, 6, 11, toneH(LEAF, -0.1)); setp(im, 5, 10, toneH(LEAF, 0.05)); setp(im, 9, 7, toneH(LEAF, 0)); setp(im, 10, 6, toneH(LEAF, -0.15));
+    return im;
+  });
+  // sugar cane: three pale green canes with joints every few pixels and a leaf or two
+  ptile('sugar_cane', r => {
+    const im = newImg(), C: RGB = [150, 200, 100];
+    for (const [x0, off] of [[3, 1], [8, 3], [12, 0]]) for (let y = 0; y < T; y++) {
+      const joint = (y + off) % 5 === 0;
+      setp(im, x0, y, toneH(C, joint ? -0.3 : 0.12 + (r() - 0.5) * 0.06));
+      setp(im, x0 + 1, y, toneH(C, joint ? -0.38 : -0.12 + (r() - 0.5) * 0.06, WARM_SH));
+      if (joint && r() < 0.5) { setp(im, x0 + 2, y - 1, toneH(LEAF, -0.05)); setp(im, x0 + 3, y - 2, toneH(LEAF, 0.1)); }
+    }
+    return im;
+  });
+  // berry bush: a round leafy bush, bigger as it grows; green berries, then red ones you can pick
+  for (let s = 0; s < 4; s++) ptile(`berry_bush_${s}`, r => {
+    const im = newImg(), rad = 3.5 + s * 1.3, cy = 15.5 - rad, BUSH: RGB = [52, 120, 60];
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const d = Math.hypot((x + 0.5 - 8) / 1.1, y + 0.5 - cy) / rad;
+      if (d > 1 || (d > 0.75 && r() < 0.35)) continue;
+      const lit = (8 - x) * 0.02 + (cy - y) * 0.04;
+      setp(im, x, y, toneH(BUSH, lit - d * 0.2 + (r() < 0.25 ? -0.18 : 0) + (r() - 0.5) * 0.08, COOL_SH));
+    }
+    if (s >= 2) for (let i = 0; i < 9; i++) {
+      const a = r() * Math.PI * 2, q = r() * rad * 0.8, x = Math.round(8 + Math.cos(a) * q), y = Math.round(cy + Math.sin(a) * q * 0.9);
+      if (!alphaAt(im, x, y)) continue;
+      const c: RGB = s === 3 ? [214, 36, 56] : [150, 196, 90];
+      setp(im, x, y, c); setp(im, x + 1, y, toneH(c, -0.3)); if (s === 3) setp(im, x, Math.max(0, y - 1), toneH(c, 0.35));
+    }
+    return im;
+  });
+}
 // ---------------------------------------------------------------- home: furniture, paint and wallpaper (blocks.ts 76-79, 92-99)
 /** Polished furniture oak: one smooth board with fine grain running across, and a soft varnish sheen. */
 function furnOakImg(r: () => number, frameK = 0): Img {
@@ -2081,6 +2165,26 @@ function wallpaperImg(r: () => number, c: string, p: number): Img {
   return im;
 }
 for (let p = 0; p < WALLPAPER.length; p++) for (const c of WOOL_COLORS) ptile(`wp_${p}_${c}`, r => wallpaperImg(r, c, p));
+// cake: frosting on top with berries round the edge; the side (bottom half of the tile, the cake is half a block) is
+// a soft sponge with a cream layer, and the cut face shows the layers inside
+ptile('cake_top', r => {
+  const im = newImg();
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) setp(im, x, y, toneH([250, 244, 238], (r() - 0.5) * 0.05 - (x + y) * 0.004));
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, x = Math.round(7.5 + Math.cos(a) * 5.5), y = Math.round(7.5 + Math.sin(a) * 5.5); setp(im, x, y, [214, 40, 60]); setp(im, x + 1, y, [160, 24, 40]); }
+  for (let i = 0; i < 6; i++) setp(im, 5 + Math.floor(r() * 6), 5 + Math.floor(r() * 6), [250, 200, 220]);
+  return im;
+});
+for (const inner of [false, true]) ptile(inner ? 'cake_inner' : 'cake_side', r => {
+  const im = newImg();
+  for (let y = 8; y < T; y++) for (let x = 0; x < T; x++) {
+    let c: RGB = [214, 160, 96]; // sponge
+    if (y <= 9) c = [250, 244, 238]; // frosting on top
+    else if (inner && y === 12) c = [230, 90, 120]; // jam in the middle
+    else if (!inner && y === 10 && (x * 7) % 5 < 2) c = [250, 244, 238]; // drips
+    setp(im, x, y, toneH(c, (r() - 0.5) * 0.07 + (y === 15 ? -0.12 : 0), WARM_SH));
+  }
+  return im;
+});
 
 // ---------------------------------------------------------------- item sprites
 const ITEM_ART: Record<string, Art> = {
@@ -2306,6 +2410,21 @@ Object.assign(ITEM_ART, {
   wallpaper_roll: { rows: ['', '', '', '..mmmmmmmmmw', '.mLLmmLmmmwWw', '.mmmmmmmmmwWw', '.mLmmmLmmmwWw', '.MmmmmmmmMwWw', '..MMMMMMMMMw', '..........mm', '..........mL', '..........mm', '..........mL'],
     pal: { w: '#f4efe2', W: '#c9bfa6' }, outline: '#3a2e22' },
 });
+// ---- farming item sprites (farming.ts): vegetables, seeds, sugar, berries, an egg
+const FARM_ART: Record<string, Art> = {
+  carrot: { rows: ['', '..........g.g', '.........gGgg', '..........gGg', '.........ooGg', '........oOoo', '.......oOoo', '......oOoo', '.....oOoo', '....oOoo', '...oOoo', '..oOo', '..oo'],
+    pal: { o: '#f08a2a', O: '#ffbe6a', g: '#4ab03a', G: '#2a7a2a' }, outline: '#5a2a0a' },
+  potato: { rows: ['', '', '', '.....pppp', '...ppPPpppp', '..pPPpppppdp', '..pPppkppppd', '..ppppppppkd', '..pkppppppdd', '...pppppddd', '.....dddd'],
+    pal: { p: '#c8a060', P: '#e8cc90', k: '#7a5a30', d: '#a07840' }, outline: '#4a3018' },
+  baked_potato: { rows: ['', '', '', '.....pppp', '...ppPybppp', '..pPPyyybppd', '..pPpyYybppd', '..pppbyybpkd', '..pkppbbppdd', '...pppppddd', '.....dddd'],
+    pal: { p: '#c88a40', P: '#e8b060', k: '#6a4020', d: '#9a6428', y: '#ffe070', Y: '#fff4b0', b: '#f0d8a0' }, outline: '#3a2410' },
+  pumpkin_seeds: { rows: ['', '', '', '', '', '....ss....s', '...sSs...sSs', '...ss.....s', '.......s', '......sSs.s', '..s...ss.sSs', '.sSs......s', '..s'], pal: { s: '#e8d8a0', S: '#fff4cc' }, outline: '#6a5a30' },
+  melon_seeds: { rows: ['', '', '', '', '', '....ss....s', '...sSs...sSs', '...ss.....s', '.......s', '......sSs.s', '..s...ss.sSs', '.sSs......s', '..s'], pal: { s: '#3a2a1a', S: '#7a6450' }, outline: '#1a1208' },
+  sugar: { rows: ['', '', '', '', '', '', '', '.......w', '.....wwWww', '....wWwwwww', '...wwwwWwwww', '..wwwWwwwwwwW', '..wwwwwwwWwww'], pal: { w: '#f4f4f8', W: '#c8ccd8' }, outline: '#8a8aa0' },
+  berries: { rows: ['', '', '.......g', '......gGg', '.....g.g', '....rr.rr', '...rRrrRrr', '...rrrrrrr', '..rr.rrrr', '.rRrr.rRr', '.rrrr.rrr', '..rr...r'], pal: { r: '#d82438', R: '#ff8a9a', g: '#4a9a3a', G: '#2a6a2a' }, outline: '#4a0a14' },
+  egg: { rows: ['', '', '', '......ee', '.....eEee', '....eEeeee', '....eEeeee', '...eeeeeeee', '...eeeeeeed', '...eeeeeedd', '....eeeedd', '.....dddd'], pal: { e: '#f4ead4', E: '#ffffff', d: '#d8c8a8' }, outline: '#7a6a50' },
+};
+Object.assign(ITEM_ART, FARM_ART);
 /** A 16 px sprite canvas by art name (the bow's pulled frames in first person). */
 export function spriteCanvas(name: string): HTMLCanvasElement {
   const c = document.createElement('canvas');

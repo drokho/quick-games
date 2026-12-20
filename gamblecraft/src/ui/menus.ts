@@ -51,6 +51,9 @@ const CREATIVE: Record<string, number[]> = (() => {
   // the candy house's blocks (world/candyhouse.ts) get a tab of their own; potions and candy go under Food
   const candy = BLOCKS.filter(b => b && b.key.startsWith('candy_')).map(b => b.id).concat(by(['tinted_glass_pink']));
   food.push(...ITEMS.filter(d => d && d.key.startsWith('potion_')).map(d => d.id));
+  // farming (farming.ts): carrots, potatoes and berries are food already; cake, sugar and eggs join them, cane and seeds go to Nature
+  food.push(...by(['cake', 'sugar', 'egg']));
+  nature.push(...by(['sugar_cane', 'pumpkin_seeds', 'melon_seeds']));
   // home: furniture, then the coloured couches, curtains, painted walls, paint and wallpaper
   const home = by(['table', 'chair', 'desk', 'night_stand', 'cupboard', 'fridge', 'stove',
     ...['couch', 'curtain', 'painted_wall', 'paint', 'wallpaper'].flatMap(k => WOOL_COLORS.map(c => `${k}_${c}`))]);

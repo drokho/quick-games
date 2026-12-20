@@ -529,9 +529,11 @@ export class Villagers {
           const [x, z] = st.crop, y = f.y + 1;
           if (w.isLoaded(x, z) && w.get(x, y - 1, z) === B.farmland) {
             const id = w.get(x, y, z), meta = w.getMeta(x, y, z);
-            if (id === B.wheat && (meta & 3) >= 3) { w.set(x, y, z, B.wheat, 0); if (this.near(m, 16)) sfx.pickup(); }
+            // (farming.ts) carrots and potatoes are harvested and replanted the same way as wheat
+            const crop = id === B.wheat || id === B.carrots || id === B.potatoes;
+            if (crop && (meta & 3) >= 3) { w.set(x, y, z, id, 0); if (this.near(m, 16)) sfx.pickup(); }
             else if (id === 0) w.set(x, y, z, B.wheat, 0);
-            if (w.get(x, y, z) === B.wheat) w.growing.add(pk(x, y, z)); // (replanted ones too: same block, so set() doesn't add it)
+            if (crop || id === 0) w.growing.add(pk(x, y, z)); // (replanted ones too: same block, so set() doesn't add it)
           }
           L.act = performance.now() / 1000 + 1.2;
           st.look = st.crop; st.crop = null; st.workT = 1.6 + Math.random() * 1.5;
@@ -542,7 +544,7 @@ export class Villagers {
         let pick = f.crops[start];
         for (let k = 0; k < f.crops.length; k++) {
           const c = f.crops[(start + k) % f.crops.length], id = w.get(c[0], y, c[1]);
-          if (id === 0 || (id === B.wheat && (w.getMeta(c[0], y, c[1]) & 3) >= 3)) { pick = c; break; }
+          if (id === 0 || ((id === B.wheat || id === B.carrots || id === B.potatoes) && (w.getMeta(c[0], y, c[1]) & 3) >= 3)) { pick = c; break; }
         }
         // stand next to it (on the farmland side), facing it
         st.crop = pick;

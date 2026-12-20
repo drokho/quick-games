@@ -10,6 +10,8 @@ import { isGlass, lightAt } from './world/mesher';
 import { World } from './world/world';
 import { H } from './world/gen';
 import { sfx } from './audio';
+import { applyFarmBits, farmBits } from './farming';
+import type { FarmState } from './farming';
 
 export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind;
 /** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
@@ -56,6 +58,8 @@ export interface Mob {
   brain?: (m: Mob, dt: number, targets: Target[]) => number;
   /** Not dropped when far from the host: its owner (castle.ts) takes it away itself. */
   keep?: boolean;
+  /** Farm animals (farming.ts): baby, in love, breeding cooldown, eggs. */
+  farm?: FarmState;
 }
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
@@ -750,6 +754,8 @@ export class Entities {
   realm = 0;
   /** Guests: creatures are puppets moved by the host. */
   puppet = false;
+  /** farming.ts: where a passive creature wants to go (food, a mate, a parent); sets m.dir and returns a speed factor, or -1. */
+  steer?: (m: Mob, p: Target) => number;
   constructor(public world: World, public scene: THREE.Scene, public atlasTex: THREE.Texture) {}
 
   spawnMob(kind: MobKind, x: number, y: number, z: number, id?: number): Mob {
@@ -830,7 +836,8 @@ export class Entities {
     if (!this.puppet) for (const m of this.mobs) {
       const d = MOBS[m.kind], b = m.body;
       const dist0 = Math.hypot(player.x - b.x, player.z - b.z);
-      if ((dist0 > 72 && !m.keep) || b.y < -10) { this.removeMob(m); continue; }
+      // castle raiders (keep) and fed or born farm animals (farm.keep, put away by farming.ts) aren't dropped here
+      if ((dist0 > 72 && !m.keep && !m.farm?.keep) || b.y < -10) { this.removeMob(m); continue; }
       // hostile creatures go after whoever is nearest
       let tgt = player;
       if (d.hostile) for (const t of targets) if (t.alive && Math.hypot(t.x - b.x, t.z - b.z) < Math.hypot(tgt.x - b.x, tgt.z - b.z) || !tgt.alive) tgt = t;
@@ -861,9 +868,10 @@ export class Entities {
         speed = m.brain(m, dt, targets);
         m.moving = speed > 0;
       } else {
-        const tempting = player.alive && dist0 < 9 && dist0 > 1.8 && dist < 9 && dist > 1.8 && ((m.kind === 'chicken' && player.heldId === I.seeds) || (m.kind !== 'chicken' && player.heldId === I.wheat_item));
+        // farming.ts: follow you while you hold their food, find a mate, babies keep near a parent
+        const pull = this.steer ? this.steer(m, player) : -1;
         if (m.flee > 0) { speed = d.speed * 2; m.moving = true; }
-        else if (tempting) { m.dir = Math.atan2(player.x - b.x, player.z - b.z); m.moving = true; speed = d.speed; }
+        else if (pull >= 0) { m.moving = pull > 0; speed = d.speed * pull; }
         else {
           if (m.timer <= 0) { m.timer = 2 + Math.random() * 5; m.moving = Math.random() < 0.45; m.dir = Math.random() * Math.PI * 2; }
           speed = m.moving ? d.speed * 0.6 : 0;
@@ -976,14 +984,15 @@ export class Entities {
       m.tx = x; m.ty = y; m.tz = z; m.tyaw = yaw; m.fade = fade;
       // an 8th number (newer hosts): 1 = a sheared sheep
       if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
+      applyFarmBits(m, r[8], r[9]); // 9th and 10th (farming.ts): a baby, in love
     }
     for (const m of [...this.mobs]) if (!seen.has(m.id)) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
-  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn]: older guests read the first 7). */
+  /** Host: what to send guests ([id, kind, x, y, z, yaw, fade, shorn, baby, love]: older guests read the first 7 or 8). */
   mobList(): number[][] {
     const r = (v: number) => Math.round(v * 100) / 100;
-    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0]);
+    return this.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...farmBits(m)]);
   }
 
   private trySpawnPassive(p: { x: number; z: number }) {

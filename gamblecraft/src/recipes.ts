@@ -185,12 +185,19 @@ for (const c of WOOL_COLORS) {
   const wp: Record<string, string> = { P: 'paper' };
   r(`wallpaper_${c}`, 6, 'Home', ['PPP', dyeRow(c, wp)], wp);
 }
+// ---- farming (farming.ts): seeds from pumpkins and melons, sugar and paper from sugar cane, cake and cookies
+r('pumpkin_seeds', 4, 'Food', ['P'], { P: 'pumpkin' });
+r('melon_seeds', 1, 'Food', ['M'], { M: 'melon_slice' });
+r('sugar', 1, 'Food', ['C'], { C: 'sugar_cane' });
+r('paper', 3, 'Useful', ['CCC'], { C: 'sugar_cane' });
+r('cake', 1, 'Food', ['SES', 'WWW'], { S: 'sugar', E: 'egg', W: 'wheat_item' });
+r('cookie', 8, 'Food', ['WSW', ' E '], { W: 'wheat_item', S: 'sugar', E: 'egg' });
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
   ['peeled_oak_log', 'charcoal'], ['peeled_birch_log', 'charcoal'], ['peeled_pine_log', 'charcoal'], ['raw_meat', 'cooked_meat'],
-  ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'baked_potato'], ['brown_mushroom', 'baked_potato'],
+  ['raw_chicken', 'cooked_chicken'], ['red_mushroom', 'toasted_mushroom'], ['brown_mushroom', 'toasted_mushroom'], ['potato', 'baked_potato'],
   ['clay', 'terracotta'], ['stone', 'slate'], ['crystalwood_log', 'charcoal'],
   ['jungle_log', 'charcoal'], ['sunwood_log', 'charcoal'], ['blossom_log', 'charcoal'],
   ['peeled_jungle_log', 'charcoal'], ['peeled_sunwood_log', 'charcoal'], ['peeled_blossom_log', 'charcoal'], ['red_sand', 'glass'],

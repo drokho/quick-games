@@ -222,6 +222,7 @@ export class Portals {
         if (net) await net.saveSides();
       }
       for (const k of [...g.renderer.meshes.keys()]) g.renderer.dropChunk(k);
+      g.farming.putAllAway(); // farm animals wait here for you (farming.ts)
       g.ents.clear();
       g.ents.realm = to;
       g.world.reset(to);

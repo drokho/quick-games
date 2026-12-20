@@ -51,6 +51,8 @@ export interface WorldSave {
   witch?: Record<string, { day: number; sold: Record<string, number> }>;
   /** Castles by key (castle.ts): which raiders are beaten for good, and who conquered it. */
   castles?: Record<string, CastleSave>;
+  /** Farm animals (farming.ts): [kind, x, y, z, baby seconds left, breeding cooldown, dim]. */
+  farm?: { a: [string, number, number, number, number, number, number][] };
 }
 
 export interface Settings {

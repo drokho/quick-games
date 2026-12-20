@@ -167,6 +167,21 @@ export function itemOfBlock(id: number, meta: number): number {
   if (id === B.stove_lit) return B.stove;
   return id;
 }
+// ---- farming (farming.ts): vegetables, seeds, sugar, berries and eggs. Appended so every older id stays put.
+// Carrots, potatoes and berries are food you can also plant (tap farmland or grass with them; hold to eat).
+item('carrot', 'Carrot', 'carrot', { food: { hunger: 3 } });
+item('potato', 'Potato', 'potato', { food: { hunger: 1 } });
+item('pumpkin_seeds', 'Pumpkin Seeds', 'pumpkin_seeds');
+item('melon_seeds', 'Melon Seeds', 'melon_seeds');
+item('sugar', 'Sugar', 'sugar');
+item('berries', 'Berries', 'berries', { food: { hunger: 2 } });
+item('egg', 'Egg', 'egg', { stack: 16 });
+item('toasted_mushroom', 'Toasted Mushroom', 'mushroom_item', { food: { hunger: 4 } });
+// the old 'baked_potato' item was a toasted mushroom; now that potatoes grow it's a real Baked Potato
+// (mushrooms smelt into the new Toasted Mushroom instead, recipes.ts)
+ITEMS[I.baked_potato].name = 'Baked Potato';
+ITEMS[I.baked_potato].icon = 'baked_potato';
+ITEMS[I.baked_potato].food = { hunger: 6 };
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
