@@ -1,4 +1,4 @@
-// Level 4: the first level on the frozen lake. A leviathan from the start; the tracker wakes with the first person.
+// Level 4: the first level on the frozen lake. A leviathan and the tracker from the start.
 // (Plain data; imports nothing.)
 export const LEVEL_4 = {
   id: 'level-4', name: 'Thin ice', zone: 'lake',
@@ -9,7 +9,7 @@ export const LEVEL_4 = {
   terrainOpts: { thin: 18, drifts: 34 },
   monsters: [
     { type: 'leviathan', count: 1, wakeAtPeople: 0, far: 1400 },
-    { type: 'tracker', count: 1, wakeAtPeople: 1, far: 900 }
+    { type: 'tracker', count: 1, wakeAtPeople: 0, far: 1100 }
   ],
   people: [
     { id: 'l4-mechanic', type: 'mech', name: 'Odile', kind: 'useful' },
@@ -18,7 +18,7 @@ export const LEVEL_4 = {
     { id: 'l4-panicker', type: 'panicker', name: 'Gus', kind: 'rescue' }
   ],
   escape: { type: 'helicopter' },
-  grabHurt: 32,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
+  grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 12, bumps: 26, startLures: 2, startBoosts: 2 },
   tuning: {}
 };

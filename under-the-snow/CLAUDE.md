@@ -20,7 +20,7 @@ Built with Vite (`index.html`, the game in ES modules under `src/`, `src/run.js`
 | 1 | The research team (`level-1.js`) | pines | 4400 x 5800 | scientist, mechanic, pilot, medic | helicopter | start | leviathan; a second at 3 people | 24 |
 | 2 | The buried truck (`level2.js`) | pines | 3600 x 5000 | driver, scientist, medic, neighbour (the driver's mother) | truck | level 1 escaped, 3 saved | leviathan; a second at 3 people | 25 |
 | 3 | The snowmobile garage (`level3.js`) | pines | 5000 x 5200 | locksmith, pilot, mechanic, medic | garage | level 2 escaped, 6 saved | leviathan; a second at 2 people | 28 |
-| 4 | Thin ice (`level4.js`) | lake | 4400 x 5600 | mechanic, pilot, child (son of level 1's medic), panicker | helicopter | level 3 escaped, 9 saved | leviathan; tracker at 1 person | 30 |
+| 4 | Thin ice (`level4.js`) | lake | 4400 x 5600 | mechanic, pilot, child (son of level 1's medic), panicker | helicopter | level 3 escaped, 9 saved | leviathan; tracker from the start | 24 |
 | 5 | The far shore (`level5.js`) | lake | 4800 x 6600 | scientist, mechanic, pilot, medic, injured (the pilot's father) | helicopter | level 4 escaped, 13 saved | leviathan; tracker at 1; second leviathan at 4 | 32 |
 
 ### How the features were joined (decisions made when the branches were merged)
@@ -310,7 +310,22 @@ The mission: you're dropped at the bottom of the map. Find the scientist, the me
 - Not cards: the small floating pops ("CLOSE!", "BURST READY", "NOTHING HERE"), HUD labels and the freezing warning.
 - Tests: `__test.autoDismiss = true` lets cards through without stopping; `__test.message()` is the open card's text, `__test.messages()` everything sent, `__test.dismiss()` closes one.
 
-## Tuning of the full game (bots)\nTBD
+## Tuning of the full game (bots, 2026-12-20)
+The bot is the "careful average player" used since the boost build (0.3s reactions, misjudges distance by up to 25%, picks its pace to stay just out of earshot, looks in supply buildings within 420 when short of something, kites at the way out, creeps thin ice, sidesteps the tracker), plus: it tries to save a seized follower (a noisemaker at the monster, else a boost into it, 0.4s after the seizure), radios out when nobody can fly, and plays the minigame when it must. Each level was played with the camp it would have on arrival (everyone on the earlier levels saved). Batches are 10 to 12 missions, so a win rate here is good to about ±15 points.
+
+| Level | Before tuning | After | What changed |
+|---|---|---|---|
+| 1 | 3 of 8, 2 of 12 | 6 of 12 (10 of 12 with a grab at 22) | `grabHurt` 34 → 24 (five grabs to die instead of three) |
+| 2 | 0 of 8, 1 of 12 | 7 of 12 | `grabHurt` 25 (four grabs); its raised `CURVE` removed (with it: 4 of 10 and 3 of 12) |
+| 3 | 2 of 8 | 5 of 10, 5 of 12 | `grabHurt` 28 (four grabs); keeps its raised `CURVE` |
+| 4 | 1 of 6 (worker D), 3 of 10 | 7 of 12 | leviathan slowed under bare ice (`LAKE.iceSlow` 0.85), tracker awake from the start, `grabHurt` 24 (five grabs). With four grabs and the tracker from the start it was 3 of 12; with four grabs and the tracker waking at one person, 6 and 7 of 12 |
+| 5 | 1 of 4 (worker D), 5 of 10 | 3 of 12 | `grabHurt` 32 (four grabs), ice slow-down |
+
+- **The knob is `grabHurt`.** It only matters in steps: 34 or more is three grabs to die, 25 to 33 is four, 20 to 24 is five (health kits give 40 back). Use it for coarse difficulty and `tuning.CURVE` for fine.
+- **Seizures:** about 2 to 3 a mission before, 0.6 to 1.5 after (`SEIZE_GAP` 70). In about 170 tuned missions a follower was eaten in 6: the bot nearly always gets them back.
+- **Lake:** before the ice slow-down, 36 of 81 leviathan grabs on the lake levels were on open ice and the tracker made 5 of 86. With `iceSlow`, `TR.catchR` 15 → 17 and `TR.lock` 0.18 → 0.15, and the tracker awake from the start on level 4, the tracker made 7 of level 4's grabs in 12 missions.
+- **Whole game:** one bot from a fresh save through the real screens finished all five levels in 7 missions (levels 1 and 2 took two tries each), with a reload of the page after level 2 (save identical, back on the map), 20 of 21 people saved, three reunions, 6 batteries at the end, no errors.
+- **Weak spots:** level 4 is probably easier than level 3 now (58% against 45%, inside the noise); level 5 sits near the 1-in-3 floor; nothing here says what a person finds fun. The bot rarely loses the expert, so the minigame, decoys and the radio were tested by script (each escape finished by hand with its expert dead, a decoy out and back, radio escapes on levels 1 and 4, the no-battery Restart), not in bot missions.
 
 ## Not built yet
 - Saving in the middle of a mission (leave and that run is gone).
