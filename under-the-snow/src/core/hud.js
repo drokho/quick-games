@@ -47,7 +47,7 @@ export function hud() {
   paintControls();            // the fixed joystick, if that's the one in use
   $('throw').classList.toggle('none', G.lures + G.sticks < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
   // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
-  $('throw').classList.toggle('stick', G.sticks > 0);
+  $('throw').classList.toggle('twig', G.sticks > 0);
   txt('throwLbl', G.sticks > 0 ? 'Stick' : 'Throw');
   txt('lureBadge', G.lures); hide('lureBadge', G.sticks < 1);
   $('boost').classList.toggle('going', G.boost > 0);

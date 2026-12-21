@@ -18,5 +18,7 @@ export function screen(id, label) {
   document.body.append(s);
   return s;
 }
+// what you're carrying, in words (save().stock)
+export const carrying = st => `${st.boosts} speed boost${st.boosts === 1 ? '' : 's'}, ${st.lures} noisemaker${st.lures === 1 ? '' : 's'}` + (st.sticks ? `, ${st.sticks} stick${st.sticks === 1 ? '' : 's'}` : '');
 export const names = list => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]);
 export const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

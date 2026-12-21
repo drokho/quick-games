@@ -19,6 +19,6 @@ export const LEVEL_4 = {
   ],
   escape: { type: 'helicopter' },
   grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
-  loot: { supplyHuts: 12, bumps: 26, startLures: 2, startBoosts: 2 },
+  loot: { supplyHuts: 12, bumps: 26 },
   tuning: {}
 };

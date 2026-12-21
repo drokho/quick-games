@@ -23,8 +23,8 @@ export const LEVEL_1 = {
   grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: {
     supplyHuts: 14,             // supply buildings on the map (besides the ones the team is in)
-    bumps: 40,                  // bumps in the snow to dig up
-    startLures: 2, startBoosts: 2
+    bumps: 40                   // bumps in the snow to dig up
+    // (what you carry in comes from the save, not the level: see meta/save.js `stock`)
   },
   // overrides for the tunable tables, by name (CURVE, TUNE, PACE, LURK, FIGHT, PULL): e.g. { CURVE: { speed: [...] } }
   tuning: {},

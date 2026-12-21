@@ -16,7 +16,7 @@ export const LEVEL_2 = {
   ],
   escape: { type: 'truck' },
   grabHurt: 25,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
-  loot: { supplyHuts: 11, bumps: 34, startLures: 2, startBoosts: 2 },
+  loot: { supplyHuts: 11, bumps: 34 },
   // a little harder than level 1: it reacts and guesses slightly better at every step
   tuning: {},                     // the shipped curve: the narrow map is what makes this one harder (a raised curve won bots 1 in 4)
   overworld: { order: 2, zone: 'pines', needs: 3 },

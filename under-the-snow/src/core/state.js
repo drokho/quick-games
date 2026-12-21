@@ -13,7 +13,7 @@ export const G = {
   noiseBoost: 0,        // extra distance you're heard from this frame (thin ice cracking, a shout); set to 0 each frame by terrainUpdate
   trackerTold: false,   // the tracker's explanation has been shown this run (monsters/tracker.js)
   lake: null,           // the frozen lake's layout on a 'lake' level (world/terrain/lake.js), else null
-  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, safe: 0,
+  slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, bonks: 0 /* times a monster ran into a building */, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: '',
   // losing people (party/losses.js): ids eaten, blood on the snow, who it has hold of, who it's about to reach
   lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,

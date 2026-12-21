@@ -4,7 +4,7 @@ import { ESCAPES, PEOPLE } from '../registry.js';
 import { peopleOf, relativeOf, statusOf, zoneName, zoneOf } from './progress.js';
 import { allSaved, save, savedIn } from './save.js';
 import { portrait } from './sprites.js';
-import { clear, el, names, screen } from './ui.js';
+import { carrying, clear, el, names, screen } from './ui.js';
 
 let root = null;
 export function initBriefing() { root = screen('mBrief', 'Mission briefing'); }
@@ -44,6 +44,7 @@ export function showBriefing(levels, lv, opts) {
       el('h3', { text: 'The way out' }),
       el('p', { text: esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for it.` : '') : 'Unknown.' }),
       hard.length ? el('p', { text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
+      el('p', { class: 'mWhy', id: 'mBriefStock', text: `Carrying: ${carrying(save().stock)}. What you get out with comes with you to the next level.` }),
       el('p', { class: 'mWhy', text: save().batteries > 0
         ? `Radio batteries: ${save().batteries}. If it goes wrong you can radio for an extraction with whoever you have. It uses a battery.`
         : 'No radio batteries: there is no extraction if it goes wrong. Saving everyone on a level earns one.' })),

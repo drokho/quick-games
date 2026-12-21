@@ -11,6 +11,7 @@ import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
+import { drawBonks } from '../monsters/walls.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -74,6 +75,7 @@ export function draw() {
 
   // which noise each monster is after while the escape's job is going on
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
+  drawBonks();
   for (const z of G.zaps) drawZap(z);
   for (const q of G.finds) drawFind(q);
   drawParts();

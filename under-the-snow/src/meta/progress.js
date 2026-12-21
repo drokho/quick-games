@@ -77,7 +77,7 @@ const pairKey = (a, b) => [a, b].sort().join('|');
 export function bank(levels, lv, res) {
   const s = save(), rec = levelRec(lv.id), ppl = peopleOf(lv);
   const openBefore = levels.filter(l => isOpen(levels, l)), benefitsBefore = bonusesNow(levels).map(b => b.type);
-  const wasComplete = statusOf(levels, lv).complete, before = s.batteries;
+  const wasComplete = statusOf(levels, lv).complete, before = s.batteries, stockBefore = { ...s.stock };
   const escaped = res.outcome === 'escaped';
   const savedIds = escaped ? idsFrom(lv, res.saved) : new Set(), lostIds = idsFrom(lv, res.lost);
   const fresh = ppl.filter(q => savedIds.has(q.id) && !rec.saved.includes(q.id));
@@ -87,6 +87,8 @@ export function bank(levels, lv, res) {
     for (const q of fresh) rec.saved.push(q.id);
     if (res.method !== 'radio' && (!rec.bestTime || res.time < rec.bestTime)) rec.bestTime = Math.round(res.time);
     if (res.method === 'radio') s.batteries = Math.max(0, s.batteries - 1);
+    // what you came out carrying is your stock now. Any other ending leaves it as it was when you went in.
+    if (res.stock) s.stock = { boosts: Math.max(0, res.stock.boosts | 0), lures: Math.max(0, res.stock.lures | 0), sticks: Math.max(0, res.stock.sticks | 0) };
   }
   const completeNow = !wasComplete && statusOf(levels, lv).complete;
   if (completeNow) s.batteries++;                      // saving everyone on a level earns a battery
@@ -100,7 +102,7 @@ export function bank(levels, lv, res) {
     outcome: res.outcome, method: res.method, time: res.time,
     saved: ppl.filter(q => savedIds.has(q.id)), lost: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), fresh,
     banked: rec.saved.slice(),                           // everyone saved on this level so far, this run included
-    completeNow, complete: statusOf(levels, lv).complete, batteries: { before, after: s.batteries },
+    completeNow, complete: statusOf(levels, lv).complete, batteries: { before, after: s.batteries }, stock: { before: stockBefore, after: { ...s.stock } },
     benefits: bonusesNow(levels).filter(b => !benefitsBefore.includes(b.type)),
     opened: levels.filter(l => isOpen(levels, l) && !openBefore.includes(l)), reunions
   };
