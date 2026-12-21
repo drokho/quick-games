@@ -76,7 +76,8 @@ The game is ES modules under `src/`. Tuning constants sit at the top of the modu
 | `monsters/index.js` | `spawnMonster`, `spawnMonsters`, `wakeIfDue`, `updateMonsters`, `kindOf` |
 | `monsters/walls.js` | buildings are solid to monsters: `solids()`, `keepOut`, `pushOut`, `BONK`, the stars (`drawBonks`) |
 | `monsters/noise.js` | what can be heard: `hearRange`, `playerNoise`, `lureNoise`, `lureRange`, `jobNoise`, `prefersPlayer`, `PULL` |
-| `monsters/leviathan.js` | the leviathan: `CURVE`, `TUNE`, `LURK`, `FIGHT`, its states and drawing |
+| `monsters/leviathan.js` | the leviathan: `CURVE`, `TUNE`, `LURK`, `FIGHT`, its states (its drawing here is the old one; see "How the monsters are drawn") |
+| `monsters/art/*` | how both monsters look: models, pictures, drawing |
 | `monsters/tracker.js` | the tracker (`TR`): follows footprints |
 | `escapes/index.js` | imports every escape |
 | `escapes/job.js` | `makeJob(spec, site)`, `runJob(job, dt, hooks)`: the loud timed job an escape needs |
@@ -255,6 +256,27 @@ The owner asked for this: a monster can't go under a house, and one that runs in
 - **For the player this is a tool:** put a building between you and a hunter and it knocks itself out. Nothing was retuned for it.
 - **Bot check (2026-12-21, the usual average-player bot, started with 10 and 10 as a new game is, nothing retuned):** level 1 won 8 of 8 and then 7 of 8 (the eighth was the bot stuck in a hut, an old bot fault), level 3 7 of 8, level 4 7 of 8, against 6 of 12, 5 of 12 and 7 of 12 before. 2 to 16 bonks a mission. Over those 24 missions (about 330,000 steps, checked every step) no monster head or body point was under a building. The game is clearly easier with this and the bigger supplies; the owner asked for both and for no retune.
 - Tests: `__test.solids()`, `__test.under()` (monster heads or body points under a footprint; should always be empty), `__test.bonkConsts`.
+
+## How the monsters are drawn (`src/monsters/art/`, 2026-12-21)
+The owner asked for the creature in the game to be the creature on the game card, and well animated. No image was generated: each monster is a small **solid model written in code**, turned into pictures from the game's tilted camera.
+
+| File | What's in it |
+|---|---|
+| `art/mesh3d.js` | a tiny 3D kit: faces, `loft` (a skin over rings), `spike` (teeth), `paint(ctx, faces, { yaw, pitch }, cx, cy, scale, shade)` which sorts and fills the faces as the game's camera sees them, smooth `noise`. Imports nothing from the game |
+| `art/model.js` | a monster from its measurements: `headFaces(spec, jaw)` (upper and lower jaw on a hinge, teeth, neck), `finFaces`, `segFaces`, `wholeFaces` (the whole animal laid out: the master) and `shader(spec)` (skin dark on the back and pale underneath, snow and frost where it faces the sky, thin scars) |
+| `art/species.js` | the two specs, `LEVIATHAN` and `TRACKER`: sizes and colours only |
+| `art/sprites.js` | the picture store: `render` draws large (twice the kept size), softens, shrinks with smoothing and crops; `sprite(key, make, standIn)`, `ask`, `pump` |
+| `art/creature-art.js` | `makeArt(cfg, old)`: everything drawn in a mission, for either kind. `held(m)` says who a monster has in its jaws |
+| `art/leviathan-art.js`, `art/tracker-art.js` | what each kind shows in each state (`pose`), its fins, its extras (the leviathan's ear frills and breath, the tracker's feelers) |
+| `art/index.js` | `initMonsterArt()` (called from `main.js`), `drawDrag(m, victim, t, from, out)`, `monsterPicture(id, px, yaw, jaw)` |
+
+- **It replaces drawing only.** `initMonsterArt()` swaps each kind's `shape`, `drawFlat`, `drawUpright` and `drawCatch` in `MONSTERS` for the new ones and adds `drawDrag`; the old ones are kept on `kind.oldArt` (and still do the flat heave of snow, the grab ring and the shadows in the air). Nothing in `leviathan.js` or `tracker.js` was changed, and no speed, radius or timing. A new kind of monster needs a spec in `species.js`, a `cfg` like the two there, and one line in `initMonsterArt()`.
+- **Pictures.** A head is kept for each of `YAWS` (24) facings, pitch in steps of `PITCH_STEP` and jaw opening in steps of `JAW_STEP`; a fin for each facing. They are drawn at 6 pixels to a world unit and kept at `PX` (3). About 410 are asked for when the page loads and made one every `WARM_EVERY` (30) ms while the warning, menu, map and briefing are up; in a mission anything still missing is made one every `PUMP_EVERY` (4) frames. A head not ready yet is stood in for by the plain one for that facing when the pose is close; otherwise it is made on the spot. One picture costs about 3 ms (16 ms with the processor slowed 4x); all of them about 1.3 s, none of it during play if the menus were up for 12 seconds or more.
+- **Under the snow** it is still the low caps of snow (`dome` in `leviathan.js`, no shadow), now with cracks along the spine, real fins from the model coming up through the caps (taller the more it is roused, swaying, snow at the foot), a heap of snow pushed ahead when it is fast, and its head breaking the surface through a hole with broken crust round it. How far the head is out (`e`), its pitch and its jaws are eased every frame toward what `pose(m)` asks, so states blend. Leviathan: lurking = nothing shows; hunting = back and fins; charging = head half out; listening = head raised, ear frills open and swinging, breath; rearing for a lunge = head up, jaws opening; bonked = head out, slack, lolling under the stars. Tracker: its long snout is always out, feelers sweeping; twin rows of low fins.
+- **Out of the snow.** The lunge / burst: the head in the air (nose up, tipping over, jaws wide then snapping) and the body behind it as one solid tube built fresh each frame from the body's points (`airBody`, about a hundred faces, only during the leap), fins on top, a hole where it left the snow, snow thrown up as it leaves and lands, then the head going back in. The catch that ends a run (`drawCatch`): the head comes straight up with its hinge under your feet, jaws either side of you, snaps shut and sinks. Someone held or dragged away (`drawDrag`, from `held(m)`: `G.seize` and `G.haul` in `party/losses.js`): only the head, up out of the snow with them in its jaws, facing back the way it pulls, sinking as it goes under.
+- **Cost.** Drawing a frame costs the same as before with one leviathan hunting and with two leviathans and the tracker hunting (within the noise of the measurement, at 4x slowdown); about 6 ms more at 4x during the third of a second of a leap.
+- **Tests.** `kind.art.sprites` (`stats`, `waiting()`, `pump`), `kind.art.master(px, yaw, jaw)` and `headPicture` (big pictures as canvases), `kind.oldArt` (put the old drawing back to compare).
+- **Weak spots.** The airborne body is faceted (flat-shaded pieces); close up the pictures show small flat patches; the victim in a drag is drawn in front of the jaws, not between them; the big master picture is not used on any screen yet (`monsterPicture` is there for the briefing).
 
 ## Losing people, doing the job yourself, and the radio
 Three things that sit on top of the mission. The code is in `party/losses.js`, `escapes/minigame.js` and `escapes/radio.js`; the tuning constants are at the top of each.

@@ -13,6 +13,7 @@ import { puff } from '../../core/fx.js';
 import { G } from '../../core/state.js';
 import { clamp } from '../../core/util.js';
 import { K, Y, ctx } from '../../core/view.js';
+import { HAUL_TIME } from '../../party/losses.js';
 import { capTop, dome } from '../leviathan.js';
 import { VIEW_Z, face, hash, moved, paint, shifter } from './mesh3d.js';
 import { finFaces, headFaces, segFaces, shader, wholeFaces } from './model.js';
@@ -26,6 +27,16 @@ let pumpN = 0;
 const TAU = Math.PI * 2;
 const yawOf = a => ((Math.round(a / TAU * YAWS) % YAWS) + YAWS) % YAWS;
 let pumped = -1;                   // the game time pictures were last made at (once a frame, whoever asks)
+
+// Who a monster has in its jaws, if anyone (party/losses.js): someone it has seized and you can
+// still save (G.seize), or someone it is dragging away for good (G.haul). `out` falls to 0 as it
+// goes under with them; `from` is the point it pulls them away from.
+export function held(m) {
+  const s = G.seize, h = G.haul;
+  if (s && s.b === m) return { f: s.f, t: s.t, out: 1, from: G.player };
+  if (h && h.b === m) return { f: h.f, t: 3 + h.t, out: clamp((HAUL_TIME - h.t) / 0.45, 0, 1), from: { x: m.x - h.ux * 200, y: m.y - h.uy * 200 } };
+  return null;
+}
 
 export function makeArt(cfg, old) {
   const spec = cfg.spec, id = spec.id, shade = shader(spec, cfg.seed || 1);
@@ -214,7 +225,7 @@ export function makeArt(cfg, old) {
       }
       return;
     }
-    if (s.head && cfg.dragging(m)) return;               // its head is drawn where it holds them (drawDrag)
+    if (s.head && held(m)) return;               // its head is drawn where it holds them (drawDrag)
     ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, sh.rise);
     dome(x, s.y, s.R, s.h);
     ctx.globalAlpha = 1;
@@ -269,17 +280,18 @@ export function makeArt(cfg, old) {
     if (faces.length) paint(ctx, faces, {}, 0, 0, 1, shade);
   }
   function drawUpright(m, sh, put) {
-    const d = cfg.dragging(m);
+    const d = held(m);
     // (while it drags someone backwards its body is out of sight under the snow: only its head shows)
     if (!d) for (const s of sh.parts) put(s.y + (s.head ? 0.5 : 0), () => drawPart(m, sh, s));
     if (sh.out) { const mid = sh.parts[Math.floor(sh.parts.length / 2)]; put(mid.y - 0.2, () => airBody(sh)); }
-    if (d) put(d.f.y - 0.5, () => drawDrag(m, d.f, d.t));
+    if (d) put(d.f.y - 0.5, () => drawDrag(m, d.f, d.t, d.from, d.out));
   }
 
   // Dragging someone off: its head is up out of the snow with them in its jaws, facing back the way
   // it came (towards you), pulling them away. Draws at once; call it from an upright piece.
-  // victim: { x, y }. t: seconds it has had them (it worries at them). from: who it pulls away from.
-  function drawDrag(m, victim, t, from = G.player) {
+  // victim: { x, y }. t: seconds it has had them (it worries at them). from: the point it pulls
+  // them away from (you, if left out). out: 1 normally, falling to 0 as it goes under with them.
+  function drawDrag(m, victim, t, from = G.player, out = 1) {
     const A = m.art || (m.art = { t: G.t, e: 0, pitch: 0.15, jaw: 0, face: m.a, steam: [] });
     const want = Math.atan2(from.y - m.y, from.x - m.x);
     if (A.dragT === undefined || G.t - A.dragT > 0.3) { A.face = want; A.dragE = 0; }
@@ -288,7 +300,7 @@ export function makeArt(cfg, old) {
     A.dragE += (1 - A.dragE) * Math.min(1, dt * 9);
     const yaw = A.face + Math.sin(t * 17) * 0.1 * A.dragE, bite = cfg.mouthX;
     const hx = victim.x - Math.cos(yaw) * bite, hy = victim.y - Math.sin(yaw) * bite;
-    headIn(yaw, 0.22 + Math.sin(t * 9) * 0.05, 0.3 + 0.08 * Math.sin(t * 17), 0.45 + 0.4 * A.dragE, hx + Math.cos(yaw) * cfg.headFwd, hy + Math.sin(yaw) * cfg.headFwd);
+    headIn(yaw, 0.22 + Math.sin(t * 9) * 0.05, 0.3 + 0.08 * Math.sin(t * 17), (0.45 + 0.4 * A.dragE) * out, hx + Math.cos(yaw) * cfg.headFwd, hy + Math.sin(yaw) * cfg.headFwd);
   }
 
   // The catch that ends a run: its head comes straight up out of the snow round you, jaws wide,

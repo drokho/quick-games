@@ -6,11 +6,9 @@ import { TR } from '../tracker.js';
 import { TRACKER } from './species.js';
 
 export function trackerCfg() {
-  const seized = m => G.seize && G.seize.b === m ? G.seize : null;
   return {
     spec: TRACKER, seed: 4,
     sink: 13, headFwd: 9, holeR: 11, seg0: 8, bodyK: 1.05, wave: 2.2, airLift: 4, bowK: 0.6, catchK: 1.7, mouthX: 19,
-    dragging: seized,
     leap(m, sh) {
       if (m.state !== 'burst') return null;
       const u = (m.st - TR.wind) / TR.dash;

@@ -9,7 +9,6 @@ import { LEVIATHAN } from './species.js';
 export const LEVI_FINS = { 1: 0.95, 2: 0.86, 3: 0.7, 4: 0.52, 5: 0.4 };
 
 export function leviathanCfg() {
-  const seized = m => G.seize && G.seize.b === m ? G.seize : null;
   return {
     spec: LEVIATHAN, seed: 1,
     sink: 24,            // how deep its head lies under the snow when none of it shows
@@ -19,7 +18,6 @@ export function leviathanCfg() {
     bodyK: 1.12,         // its body's radius, as a share of the old cap's
     wave: 2.6,           // how far its body swings from side to side as it swims
     airLift: 7, bowK: 1, catchK: 1.3, mouthX: 17,
-    dragging: seized,
     leap(m, sh) {
       if (m.state !== 'lunge') return null;
       const u = (m.st - LUNGE_WIND) / LUNGE_TIME;
