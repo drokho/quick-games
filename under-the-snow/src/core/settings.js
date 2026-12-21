@@ -1,5 +1,6 @@
 // The pause menu, the settings screen and the joystick choice (floating or fixed).
-// Saved: `stick` ('float' | 'fixed'), `muted` (by core/audio.js) and `hud` (the layout, by core/layout.js).
+// Saved: `stick` ('float' | 'fixed'), `stickChosen` (the player picked a joystick in Settings), `muted` (by core/audio.js)
+// and `hud` (the layout, by core/layout.js). Fixed is the default; Floating only sticks if the player chose it.
 import { store } from '../run.js';
 import { AC } from './audio.js';
 import { hud } from './hud.js';
@@ -14,7 +15,7 @@ import { wipeSave } from '../meta/save.js';
 import { PACE } from '../party/player.js';
 
 export const STICK_REACH = 1.3;      // a touch this many stick-radii from the fixed stick's centre still takes hold of it
-export const opts = { stick: 'float' };
+export const opts = { stick: 'fixed' };
 let screen = null;                   // which of our screens is up: null | 'pause' | 'settings'
 let back = 'title';                  // where Settings was opened from, so Done goes back there
 
@@ -47,7 +48,7 @@ export function paintControls() {
   else { if (s.dataset.off !== '1') s.dataset.off = '1'; if (!s.hidden) s.hidden = true; }
 }
 function setStick(mode) {
-  opts.stick = mode; store.set('stick', mode);
+  opts.stick = mode; store.set('stick', mode); store.set('stickChosen', true);
   inp.active = false; setKnob(0, 0);
   paintControls(); placeLayout(); paintSettings();
 }
@@ -120,7 +121,11 @@ export function uiTick() {
 }
 
 export function initSettings() {
-  opts.stick = store.get('stick', 'float') === 'fixed' ? 'fixed' : 'float';
+  // Fixed unless the player picked Floating in Settings. A 'float' saved before Fixed became the
+  // default carries no `stickChosen` mark, so it is moved to Fixed once.
+  const saved = store.get('stick', 'fixed');
+  opts.stick = saved === 'float' && store.get('stickChosen', false) ? 'float' : 'fixed';
+  if (saved !== opts.stick) store.set('stick', opts.stick);
   const s = $('stick');
   s.style.setProperty('--full', `${PACE.stickFull * 2}px`); s.style.setProperty('--quiet', `${PACE.stickQuiet * 2}px`);
   paintControls();

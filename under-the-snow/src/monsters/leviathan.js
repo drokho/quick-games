@@ -490,6 +490,8 @@ export const leviathan = {
   isAttacking: b => b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge',   // after something: it can grab
   isChasing: b => b.state === 'hunt' || (b.state === 'lunge' && b.st < LUNGE_WIND),      // coming for you right now
   isAfterYou: b => b.state === 'hunt' || b.state === 'charge',
+  // running into a building (walls.js): its head is this wide, and it hurts itself when it's going at something
+  headR: 18, rams: b => b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge' || !!b.prey,
   // called when a grab doesn't end the run: it lets go and is dazed
   daze(b) { b.state = 'listen'; b.st = -TUNE.grabDaze; b.sp = 0; b.close = false; },
   // the way out has begun: it gives up whatever it was after

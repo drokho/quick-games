@@ -13,8 +13,12 @@ import { MAP_H, MAP_W } from './map.js';
 
 export const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
 export const THROW_RANGE = 170;      // how far a noisemaker flies
-export const START_LURES = 2, MAX_LURES = 4;
-export const START_BOOSTS = 2, MAX_BOOSTS = 4;
+// What you carry (boosts, noisemakers, sticks) is kept from level to level by the save (meta/save.js `stock`)
+// and has NO LIMIT. START_* is what a new game begins with, and what a mission started without the map gets.
+// MAX_* are kept only because other files import them: nothing is capped any more.
+export const START_LURES = 10, MAX_LURES = Infinity;
+export const START_BOOSTS = 10, MAX_BOOSTS = Infinity;
+export const SHORT_OF = 4;           // with fewer than this of something, chests and bumps are likelier to give it
 export const BOOST_SPEED = 1.5;      // a speed boost makes the whole party this much faster...
 export const BOOST_TIME = 6;         // ...for this many seconds. It is loud: boosted, you're heard as far off as it gets
 

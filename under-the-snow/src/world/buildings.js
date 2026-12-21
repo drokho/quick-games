@@ -6,7 +6,7 @@ import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { HP_MAX } from '../party/player.js';
 import { figureOf, join } from '../party/train.js';
-import { MAX_BOOSTS, MAX_LURES } from './items.js';
+import { MAX_BOOSTS, MAX_LURES, SHORT_OF } from './items.js';
 
 export const KIT_HEAL = 40;          // health a health kit gives back
 export const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
@@ -29,10 +29,11 @@ export function canStep(ox, oy, nx, ny) {
 export function pickLoot(boostOdds) {
   const pool = [];
   const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
-  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 5 : 3) : 1);
-  if (G.lures < MAX_LURES) add('lure', 2);
-  if (G.boosts < MAX_BOOSTS) add('boost', boostOdds);
-  add('drink', G.warm < 50 ? 3 : 1);
+  // (nothing you carry has a limit: with plenty of something it's half as likely, never ruled out)
+  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 10 : 6) : 2);
+  add('lure', G.lures < SHORT_OF ? 4 : 2);
+  add('boost', G.boosts < SHORT_OF ? boostOdds * 2 : boostOdds);
+  add('drink', G.warm < 50 ? 6 : 2);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 export function giveLoot(kind) {

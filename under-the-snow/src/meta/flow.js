@@ -39,7 +39,7 @@ export function openBriefing(lv) {
 export async function play(lv) {
   hideAll();
   const s = save(); s.played = true; s.at = lv.id; persist();
-  const def = { ...lv, loot: { ...lv.loot, radio: s.batteries > 0 }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+  const def = { ...lv, loot: { ...lv.loot, radio: s.batteries > 0, stock: { ...s.stock } }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
   const mine = ++runNo;
   inRun = true;
   const res = await (fake ? fake(def) : startMission(def, { showResult: false }));

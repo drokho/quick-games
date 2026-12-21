@@ -8,12 +8,14 @@ import { onPause, store } from '../run.js';
 export const SAVE_KEY = 'saga';
 export const SAVE_VERSION = 1;
 export const START_BATTERIES = 2;    // radio batteries you begin with (one radio extraction each)
+export const START_STOCK = { boosts: 10, lures: 10, sticks: 0 };   // what a new game carries; after that it's whatever you escaped with
 
 let data = null;
 const blank = () => ({
   v: SAVE_VERSION,
   levels: {},                   // by level id: { saved: [person ids], tries, escapes, bestTime }
   batteries: START_BATTERIES,
+  stock: { ...START_STOCK },    // speed boosts, noisemakers and sticks you carry from level to level (no limit)
   reunions: [],                 // family pairs already brought together ("idA|idB", ids sorted)
   seen: {},                     // messages already shown once, by key
   settings: {},                 // anything a settings screen wants kept
@@ -24,6 +26,7 @@ const blank = () => ({
 function migrate(d) {
   if (!d || typeof d !== 'object' || !(d.v >= 1)) return blank();
   // (when SAVE_VERSION goes to 2: `if (d.v < 2) { ...change d...; d.v = 2; }`)
+  // (a save from before supplies were kept has no `stock`: it gets the new-game amounts from blank(), once)
   return { ...blank(), ...d, v: SAVE_VERSION };
 }
 

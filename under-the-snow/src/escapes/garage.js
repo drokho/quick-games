@@ -167,6 +167,8 @@ export const garage = {
     minigame: { kind: 'timing', prompt: 'Heave on the crowbar when it bites', hits: 10, zone: 0.2, speed: 1.2 }
   },
   place: start => exitPlace(start),
+  // the building is solid to monsters (monsters/walls.js); its front wall stands just behind the door spot
+  solid: () => ({ x: G.pad.x, y: G.pad.y - 34, hw: GW / 2, hd: 14, top: GH }),
   workSpot: doorSpot,
   update,
   ending: { start: startEnding, update: updateEnding },

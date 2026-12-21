@@ -15,7 +15,7 @@ export const LEVEL_3 = {
   ],
   escape: { type: 'garage' },
   grabHurt: 28,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
-  loot: { supplyHuts: 16, bumps: 46, startLures: 2, startBoosts: 2 },   // a wider map with more on it to find
+  loot: { supplyHuts: 16, bumps: 46 },   // a wider map with more on it to find
   tuning: {
     CURVE: {
       speed: [1.11, 1.14, 1.17, 1.21, 1.26],

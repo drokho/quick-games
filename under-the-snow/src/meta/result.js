@@ -2,7 +2,7 @@
 // reunions, radio batteries, levels opened). Then a card for each family brought back together.
 import { statusOf } from './progress.js';
 import { portrait } from './sprites.js';
-import { clear, clockText, el, names, screen } from './ui.js';
+import { carrying, clear, clockText, el, names, screen } from './ui.js';
 
 let root = null, modal = null;
 export function initResult() {
@@ -26,6 +26,7 @@ export function showResult(levels, lv, ch, opts) {
     ch.completeNow ? el('li', {}, el('b', { text: 'Level complete: ' }), 'everyone here is saved. You earned a radio battery.') : null,
     radio ? el('li', {}, el('b', { text: 'Radio battery used. ' }), `${ch.batteries.after} left.`) : null,
     !radio && !ch.completeNow && bat ? el('li', {}, el('b', { text: 'Radio batteries: ' }), String(ch.batteries.after)) : null,
+    ch.stock ? el('li', { id: 'mResultStock' }, el('b', { text: out ? 'You came out carrying: ' : 'Your supplies are back to what you went in with: ' }), carrying(ch.stock.after) + '.') : null,
     ...ch.opened.map(l => el('li', {}, el('b', { text: 'Opened: ' }), l.name + '.'))
   ].filter(Boolean);
   clear(root);

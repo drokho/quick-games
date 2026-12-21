@@ -20,7 +20,7 @@ import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
 import { updateDig, updateSquirrel } from './world/bumps.js';
-import { updateThrown } from './world/items.js';
+import { START_BOOSTS, START_LURES, updateThrown } from './world/items.js';
 import { makeMap, setMapSize } from './world/map.js';
 import { terrainUpdate } from './world/terrain/index.js';
 
@@ -61,14 +61,16 @@ export function reset() {
   G.fix = makeJob(G.escape.job, G.pad);
   G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.end = null; G.coldT = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
-  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.grabs = 0;
-  G.lures = G.level.loot.startLures; G.boosts = G.level.loot.startBoosts; G.lure = null; G.shot = null;
+  G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.bonks = 0; G.grabs = 0;
+  // what you carry comes from the save (meta/flow.js puts it on the level as loot.stock); a mission started without the map gets the new-game amounts
+  const stock = G.level.loot.stock || {};
+  G.lures = stock.lures ?? START_LURES; G.boosts = stock.boosts ?? START_BOOSTS; G.lure = null; G.shot = null;
   // what the people already saved give you (a level's `bonuses`: [{ type, count }], set by src/meta/); see G.bonus in core/state.js
   G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
   for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
   G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
   resetLosses(); resetRadio();   // nobody lost, no pickup called
-  G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = 0; G.sq = null; G.finds = []; G.digLog = [];
+  G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = stock.sticks || 0; G.sq = null; G.finds = []; G.digLog = [];
   spawnMonsters();
   aimCamera(1);
   hud();
@@ -100,6 +102,7 @@ function endMission(outcome, extra) {
     levelId: current.id, outcome, method: escaped ? G.method || G.escape.id : null, time: G.time,
     saved: escaped ? withYou : [],
     lost: lostIds,
+    stock: { boosts: G.boosts, lures: G.lures, sticks: G.sticks },   // what you were carrying at the end (banked by the map only if you got out)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'lost' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };

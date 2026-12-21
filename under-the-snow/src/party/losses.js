@@ -93,6 +93,8 @@ function release(how) {
   G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: 'SAVED!', gold: true, long: true });
   sfx.join(); buzz('medium'); hud();
 }
+// it ran into a building while it had hold of someone (monsters/walls.js)
+export function dropSeized(b) { if (G.seize && G.seize.b === b) release('bonk'); }
 // too late
 function eaten() {
   const s = G.seize, f = s.f, b = s.b;

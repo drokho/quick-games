@@ -21,6 +21,7 @@ import { hitMini } from '../escapes/minigame.js';
 import { RADIO_TIME, askRadio, startRadio } from '../escapes/radio.js';
 import { DECOY_HEAR, MARK_R, SAVE_R, SEIZE_TIME, TAIL_R, catchWho, tail, toggleDecoy } from '../party/losses.js';
 import { DOOR, HUT_D, HUT_W } from '../world/buildings.js';
+import { BONK, solids, underBuilding } from '../monsters/walls.js';
 import { DIG_HEAR, DIG_R, DIG_TIME, SQ_TIME, STICK_HEAR, STICK_RANGE, STICK_TIME, digUp, setForceDig } from '../world/bumps.js';
 import { BOOST_SPEED, BOOST_TIME, throwLure, useBoost } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -30,6 +31,9 @@ export function initTest() {
   window.__test = {
     reset: () => reset(), setMove: f => setBotMove(f), boost: () => useBoost(), throwLure: () => throwLure(),
     grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,
+    // buildings are solid to monsters (monsters/walls.js): every footprint, and each monster head or body point under one (should be none)
+    solids: () => solids(), bonkConsts: BONK,
+    under: () => G.mode !== 'play' ? [] : G.beasts.flatMap((m, i) => [{ x: m.x, y: m.y }, ...(m.hist || [])].filter(q => underBuilding(q.x, q.y)).map(q => ({ i, type: m.type, x: q.x, y: q.y }))),
     speed: 1,   // tests can run the game several steps a frame
     quality: () => quality(),   // how sharp the canvas is being drawn (core/loop.js)
     autoDismiss: false,   // tests: true lets message cards through without stopping (they still go in messages())

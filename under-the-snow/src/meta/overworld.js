@@ -129,7 +129,7 @@ function mark() {
   for (const b of world.querySelectorAll('.mNode')) b.classList.toggle('sel', +b.dataset.i === sel);
   const nd = nodes[sel];
   clear(panel);
-  stat.textContent = `Saved ${totalSaved()} · Radio batteries ${save().batteries}`;
+  stat.textContent = `Saved ${totalSaved()} · Batteries ${save().batteries} · Boosts ${save().stock.boosts} · Noisemakers ${save().stock.lures}`;
   if (!nd) return;
   if (nd.camp) {
     panel.append(el('div', {}, el('b', { text: 'Camp' }), el('span', { text: totalSaved() ? `${totalSaved()} people here` : 'Nobody here yet' })),

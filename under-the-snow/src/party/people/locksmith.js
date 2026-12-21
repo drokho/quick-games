@@ -5,7 +5,7 @@ import { hud } from '../../core/hud.js';
 import { G } from '../../core/state.js';
 import { PEOPLE } from '../../registry.js';
 
-export const LOCK_CARRY = 4;         // the extra is a noisemaker or a boost, whichever you have fewer of, up to this many
+export const LOCK_CARRY = Infinity;  // the extra is a noisemaker or a boost, whichever you have fewer of; there is no limit any more (it was 4)
 
 const opened = () => G.huts.reduce((n, h) => n + (h.chest && h.open ? 1 : 0), 0);
 
