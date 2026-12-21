@@ -2,7 +2,7 @@
 import { buzz } from '../../run.js';
 import { sfx } from '../../core/audio.js';
 import { G } from '../../core/state.js';
-import { drawFigure } from '../train.js';
+import { drawRole } from '../figure.js';
 import { PEOPLE } from '../../registry.js';
 
 export const MEDIC_RANGE = 150;      // the medic gives everyone a burst of speed when one that's after you gets this close...
@@ -25,7 +25,7 @@ export const medic = {
   // at camp: what a saved medic gives every later mission
   benefit: { text: 'The medic\'s speed burst recharges 20% faster', apply(run) { run.medicEvery *= 0.8; } },
   // a white coat with a red cross
-  look(x, y, fx, step, sc) { drawFigure(x, y, fx, step, '#f4f6f8', '#d2262b', sc, 0, true); },
+  look(x, y, fx, step, sc) { drawRole(medic, x, y, fx, step, sc); },
   onMonsterNear(f, b, dp, kind) {
     if (G.medicCd <= 0 && !f.seized && !G.inside && dp < MEDIC_RANGE && kind.isChasing(b)) medicBurst();
   }
