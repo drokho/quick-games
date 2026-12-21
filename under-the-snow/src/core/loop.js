@@ -47,7 +47,8 @@ function adapt(ms) {
 }
 let still = 0;      // frames drawn since the game last stopped for a card or a menu
 export function frame(now) {
-  const ms = now - lastT, dt = Math.min(STEP * MAX_STEPS, ms / 1000); lastT = now;
+  // (a frame's own time can be a little BEFORE the clock was last reset, when the page was busy: never step backwards)
+  const ms = Math.max(0, now - lastT), dt = Math.min(STEP * MAX_STEPS, ms / 1000); lastT = now;
   if (!paused) {
     pumpMsgs();
     // a message card stops everything: the picture stays up, nothing moves

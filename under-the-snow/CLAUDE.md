@@ -354,6 +354,7 @@ The owner picked the camp's look from sketches: a living night camp as the camp'
 - **Keys:** Esc closes a panel (the desk's own handler); with no panel open Esc or Enter at camp goes to the map (`flow.js` checks `basePanelOpen()` first).
 - **Cards** (a page found, a device built) are unchanged: `showCards` over the briefing, the map or the result, each needing OK.
 - **Crowds:** more than ten people round the fire stand in two rings, and the tents that would be under the outer ring are left out. The "still out there" row holds as many outlines as fit 15 units apart.
+- **A fix that came out of testing this (`core/loop.js`):** a frame's time could be earlier than the last `resetClock()` when the page was busy, so the game stepped backwards once, a monster's rise went negative, `dome()` threw and the frame loop stopped for good. The step is never negative now.
 - **Tests:** `__test.camp` = `{ scene, panel(), tap(id, detail), close(), data() }`. The made-up demo at `?campdemo` still works and is untouched by the save.
 
 ## How the monsters are drawn (`src/monsters/art/`, 2026-12-21)
