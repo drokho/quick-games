@@ -1,10 +1,11 @@
 // Drawing a frame. The ground is drawn squashed (the tilted view), then everything that stands
 // up is drawn upright, back to front.
 import { drawDusk, drawFlakes, drawParts, drawPops, drawRings, drawSlabs, drawZap } from './fx.js';
-import { drawTracker } from './hud.js';
+import { drawTracker, trackerTop } from './hud.js';
 import { drawStickUI, inp } from './input.js';
 import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
-import { drawLossesFlat, drawLossesUp } from '../party/losses.js';
+import { drawAwayCue, drawLossesFlat, drawLossesUp } from '../party/losses.js';
+import { drawCocoons, drawCocoonsFlat } from '../world/cocoons.js';
 import { G } from './state.js';
 import { rand } from './util.js';
 import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
@@ -45,6 +46,7 @@ export function draw() {
   for (const h of huts) drawHutFloor(h);
   drawSceneryShadows();
   drawBumpsFlat();
+  drawCocoonsFlat();
   for (const b of beasts) MONSTERS[b.type].drawTrail(b);
   drawRings();
   // shadows under the things that stand up
@@ -64,6 +66,7 @@ export function draw() {
   drawHuts(huts, put);
   if (padOn) G.escape.drawUpright(put);
   drawBumps(put);
+  drawCocoons(put);
   drawThrown(put);
   for (const [b, shape] of shapes) MONSTERS[b.type].drawUpright(b, shape, put);
   drawSlabs(put);
@@ -85,5 +88,6 @@ export function draw() {
   drawFlakes();
   drawDusk();
   drawTracker();
+  drawAwayCue(trackerTop);
   if (inp.active && G.mode === 'play') drawStickUI();
 }

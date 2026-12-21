@@ -3,9 +3,9 @@
 //   From a level:  id, name, zone, overworld { order, zone, needs }, briefing { text }, escape { type },
 //                  people [{ id, type, name, kind: 'useful' | 'rescue', family, relation }], loot
 //   From a person type (PEOPLE): name, the, benefit { text, apply(run, count) }, harder, speed
-//   From a result: levelId, outcome, method, time, saved [ids], lost [ids], restart
+//   From a result: levelId, outcome, method, time, saved [ids], taken [ids] (also as `lost`), restart
 import { PEOPLE } from '../registry.js';
-import { START_BATTERIES, allSaved, levelRec, persist, save, savedIn } from './save.js';
+import { allSaved, levelRec, persist, save, savedIn, takenIn } from './save.js';
 
 export const ZONE_NAMES = { pines: 'The pine slopes', lake: 'The frozen lake', station: 'The research station', glacier: 'The glacier', summit: 'The summit', mountain: 'The mountain' };
 export const zoneOf = lv => (lv.overworld && lv.overworld.zone) || lv.zone || 'mountain';
@@ -47,8 +47,26 @@ export function lockOf(levels, lv) {
 }
 export const isOpen = (levels, lv) => !lockOf(levels, lv);
 export function statusOf(levels, lv) {
-  const ppl = peopleOf(lv), got = savedIn(lv.id), n = ppl.filter(q => got.has(q.id)).length;
-  return { open: isOpen(levels, lv), saved: n, of: ppl.length, complete: n === ppl.length && ppl.length > 0, escaped: levelRec(lv.id).escapes > 0 };
+  const ppl = peopleOf(lv), got = savedIn(lv.id), n = ppl.filter(q => got.has(q.id)).length, tk = takenIn(lv.id);
+  return { open: isOpen(levels, lv), saved: n, of: ppl.length, complete: n === ppl.length && ppl.length > 0, escaped: levelRec(lv.id).escapes > 0,
+    taken: ppl.filter(q => tk.has(q.id) && !got.has(q.id)).length };
+}
+// Where each of a level's people stands before an attempt: 'saved' (at camp), 'taken' (dragged
+// away on an earlier attempt: in a cocoon) or 'waiting' (in their hut, not found yet).
+export function stateOf(lv, q) { return savedIn(lv.id).has(q.id) ? 'saved' : takenIn(lv.id).has(q.id) ? 'taken' : 'waiting'; }
+// What the next attempt at a level looks like (handed to the game as the level's `attempt`):
+//   away      types already saved: not out there, not in the line
+//   cocoons   types taken before and not rescued: in a cocoon instead of a hut
+//   noVehicle the level has been got out of once, so its way out has gone: leave by radio
+//   forFun    everyone here is saved already: it plays like a first visit and banks nobody
+export function attemptFor(levels, lv) {
+  const ppl = peopleOf(lv), st = statusOf(levels, lv);
+  if (st.complete) return { away: [], cocoons: [], noVehicle: false, forFun: true };
+  return {
+    away: ppl.filter(q => stateOf(lv, q) === 'saved').map(q => q.type),
+    cocoons: ppl.filter(q => stateOf(lv, q) === 'taken').map(q => q.type),
+    noVehicle: st.escaped, forFun: false
+  };
 }
 
 // What the people at camp give you in a mission: one entry per kind of person with a benefit.
@@ -71,27 +89,30 @@ export function idsFrom(lv, list) {
 
 const pairKey = (a, b) => [a, b].sort().join('|');
 // Banks a finished mission into the save and says what changed:
-//   { outcome, method, time, saved: [people], lost: [people], fresh: [people saved for the first time],
-//     banked: [ids saved on this level so far], completeNow, batteries: { before, after }, benefits: [new benefits], opened: [levels], reunions: [[a, b]] }
-// A replay can only add people to a level, never take one away. Nothing is banked unless you got out.
+//   { outcome, method, time, saved: [people], taken: [people dragged away this time and not out], fresh: [people saved for the first time],
+//     banked: [ids saved on this level so far], stillTaken: [people in cocoons now], completeNow, benefits: [new benefits], opened: [levels], reunions: [[a, b]] }
+// (`lost` is `taken` under its old name.) A replay can only add people to a level, never take one away.
+// Nobody is banked unless you got out. Who was dragged away is recorded whatever the outcome, and
+// stays recorded until that person is got out.
 export function bank(levels, lv, res) {
   const s = save(), rec = levelRec(lv.id), ppl = peopleOf(lv);
   const openBefore = levels.filter(l => isOpen(levels, l)), benefitsBefore = bonusesNow(levels).map(b => b.type);
-  const wasComplete = statusOf(levels, lv).complete, before = s.batteries, stockBefore = { ...s.stock };
+  const wasComplete = statusOf(levels, lv).complete, stockBefore = { ...s.stock };
   const escaped = res.outcome === 'escaped';
-  const savedIds = escaped ? idsFrom(lv, res.saved) : new Set(), lostIds = idsFrom(lv, res.lost);
+  const savedIds = escaped ? idsFrom(lv, res.saved) : new Set(), lostIds = idsFrom(lv, res.taken || res.lost);
   const fresh = ppl.filter(q => savedIds.has(q.id) && !rec.saved.includes(q.id));
   rec.tries++;
   if (escaped) {
     rec.escapes++;
     for (const q of fresh) rec.saved.push(q.id);
     if (res.method !== 'radio' && (!rec.bestTime || res.time < rec.bestTime)) rec.bestTime = Math.round(res.time);
-    if (res.method === 'radio') s.batteries = Math.max(0, s.batteries - 1);
     // what you came out carrying is your stock now. Any other ending leaves it as it was when you went in.
     if (res.stock) s.stock = { boosts: Math.max(0, res.stock.boosts | 0), lures: Math.max(0, res.stock.lures | 0), sticks: Math.max(0, res.stock.sticks | 0) };
   }
+  // dragged away this time: they're taken until they're got out (anyone already saved stays saved)
+  for (const id of lostIds) if (!rec.saved.includes(id) && !rec.taken.includes(id)) rec.taken.push(id);
+  rec.taken = rec.taken.filter(id => !rec.saved.includes(id));
   const completeNow = !wasComplete && statusOf(levels, lv).complete;
-  if (completeNow) s.batteries++;                      // saving everyone on a level earns a battery
   const got = allSaved(), reunions = [];
   for (const q of fresh) {
     const r = relativeOf(levels, q);
@@ -100,11 +121,11 @@ export function bank(levels, lv, res) {
   persist();
   return {
     outcome: res.outcome, method: res.method, time: res.time,
-    saved: ppl.filter(q => savedIds.has(q.id)), lost: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), fresh,
+    saved: ppl.filter(q => savedIds.has(q.id)), taken: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), lost: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), fresh,
+    stillTaken: ppl.filter(q => rec.taken.includes(q.id)), wasComplete,
     banked: rec.saved.slice(),                           // everyone saved on this level so far, this run included
-    completeNow, complete: statusOf(levels, lv).complete, batteries: { before, after: s.batteries }, stock: { before: stockBefore, after: { ...s.stock } },
+    completeNow, complete: statusOf(levels, lv).complete, stock: { before: stockBefore, after: { ...s.stock } },
     benefits: bonusesNow(levels).filter(b => !benefitsBefore.includes(b.type)),
     opened: levels.filter(l => isOpen(levels, l) && !openBefore.includes(l)), reunions
   };
 }
-export { START_BATTERIES };

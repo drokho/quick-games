@@ -1,6 +1,7 @@
 // A MISSION: one level, played from the parachute drop to the way out (or not).
 //   startMission(levelDef, opts) plays a level and resolves with how it went:
-//     { levelId, outcome: 'escaped' | 'died' | 'froze' | 'quit', method, time, saved: [person ids], lost: [person ids] }
+//     { levelId, outcome: 'escaped' | 'died' | 'froze' | 'quit', method, time, saved: [person ids], taken: [person ids] }
+//   opts.attempt on the level ({ away, cocoons, noVehicle, forFun }) says who is out there this time: see applyLevel.
 //   A level definition is described in levels/index.js.
 import { store } from './run.js';
 import { audioInit, setRumble, sfx, stopEngine } from './core/audio.js';
@@ -20,6 +21,7 @@ import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
 import { updateDig, updateSquirrel } from './world/bumps.js';
+import { updateCocoons } from './world/cocoons.js';
 import { START_BOOSTS, START_LURES, updateThrown } from './world/items.js';
 import { makeMap, setMapSize } from './world/map.js';
 import { terrainUpdate } from './world/terrain/index.js';
@@ -44,8 +46,11 @@ function applyLevel(def) {
   if (applied) for (const k in applied) Object.assign(T[k], JSON.parse(JSON.stringify(applied[k])));
   current = def;
   G.level = def;
-  G.roles = def.people.map(q => PEOPLE[q.type]);
-  G.escape = ESCAPES[def.escape.type];
+  // this attempt (from the save, via meta/flow.js): people already saved aren't out there; people taken
+  // before are in cocoons (world/cocoons.js); once the level has been escaped its vehicle has gone (escapes/gone.js)
+  const at = G.attempt = def.attempt || {};
+  G.roles = def.people.filter(q => !(at.away || []).includes(q.type)).map(q => PEOPLE[q.type]);
+  G.escape = at.noVehicle ? ESCAPES.gone : ESCAPES[def.escape.type];
   setMapSize(def.mapSize[0], def.mapSize[1]);
   buildSlots();
 }
@@ -69,7 +74,7 @@ export function reset() {
   G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
   for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
   G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
-  resetLosses(); resetRadio();   // nobody lost, no pickup called
+  resetLosses(); resetRadio();   // nobody taken, no pickup called
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = stock.sticks || 0; G.sq = null; G.finds = []; G.digLog = [];
   spawnMonsters();
   aimCamera(1);
@@ -95,15 +100,16 @@ export const missionResult = () => lastRun;      // the promise for the run in p
 // which level Start and "go again" play
 export function setNextLevel(def) { next = def; }
 function endMission(outcome, extra) {
-  // who got out: everyone alive and with you when you escaped. Eaten people are `lost`. Anyone
-  // else (not found, or the mission failed) is 'left': neither saved nor lost.
+  // who got out: everyone with you when you escaped. People dragged away this mission are `taken`
+  // (`lost` is the same list under its old name). Anyone else (not found, still in a cocoon, or
+  // the mission failed) is 'left'.
   const escaped = outcome === 'escaped', withYou = G.party.map(f => f.role.id), lostIds = (G.lost || []).slice();
   const result = {
     levelId: current.id, outcome, method: escaped ? G.method || G.escape.id : null, time: G.time,
     saved: escaped ? withYou : [],
-    lost: lostIds,
+    taken: lostIds, lost: lostIds,
     stock: { boosts: G.boosts, lures: G.lures, sticks: G.sticks },   // what you were carrying at the end (banked by the map only if you got out)
-    people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'lost' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
+    people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
@@ -135,8 +141,8 @@ export function begin() {
   else if ((G.mode === 'over' || G.mode === 'won') && G.overT > 0.6) { if (flow && flow.again) flow.again(); else startMission(next); }
 }
 
-// who was eaten, for the result screen
-const lostLine = () => G.lost.length ? `  ·  Lost: ${G.lost.map(id => PEOPLE[id].the).join(', ')}` : '';
+// who was dragged away, for the result screen
+const lostLine = () => G.lost.length ? `  ·  Taken: ${G.lost.map(id => PEOPLE[id].the).join(', ')}` : '';
 
 export function finish(won) {
   stopEngine();
@@ -168,6 +174,7 @@ export function update(dt) {
   updateDrop(dt);                 // the parachute, and the speed boost running down
   movePlayer(dt);                 // you
   updateDig(dt);                  // bumps
+  updateCocoons(dt);              // someone taken before, to break out
   updateSquirrel(dt);
   updateSteps(dt);                // inside or out, how loud, footprints
   terrainUpdate(dt);              // what the ground does about it (thin ice, no prints on bare ice)

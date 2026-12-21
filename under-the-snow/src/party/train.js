@@ -12,7 +12,7 @@ export const FOLLOW_GAP = 22;        // space between people in the train (kept 
 export const has = id => G.party.some(f => f.role.id === id);
 
 export const member = id => G.party.find(f => f.role.id === id);
-// everyone who is still alive has been found (people who were eaten don't count: see party/losses.js)
+// everyone out there this attempt who hasn't been taken has been found (see party/losses.js)
 export const allFound = () => G.party.length === G.roles.length - (G.lost ? G.lost.length : 0);
 // what the people with you add up to (see the fields in party/people)
 export const partySpeed = () => G.party.reduce((k, f) => k * (f.role.speed || 1), 1);
@@ -31,18 +31,22 @@ export function pathBack(back) {
   return P[0];
 }
 
-// Someone joins the train.
+// Someone joins the train: found in their hut, or broken out of a cocoon (world/cocoons.js).
 export function join(h) {
   h.found = true;
-  G.party.push({ role: h.role, x: h.x + 22, y: h.y - 8, fx: 0 });
-  note(`${h.role.name} found: ${h.role.joinText}`);
-  G.pops.push({ x: h.x, y: h.y - 30, t: G.t, text: h.role.name.toUpperCase() + ' FOUND', gold: true, long: true });
+  joinParty(h.role, h.x + 22, h.y - 8, `${h.role.name} found: ${h.role.joinText}`, h.role.name.toUpperCase() + ' FOUND');
+}
+export function joinParty(role, x, y, text, pop) {
+  G.party.push({ role, x, y, fx: 0 });
+  note(text);
+  G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });
   sfx.join(); buzz('medium');
-  if (h.role.onJoin) h.role.onJoin(G.party[G.party.length - 1]);
+  if (role.onJoin) role.onJoin(G.party[G.party.length - 1]);
   if (wakeIfDue()) {
     sfx.wake(); G.shake = 8;
     setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
-  } else if (allFound()) setTimeout(() => { if (G.mode === 'play') note(G.escape.goText || 'Everyone found: get to the helipad'); }, 2600);
+  }
+  if (allFound()) setTimeout(() => { if (G.mode === 'play') note(G.escape.goText || 'Everyone found: get to the helipad'); }, 2700);
   hud();
 }
 

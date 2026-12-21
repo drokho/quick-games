@@ -1,5 +1,5 @@
 // DOING THE JOB YOURSELF. When the person who should do an escape's loud job (the mechanic and the
-// helicopter) has been eaten, you do it, badly, as a small timing game: a marker sweeps a bar at
+// helicopter) has been taken, you do it, badly, as a small timing game: a marker sweeps a bar at
 // the bottom of the screen and you tap (or press Space) while it's inside the target. A clean hit
 // adds progress and is only heard from close by; a miss is a loud clang heard from far off. The
 // world keeps going above the bar. Your followers can go out as decoys while you work (tap their
@@ -13,7 +13,7 @@
 //     zone    the target's width as a share of the bar for an expert; yours is zone / selfHarder
 //     speed   bar lengths the marker crosses a second
 // To use it in an escape: call beginJob(job) when the job should start (it sends the performer to
-// the job, or starts the minigame if they're dead, and returns 'performer' or 'self'), and keep
+// the job, or starts the minigame if they've been taken, and returns 'performer' or 'self'), and keep
 // stepping the job with runJob() from job.js, which hands over to runSelfJob() here by itself.
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
@@ -32,7 +32,7 @@ export const MISS_LOUD = 3;          // a miss is heard from the full range for 
 export const MISS_WAIT = 0.4;        // seconds after a miss before you can try again
 export const DEFAULT_GAME = { kind: 'timing', prompt: 'Do it yourself', hits: 10, zone: 0.22, speed: 1.2 };
 
-// Starts an escape's job: the performer goes to it, or, if they're dead, you do it yourself.
+// Starts an escape's job: the performer goes to it, or, if they've been taken, you do it yourself.
 export function beginJob(job) {
   job.started = true;
   const m = member(job.performer);
