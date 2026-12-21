@@ -5,8 +5,7 @@
 import { noiseHit, tone } from '../../core/audio.js';
 import { F, G } from '../../core/state.js';
 import { clamp, dist } from '../../core/util.js';
-import { Y, ctx } from '../../core/view.js';
-import { drawFigure } from '../train.js';
+import { drawRole } from '../figure.js';
 import { PEOPLE } from '../../registry.js';
 import { MAP_H, MAP_W } from '../../world/map.js';
 
@@ -41,14 +40,6 @@ export const panicker = {
     if (q.t > PANIC_TIME) { f.panic = null; f.calmT = G.t + PANIC_EVERY; }
   },
   // an orange anorak; arms up and shaking while they panic
-  look(x, y, fx, step, sc) {
-    const f = G.party.find(q => q.role.id === 'panicker'), on = f && f.panic;
-    drawFigure(x + (on ? Math.sin(G.t * 40) * 1.2 : 0), y, fx, step, '#e2552f', '#3b4a5c', sc, 0);
-    if (on) {
-      const gy = Y(y);
-      ctx.strokeStyle = '#e2552f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x - 6, gy - 18); ctx.lineTo(x - 11, gy - 30 + Math.sin(G.t * 30) * 2); ctx.moveTo(x + 6, gy - 18); ctx.lineTo(x + 11, gy - 30 - Math.sin(G.t * 30) * 2); ctx.stroke();
-    }
-  }
+  look(x, y, fx, step, sc) { drawRole(panicker, x, y, fx, step, sc); }
 };
 PEOPLE.panicker = panicker;

@@ -10,7 +10,8 @@ import { H, S, Y, ctx } from '../core/view.js';
 import { finish } from '../level.js';
 import { hearRange } from '../monsters/noise.js';
 import { seize } from './losses.js';
-import { drawCharge, drawFigure, figureOf, grabHurt, partyShows, partySpeed } from './train.js';
+import { drawYou } from './figure.js';
+import { drawCharge, figureOf, grabHurt, partyShows, partySpeed } from './train.js';
 import { MONSTERS } from '../registry.js';
 import { canStep, hutAt } from '../world/buildings.js';
 import { BOOST_SPEED } from '../world/items.js';
@@ -226,12 +227,10 @@ export function drawPlayer(p) {
   if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
   let frozen = 0;
   if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
-  const coat = frozen ? `rgb(${29 + 150 * frozen},${42 + 165 * frozen},${58 + 180 * frozen})` : '#1d2a3a';
-  const hat = frozen ? `rgb(${216 - 20 * frozen},${58 + 150 * frozen},${46 + 190 * frozen})` : '#d83a2e';
   const d = dropAt();
   ctx.save(); ctx.translate(d.sway, -d.z);
   if (G.drop && G.mode === 'play') drawChute(p.x, p.y, G.drop.landed ? clamp(1 - G.drop.since / 0.7, 0, 1) : 1);
-  drawFigure(p.x, p.y, p.fx, p.moving ? Math.sin(p.walk) : 0, coat, hat, sc, frozen);
+  drawYou(p, { sc, frozen, hang: !!(G.drop && G.mode === 'play' && !G.drop.landed) });
   ctx.restore();
 }
 
