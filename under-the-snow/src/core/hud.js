@@ -7,6 +7,10 @@ import { FREEZE_AT, HP_MAX, grabCost } from '../party/player.js';
 import { has } from '../party/train.js';
 import { radioMarker } from '../escapes/radio.js';
 import { MONSTERS, PEOPLE } from '../registry.js';
+import { DEVICES, devCount, devGoing, devSecs } from '../world/devices.js';
+
+// the belt's buttons: [button id, count id, label id] for each place
+const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], ['dev3', 'dev3N', 'dev3Lbl']];
 
 // the party slots at the top: one for each person this mission has to find
 export function buildSlots() {
@@ -44,15 +48,29 @@ export function hud() {
   wide('fixFill', clamp(fx.done / fx.total * 100, 0, 100));
   txt('fixTxt', fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`);
   const play = G.mode === 'play';
-  hide('throw', !play); hide('boost', !play);
+  hide('boost', !play); hide('kit', !play);
   paintControls();            // the fixed joystick, if that's the one in use
-  $('throw').classList.toggle('none', G.lures + G.sticks < 1); $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
-  // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
-  $('throw').classList.toggle('twig', G.sticks > 0);
-  txt('throwLbl', G.sticks > 0 ? 'Stick' : 'Throw');
-  txt('lureBadge', G.lures); hide('lureBadge', G.sticks < 1);
+  $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
+  // the belt: one button for each kind of device you brought (#throw is the first place, then #dev2, #dev3)
+  let sticksShown = false;
+  BELT_BTN.forEach(([btn, n, lbl], i) => {
+    const id = G.belt[i], e = $(btn), d = id && DEVICES[id];
+    hide(btn, !play || !d);
+    if (d) { if (e.dataset.off) delete e.dataset.off; } else if (!e.dataset.off) e.dataset.off = '1';       // (an empty place is not a piece the layout editor shows)
+    if (e.dataset.dev !== (id || '')) { e.dataset.dev = id || ''; e.style.setProperty('--dc', d ? d.color : ''); e.setAttribute('aria-label', d ? `Use: ${d.name}` : `Belt device ${i + 1}`); }
+    if (!d) return;
+    // a stick is thrown before a noisemaker: the button shows the stick, with the noisemakers you still have in the corner
+    const twig = id === 'noise' && G.sticks > 0, have = twig ? G.sticks : devCount(id), left = devGoing(id);
+    if (twig) sticksShown = true;
+    e.classList.toggle('none', (id === 'noise' ? G.lures + G.sticks : have) < 1 && left <= 0);
+    e.classList.toggle('twig', twig); e.classList.toggle('going', left > 0);
+    txt(lbl, twig ? 'Stick' : left > 0 ? Math.ceil(devSecs(id)) + 's' : d.short); txt(n, have);
+  });
+  txt('lureBadge', G.lures); hide('lureBadge', !sticksShown || G.belt[0] !== 'noise');
   $('boost').classList.toggle('going', G.boost > 0);
-  txt('lures', G.sticks > 0 ? G.sticks : G.lures); txt('boosts', G.boosts);
+  txt('boosts', G.boosts);
+  document.body.classList.toggle('belt3', play && G.belt.length > 2);
+  txt('kits', G.kits); $('kit').classList.toggle('none', G.kits < 1);
   // freezing: big blue words and the sides of the screen pulsing
   const cold = play && G.started && G.warm <= FREEZE_AT;
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
@@ -77,7 +95,7 @@ export function drawTracker() {
   for (const b of G.beasts) {
     targets.push(MONSTERS[b.type].marker(b));
   }
-  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 128 : 208);
+  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {

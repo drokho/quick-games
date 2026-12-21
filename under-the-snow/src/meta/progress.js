@@ -5,6 +5,7 @@
 //   From a person type (PEOPLE): name, the, benefit { text, apply(run, count) }, harder, speed
 //   From a result: levelId, outcome, method, time, saved [ids], taken [ids] (also as `lost`), restart
 import { PEOPLE } from '../registry.js';
+import { bankGear, inventAfter } from './gear.js';
 import { allSaved, levelRec, persist, save, savedIn, takenIn } from './save.js';
 
 export const ZONE_NAMES = { pines: 'The pine slopes', lake: 'The frozen lake', station: 'The research station', glacier: 'The glacier', summit: 'The summit', mountain: 'The mountain' };
@@ -94,21 +95,25 @@ const pairKey = (a, b) => [a, b].sort().join('|');
 // (`lost` is `taken` under its old name.) A replay can only add people to a level, never take one away.
 // Nobody is banked unless you got out. Who was dragged away is recorded whatever the outcome, and
 // stays recorded until that person is got out.
-export function bank(levels, lv, res) {
+// `went`: what the mission was handed that the result doesn't repeat: { page (the page its chests could hold), kitCap }
+export function bank(levels, lv, res, went = {}) {
   const s = save(), rec = levelRec(lv.id), ppl = peopleOf(lv);
   const openBefore = levels.filter(l => isOpen(levels, l)), benefitsBefore = bonusesNow(levels).map(b => b.type);
   const wasComplete = statusOf(levels, lv).complete, stockBefore = { ...s.stock };
   const escaped = res.outcome === 'escaped';
   const savedIds = escaped ? idsFrom(lv, res.saved) : new Set(), lostIds = idsFrom(lv, res.taken || res.lost);
   const fresh = ppl.filter(q => savedIds.has(q.id) && !rec.saved.includes(q.id));
+  const firstEscape = escaped && !(rec.escapes > 0);
   rec.tries++;
   if (escaped) {
     rec.escapes++;
     for (const q of fresh) rec.saved.push(q.id);
     if (res.method !== 'radio' && (!rec.bestTime || res.time < rec.bestTime)) rec.bestTime = Math.round(res.time);
-    // what you came out carrying is your stock now. Any other ending leaves it as it was when you went in.
-    if (res.stock) s.stock = { boosts: Math.max(0, res.stock.boosts | 0), lures: Math.max(0, res.stock.lures | 0), sticks: Math.max(0, res.stock.sticks | 0) };
   }
+  // what you came out carrying is your stock now (any other ending leaves it as it was when you went in);
+  // parts, devices set aside for camp and the page are banked by meta/gear.js, along with what each new person hands over
+  const gear = res.stock || res.page ? bankGear(levels, lv, res, { escaped, firstEscape, wasComplete, fresh, page: went.page, kitCap: went.kitCap }) : null;
+  const built = inventAfter(levels);       // a scientist builds the device for a monster you have now met
   // dragged away this time: they're taken until they're got out (anyone already saved stays saved)
   for (const id of lostIds) if (!rec.saved.includes(id) && !rec.taken.includes(id)) rec.taken.push(id);
   rec.taken = rec.taken.filter(id => !rec.saved.includes(id));
@@ -125,6 +130,7 @@ export function bank(levels, lv, res) {
     stillTaken: ppl.filter(q => rec.taken.includes(q.id)), wasComplete,
     banked: rec.saved.slice(),                           // everyone saved on this level so far, this run included
     completeNow, complete: statusOf(levels, lv).complete, stock: { before: stockBefore, after: { ...s.stock } },
+    gear, built,                                         // parts and devices banked (meta/gear.js bankGear); devices a scientist has just built
     benefits: bonusesNow(levels).filter(b => !benefitsBefore.includes(b.type)),
     opened: levels.filter(l => isOpen(levels, l) && !openBefore.includes(l)), reunions
   };

@@ -73,7 +73,7 @@
 /* the layout editor: every control gets a dashed outline; drag to move, pinch or slide to resize */
 body.editing .ed { pointer-events: auto; cursor: grab; touch-action: none; outline: 2px dashed rgba(22, 32, 44, .45); outline-offset: 5px; border-radius: 14px; }
 body.editing .ed.sel { outline: 3px solid #d83a2e; box-shadow: 0 0 20px rgba(216, 58, 46, .35); }
-body.editing .stick.ed, body.editing .boost.ed, body.editing .throw.ed { border-radius: 50%; }
+body.editing .stick.ed, body.editing .boost.ed, body.editing .throw.ed, body.editing .kit.ed { border-radius: 50%; }
 body.editing .ed * { pointer-events: none; }
 body.editing .freeze, body.editing .chill, body.editing .note { display: none; }
 .hud-edit {

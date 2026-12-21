@@ -1,0 +1,152 @@
+// THE WORKSHOP, THE BELT, THE JOURNAL AND THE BOARD as pieces of the field desk (meta/camp/desk.js),
+// filled from the save. The rules are all in meta/gear.js and meta/progress.js; this file only turns
+// what they say into the plain data the desk's blocks take, and passes taps back. The camp
+// (meta/base.js) puts these in the panels its buildings open; the briefing uses the belt and the board.
+//   beltView(levels, lv, onChange)   the belt picker. With a level: says so when a monster there has a device you left off
+//   workshopView(onChange)           parts, one row per thing that can be built, camp upgrades
+//   journalView(levels, o)           the pages found, pinned up; `o.newFrom`: pages from this number on are marked New
+//   labView(levels, o)               what the lab has made, and what it still has no answer for
+//   boardView(levels, o)             a photo of everyone: saved, TAKEN, or still out there
+//   campData(levels, seen)           the object the camp scene draws from (meta/camp/scene.js `set`)
+import { LORE } from '../monsters/lore.js';
+import { DEVICES, SUPPLIES } from '../world/devices.js';
+import { beltPicker, journal as deskJournal, partsTrays, photoBoard, workshopList } from './camp/desk.js';
+import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journal, kitCap, known, owned, parts, setBelt, slots, upLevel, upgradeCost } from './gear.js';
+import { everyone, isOpen, relativeOf, sorted, stateOf } from './progress.js';
+import { allSaved, levelRec, save } from './save.js';
+import { el } from './ui.js';
+
+const BOOST_COLOR = '#c98a00', KIT_COLOR = '#b3261e';
+// the desk names parts in full; the save keeps them short
+export const deskParts = p => ({ electronics: (p && p.elec) || 0, engine: (p && p.engine) || 0, scrap: (p && p.scrap) || 0 });
+const kitsCarried = () => Math.min(owned('kit'), kitCap());
+// short names for the narrow slots in the camp's bar
+const SHORT = { noise: 'Noise', sweep: 'Sweep', heat: 'Heat' };
+const monstersOf = lv => [...new Set(((lv && lv.monsters) || []).map(m => m.type))];
+export const alwaysWithYou = () => [{ name: 'Boost', count: owned('boost'), color: BOOST_COLOR }, { name: 'Health', count: kitsCarried(), color: KIT_COLOR }];
+const devList = lv => {
+  const here = monstersOf(lv);
+  return known().map(id => {
+    const d = DEVICES[id], vs = here.filter(m => LORE[m] && LORE[m].device === id);
+    return { id, name: d.name, short: SHORT[id], count: owned(id), color: d.color, desc: d.text + (vs.length ? ` Made for ${vs.map(m => LORE[m].name).join(' and ')}, which ${vs.length > 1 ? 'are' : 'is'} here.` : '') };
+  });
+};
+// a monster on this level whose device you own but have left off the belt: said, never enforced
+export function beltWarning(lv) {
+  const b = belt(), all = known(), off = monstersOf(lv).filter(m => LORE[m] && all.includes(LORE[m].device) && !b.includes(LORE[m].device));
+  return off.length ? `${off.map(m => LORE[m].name).join(' and ')} ${off.length > 1 ? 'are' : 'is'} on this level, and the ${off.map(m => DEVICES[LORE[m].device].name.toLowerCase()).join(' and ')} is not on your belt.` : '';
+}
+
+// The belt picker. Nothing here blocks Start: the belt you last chose is already on.
+export function beltView(levels, lv, onChange) {
+  const warn = el('p', { class: 'deskWarn', id: 'mBeltWarn', 'aria-live': 'polite' });
+  const say = () => { const w = lv ? beltWarning(lv) : ''; warn.textContent = w; warn.hidden = !w; };
+  const pick = beltPicker(devList(lv), belt(), ids => { setBelt(ids); say(); if (onChange) onChange(belt()); }, { slots: slots(), fixed: alwaysWithYou() });
+  say();
+  return el('div', { class: 'deskBeltView', id: 'mBelt' }, pick, warn,
+    el('p', { class: 'deskSmall', id: 'mBeltAlways', text: `Always with you: ${owned('boost')} speed boosts and ${kitsCarried()} health packs (you can carry ${kitCap()}; you own ${owned('kit')}).` }));
+}
+
+// The workshop: what you hold, what can be built, and the camp's upgrades. It repaints itself after
+// a build; onChange() lets the camp redraw (parts, counts, the new prop for an upgrade).
+export function workshopView(onChange) {
+  const box = el('div', { class: 'deskShop', id: 'mShop' });
+  const paint = () => {
+    const have = deskParts(parts()), two = buildMakes() > 1;
+    const item = (id, d, color) => { const cost = costOf(id), can = canAfford(cost); return { id, name: d.name, count: owned(id), color, desc: d.text + (two ? ' Makes 2 at a time.' : ''), cost: deskParts(cost), can, why: can ? '' : 'Not enough parts', button: 'Build' }; };
+    const items = [...known().map(id => item(id, DEVICES[id], DEVICES[id].color)), item('boost', SUPPLIES.boost, BOOST_COLOR), item('kit', SUPPLIES.kit, KIT_COLOR)];
+    const ups = Object.values(UPGRADES).map(u => {
+      const cost = upgradeCost(u.id), n = upLevel(u.id), can = !!cost && canAfford(cost);
+      return { id: 'up-' + u.id, up: u.id, name: u.name + (u.costs.length > 1 ? ` (${n} of ${u.costs.length})` : ''), color: '#f2c531', desc: u.text, cost: cost ? deskParts(cost) : {}, can, why: cost ? 'Not enough parts' : '', button: cost ? 'Buy' : 'Done' };
+    });
+    const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
+    box.replaceChildren(...[
+      partsTrays(have),
+      el('p', { class: 'deskSmall', text: 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
+      el('h3', { class: 'deskH', text: 'Build' }),
+      workshopList(items, it => { if (build(it.id)) { paint(); if (onChange) onChange(); } }, have),
+      locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: 'Something out there has no answer yet. Find the field notes about it in a chest and a scientist will build one.' }) : null,
+      el('h3', { class: 'deskH', text: 'Camp upgrades' }),
+      workshopList(ups, it => { if (buyUpgrade(it.up)) { paint(); if (onChange) onChange(); } }, have)].filter(Boolean));
+  };
+  paint();
+  return box;
+}
+
+// Every level's page: the ones found (tap to read), and a dark sheet for each one still out there
+// on a level you can reach.
+export function journalPages(levels, newFrom = Infinity) {
+  const found = journal(levels), out = found.map((p, i) => ({ id: 'page' + i, title: p.title, text: p.text, from: p.where ? `Found on "${p.where}"` : '', found: true, isNew: i >= newFrom }));
+  for (const lv of sorted(levels)) if (!levelRec(lv.id).page && isOpen(levels, lv)) out.push({ id: 'lost-' + lv.id, found: false, hint: lv.name });
+  return out;
+}
+export function journalView(levels, o = {}) {
+  const pages = journalPages(levels, o.newFrom);
+  return el('div', { class: 'deskJournalView', id: 'mJournal' },
+    pages.some(p => p.found) ? null : el('p', { class: 'deskSmall', text: 'No pages yet. Each level has one, somewhere in its chests: the more chests you open, the likelier the next one holds it.' }),
+    deskJournal(pages));
+}
+// What the lab has made so far, and whether something out there still has no answer.
+export function labView(levels, o = {}) {
+  const isNew = id => (o.newDevices || []).includes(id);
+  const made = known().map(id => { const d = DEVICES[id], m = Object.keys(LORE).find(k => LORE[k].device === id); return el('li', { class: 'deskItem', 'data-id': id },
+    el('i', { class: 'deskIcon', style: `background:${d.color}`, 'aria-hidden': 'true' }),
+    el('div', { class: 'deskWhat' }, el('b', { text: d.name }), el('span', { class: 'deskHave', text: 'You have ' + owned(id) }), el('p', { text: d.text }), m ? el('p', { class: 'deskFor', text: `Built against ${LORE[m].name}.` }) : null),
+    isNew(id) ? el('em', { class: 'deskNew', text: 'New' }) : null); });
+  const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
+  return el('div', { class: 'deskLab', id: 'mLab' }, el('ul', { class: 'deskList' }, made),
+    locked.length ? el('p', { class: 'deskSmall', id: 'mLabLocked', text: 'Something out there has no answer yet. Bring back the field notes about it and the lab will build one. If you meet it first, the lab works it out afterwards.' })
+      : el('p', { class: 'deskSmall', text: 'The lab has an answer for everything you have met so far.' }));
+}
+
+// ---- people ----
+// a few lines about a person, as the camp tells it
+function noteOf(levels, q, state) {
+  const r = relativeOf(levels, q), got = allSaved(), home = state === 'saved';
+  return [
+    `${q.name}, ${q.typeName.toLowerCase()} (${q.kind === 'useful' ? 'useful' : 'a rescue'}).`,
+    home ? (q.benefit ? `Gives you: ${q.benefit}.` : 'Safe at camp.') : state === 'taken' ? `Dragged away on "${q.level.name}". They are in a cocoon there: go back and break them out.` : `Not found yet. Look on "${q.level.name}".`,
+    r ? (got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : got.has(r.id) ? `${r.name} is waiting for them here.` : '') : '',
+    home ? `Saved on "${q.level.name}".` : ''
+  ].filter(Boolean).join(' ');
+}
+// Everyone on the mountain, in the order of the levels, as the scene and the board want them.
+// Someone on a level you can't reach yet is a stranger: a "?" with no name.
+export function peopleNow(levels) {
+  return everyone(levels).map(q => {
+    const state = stateOf(q.level, q), r = relativeOf(levels, q), reach = state !== 'waiting' || isOpen(levels, q.level);
+    return { id: q.id, kind: q.type, name: reach ? q.name : '', state, with: r ? r.id : null, known: false, far: !reach, note: reach ? noteOf(levels, q, state) : 'Somewhere further up the mountain. Nobody knows who yet.' };
+  });
+}
+export function boardView(levels, o = {}) {
+  const b = photoBoard(peopleNow(levels));
+  b.id = 'mBoard';
+  if (o.pick) { const c = b.querySelector(`.deskPhoto[data-id="${o.pick}"]`); if (c) { c.click(); setTimeout(() => c.scrollIntoView({ block: 'center' }), 0); } }
+  return b;
+}
+
+// how many are home and how many are taken, as one mark: the board has news when it changes
+export const peopleMark = people => people.filter(p => p.state === 'saved').length + '/' + people.filter(p => p.state === 'taken').length;
+
+// ---- the camp scene's data ----
+// `seen`: { pages, known: [device ids], people } as they stood when each building was last opened (kept in the save)
+export function campData(levels, seen = {}) {
+  const people = peopleNow(levels), s = save(), b = belt(), ups = Object.keys(UPGRADES).filter(id => upLevel(id) > 0);
+  const anySci = people.some(p => p.kind === 'sci' && p.state === 'saved');
+  const newDevice = known().some(id => !(seen.known || []).includes(id)), newPage = s.pages.length > (seen.pages || 0);
+  // the workshop calls you over when an upgrade is within reach, or you have run out of something it could make
+  const wantBuild = Object.keys(UPGRADES).some(id => upgradeCost(id) && canAfford(upgradeCost(id))) || [...known(), 'boost', 'kit'].some(id => owned(id) === 0 && canAfford(costOf(id)));
+  return {
+    people,
+    buildings: {
+      lab: { built: anySci || s.pages.length > 0 || known().length > 2, hasNew: newDevice || newPage },
+      workshop: { built: true, hasNew: wantBuild },
+      board: { hasNew: peopleMark(people) !== (seen.people || '0/0') },
+      helipad: { label: 'Map' }
+    },
+    upgrades: ups,
+    parts: deskParts(parts()),
+    belt: Array.from({ length: slots() }, (_, i) => (b[i] ? { id: b[i], name: SHORT[b[i]] || DEVICES[b[i]].name, count: owned(b[i]), color: DEVICES[b[i]].color } : null)),
+    boosts: owned('boost'), health: kitsCarried(), canFly: true, flyLabel: 'Map'
+  };
+}

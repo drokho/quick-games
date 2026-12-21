@@ -22,6 +22,7 @@ import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
 import { updateDig, updateSquirrel } from './world/bumps.js';
 import { updateCocoons } from './world/cocoons.js';
+import { resetDevices, updateDevices } from './world/devices.js';
 import { START_BOOSTS, START_LURES, updateThrown } from './world/items.js';
 import { makeMap, setMapSize } from './world/map.js';
 import { terrainUpdate } from './world/terrain/index.js';
@@ -76,6 +77,10 @@ export function reset() {
   G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
   resetLosses(); resetRadio();   // nobody taken, no pickup called
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = stock.sticks || 0; G.sq = null; G.finds = []; G.digLog = [];
+  // the belt (which devices you brought), health packs and this level's page; noisemakers and sticks only count with the noisemaker on the belt
+  const bonusLures = G.bonus.lures;
+  resetDevices(G.level.loot);
+  if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
   spawnMonsters();
   aimCamera(1);
   hud();
@@ -108,7 +113,12 @@ function endMission(outcome, extra) {
     levelId: current.id, outcome, method: escaped ? G.method || G.escape.id : null, time: G.time,
     saved: escaped ? withYou : [],
     taken: lostIds, lost: lostIds,
-    stock: { boosts: G.boosts, lures: G.lures, sticks: G.sticks },   // what you were carrying at the end (banked by the map only if you got out)
+    stock: { boosts: G.boosts, lures: G.lures, sticks: G.sticks, kits: G.kits, dev: { ...G.dev } },   // what you were carrying at the end (banked by the map only if you got out)
+    belt: G.belt.slice(),                             // the device kinds you had with you
+    toCamp: { dev: { ...G.toCamp.dev }, kits: G.toCamp.kits },   // found, but not on your belt (or no room): goes to camp if you got out
+    parts: { ...G.partsGot },                         // parts picked up (banked only if you got out)
+    page: !!(G.page && G.page.found),                 // this level's page was found (kept whatever the outcome)
+    used: { ...G.used },
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
@@ -185,6 +195,7 @@ export function update(dt) {
   updateBuildings(dt);            // who's in there, what's in the chest
   if (G.escape.update(dt) === 'ending') return;     // the way out, and its loud job
   updateThrown(dt);               // noisemakers and sticks
+  updateDevices(dt);              // the trail sweeper and the heat pack running down
   updatePeople(dt);               // skills recharging
   updateLosses(dt);               // who it has hold of, decoys, the mark on the last in line
   updateRadio(dt);                // a pickup called on the radio

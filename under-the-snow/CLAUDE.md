@@ -67,12 +67,14 @@ The game is ES modules under `src/`. Tuning constants sit at the top of the modu
 | `world/props.js` | trees and rocks |
 | `world/terrain/` | `registry.js` (`TERRAINS`), `index.js` (calls the level's terrain from `makeMap`, `update` and both draw passes), `lake.js` |
 | `world/items.js` | noisemakers, sticks in the air, speed boost |
+| `world/devices.js` | `DEVICES`, the belt, health packs, parts, the page: `useDevice`, `useKit`, `gainDevice`, `gainKit`, `gainParts`, `chestPage`, `resetDevices`, `updateDevices` |
+| `monsters/lore.js` | `LORE` (each monster's pages and device) and `STORY` pages; imports nothing |
 | `party/player.js` | you: pace, noise, warmth, health, `grab`, `die`, parachute, drawing the party |
 | `party/train.js` | followers: `join`, `updateTrain`, `updatePeople`, `has`, `member`, `allFound`, `partySpeed`, `partyEdge`, `partyShows`, `monsterNear`, `grabHurt`, `drawFigure` |
-| `party/figure.js` | how every person is drawn: `LOOKS`, `drawRole`, `drawYou`, `drawPerson`, `masterOf`, `figureCanvas`, `prewarm` (see "How the people are drawn") |
 | `party/losses.js` | followers being seized, saved, or taken (dragged away); the monster that took someone going away and coming back; decoys; the mark; `catchWho`, `lost`, `tail` |
 | `world/cocoons.js` | people taken on an earlier attempt: placing, breaking out, drawing (`COCOON_TIME`, `placeCocoons`, `updateCocoons`) |
 | `escapes/gone.js` | the stand-in way out on an attempt after the vehicle has left (`ESCAPES.gone`): no job, no arrow, draws what's left |
+| `party/figure.js` | how every person is drawn: `LOOKS`, `drawRole`, `drawYou`, `drawPerson`, `masterOf`, `figureCanvas`, `prewarm` (see "How the people are drawn") |
 | `party/people/*.js` | one file per kind of person (`scientist`, `mechanic`, `pilot`, `medic`, `driver`, `locksmith`, `neighbor`, `child`, `panicker`, `injured`); `index.js` imports them all |
 | `monsters/index.js` | `spawnMonster`, `spawnMonsters`, `wakeIfDue`, `updateMonsters`, `kindOf` |
 | `monsters/walls.js` | buildings are solid to monsters: `solids()`, `keepOut`, `pushOut`, `BONK`, the stars (`drawBonks`) |
@@ -194,10 +196,14 @@ The flow is warning → main menu → map → briefing → mission → result �
 | `meta/save.js` | the save: one versioned blob under the `saga` key of `run.js`'s `store` (`SAVE_VERSION` 2, `migrate`, `savedIn`, `takenIn`) |
 | `meta/progress.js` | the rules: `lockOf` / `isOpen`, `statusOf`, `stateOf`, `attemptFor`, `bank(levels, level, result)`, `bonusesNow`, `peopleOf`, `relativeOf`, `idsFrom`, `ZONE_NAMES` |
 | `meta/overworld.js` | the mountain map (`NODE_GAP`, `WALK_TIME`) |
-| `meta/briefing.js` | the card before a level |
-| `meta/base.js` | the camp |
+| `meta/briefing.js` | the briefing before a level, as a field-desk panel: the job, photos of who is out there, the way out, the belt, Start |
+| `meta/base.js` | the camp: the night scene (`meta/camp/scene.js`) fed from the save, and the panels its buildings open (`basePanelOpen`) |
 | `meta/result.js` | the result screen and the reunion cards |
 | `meta/sprites.js` | `sprite(type)` / `portrait(type, px)`: a person's picture from `party/figure.js` (a master, reduced) |
+| `meta/gear.js` | devices owned, the belt, parts, the workshop, upgrades, pages, the scientist, `loadoutFor`, `bankGear` |
+| `meta/workshop.js` | the save turned into what the scene and the desk blocks take: `campData`, `peopleNow`, `beltView`, `workshopView`, `journalView`, `labView`, `boardView` |
+| `meta/cards.js` | `showCards`: cards over the map, camp or briefing that must be dismissed |
+| `meta/camp/` | the camp scene and the desk blocks: drawing and layout only, no rules (see "Camp scene and desk panels") |
 
 **What it reads from a level** (`levels/<id>.js`, listed in `LEVELS` in `levels/index.js`): `id`, `name`, `overworld: { order, zone, needs }` (place on the path, zone it's drawn in, people you must have saved in all before it opens; `zone` falls back to the level's `zone`), `briefing: { text }`, `escape.type` (its `ESCAPES` entry's `name` and `requires`), and `people: [{ id, type, name, kind: 'useful' | 'rescue', family, relation, harder }]`. `id` is unique in the whole game; `family` is the id of a relative on any level (either one may name the other); `relation` ("daughter") and `harder` (one line) are optional. A zone id not in `ZONE_NAMES` shows capitalised.
 **What it reads from a kind of person** (`PEOPLE`): `name`, `the`, `look`, `benefit: { text, apply(run, count) }`, and optionally `harder` (one line shown on the briefing; a kind with `speed < 1` gets "slows the whole group down").
@@ -240,12 +246,38 @@ The user wants this to be standard across the F12 games. It was built here first
 **Tests.** `window.__ui`: `opts`, `uiOpen()`, `openPause()`, `closePause()`, `openSettings(from)`, `setStick(mode)`, `stickGeom()`, `state()`. Bots (`__test.setMove`) bypass the stick in either mode.
 
 ## Supplies are kept from level to level (2026-12-21, the owner's call)
+- **(Since devices: noisemakers are a belt device and health packs are carried; see "Devices, belt, parts, pages". The rest of this section still holds.)**
 - **The stock:** `save().stock = { boosts, lures, sticks }` (`meta/save.js`, `START_STOCK`). A new game (first launch, the menu's Restart, Wipe save) has 10 speed boosts and 10 noisemakers. A save from before this has no `stock` and gets 10 and 10 once (`migrate` lays the save over `blank()`).
 - **In:** `meta/flow.js` `play()` hands the game `loot.stock`; `reset()` in `level.js` starts the mission with it (a mission started without the map, as tests and bots do, gets `START_BOOSTS` / `START_LURES`, 10 each). Levels no longer have `loot.startLures` / `startBoosts`. Camp benefits that add items (`G.bonus.lures`, `G.bonus.boosts`: the locksmith's noisemaker) are added on top at the start of every mission, so they are a small gift each mission that you keep if you get out.
 - **Out:** a mission's result carries `stock` (what you held at the end). `bank()` in `meta/progress.js` saves it only when `outcome` is `'escaped'` (the level's way out or the radio). Dying, freezing, quitting and Restart leave the stock as it was when you went in, so a failed try never costs supplies. Health and warmth are fresh every mission.
 - **No limit** on boosts, noisemakers or sticks. `MAX_LURES`, `MAX_BOOSTS`, `MAX_STICKS` and `LOCK_CARRY` are still exported (other files import them) but are `Infinity`. `pickLoot` no longer rules anything out: with fewer than `SHORT_OF` (4) of something it is twice as likely to come up. The locksmith always adds one of whichever you have fewer of.
 - **Shown:** the map's top line ("Boosts 7 · Noisemakers 9"), the briefing ("Carrying: ..."), and the result ("You came out carrying: ..." or "Your supplies are back to what you went in with: ..."). `carrying(stock)` in `meta/ui.js` writes it. The Boost and Throw buttons were checked with three-digit counts.
 - **Fixed on the way:** holding a stick gave the Throw button the class `stick`, which is also the fixed joystick's class, so the button jumped onto the joystick. The button's class is now `twig`.
+
+## Devices, belt, parts, pages (2026-12-21, the owner's design)
+The mission side is `world/devices.js`; what you own, costs and banking are `meta/gear.js`; what is known about each monster is `monsters/lore.js`; the page blocks are `meta/workshop.js`; cards outside a mission are `meta/cards.js`.
+
+- **Buttons:** Boost (always), Heal (health packs, always), and one button per kind of device on your belt: `#throw` is belt place 1, `#dev2` place 2, `#dev3` place 3 (only with the upgrade). Four 72px buttons two by two at the bottom right (Boost and place 1 below, Heal and place 2 above; place 3 on top). All are pieces in the layout editor (`throw`, `dev2`, `dev3`, `kit`); an empty place has `data-off` and is skipped. Keys: Space / E / 1, Q / 2, 3, H, F. The minigame bar sits above both rows (low on screens 600px or wider). Checked for overlaps at 390x780, 360x640, 320x568, 820x1180 and 780x390 with two and three places.
+- **The belt:** `BELT_SLOTS` (2) KINDS of device, picked on the briefing (`beltView` in `meta/workshop.js`; also at camp, from any slot in the bar); the last choice is remembered (`save().belt`), so nothing has to be touched to start. Everything you own of a chosen kind is carried. Speed boosts and health packs are not belt devices. Noisemakers are (they still live in `G.lures` / `save().stock.lures`); with the noisemaker left at camp `G.lures` is 0, sticks dug up become scrap, and the locksmith gives boosts.
+- **Devices (`DEVICES`):**
+  | id | Name | Does | Made for | Costs |
+  |---|---|---|---|---|
+  | `noise` | Noisemaker | as before | the leviathan | 1 electronics + 1 scrap |
+  | `sweep` | Trail sweeper | wipes prints within `SWEEP_R` (420), no new prints for `SWEEP_TIME` (20 s), every tracker loses its trail and smells nothing for `SWEEP_BLIND` (6 s) (`loseScent` on the tracker) | the tracker | 1 electronics + 1 engine part |
+  | `heat` | Heat pack | warmth to 100, none lost for `HEAT_TIME` (30 s) | nothing (utility) | 1 engine part + 2 scrap |
+  `SUPPLIES`: speed boost (1 engine part + 1 scrap), health pack (1 electronics + 2 scrap).
+- **Health packs:** `PACK_HEAL` 40 health and `PACK_WARM` 30 warmth, at once; not used up at full health. Chests give a pack to carry now, not healing on the spot. You carry `KIT_CARRY` (3; +2 per medical-bag upgrade); one found with the bag full goes to camp.
+- **Found but not on the belt:** `gainDevice(id)` puts it in `G.toCamp` and the pop says "(TO CAMP)"; it is yours if you get out. Chests and bumps can hold any kind the camp knows (`loot.known`).
+- **Parts:** `elec`, `engine`, `scrap`. A chest gives its usual supply plus parts by building (`HUT_PARTS`: radio shack 2 electronics, cabin 1 electronics + 1 scrap, shed 2 engine parts), shown as a second pop; a bump that held something gives 1 scrap. On an escape `bankGear` adds: what you picked up (half, rounded down, if everyone on the level was already saved: `REPLAY_PAY`), what each person saved for the first time hands over (`PERSON_PARTS`: scientist 3 electronics, mechanic and driver 3 engine parts, pilot 2 + 1, locksmith 1 engine + 2 scrap, medic 3 scrap, anyone else 2 scrap), and the first time out of a level `FIRST_CLEAR` (2, 2, 3) plus 3 engine parts for the truck or the garage. Any other ending banks no parts, devices or supplies.
+- **Workshop and upgrades** (camp): one tap builds one (`build(id)`); `UPGRADES`: medical bag (twice: +2 packs carried each), better tools (every build makes 2), a third belt place (30 + 30 + 40: the far goal).
+- **The page:** one per level until it is found there (`rec.page`). `chestPage()` runs for every chest opened: the chance is chests opened / `PAGE_BY` (6, or the number of chests if fewer), so the 6th is certain (400 maps: found at chest 1 to 6 in 65, 119, 115, 63, 35, 3). It is a card that stops the game, and it is kept however the mission ends (not if you quit from the pause menu). It is about the next monster the campaign brings that you have not met (`nextUnseen`), one page after another from `LORE[monster].pages`; with none left it is the level's `STORY` page. The journal at camp lists them.
+- **The scientist:** opening the briefing of a level with a monster you have a page about and no device for (`inventBefore`) builds its device: a card ("Ansel read the pages..."; the first scientist you have saved, else "A researcher at camp"), `GIFT_EARLY` (3) of them, and the belt becomes noisemaker + the new device. With no page, the device is built after the first mission on a level with that monster, whatever its outcome (`inventAfter`, from `bank()` and from `openMap()`), with `GIFT_LATE` (2).
+- **Only two kinds of monster exist,** so in the shipped campaign the pages on levels 1 to 3 are the three tracker pages and levels 4 and 5 hold story pages. No third monster was added (level 5 is already the hardest and monster art is being redrawn elsewhere). **To add a monster's page and device:** add `LORE.<monster> = { name, device, pages: [...], built }` in `monsters/lore.js`, the device to `DEVICES` with its `use` in `USE` (`world/devices.js`), and, if it needs the monster to react, an optional hook on the monster kind like the tracker's `loseScent(m, seconds)`. The belt, buttons, workshop, loot and cards pick it up.
+- **Save (version 3):** adds `stock.kits`, `devices`, `known`, `belt`, `parts`, `pages`, `met`, `up`, and `page` on a level's record. A version 2 save keeps everything (noisemakers stay in `stock.lures`), gets 3 health packs and 2 heat packs, and `syncOldSave` works out `met` from the levels it has played; if it had met the tracker the sweeper is built the next time the map opens.
+- **Into and out of a mission:** `loadoutFor(levels, lv)` is laid over `loot` (`stock { boosts, lures, sticks, kits, dev }`, `belt`, `kitCap`, `known`, `page`); the result adds `belt`, `toCamp`, `parts`, `page`, `used`, and `stock.kits` / `stock.dev`. A mission started without the map carries noisemakers only and 3 packs.
+- **For a camp picture (`src/meta/camp/`):** draw what you like and call these; none of them touch the page. Read: `parts()`, `known()`, `buildable()`, `costOf(id)`, `canAfford(cost)`, `owned(id)` (devices, `'boost'`, `'kit'`), `buildMakes()`, `belt()`, `slots()`, `kitCap()`, `UPGRADES`, `upLevel(id)`, `upgradeCost(id)` (null when done), `journal(levels)` (`[{ title, text, where, about }]`), `pageFor(levels, lv)`, `carryText()`, and `DEVICES` / `SUPPLIES` (name, text, color, cost) from `world/devices.js`; people and their states come from `meta/progress.js` (`everyone`, `stateOf`, `relativeOf`, `bonusesNow`) and `meta/save.js` (`allSaved`, `takenIn`). Act: `build(id)`, `toggleBelt(id)`, `buyUpgrade(id)` (each returns what happened and saves). `meta/workshop.js` now draws all of this with the desk blocks (see "Camp scene and desk panels"); `showCards([{ title, text, kicker }])` in `meta/cards.js` shows cards that must be dismissed.
+- **Tests:** `__test.useDevice(slot | id)`, `useKit()`, `gainDevice(id, n)`, `gainKit()`, `devCount(id)`, `openChest(i)`, `chestPage(roll)`, `page()`, `gear()`, `DEVICES`, `deviceConsts`; `__test.meta.gear`: `belt()`, `toggleBelt(id)`, `owned(id)`, `parts()`, `slots()`, `kitCap()`, `build(id)`, `buyUpgrade(id)`, `journal()`, `pageFor(levelId)`, `loadout(levelId)`, `card()`, `okCard()`.
+- **Decisions made without the owner** (all easy to change): the heat pack exists so the belt is a choice from the first level; a page survives a failed mission; a stick is scrap without the noisemaker; the page odds are chests / 6; 3 devices given with a page and 2 without; costs and upgrade prices as above; replay pay is half only once a level is complete.
 
 ## Buildings are solid to monsters (`monsters/walls.js`, 2026-12-21)
 The owner asked for this: a monster can't go under a house, and one that runs into a house gets dizzy.
@@ -272,6 +304,58 @@ The owner asked for people who look like people, drawn in code (no generated art
 - **Kept from before:** the contact shadows (`drawPartyFlat`), the recharge bars (`drawCharge`, still at 50 over the feet), `drawFigure` (now a plain figure in the coat and hat colours given) and `figureOf`.
 - **Tests:** `window.__fig`: `made`, `ms`, `worst`, `queued`, `cleared`, `at` (where each was last drawn, in canvas pixels), `prewarm(type)`. `figureCanvasPose(look, facing, frame, pose, px, direct)` makes one picture (`direct` draws it at that size instead of reducing a master, to compare).
 - **Measured** (390x780, pixel ratio 3, CPU slowed 4x, party of five walking a circle on levels 1 and 4): no difference from the old pegs that the test can see. With the sharpness held, medians were 33.3 ms for both and averages 33 to 50 old, 29 to 37 new over three runs each (the machine was busy, so runs vary more than the builds do). With the sharpness free, both builds sometimes settle at 0.75 (17 to 20 ms a frame) and sometimes stay at 1 (26 to 35 ms); which one depends on the machine's load in the 1.5 seconds it measures, in the old build too. A picture costs about 2.1 ms to make (about 10 ms at 4x); the worst single one seen was about 7 ms (27 ms at 4x), and a mission started cold (no briefing) makes about 5 a second for its first seconds.
+
+## Camp scene and desk panels (`src/meta/camp/`, 2026-12-21; wired into the game the same day)
+The owner picked the camp's look from sketches: a living night camp as the camp's home screen, and a lamp-lit field desk for every panel that opens from it and for the briefing. These files are the look only. They read no save and know no rules: the screen that uses them passes plain data in and gets taps back. `meta/base.js` and `meta/briefing.js` still draw the old screens; wiring them to this is the hand-off below.
+
+| File | What's in it |
+|---|---|
+| `camp/scene.js`, `camp.css` | `createCamp({ onTap })`: the camp scene (two canvases, real buttons over the buildings, parts chips, the bar with the belt and Fly out); `stageOf(n)`, `STAGE_AT` |
+| `camp/desk.js`, `desk.css` | the desk: `panel`, `section`, `deskButton`, `photoBoard`, `journal`, `partsTrays`, `costChips`, `workshopList`, `beltPicker`, `paper`, `PARTS` |
+| `camp/demo.js` | the camp and every panel with made-up data. Loaded by `main.js` only when the address has `?campdemo` (`&stage=0..3`, `&panel=lab\|workshop\|board\|belt\|briefing`, `&bare` hides the stage switcher). Tests: `window.__camp` (`setStage`, `open`, `close`, `panel()`, `log`, `camp`) |
+
+**The scene's data** (`camp.set(data)`; call it again whenever anything changes):
+```js
+{
+  people: [{ id, kind, name, state: 'saved' | 'taken' | 'waiting', with }],   // kind: a PEOPLE id; with: the id of their relative
+  buildings: { lab: { built, hasNew, label }, workshop: { built, hasNew }, board: { hasNew }, helipad: { hasNew } },
+  upgrades: ['pack', 'tools', 'slot', ...],                   // the ids in meta/gear.js UPGRADES: a medical tent, a generator by the lab, a rack by the workshop; any other id adds a stack of crates
+  parts: { electronics, engine, scrap },
+  belt: [{ id, name, count, color } | null, ...],             // one entry per belt slot (2, or 3 after the upgrade)
+  boosts, health,                                             // always with you: shown after the belt slots
+  canFly: true, flyLabel: 'Fly out'
+}
+```
+- **Taps** come back as `onTap(id, detail)`: `'lab'`, `'workshop'`, `'board'`, `'helipad'` (the buttons over the buildings, never under 64 CSS pixels either way), `'person'` (detail: that person's object; people standing at a building are under its button), `'belt'` (detail: the slot index, `'boost'` or `'health'`), `'parts'`, `'fly'`.
+- **Use:** `const camp = createCamp({ onTap }); root.append(camp.el); camp.set(data); camp.start();` and `camp.stop()` when the screen hides (it also stops by itself while the tab is hidden). `camp.el` fills its parent (`position: absolute; inset: 0`), so the parent needs a size. `camp.destroy()` removes it.
+- **Growing:** `stageOf(saved)` is 0 (nobody: unlit logs, one tent), 1 (1 saved: the fire is lit, a woodpile), 2 (4: lamp posts, log seats), 3 (8: a watchtower, a flag, lamps down the path to the helipad). Tents are `1 + ceil(saved / 2)` up to 7 (5 on a short screen). `built: false` draws a building as a snowed-in frame and dims its label. `hasNew` puts a bouncing "!" on the label and makes the lab's window pulse (the workshop's glow, the helipad's ring).
+- **Who stands where:** saved people stand round the fire facing it (the side nearest you is left open), a child beside the relative named by `with`. Once more than three adults are home, the first scientist goes to the lab door, the first mechanic to the workshop bench (working, with sparks) and the first pilot to the helipad. Now and then someone walks to a tent, the board or the crates and back. Someone not saved whose relative is home is a dashed outline beside that relative; the rest are a row of outlines under "STILL OUT THERE". A taken person's outline is red with a lit lantern.
+- **How it's drawn:** the still layer (sky, mountains, trees, snow, paths, buildings, tents, helipad) is drawn once per `set` or resize; each prop is painted on its own canvas at 4 to 8 times size and reduced (the house rule for code-drawn art). The moving layer (fire, smoke, sparks, light pools, people, lanterns, rotor, snow) is a second canvas redrawn at 30 a second. People are the game's own figures (`figureCanvasPose` in `party/figure.js`), made two a frame at most and kept.
+- **Layout:** 390 units wide; a screen with fewer than 470 units of height for its width gets margins instead of shrinking further. Checked at 390x780, 320x480 and 820x1180.
+- **Cost** (390x780, pixel ratio 3, CPU slowed 4x): 1.3 ms a frame with nobody home, 3.5 ms with 11 people; the still layer takes 21 to 69 ms once; each person's picture about 11 ms once.
+- **Tests:** `camp.spots()` (button boxes), `camp.people()` (where each person is, CSS pixels), `camp.info()` (`stage`, `tents`), `camp.stats`.
+
+**The desk's blocks** (each returns an element; append it where you like):
+- `panel(title, content, onClose, { lead, foot })`: a full-screen desk with a heading, Close, a scrolling middle and an optional bar of buttons. Esc closes it. The caller appends it and removes it in `onClose`.
+- `photoBoard(people, onPick)`: clipped photos with stamps. `people: [{ id, kind, name, state, note, known }]`; `note` is the line shown when a photo is tapped; a waiting person is a "?" unless `known` (a briefing knows who is out there).
+- `journal(pages, onRead)`: `pages: [{ id, title, text, from, found, isNew, hint }]`. A found page opens to read; one not found is a dark sheet with `hint` (where to look).
+- `partsTrays(parts)` and `costChips(cost, have)`.
+- `workshopList(items, onBuild, have)`: `items: [{ id, name, desc, color, count, cost, can, why, button }]`. Rebuild the list after a build (it holds no state).
+- `beltPicker(owned, belt, onChange, { slots, fixed })`: `owned: [{ id, name, count, color, desc, isNew }]`, `belt`: ids on it. Tapping something owned puts it on (taking the place of the oldest when full) or takes it off; `onChange(ids)` each time. `fixed: [{ name, count, color }]` are boost and health packs.
+- `paper(title, lines, { tilt })`, `section(title, ...kids)`, `deskButton(text, onclick, { ghost, disabled })`.
+
+**How it is wired (`meta/base.js`, `meta/briefing.js`, `meta/workshop.js`):**
+- **One scene, made once.** `initBase` calls `createCamp({ onTap })` and puts it in the `#mBase` screen; `showBase` calls `camp.set(campData(levels, seen))` and `camp.start()`; `hideBase` calls `camp.stop()`. The scene is also stopped while a panel is over it, and it stops itself while the tab is hidden. The big button in the bar has the id `mBaseBack`.
+- **`campData(levels, seen)`** (`meta/workshop.js`) builds the scene's object from the save: `peopleNow(levels)` (everyone, with `state` from `stateOf`, `with` = their relative's id, and `far: true` with no name for someone on a level that isn't open yet: the scene only counts those, "+N FURTHER UP"), parts (`deskParts` turns `elec` into `electronics`), the belt (one entry per `slots()`, short names `Noise` / `Sweep` / `Heat` so nothing wraps), boosts, health packs carried, and the upgrades bought. The workshop is always built; the lab is a frame until a scientist is home, a page is found or a third device is known (it still opens).
+- **The "!" on a building** shows only for something new since you last opened it. `save().camp = { pages, known, people }` holds what each building held then. Lab: a page or a device it hasn't shown you. Board: the count of people home or taken has changed since (`peopleMark`). Workshop: an upgrade you can afford, or something you have none of and can afford (not "any build", which would be always on).
+- **Taps** (`onTap` in `base.js`): `lab` = `journalView` (found pages to read, a dark sheet per open level whose page is still out there) + `labView` (what the lab has made, and whether something has no answer yet); `workshop` and `parts` = `workshopView` (trays, builds, upgrades; it repaints itself after a build); `board` and `person` = `boardView` (a tapped person's photo is picked and scrolled to); `belt` (any slot in the bar) = `beltView`; `helipad` and `fly` = the map, one tap. A person standing at a building is still tappable: the building's button hands a tap within 15 units of someone to them (`nearest` in `scene.js`).
+- **Rules stay in `meta/gear.js`.** The views only call `build`, `buyUpgrade`, `setBelt(ids)` (new: sets the belt outright, for the desk's picker) and the readers. Nothing in `meta/camp/` reads the save.
+- **The briefing** is `panel(level name, [paper(zone, the job), photoBoard(people on the level, known), paper(the way out, who makes it harder, the radio), beltView(levels, lv), the page line], null, { foot: [Map, Start] })`. Ids kept for keys and tests: `mBriefStart`, `mBriefBack`, `mBriefWay`, `mBriefFun`, `mBriefPage`, `mBelt`, `mBeltWarn`. The belt you last chose is on already, so Start is one tap. It has no drawn map of the level.
+- **Keys:** Esc closes a panel (the desk's own handler); with no panel open Esc or Enter at camp goes to the map (`flow.js` checks `basePanelOpen()` first).
+- **Cards** (a page found, a device built) are unchanged: `showCards` over the briefing, the map or the result, each needing OK.
+- **Crowds:** more than ten people round the fire stand in two rings, and the tents that would be under the outer ring are left out. The "still out there" row holds as many outlines as fit 15 units apart.
+- **A fix that came out of testing this (`core/loop.js`):** a frame's time could be earlier than the last `resetClock()` when the page was busy, so the game stepped backwards once, a monster's rise went negative, `dome()` threw and the frame loop stopped for good. The step is never negative now.
+- **Tests:** `__test.camp` = `{ scene, panel(), tap(id, detail), close(), data() }`. The made-up demo at `?campdemo` still works and is untouched by the save.
 
 ## How the monsters are drawn (`src/monsters/art/`, 2026-12-21)
 The owner asked for the creature in the game to be the creature on the game card, and well animated. No image was generated: each monster is a small **solid model written in code**, turned into pictures from the game's tilted camera.
@@ -448,9 +532,9 @@ Measured on 2026-12-20 after the owner said the full game ran slowly (Playwright
 
 ## Not built yet
 - Saving in the middle of a mission (leave and that run is gone).
-- Skill upgrades for people, or anything to spend at camp: benefits are fixed and always on.
+- Skill upgrades for people (camp upgrades bought with parts exist: see "Devices, belt, parts, pages").
 - More zones, monsters and ways out: two zones (pines, lake), two monsters (leviathan, tracker), three ways out (helicopter, truck, garage) and the radio.
-- Story notes in the houses.
+- A third kind of monster (its page and device would plug into `monsters/lore.js`).
 - A second person of the same type on one level (see "Who is who").
 - The briefing's story text is not rewritten for a replay (level 1's still says the helicopter is on its pad; the line under "The way out" says it has gone).
 - The snowmobile ride-out is not steered; noisemakers do nothing to the tracker.

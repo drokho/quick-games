@@ -1,0 +1,162 @@
+// DEVICES, THE BELT, HEALTH PACKS, PARTS AND THE PAGE, as they work inside a mission.
+//   - A device is something a scientist at camp can build. You carry up to BELT_SLOTS KINDS of
+//     device on your belt (chosen on the briefing); each kind on the belt has its own button.
+//     A device you find whose kind is not on your belt goes back to camp (G.toCamp) if you get out.
+//   - Speed boosts and health packs are always with you and have buttons of their own.
+//   - Parts (electronics, engine parts, scrap) come out of chests and bumps and are spent at camp.
+//   - One page of field notes can turn up in a level's chests: likelier with every chest opened.
+// What you own, what things cost and what a finished mission banks is in meta/gear.js.
+// To add a device: add an entry to DEVICES (and a `use` here); to tie it to a monster, name it in
+// monsters/lore.js. Nothing else needs to change: the belt, the buttons, the workshop and the
+// loot tables all read DEVICES.
+import { buzz } from '../run.js';
+import { sfx } from '../core/audio.js';
+import { puff } from '../core/fx.js';
+import { hud } from '../core/hud.js';
+import { msgs, note } from '../core/messages.js';
+import { F, G } from '../core/state.js';
+import { HP_MAX, dropping } from '../party/player.js';
+import { MONSTERS } from '../registry.js';
+import { throwLure } from './items.js';
+
+export const BELT_SLOTS = 2;         // kinds of device you can carry (a camp upgrade adds a third)
+export const KIT_CARRY = 3;          // health packs you can carry (camp upgrades add to it)
+export const PACK_HEAL = 40;         // health a health pack gives back...
+export const PACK_WARM = 30;         // ...and warmth
+export const PACK_CD = 1.2;          // seconds before another can be used
+export const SWEEP_TIME = 20;        // a trail sweeper: seconds you leave no footprints...
+export const SWEEP_R = 420;          // ...and the prints this close to you that it wipes at once
+export const SWEEP_BLIND = 6;        // seconds a tracker can smell nothing after its trail is wiped
+export const HEAT_TIME = 30;         // a heat pack: seconds you lose no warmth (and it fills your warmth at once)
+export const PAGE_BY = 6;            // the page is certain by this many chests (fewer on a level with fewer chests)
+export const PART_NAMES = { elec: 'electronics', engine: 'engine parts', scrap: 'scrap' };
+// what a supply building's chest holds besides its supplies, by the kind of building
+export const HUT_PARTS = { radio: { elec: 2 }, cabin: { elec: 1, scrap: 1 }, shed: { engine: 2 } };
+export const BUMP_PARTS = { scrap: 1 };   // under a bump that had something in it
+
+// `cost` is in parts, two kinds each. `counters` is the monster it was invented for (monsters/lore.js names it too).
+export const DEVICES = {
+  noise: { id: 'noise', name: 'Noisemaker', short: 'Throw', color: '#12827a', counters: 'leviathan', cost: { elec: 1, scrap: 1 },
+    text: 'Throw it. Anything that hunts by sound goes for the rattle and cannot hear you for a few seconds.' },
+  sweep: { id: 'sweep', name: 'Trail sweeper', short: 'Sweep', color: '#4f63b0', counters: 'tracker', cost: { elec: 1, engine: 1 },
+    text: `Wipes the footprints around you and you leave none for ${SWEEP_TIME} seconds. The tracker loses your trail.` },
+  heat: { id: 'heat', name: 'Heat pack', short: 'Heat', color: '#d9661f', counters: null, cost: { engine: 1, scrap: 2 },
+    text: `Full warmth at once, and you lose none for ${HEAT_TIME} seconds: for cocoons, hiding and long waits.` }
+};
+// things the workshop builds that are not belt devices
+export const SUPPLIES = {
+  boost: { id: 'boost', name: 'Speed boost', cost: { engine: 1, scrap: 1 }, text: 'Everyone runs for 6 seconds. Always with you.' },
+  kit: { id: 'kit', name: 'Health pack', cost: { elec: 1, scrap: 2 }, text: `Gives back ${PACK_HEAL} health and some warmth. Always with you, up to what you can carry.` }
+};
+
+// how many of a device you are carrying (noisemakers keep their old home, G.lures)
+export const devCount = id => id === 'noise' ? G.lures : (G.dev[id] || 0);
+export const onBelt = id => G.belt.includes(id);
+const pop = (text, x, y) => G.pops.push({ x: x ?? G.player.x, y: (y ?? G.player.y) - 20, t: G.t, text, gold: true, long: true });
+
+// Set up at the start of a mission (level.js reset()): the belt and what is on it, the packs, and the page.
+// A mission started without the map (tests, bots) carries noisemakers only, as before.
+export function resetDevices(loot) {
+  const stock = loot.stock || {};
+  G.belt = (loot.belt || ['noise']).filter(id => DEVICES[id]);
+  G.dev = {};
+  for (const id of G.belt) if (id !== 'noise') G.dev[id] = Math.max(0, (stock.dev || {})[id] | 0);
+  if (!onBelt('noise')) G.lures = 0;                 // (reset() has just set it from the stock)
+  G.kitCap = loot.kitCap || KIT_CARRY;
+  G.kits = Math.min(G.kitCap, stock.kits ?? KIT_CARRY);
+  G.kitCd = 0; G.sweep = 0; G.heat = 0; G.used = {};
+  G.toCamp = { dev: {}, kits: 0 };
+  G.partsGot = { elec: 0, engine: 0, scrap: 0 };
+  // the page: { title, text, about } from meta/gear.js, or none (already found here, or a mission without the map)
+  G.page = loot.page ? { def: loot.page, chests: 0, found: false, by: Math.max(1, Math.min(PAGE_BY, (loot.supplyHuts | 0) || PAGE_BY)) } : null;
+}
+
+// You found a device: onto the belt if its kind is there, otherwise it is set aside for camp.
+export function gainDevice(id, n = 1) {
+  const d = DEVICES[id];
+  if (onBelt(id)) { if (id === 'noise') G.lures += n; else G.dev[id] = (G.dev[id] || 0) + n; return `+${n} ${d.name.toUpperCase()}`; }
+  G.toCamp.dev[id] = (G.toCamp.dev[id] || 0) + n;
+  return `+${n} ${d.name.toUpperCase()} (TO CAMP)`;
+}
+// A health pack: carried if there is room, otherwise set aside for camp.
+export function gainKit() {
+  if (G.kits < G.kitCap) { G.kits++; return '+1 HEALTH PACK'; }
+  G.toCamp.kits++; return '+1 HEALTH PACK (TO CAMP)';
+}
+// Parts: { elec, engine, scrap }. Returns the line to show ("+2 ELECTRONICS").
+export function gainParts(got) {
+  const out = [];
+  for (const k in got) { if (!got[k]) continue; G.partsGot[k] = (G.partsGot[k] || 0) + got[k]; out.push(`+${got[k]} ${(k === 'engine' && got[k] === 1 ? 'engine part' : PART_NAMES[k]).toUpperCase()}`); }
+  return out.join(' · ');
+}
+export const hutParts = kind => HUT_PARTS[kind] || { scrap: 1 };
+
+// The page. Called for every chest opened: the odds are chests opened / `by`, so the `by`th chest is certain.
+export function chestPage(roll = Math.random()) {
+  const pg = G.page;
+  if (!pg || pg.found) return false;
+  pg.chests++;
+  if (roll >= pg.chests / pg.by) return false;
+  pg.found = true; pg.at = pg.chests;
+  sfx.pickup(); buzz('medium');
+  note(`${pg.def.title}\n\n${pg.def.text}`);
+  return true;
+}
+
+const canUse = () => !msgs.open && G.mode === 'play' && !dropping();
+// A health pack: health and some warmth back, at once.
+export function useKit() {
+  if (!canUse() || G.kits < 1 || G.kitCd > 0) return false;
+  if (G.hp >= HP_MAX && G.warm >= 60) { pop('NOT HURT'); return false; }
+  G.kits--; G.kitCd = PACK_CD;
+  G.hp = Math.min(HP_MAX, G.hp + PACK_HEAL); G.warm = Math.min(100, G.warm + PACK_WARM);
+  pop('HEALTH PACK'); sfx.pickup(); buzz('medium'); hud();
+  return true;
+}
+// what each device does when its button is pressed; returns true if one was used up
+const USE = {
+  noise() { throwLure(); return false; },            // (throwLure counts it down itself, and throws a stick first if you hold one)
+  sweep() {
+    if (G.sweep > SWEEP_TIME - 1) return false;
+    const p = G.player;
+    G.prints = G.prints.filter(q => Math.hypot(q.x - p.x, q.y - p.y) > SWEEP_R);
+    G.sweep = SWEEP_TIME;
+    for (const m of G.beasts) { const k = MONSTERS[m.type]; if (k.loseScent) k.loseScent(m, SWEEP_BLIND); }
+    G.rings.push({ x: p.x, y: p.y, t: G.t }); puff(p.x, p.y, 14, 120, 0.6);
+    pop('TRAIL WIPED'); sfx.whoosh(); buzz('medium');
+    return true;
+  },
+  heat() {
+    if (G.heat > HEAT_TIME - 1) return false;
+    G.heat = HEAT_TIME; G.warm = 100;
+    pop('HEAT PACK'); sfx.pickup(); buzz('medium');
+    return true;
+  }
+};
+// The belt button in place `slot` (0, 1, 2), or a device by id.
+export function useDevice(slot) {
+  const id = typeof slot === 'string' ? slot : G.belt[slot];
+  if (!id || !canUse()) return false;
+  if (id !== 'noise' && devCount(id) < 1) return false;
+  const used = USE[id]();
+  if (used) { G.dev[id]--; G.used[id] = (G.used[id] || 0) + 1; hud(); }
+  return used;
+}
+// seconds of a device's effect left (for its button's label)
+export const devSecs = id => id === 'sweep' ? G.sweep : id === 'heat' ? G.heat : 0;
+// how much of a device's effect is left, 0 to 1 (for its button)
+export const devGoing = id => id === 'sweep' ? G.sweep / SWEEP_TIME : id === 'heat' ? G.heat / HEAT_TIME : 0;
+
+let sweepT = 0;
+export function updateDevices(dt) {
+  if (!F.playing) return;
+  G.kitCd = Math.max(0, G.kitCd - dt);
+  G.heat = Math.max(0, G.heat - dt);
+  if (G.sweep > 0) {
+    G.sweep = Math.max(0, G.sweep - dt);
+    // the sweeper drags behind the last of the line: a little snow thrown up where prints would be
+    sweepT -= dt;
+    if (sweepT <= 0 && G.player.moving && !G.inside) { sweepT = 0.22; const last = G.party[G.party.length - 1] || G.player; puff(last.x, last.y + 4, 2, 26, 0.35); }
+    if (G.sweep <= 0) pop('SWEEPER DONE');
+  }
+}

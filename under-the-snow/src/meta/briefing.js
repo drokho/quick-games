@@ -1,11 +1,14 @@
-// THE BRIEFING: the card before a level. Who is out there (useful, or a rescue and who's waiting
-// for them), where each of them is for THIS attempt (saved and at camp, taken and in a cocoon, or
-// waiting to be found), how you get out, and who makes it harder.
+// THE BRIEFING: the field desk before a level (meta/camp/desk.js). The job on a sheet of paper,
+// a photo of everyone on the level with where each of them is for THIS attempt (saved and at camp,
+// taken and in a cocoon, or waiting to be found), how you get out and who makes it harder, whether
+// the level's page is still out there, and your belt. The belt you last chose is already on, so
+// Start needs nothing else.
 import { ESCAPES, PEOPLE } from '../registry.js';
+import { deskButton, panel, paper, photoBoard, section } from './camp/desk.js';
 import { attemptFor, peopleOf, relativeOf, stateOf, statusOf, zoneName, zoneOf } from './progress.js';
-import { allSaved, save, savedIn } from './save.js';
-import { portrait } from './sprites.js';
-import { carrying, clear, el, names, screen } from './ui.js';
+import { allSaved, levelRec } from './save.js';
+import { clear, el, names, screen } from './ui.js';
+import { beltView } from './workshop.js';
 
 let root = null;
 export function initBriefing() { root = screen('mBrief', 'Mission briefing'); }
@@ -18,47 +21,57 @@ function familyLine(levels, q) {
   if (q.relation) return `${r.name}'s ${q.relation}` + (home ? `. ${r.name} is waiting at camp.` : `. ${r.name} hasn't been found yet.`);
   return home ? `${r.name} is waiting for them at camp.` : `Family of ${r.name}, who hasn't been found yet.`;
 }
+// everything about one person on this level, shown under the board when their photo is tapped
+function noteOf(levels, lv, q) {
+  const s = stateOf(lv, q);
+  return [
+    `${q.name}, ${q.typeName.toLowerCase()} (${q.kind === 'useful' ? 'useful' : 'a rescue'}).`,
+    s === 'saved' ? 'Saved: at camp.' : s === 'taken' ? 'Dragged away on an earlier try. Your tracker points to the cocoon: stand on it and keep still, 15 seconds in all, to break them out.' : 'Waiting to be found.',
+    q.kind === 'useful' && q.benefit ? `At camp: ${q.benefit}.` : '',
+    familyLine(levels, q) || '',
+    q.harder ? `Harder: ${q.harder}.` : ''
+  ].filter(Boolean).join(' ');
+}
 
 // opts: { onStart(), onBack(), backLabel }
 export function showBriefing(levels, lv, opts) {
-  const ppl = peopleOf(lv), got = savedIn(lv.id), st = statusOf(levels, lv);
+  const ppl = peopleOf(lv), st = statusOf(levels, lv);
   const esc = ESCAPES[lv.escape.type];
   const need = esc && esc.requires ? esc.requires.map(id => (PEOPLE[id] ? PEOPLE[id].the : id)) : [];
   const at = attemptFor(levels, lv), out = ppl.filter(q => at.forFun || stateOf(lv, q) !== 'saved');
   const hard = out.filter(q => q.harder);
-  // each person's place this attempt: [tag class, tag text]
-  const tagOf = q => { const s = stateOf(lv, q); return s === 'saved' ? ['done', '✓ Saved: at camp'] : s === 'taken' ? ['taken', 'Taken: in a cocoon'] : ['wait', 'Waiting to be found']; };
+  const job = [
+    lv.briefing && lv.briefing.text ? lv.briefing.text : null,
+    st.complete ? el('p', { class: 'deskMark', id: 'mBriefFun', text: 'You have saved everyone here. Playing it again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
+      : st.saved || st.taken ? el('p', { class: 'deskMark', id: 'mBriefFun', text: `${st.saved} of ${st.of} saved here. This time you are going back for ${names(out.map(q => q.name))}.` }) : null
+  ].filter(Boolean);
+  const board = photoBoard(ppl.map(q => ({ id: q.id, kind: q.type, name: q.name, state: at.forFun ? 'waiting' : stateOf(lv, q), known: true, note: noteOf(levels, lv, q) })));
+  board.id = 'mBriefPeople';
+  const way = [
+    el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for it.` : '') : 'Unknown.' }),
+    hard.length ? el('p', { id: 'mBriefHard', text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
+    el('p', { id: 'mBriefRadio', text: at.noVehicle
+      ? 'The Radio button calls a helicopter to a flare about 300m from where you call it, 60 seconds later. Get there with whoever is with you: every monster hears the call.'
+      : 'You can also leave at any time with the Radio button: a helicopter comes to a flare about 300m away in 60 seconds for you and whoever is with you, and anyone else stays out here for next time. Every monster hears the call.' })
+  ].filter(Boolean);
+  const page = levelRec(lv.id).page
+    ? el('p', { class: 'deskSmall', id: 'mBriefPage', text: 'You have found the page of notes that was here.' })
+    : el('p', { class: 'deskSmall', id: 'mBriefPage', text: 'A page of notes is in one of the chests here. Each chest you open makes the next likelier to hold it; the sixth is certain.' });
+  const start = deskButton('Start', opts.onStart), back = deskButton(opts.backLabel || 'Map', opts.onBack, { ghost: true });
+  start.id = 'mBriefStart'; back.id = 'mBriefBack';
+  const p = panel(lv.name, [
+    paper(zoneName(zoneOf(lv)), job, { tilt: true }),
+    section('Out there', el('p', { class: 'deskSmall', text: 'Tap a photo to see who they are.' }), board),
+    section('The way out', paper('', way)),
+    section('Your belt', beltView(levels, lv), page,
+      el('p', { class: 'deskSmall', id: 'mBriefStock', text: 'What you get out with comes back with you. Parts and anything you find that is not on your belt go to camp, if you get out.' }))
+  ], null, { foot: [back, start] });
+  p.dataset.panel = 'briefing';
   clear(root);
-  root.append(
-    el('div', { class: 'mScroll mPad', tabindex: '0' },
-      el('p', { class: 'mKicker', text: zoneName(zoneOf(lv)) }),
-      el('h2', { text: lv.name }),
-      lv.briefing && lv.briefing.text ? el('p', { class: 'mLead', text: lv.briefing.text }) : null,
-      st.complete ? el('p', { class: 'mNoteLine', id: 'mBriefFun', text: 'You have saved everyone here. Playing it again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
-        : st.saved || st.taken ? el('p', { class: 'mNoteLine', id: 'mBriefFun', text: `${st.saved} of ${st.of} saved here. This time you are going back for ${names(out.map(q => q.name))}.` }) : null,
-      el('h3', { text: 'Who is out there' }),
-      el('ul', { class: 'mPeople' }, ppl.map(q => el('li', { class: got.has(q.id) ? 'got' : '', 'data-state': stateOf(lv, q) },
-        portrait(q.type, 54),
-        el('div', {},
-          el('p', { class: 'mWho' }, el('b', { text: q.name }), el('span', { text: ' · ' + q.typeName }),
-            el('em', { class: 'mTag ' + q.kind, text: q.kind === 'useful' ? 'Useful' : 'Rescue' }),
-            el('em', { class: 'mTag ' + tagOf(q)[0], text: tagOf(q)[1] })),
-          stateOf(lv, q) === 'taken' ? el('p', { class: 'mWhy hard', text: 'Dragged away on an earlier try. Your tracker points to the cocoon: stand on it and keep still, 15 seconds in all, to break them out.' }) : null,
-          q.kind === 'useful' && q.benefit ? el('p', { class: 'mWhy', text: 'At camp: ' + q.benefit + '.' }) : null,
-          familyLine(levels, q) ? el('p', { class: 'mWhy', text: familyLine(levels, q) }) : null,
-          q.harder ? el('p', { class: 'mWhy hard', text: 'Harder: ' + q.harder + '.' }) : null)))),
-      el('h3', { text: 'The way out' }),
-      el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for it.` : '') : 'Unknown.' }),
-      hard.length ? el('p', { text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
-      el('p', { class: 'mWhy', id: 'mBriefStock', text: `Carrying: ${carrying(save().stock)}. What you get out with comes with you to the next level.` }),
-      el('p', { class: 'mWhy', id: 'mBriefRadio', text: at.noVehicle
-        ? 'The Radio button calls a helicopter to a flare about 300m from where you call it, 60 seconds later. Get there with whoever is with you: every monster hears the call.'
-        : 'You can also leave at any time with the Radio button: a helicopter comes to a flare about 300m away in 60 seconds for you and whoever is with you, and anyone else stays out here for next time. Every monster hears the call.' })),
-    el('div', { class: 'mBar' },
-      el('button', { class: 'mBtn ghost', id: 'mBriefBack', text: opts.backLabel || 'Map', onclick: opts.onBack }),
-      el('button', { class: 'mBtn', id: 'mBriefStart', text: 'Start', onclick: opts.onStart })));
+  root.append(p);
   root.classList.add('on');
-  root.querySelector('.mScroll').scrollTop = 0;
+  p.querySelector('.deskBody').scrollTop = 0;
+  start.focus({ preventScroll: true });
 }
-export function hideBriefing() { root.classList.remove('on'); }
+export function hideBriefing() { root.classList.remove('on'); clear(root); }
 export const briefingOpen = () => root.classList.contains('on');

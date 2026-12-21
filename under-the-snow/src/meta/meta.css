@@ -112,3 +112,40 @@
   .meta .mCampArt { height: 110px; }
   .mNode { width: 46px; height: 46px; }
 }
+
+/* ---- the belt, the workshop and the journal (meta/workshop.js) ---- */
+.mBeltRow { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.mDev {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 12px; border: 2px solid rgba(22, 32, 44, .3);
+  background: #eef3f8; color: #16202c; font: inherit; text-align: left; cursor: pointer; min-height: 58px;
+}
+.mDev.on { border-color: #16202c; background: #fff; box-shadow: 0 0 0 2px #f2a516; }
+.mDev:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+.mDevText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mDevText b { font-size: clamp(14px, 4vw, 16px); font-weight: 900; }
+.mDevText small { font-size: clamp(12px, 3.3vw, 13.5px); font-weight: 600; opacity: .8; line-height: 1.25; }
+.mDevText small.mDevVs { color: #8c1f18; opacity: 1; font-weight: 800; }
+.mDevTick { flex: none; font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: rgba(22, 32, 44, .12); }
+.mDev.on .mDevTick { background: #16202c; color: #fff; }
+.mDevIcon { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--dc); box-sizing: border-box; background: #f4f8fb; position: relative; }
+.mDevIcon::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--dc); }
+.mDevIcon[data-dev="sweep"]::after { border-radius: 2px; inset: 9px 6px; background: repeating-linear-gradient(90deg, var(--dc) 0 3px, transparent 3px 5px); }
+.mDevIcon[data-dev="heat"]::after { border-radius: 0; inset: 6px 8px; clip-path: polygon(50% 0, 78% 34%, 70% 44%, 100% 70%, 78% 100%, 22% 100%, 0 70%, 22% 38%, 36% 52%); }
+.mDevIcon[data-dev="boost"]::after { border-radius: 0; inset: 6px 9px; clip-path: polygon(62% 0, 8% 58%, 44% 58%, 30% 100%, 92% 40%, 56% 40%); }
+.mDevIcon[data-dev="kit"]::after { border-radius: 2px; inset: 8px; background: linear-gradient(var(--dc), var(--dc)) center / 4px 100% no-repeat, linear-gradient(var(--dc), var(--dc)) center / 100% 4px no-repeat; }
+.mParts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 !important; }
+.mParts span { padding: 4px 10px; border-radius: 999px; background: #16202c; color: #f4f8fb; font-size: 13px; font-weight: 700; }
+.mParts b { font-weight: 900; font-size: 15px; }
+.mBuilds { list-style: none; margin: 6px 0; padding: 0; }
+.mBuild { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(22, 32, 44, .14); }
+.mBtn.small { min-width: 74px; min-height: 42px; padding: 6px 14px; font-size: 13px; }
+.mBtn:disabled { opacity: .35; cursor: default; }
+.mPage { border-left: 3px solid #12827a; background: rgba(18, 130, 122, .08); margin: 6px 0; padding: 7px 10px; border-radius: 0 8px 8px 0; }
+.mPage summary { cursor: pointer; font-size: clamp(14px, 3.9vw, 16px); }
+.mPage summary small { opacity: .75; font-weight: 600; }
+.mPage p { font-style: italic; }
+.mCardText { white-space: pre-line; text-align: left; }
+.mBeltJump { display: flex; align-items: center; gap: 6px; width: 100%; margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; border: 2px solid #16202c; background: #fff; color: #16202c; font: inherit; font-size: clamp(13px, 3.7vw, 15px); font-weight: 600; text-align: left; cursor: pointer; }
+.mBeltJump b { font-weight: 900; flex: none; }
+.mBeltJump span { flex: 1; min-width: 0; }
+.mBeltJump em { flex: none; font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: #16202c; color: #fff; }

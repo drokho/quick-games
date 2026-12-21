@@ -37,6 +37,7 @@ export function openMsg() {
   inp.active = false; inp.keys.clear(); inp.shift = false;
   const q = typeof msgs.open === 'object' ? msgs.open : null;
   $('msgText').textContent = q ? q.text : msgs.open; show('msg', true);
+  $('msgText').parentNode.classList.toggle('long', String(q ? q.text : msgs.open).length > 170);   // a page of notes: smaller, left-aligned
   $('msgOk').textContent = q ? q.yes : 'OK'; $('msgNo').textContent = q ? q.no : ''; $('msgNo').hidden = !q;
   (q ? $('msgNo') : $('msgOk')).focus({ preventScroll: true });
   if (AC && !paused) AC.suspend().catch(() => {});   // the rumble and the engine stop with everything else

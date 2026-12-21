@@ -23,6 +23,11 @@ export const G = {
   lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
   // the radio (escapes/radio.js): the pickup on its way, its ending, and how you got out if not by the level's escape
   radio: null, rend: null, method: null,
+  // devices, the belt, health packs, parts and the page (world/devices.js): the device kinds on your belt, how many of each
+  // (noisemakers stay in G.lures), health packs carried and their limit, what is set aside for camp, parts picked up,
+  // seconds left of the trail sweeper and the heat pack, how many of each device were used, the page in this level's chests
+  belt: ['noise'], dev: {}, kits: 0, kitCap: 3, kitCd: 0, toCamp: { dev: {}, kits: 0 }, partsGot: { elec: 0, engine: 0, scrap: 0 },
+  sweep: 0, heat: 0, used: {}, page: null,
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],
   // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):
