@@ -27,6 +27,8 @@ export const PACK_CD = 1.2;          // seconds before another can be used
 export const SWEEP_TIME = 20;        // a trail sweeper: seconds you leave no footprints...
 export const SWEEP_R = 420;          // ...and the prints this close to you that it wipes at once
 export const SWEEP_BLIND = 6;        // seconds a tracker can smell nothing after its trail is wiped
+export const PING_TIME = 40;         // a ground pinger: seconds the lurkers it finds stay shown...
+export const PING_R = 650;           // ...and how far from you it reaches
 export const HEAT_TIME = 30;         // a heat pack: seconds you lose no warmth (and it fills your warmth at once)
 export const PAGE_BY = 6;            // the page is certain by this many chests (fewer on a level with fewer chests)
 export const PART_NAMES = { elec: 'electronics', engine: 'engine parts', scrap: 'scrap' };
@@ -40,6 +42,8 @@ export const DEVICES = {
     text: 'Throw it. Anything that hunts by sound goes for the rattle and cannot hear you for a few seconds.' },
   sweep: { id: 'sweep', name: 'Trail sweeper', short: 'Sweep', color: '#4f63b0', counters: 'tracker', cost: { elec: 1, engine: 1 },
     text: `Wipes the footprints around you and you leave none for ${SWEEP_TIME} seconds. The tracker loses your trail.` },
+  ping: { id: 'ping', name: 'Ground pinger', short: 'Ping', color: '#a3284f', counters: 'lurker', cost: { elec: 2, scrap: 1 },
+    text: `A thump through the snow. Every lurker lying in wait near you shows itself for ${PING_TIME} seconds, with how close you can walk, and is slow to strike while it shows.` },
   heat: { id: 'heat', name: 'Heat pack', short: 'Heat', color: '#d9661f', counters: null, cost: { engine: 1, scrap: 2 },
     text: `Full warmth at once, and you lose none for ${HEAT_TIME} seconds: for cocoons, hiding and long waits.` }
 };
@@ -64,7 +68,7 @@ export function resetDevices(loot) {
   if (!onBelt('noise')) G.lures = 0;                 // (reset() has just set it from the stock)
   G.kitCap = loot.kitCap || KIT_CARRY;
   G.kits = Math.min(G.kitCap, stock.kits ?? KIT_CARRY);
-  G.kitCd = 0; G.sweep = 0; G.heat = 0; G.used = {};
+  G.kitCd = 0; G.sweep = 0; G.heat = 0; G.ping = 0; G.used = {};
   G.toCamp = { dev: {}, kits: 0 };
   G.partsGot = { elec: 0, engine: 0, scrap: 0 };
   // the page: { title, text, about } from meta/gear.js, or none (already found here, or a mission without the map)
@@ -126,6 +130,16 @@ const USE = {
     pop('TRAIL WIPED'); sfx.whoosh(); buzz('medium');
     return true;
   },
+  ping() {
+    if (G.ping > PING_TIME - 1) return false;
+    const p = G.player;
+    let n = 0;
+    for (const m of G.beasts) { const k = MONSTERS[m.type]; if (k.reveal && Math.hypot(m.x - p.x, m.y - p.y) < PING_R) { k.reveal(m, PING_TIME); n++; } }
+    G.ping = PING_TIME;
+    G.rings.push({ x: p.x, y: p.y, t: G.t }); puff(p.x, p.y, 10, 90, 0.5);
+    pop(n ? `PING: ${n} LYING IN WAIT` : 'PING: NOTHING NEAR'); sfx.thump(); buzz('medium');
+    return true;
+  },
   heat() {
     if (G.heat > HEAT_TIME - 1) return false;
     G.heat = HEAT_TIME; G.warm = 100;
@@ -143,15 +157,16 @@ export function useDevice(slot) {
   return used;
 }
 // seconds of a device's effect left (for its button's label)
-export const devSecs = id => id === 'sweep' ? G.sweep : id === 'heat' ? G.heat : 0;
+export const devSecs = id => id === 'sweep' ? G.sweep : id === 'heat' ? G.heat : id === 'ping' ? G.ping : 0;
 // how much of a device's effect is left, 0 to 1 (for its button)
-export const devGoing = id => id === 'sweep' ? G.sweep / SWEEP_TIME : id === 'heat' ? G.heat / HEAT_TIME : 0;
+export const devGoing = id => id === 'sweep' ? G.sweep / SWEEP_TIME : id === 'heat' ? G.heat / HEAT_TIME : id === 'ping' ? G.ping / PING_TIME : 0;
 
 let sweepT = 0;
 export function updateDevices(dt) {
   if (!F.playing) return;
   G.kitCd = Math.max(0, G.kitCd - dt);
   G.heat = Math.max(0, G.heat - dt);
+  G.ping = Math.max(0, G.ping - dt);
   if (G.sweep > 0) {
     G.sweep = Math.max(0, G.sweep - dt);
     // the sweeper drags behind the last of the line: a little snow thrown up where prints would be

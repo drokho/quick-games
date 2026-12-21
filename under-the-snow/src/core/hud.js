@@ -93,7 +93,8 @@ export function drawTracker() {
   // every leviathan that's off the screen, always. With the scientist you can also tell whether
   // it has heard you: red and flashing when it's after something, grey and steady when it isn't.
   for (const b of G.beasts) {
-    targets.push(MONSTERS[b.type].marker(b));
+    const mk = MONSTERS[b.type].marker(b);     // (none: a lurker lying hidden)
+    if (mk) targets.push(mk);
   }
   const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
   const [px, py] = onScreen(p.x, p.y);
