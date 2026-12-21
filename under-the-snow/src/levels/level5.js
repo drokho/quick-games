@@ -3,14 +3,15 @@
 export const LEVEL_5 = {
   id: 'level-5', name: 'The far shore', zone: 'lake',
   overworld: { order: 5, zone: 'lake', needs: 13 },
-  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two things hunting: one by sound, one by your footprints." },
+  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two things hunting: one by sound, one by your footprints. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe." },
   mapSize: [4800, 6600],
   terrain: 'lake',
   terrainOpts: { thin: 30, drifts: 44, holes: 12 },
   monsters: [
     { type: 'leviathan', count: 1, wakeAtPeople: 0, far: 1400 },
     { type: 'tracker', count: 1, wakeAtPeople: 1, far: 900 },
-    { type: 'leviathan', count: 1, wakeAtPeople: 4, far: 1100, props: { second: true } }
+    { type: 'leviathan', count: 1, wakeAtPeople: 4, far: 1100, props: { second: true } },
+    { type: 'lurker', count: 2, wakeAtPeople: 0 }      // lying in wait on the snow from the start, looking like bumps (never under bare ice)
   ],
   people: [
     { id: 'l5-scientist', type: 'sci', name: 'Ines', kind: 'useful' },

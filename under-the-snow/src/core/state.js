@@ -12,6 +12,7 @@ export const G = {
   pace: 0, loud: 0, end: null, coldT: 0,
   noiseBoost: 0,        // extra distance you're heard from this frame (thin ice cracking, a shout); set to 0 each frame by terrainUpdate
   trackerTold: false,   // the tracker's explanation has been shown this run (monsters/tracker.js)
+  lurkerTold: false,    // the lurker's explanation has been shown this run (monsters/lurker.js)
   lake: null,           // the frozen lake's layout on a 'lake' level (world/terrain/lake.js), else null
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, bonks: 0 /* times a monster ran into a building */, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: '',
@@ -27,7 +28,7 @@ export const G = {
   // (noisemakers stay in G.lures), health packs carried and their limit, what is set aside for camp, parts picked up,
   // seconds left of the trail sweeper and the heat pack, how many of each device were used, the page in this level's chests
   belt: ['noise'], dev: {}, kits: 0, kitCap: 3, kitCd: 0, toCamp: { dev: {}, kits: 0 }, partsGot: { elec: 0, engine: 0, scrap: 0 },
-  sweep: 0, heat: 0, used: {}, page: null,
+  sweep: 0, heat: 0, ping: 0 /* seconds a ground pinger's finds stay shown */, used: {}, page: null,
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],
   // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):

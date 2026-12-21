@@ -5,6 +5,7 @@ import { G } from '../../core/state.js';
 import { MONSTERS } from '../../registry.js';
 import { makeArt } from './creature-art.js';
 import { leviathanCfg } from './leviathan-art.js';
+import { lurkerCfg, lurkerHide } from './lurker-art.js';
 import { pump, stats, waiting } from './sprites.js';
 import { trackerCfg } from './tracker-art.js';
 
@@ -22,10 +23,11 @@ export const WARM_EVERY = 30;      // milliseconds between pictures made ahead o
 export function initMonsterArt() {
   install('leviathan', leviathanCfg());
   install('tracker', trackerCfg());
+  if (!MONSTERS.lurker.art) { install('lurker', lurkerCfg()); lurkerHide(MONSTERS.lurker); }   // (lying in wait it is drawn as a bump)
   // Make the pictures ahead of time, one every WARM_EVERY ms, while the warning, the menu, the map
   // and the briefing are up (nothing else is running then). During a mission whatever is left is
   // made a little at a time by the drawing itself (creature-art.js).
-  for (const id of ['leviathan', 'tracker']) MONSTERS[id].art.prewarm();
+  for (const id of ['leviathan', 'tracker', 'lurker']) MONSTERS[id].art.prewarm();
   const tick = () => { if (!waiting()) return; if (G.mode !== 'play' && G.mode !== 'ending' && G.mode !== 'dying') pump(0); setTimeout(tick, WARM_EVERY); };
   setTimeout(tick, 400);
 }
