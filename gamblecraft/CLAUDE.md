@@ -112,8 +112,19 @@ Minecraft names, textures, mobs or exact recipes.
   furnace entity with `stove: true` (`cookOf`/`cookTime` in recipes.ts: food only, twice as fast) and swaps to
   `stove_lit` while cooking (`furnaceLook`). Sitting (`Game.seat`, `sitOn`, `standUp`): the body is pinned at the
   seat and the eye drops to 1.05; jump or move stands you up. Paint buckets (`paint_<c>`, `uses` worn like a tool,
-  an empty bucket when done) and wallpaper rolls (`wallpaper_<c>`) work on `PAINTABLE` walls (game.ts `decorate`);
-  a roll on wallpaper of its own colour cycles the pattern (`WALLPAPER`) for free. The atlas is 32x32 tiles now.
+  an empty bucket when done) and wallpaper rolls (`wallpaper_<c>`) work on `PAINTABLE` walls (game.ts `decorate`) and
+  change **only the side you tap** (`hit.face`); the block itself (id, meta, drops) stays. A roll on a side papered in
+  its own colour cycles that side's pattern (`WALLPAPER`) for free; paint over paper (or the other way) replaces that
+  side's decoration. **Per-face decorations** (world.ts `DECO`): kept in `World.edits` beside the block edits under
+  `d:<cx>,<cz>`, a Map of cell index * 8 + face (0-5 = mesher order +x -x +y -y +z -z) -> `decoValue` (kind 1 paint /
+  2 wallpaper << 8 | pattern << 4 | colour); `getDeco`/`setDeco`. Because they ride in `edits`, saving (same region
+  record, packed by `packChunk`/`unpackChunk`: 3-byte key + 2-byte value), sending the world to friends and the host's
+  side worlds carry them as they are; old saves simply have none. Any change of block id at a cell (`set`, `applyEdit`)
+  clears all six sides; placing a block against a decorated side just hides it. The mesher looks the chunk's map up
+  once and swaps the face's tile for `paint_<c>` / `wp_<p>_<c>` (same light and AO). Multiplayer: a `deco` message
+  `[x, y, z, face, value, dim]` (pending edits are flushed first); older games ignore it. Whole painted-wall /
+  wallpaper blocks (98/99, crafted `painted_wall_<c>`, old saves) still draw from their meta; painting one gives
+  that side its own decoration. The atlas is 32x32 tiles now.
 - **Camera views (game.ts `updateCamera`):** `settings.view` 0 first person, 1 over the shoulder, 2 front view (camera
   looking at you); cycled by the 📷 touch button (hud.ts, beside pause), V / F5, or the right stick click (`cycleView`).
   The third-person camera is pulled in by solid blocks (`camRoom`: a grid ray from the eyes plus a small box check).

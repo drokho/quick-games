@@ -32,6 +32,17 @@ export const pk = (x: number, y: number, z: number) => `${x},${y},${z}`;
 
 export interface EditListener { (x: number, y: number, z: number, id: number, meta: number): void }
 
+// ---------------------------------------------------------------- paint and wallpaper on one side of a block
+/** Per-face decorations (paint buckets, wallpaper rolls) live in `World.edits` next to the block edits, under the
+ *  chunk key with `DECO` in front (`d:<cx>,<cz>`), as cell index * 8 + face (0-5, mesher order +x -x +y -y +z -z)
+ *  -> `decoValue`. So saving, sending the world to friends and the host's side worlds carry them with no extra
+ *  plumbing; `packChunk`/`unpackChunk` pick the format by the key. Older games load such a key as a chunk that
+ *  never exists, so they just ignore it. */
+export const DECO = 'd:';
+export const DECO_PAINT = 1, DECO_PAPER = 2;
+/** kind (DECO_PAINT / DECO_PAPER) << 8 | pattern << 4 | colour (WOOL_COLORS index). */
+export const decoValue = (kind: number, colour: number, pattern = 0) => (kind << 8) | ((pattern & 15) << 4) | (colour & 15);
+
 export class World {
   chunks = new Map<string, Chunk>();
   /** Every change from the generated world, per chunk: cell index -> id | meta << 8. */
@@ -66,8 +77,39 @@ export class World {
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS), key = ck(cx, cz);
     let ed = this.edits.get(key);
     if (!ed) { ed = new Map(); this.edits.set(key, ed); }
-    ed.set(idx(x - cx * CS, y, z - cz * CS), id | (meta << 8));
+    const i = idx(x - cx * CS, y, z - cz * CS), was = ed.get(i);
+    if (was === undefined || (was & 255) !== id) this.clearDeco(key, i);
+    ed.set(i, id | (meta << 8));
     this.dirtyEdits.add(key);
+  }
+
+  /** The paint and wallpaper on one side of a block (0 = none); see `DECO`. */
+  getDeco(x: number, y: number, z: number, face: number): number {
+    if (y < 0 || y >= H) return 0;
+    const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
+    return this.edits.get(DECO + ck(cx, cz))?.get(idx(x - cx * CS, y, z - cz * CS) * 8 + face) ?? 0;
+  }
+  /** Paint or paper one side of a block (v 0 takes it off). Works on unloaded chunks too (a friend's change). */
+  setDeco(x: number, y: number, z: number, face: number, v: number) {
+    if (y < 0 || y >= H || face < 0 || face > 5) return;
+    const cx = Math.floor(x / CS), cz = Math.floor(z / CS), key = ck(cx, cz), dk = DECO + key;
+    const k = idx(x - cx * CS, y, z - cz * CS) * 8 + face;
+    let m = this.edits.get(dk);
+    if ((m?.get(k) ?? 0) === v) return;
+    if (v) { if (!m) { m = new Map(); this.edits.set(dk, m); } m.set(k, v); }
+    else { m?.delete(k); if (m && !m.size) this.edits.delete(dk); }
+    this.dirtyEdits.add(dk);
+    if (this.chunks.has(key)) this.remesh.add(key);
+  }
+  /** A block that's gone or changed loses the paint and wallpaper on all its sides. */
+  private clearDeco(key: string, i: number) {
+    const m = this.edits.get(DECO + key);
+    if (!m) return;
+    let n = 0;
+    for (let f = 0; f < 6; f++) if (m.delete(i * 8 + f)) n++;
+    if (!n) return;
+    if (!m.size) this.edits.delete(DECO + key);
+    this.dirtyEdits.add(DECO + key);
   }
 
   /** Empties everything and becomes another dimension (going through a portal; its edits are loaded after). */
@@ -170,6 +212,7 @@ export class World {
       if ((STORAGE[old] || old === B.stove || old === B.stove_lit) && !((old === B.stove || old === B.stove_lit) && (id === B.stove || id === B.stove_lit))) this.entities.delete(p);
       this.growing.delete(p);
       if (growsAlone(id) || SAPLING_KIND[id]) this.growing.add(p);
+      this.clearDeco(key, i);
     }
     this.markAround(x, y, z, block(old).light !== block(id).light || isOpaque[old] !== isOpaque[id]);
     if (quiet) return true; // changes from other players: their game already did the falling and flowing
@@ -396,3 +439,20 @@ export function unpackEdits(b64: string): Map<number, number> {
   for (let o = 0; o + 3 < s.length; o += 4) m.set(s.charCodeAt(o) | (s.charCodeAt(o + 1) << 8), s.charCodeAt(o + 2) | (s.charCodeAt(o + 3) << 8));
   return m;
 }
+/** Decorations (`DECO` keys): 3 bytes of cell * 8 + face, 2 bytes of value. */
+function packDeco(m: Map<number, number>): string {
+  let s = '';
+  for (const [k, v] of m) s += String.fromCharCode(k & 255, (k >> 8) & 255, k >> 16, v & 255, (v >> 8) & 255);
+  return btoa(s);
+}
+function unpackDeco(b64: string): Map<number, number> {
+  const s = atob(b64), m = new Map<number, number>();
+  for (let o = 0; o + 4 < s.length; o += 5) {
+    const v = s.charCodeAt(o + 3) | (s.charCodeAt(o + 4) << 8);
+    if (v) m.set(s.charCodeAt(o) | (s.charCodeAt(o + 1) << 8) | (s.charCodeAt(o + 2) << 16), v);
+  }
+  return m;
+}
+/** One entry of `World.edits` for saving or sending: block edits, or a chunk's decorations (`DECO` key). */
+export const packChunk = (key: string, m: Map<number, number>) => (key.startsWith(DECO) ? packDeco(m) : packEdits(m));
+export const unpackChunk = (key: string, b64: string) => (key.startsWith(DECO) ? unpackDeco(b64) : unpackEdits(b64));

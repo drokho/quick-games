@@ -4,7 +4,7 @@
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import type { CastleSave } from './castle';
 import type { Look } from './clothesData';
-import { packEdits, Slot, unpackEdits, World, BlockEntity } from './world/world';
+import { DECO, packChunk, Slot, unpackChunk, World, BlockEntity } from './world/world';
 
 const store = RundotGameAPI.appStorage;
 
@@ -108,12 +108,13 @@ export async function loadEdits(id: string, save: WorldSave, world: World) {
   for (const r of rec.regions) {
     const reg = await getJSON<Record<string, string>>(regionKey(id, world.dim, r));
     if (!reg) continue;
-    for (const [ck, b64] of Object.entries(reg)) world.edits.set(ck, unpackEdits(b64));
+    // block edits by chunk key, and (newer saves) each chunk's paint and wallpaper under `d:<chunk key>`
+    for (const [ck, b64] of Object.entries(reg)) { try { world.edits.set(ck, unpackChunk(ck, b64)); } catch { /* skip a bad chunk */ } }
   }
   for (const [k, e] of rec.entities) world.entities.set(k, e);
 }
 
-const regionOf = (ck: string) => { const [x, z] = ck.split(',').map(Number); return `${Math.floor(x / 8)},${Math.floor(z / 8)}`; };
+const regionOf = (ck: string) => { const [x, z] = (ck.startsWith(DECO) ? ck.slice(DECO.length) : ck).split(',').map(Number); return `${Math.floor(x / 8)},${Math.floor(z / 8)}`; };
 
 /** Save the world. Returns false if the device ran out of room. */
 export async function saveWorld(save: WorldSave, world: World, all = false): Promise<boolean> {
@@ -124,7 +125,7 @@ export async function saveWorld(save: WorldSave, world: World, all = false): Pro
     for (const ck of all ? world.edits.keys() : world.dirtyEdits) touched.add(regionOf(ck));
     for (const r of touched) {
       const reg: Record<string, string> = {};
-      for (const [ck, m] of world.edits) if (regionOf(ck) === r && m.size) reg[ck] = packEdits(m);
+      for (const [ck, m] of world.edits) if (regionOf(ck) === r && m.size) reg[ck] = packChunk(ck, m);
       await setJSON(regionKey(id, dim, r), reg);
       regions.add(r);
     }

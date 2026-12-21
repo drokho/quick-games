@@ -7,7 +7,7 @@ import { I, isBlockItem, itemDef, itemOfBlock, ITEMS, TAGS } from './items';
 import { Inventory } from './inventory';
 import { Input, prefs } from './input';
 import { Renderer } from './render';
-import { World, ck, pk, FurnaceState, ChestState, BlockEntity } from './world/world';
+import { World, ck, pk, FurnaceState, ChestState, BlockEntity, DECO_PAINT, DECO_PAPER, decoValue } from './world/world';
 import { meshChunk, settings as meshSettings, lightAt } from './world/mesher';
 import { COLORS, avatar } from './net';
 import { restyle } from './avatar';
@@ -136,6 +136,8 @@ export class Game {
     hostMoving(from: number, to: number): void;
     /** Guest: you fed one of the host's animals (farming.ts). */
     feed?(m: Mob, item: number): void;
+    /** Paint or wallpaper on one side of a block. */
+    deco?(x: number, y: number, z: number, face: number, v: number): void;
     /** Horses (horses.ts): a 'horse' message (guests: to the host; the host: to one friend or everyone), and a friend's name. */
     horse?(d: unknown, to?: string): void; nameOf?(id: string): string;
   } | null = null;
@@ -1508,17 +1510,26 @@ export class Game {
     sfx.place('wool');
     this.swing = 1;
   }
-  /** Paint a wall (planks, stone and the like) with a paint bucket, or paper it with a wallpaper roll. Papering
-   *  a wall that's already papered in that colour changes the pattern instead (free). */
+  /** Paint one side of a wall (planks, stone and the like) with a paint bucket, or paper it with a wallpaper roll:
+   *  only the face you tap changes (`World.setDeco`), the block stays what it is. Papering a side that's already
+   *  papered in that colour changes its pattern instead (free). */
   private decorate(hit: Hit, held: NonNullable<Inventory['held']>) {
-    const w = this.world, id = hit.id, m = w.getMeta(hit.x, hit.y, hit.z);
-    if (!PAINTABLE.has(id)) { this.say('Paint and wallpaper go on walls: planks, stone, bricks and painted walls.'); return; }
+    const w = this.world, id = hit.id, m = w.getMeta(hit.x, hit.y, hit.z), f = hit.face;
+    if (!PAINTABLE.has(id) || f < 0) { this.say('Paint and wallpaper go on walls: planks, stone, bricks and painted walls.'); return; }
+    const was = w.getDeco(hit.x, hit.y, hit.z, f);
+    // what this side looks like now: its decoration, or a whole painted / papered block's own colour
+    const kind = was ? was >> 8 : id === B.painted_wall ? DECO_PAINT : id === B.wallpaper ? DECO_PAPER : 0;
+    const col = was ? was & 15 : m & 15, pat = was ? (was >> 4) & 15 : m >> 4;
+    const put = (v: number) => {
+      w.setDeco(hit.x, hit.y, hit.z, f, v);
+      this.net?.deco?.(hit.x, hit.y, hit.z, f, v);
+      this.swing = 1;
+    };
     const paint = PAINT_OF[held.id];
     if (paint !== undefined) {
-      if (id === B.painted_wall && (m & 15) === paint) { this.say('That wall is already that colour!'); return; }
-      w.set(hit.x, hit.y, hit.z, B.painted_wall, paint);
+      if (kind === DECO_PAINT && col === paint) { this.say('That side is already that colour!'); return; }
+      put(decoValue(DECO_PAINT, paint));
       sfx.splash();
-      this.swing = 1;
       if (!this.creative) {
         held.d = (held.d ?? 0) + 1;
         if (held.d >= (itemDef(held.id).uses ?? 1)) { this.inv.slots[this.inv.sel] = { id: I.bucket, n: 1 }; this.ui.toast('Your paint ran out!'); }
@@ -1527,17 +1538,17 @@ export class Game {
       return;
     }
     const c = PAPER_OF[held.id];
-    if (id === B.wallpaper && (m & 15) === c) {
-      const p = ((m >> 4) + 1) % WALLPAPER.length;
-      w.set(hit.x, hit.y, hit.z, B.wallpaper, c | (p << 4));
+    if (kind === DECO_PAPER && col === c) {
+      const p = (Math.min(pat, WALLPAPER.length - 1) + 1) % WALLPAPER.length;
+      put(decoValue(DECO_PAPER, c, p));
       this.say(`${WALLPAPER[p]}! Tap again for another pattern.`);
-      sfx.place('wool'); this.swing = 1;
+      sfx.place('wool');
       return;
     }
-    const p = id === B.wallpaper ? m >> 4 : 0;
-    w.set(hit.x, hit.y, hit.z, B.wallpaper, c | (p << 4));
-    if (id !== B.wallpaper) this.say(`${WALLPAPER[p]}! Tap it again with the same roll for another pattern.`);
-    sfx.place('wool'); this.swing = 1;
+    const p = kind === DECO_PAPER ? Math.min(pat, WALLPAPER.length - 1) : 0;
+    put(decoValue(DECO_PAPER, c, p));
+    this.say(`${WALLPAPER[p]}! Tap it again with the same roll for another pattern.`);
+    sfx.place('wool');
     this.takeOne();
   }
 
