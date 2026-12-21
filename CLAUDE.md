@@ -51,6 +51,11 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
 - Whenever something is deployed, print the link to it in the reply: the F12 link
   (`https://games.f12crowd.com/games/<slug>/`), the RUN link the deploy gives back, or both.
 
+- For art drawn in code (characters, monsters, props, icons): draw it large with real detail on a
+  master canvas, then shrink it down with smoothing to the size the game needs, and cache the
+  result. Don't design at the tiny on-screen size. Reuse the large masters for portraits and
+  bigger views.
+
 ## Ground rules
 
 - This repo is **public**. Never commit `.env.deploy`, `.env.local`, API keys, FTP details or any
