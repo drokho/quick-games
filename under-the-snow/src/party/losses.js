@@ -20,7 +20,7 @@ import { toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { $, clamp, dist, rand } from '../core/util.js';
 import { W, Y, ctx } from '../core/view.js';
-import { figureOf } from './train.js';
+import { drawFigure } from './figure.js';
 import { headR, pushOut } from '../monsters/walls.js';
 import { lureRange } from '../monsters/noise.js';
 import { PLAYER_SPEED, SAFE_TIME } from './player.js';
@@ -370,9 +370,8 @@ export function drawLossesUp(put) {
   const h = G.haul;
   if (h) put(h.f.y + 1, () => {
     const f = h.f, k = clamp((HAUL_TIME - h.t) / 0.4, 0, 1), side = h.ux >= 0 ? -1 : 1;
-    ctx.save(); ctx.translate(f.x, Y(f.y) - 3); ctx.rotate(side * (1.25 + 0.12 * Math.sin(G.t * 21))); ctx.translate(-f.x, -Y(f.y));
-    figureOf(f.role, f.x, f.y, -side, Math.sin(G.t * 26), 0.35 + 0.65 * k);
-    ctx.restore();
+    // (the figure's picture is placed in canvas pixels, so the lean is its own `tilt`, not a rotated canvas)
+    drawFigure(f.role, { x: f.x, y: f.y, fx: -side, pose: 'seized', key: f.role.id, scale: 0.35 + 0.65 * k, tilt: side * (1.25 + 0.12 * Math.sin(G.t * 21)) });
   });
   if (G.mode !== 'play') return;
   const s = G.seize;
