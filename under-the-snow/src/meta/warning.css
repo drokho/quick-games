@@ -1,0 +1,38 @@
+/* The warning screen: hazard tape. Black on yellow throughout. */
+.warn {
+  position: fixed; inset: 0; z-index: 1000; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; overscroll-behavior: contain;
+  padding: calc(26px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left));
+  background-image: repeating-linear-gradient(-45deg, #111 0 26px, #f7c600 26px 52px);
+  color: #111; font-family: "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+.warn-panel {
+  margin: auto; width: 100%; max-width: 430px; box-sizing: border-box; text-align: center;
+  background: #f7c600; border: 6px solid #111; border-radius: 6px; padding: 20px 20px 22px;
+  box-shadow: 0 0 0 5px #f7c600, 0 0 0 9px #111;
+}
+.warn-tri { display: block; width: clamp(54px, 19vw, 84px); height: auto; margin: 0 auto 6px; }
+.warn h1 {
+  margin: 0 0 10px; font-size: clamp(38px, 13vw, 62px); line-height: .95; font-weight: 900;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.warn p { margin: 0 0 9px; font-size: clamp(17px, 4.9vw, 21px); line-height: 1.28; font-weight: 700; text-wrap: balance; }
+.warn-ok {
+  margin-top: 10px; padding: 13px 34px; border: 0; border-radius: 999px; cursor: pointer;
+  background: #111; color: #f7c600; font: inherit; font-size: 19px; font-weight: 900;
+  letter-spacing: .16em; text-transform: uppercase; touch-action: manipulation;
+}
+.warn-ok:active { background: #3a3000; }
+.warn-ok:focus-visible { outline: 4px solid #111; outline-offset: 4px; }
+/* short and wide (a phone on its side): triangle beside the words */
+@media (max-height: 460px) and (min-width: 560px) {
+  .warn-panel { max-width: 660px; padding: 14px 20px 16px; }
+  .warn-tri { width: 52px; margin-bottom: 2px; }
+  .warn h1 { font-size: 40px; margin-bottom: 6px; }
+  .warn p { font-size: 17px; margin-bottom: 5px; }
+  .warn-ok { margin-top: 6px; padding: 10px 30px; font-size: 17px; }
+}
+@media (max-width: 340px) {
+  .warn { padding-left: 14px; padding-right: 14px; }
+  .warn-panel { padding: 14px 14px 16px; }
+}
