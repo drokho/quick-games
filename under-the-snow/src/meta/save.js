@@ -24,6 +24,7 @@ const blank = () => ({
   pages: [],                    // field notes found: [{ level, about (a monster id, or 'story'), n }]
   met: [],                      // kinds of monster you have been on a level with
   up: {},                       // camp upgrades bought, by id -> how many times (meta/gear.js UPGRADES)
+  camp: { pages: 0, known: [...START_KNOWN], people: '0/0' },   // what the camp's buildings held when last opened (meta/base.js: a "!" shows for anything newer)
   reunions: [],                 // family pairs already brought together ("idA|idB", ids sorted)
   seen: {},                     // messages already shown once, by key
   settings: {},                 // anything a settings screen wants kept

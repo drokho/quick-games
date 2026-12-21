@@ -59,6 +59,12 @@ export function toggleBelt(id) {
   s.belt = b; persist();
   return belt();
 }
+// Sets the belt outright (the camp's belt picker): kinds the camp knows, no more than your slots.
+export function setBelt(ids) {
+  const k = known();
+  save().belt = [...new Set(ids)].filter(id => k.includes(id)).slice(0, slots()); persist();
+  return belt();
+}
 
 // ---- the workshop ----
 export const costOf = id => (DEVICES[id] || SUPPLIES[id]).cost;

@@ -183,7 +183,7 @@ export function createCamp(opts = {}) {
   const back = el('canvas', { class: 'campBack', 'aria-hidden': 'true' }), live = el('canvas', { class: 'campLive', 'aria-hidden': 'true' });
   const spotBtn = {}, label = {};
   const NAMES = { lab: 'Lab', workshop: 'Workshop', board: 'Board', helipad: 'Helipad' };
-  const spots = el('div', { class: 'campSpots' }, Object.keys(NAMES).map(id => (spotBtn[id] = el('button', { class: 'campSpot', 'data-spot': id, type: 'button', onclick: () => tap(id) },
+  const spots = el('div', { class: 'campSpots' }, Object.keys(NAMES).map(id => (spotBtn[id] = el('button', { class: 'campSpot', 'data-spot': id, type: 'button', onclick: e => { const who = e.clientX || e.clientY ? nearest(e, 15) : null; if (who) tap('person', who); else tap(id); } },
     (label[id] = el('span', { class: 'campLabel' }, el('b', { text: NAMES[id] }), el('i', { class: 'campBang', 'aria-hidden': 'true', text: '!' })))))));
   const chips = el('button', { class: 'campParts', type: 'button', 'aria-label': 'Parts', onclick: () => tap('parts') });
   const count = el('p', { class: 'campCount', 'aria-live': 'polite' });
@@ -236,19 +236,26 @@ export function createCamp(opts = {}) {
     for (const k of kids) used.add(k.id);
     for (const p of here) if (!used.has(p.id)) ring.push(p);
     // round the fire, leaving the side nearest you open so the fire is never hidden
-    const n = ring.length, rx = 42 + Math.min(n, 10) * 2.4, ry = rx * K;
+    // (more than ten: a second, wider ring behind the first, so nobody stands on anybody)
+    const n = ring.length, n1 = n > 10 ? Math.ceil(n * 0.42) : n, rx = 42 + Math.min(n1, 10) * 2.4;
+    L.wide = n > n1 ? rx * 1.62 * 1.07 : 0;
     ring.forEach((p, i) => {
-      const a = Math.PI * 2 * (0.11 + 0.78 * (i + 0.5) / n), x = F.x + Math.sin(a) * rx * (i % 2 ? 1.07 : 0.95), y = F.y + Math.cos(a) * ry * (i % 2 ? 1.07 : 0.95) + 3;
+      const outer = i >= n1, k = outer ? i - n1 : i, m = outer ? n - n1 : n1, r = outer ? rx * 1.62 : rx;
+      const a = Math.PI * 2 * ((outer ? 0.16 : 0.11) + (outer ? 0.68 : 0.78) * (k + 0.5) / m), x = F.x + Math.sin(a) * r * (k % 2 ? 1.07 : 0.95), y = F.y + Math.cos(a) * r * K * (k % 2 ? 1.07 : 0.95) + 3;
       actors.push({ p, x, y, facing: facingOf(F.x - x, (F.y - y) / K), pose: i % 3 === 1 ? 'cold' : 'stand', ring: true });
     });
     for (const k of kids) { const par = actors.find(a => a.p.id === k.with); if (par) actors.push({ p: k, x: par.x + (par.x < F.x ? -13 : 13), y: par.y + 5, facing: facingOf(F.x - par.x, (F.y - par.y) / K), pose: 'stand', kid: true }); }
     // the ones who aren't here: beside a relative who is, otherwise in the row by the edge
-    let row = 0; const inRow = data.people.filter(p => p.state !== 'saved' && !(p.with && actors.some(a => a.p.id === p.with))).length, gap = Math.min(25, (L.pad.x - 112) / Math.max(1, inRow - 1));
+    // (someone marked `far`, on a level you can't reach yet, is only counted: "+N further up")
+    const rowOf = p => p.state !== 'saved' && !(p.with && actors.some(a => a.p.id === p.with));
+    const near = data.people.filter(p => rowOf(p) && !p.far), room = Math.max(3, Math.floor((L.pad.x - 112) / 15) + 1), shown = new Set(near.slice(0, room).map(p => p.id));
+    let row = 0; const gap = Math.min(25, (L.pad.x - 112) / Math.max(1, shown.size - 1));
+    L.rowMore = data.people.filter(p => rowOf(p) && !shown.has(p.id)).length;
     for (const p of data.people) {
       if (p.state === 'saved') continue;
       const rel = p.with && actors.find(a => a.p.id === p.with);
       if (rel) ghosts.push({ p, x: rel.x + (rel.x < F.x ? -14 : 14), y: rel.y + 4, small: !!(LOOKS[p.kind] || {}).child });
-      else { ghosts.push({ p, x: 26 + row * gap, y: L.rowY - (row % 2) * 5, small: !!(LOOKS[p.kind] || {}).child }); row++; }
+      else if (shown.has(p.id)) { ghosts.push({ p, x: 26 + row * gap, y: L.rowY - (row % 2) * 3, small: !!(LOOKS[p.kind] || {}).child }); row++; }
     }
     L.rowN = row; walker = null; nextWalk = t + 4;
   }
@@ -291,18 +298,18 @@ export function createCamp(opts = {}) {
     things.push({ y: L.workshop.y, p: cabin(M, { kind: 'workshop', built: shopOn, wall: '#6a4a30', wall2: '#46301f', door: '#3a2616', glow: ['#fff0b0', '#f2a516'] }), x: L.workshop.x, dy: 10 });
     things.push({ y: L.board.y, p: board(M), x: L.board.x, dy: 4 });
     if (shopOn) things.push({ y: L.workshop.y + 14, p: crates(M, 1 + st), x: L.workshop.x - 70, dy: 2 });
-    const tcol = [['#c4372f', '#7d201b'], ['#2f6fc0', '#1b3f73'], ['#d9972a', '#8a5a12']], nt = Math.min(L.tents.length, UH < 520 ? 5 : 7, 1 + Math.ceil(n / 2));
-    L.tentAt = L.tents.slice(0, nt);
-    L.tentAt.forEach((tn, i) => things.push({ y: tn.y, p: i === 2 && has('medtent') ? tent(M, '#eef2f6', '#aebccd', true) : tent(M, ...tcol[tn.c]), x: tn.x, dy: 8 }));
-    if (has('medtent') && nt < 3) things.push({ y: L.zy(0.74), p: tent(M, '#eef2f6', '#aebccd', true), x: 40, dy: 8 });
+    const tcol = [['#c4372f', '#7d201b'], ['#2f6fc0', '#1b3f73'], ['#d9972a', '#8a5a12']], clear = L.wide ? L.tents.filter(tn => Math.abs(tn.x - L.fire.x) > L.wide + 26 || Math.abs(tn.y - L.fire.y) > L.wide * K + 30) : L.tents, nt = Math.min(clear.length, UH < 520 ? 5 : 7, 1 + Math.ceil(n / 2));
+    L.tentAt = clear.slice(0, nt);   // (a big crowd round the fire takes the ground the nearest tents stood on)
+    L.tentAt.forEach((tn, i) => things.push({ y: tn.y, p: i === 2 && has('pack') ? tent(M, '#eef2f6', '#aebccd', true) : tent(M, ...tcol[tn.c]), x: tn.x, dy: 8 }));
+    if (has('pack') && nt < 3) things.push({ y: L.zy(0.74), p: tent(M, '#eef2f6', '#aebccd', true), x: 40, dy: 8 });
     if (st >= 1) things.push({ y: F.y - 34, p: small(M, 'wood'), x: F.x + 74, dy: 4 });
     if (st >= 2) { things.push({ y: F.y + 30, p: small(M, 'seat'), x: F.x - 62, dy: 4 }); things.push({ y: F.y + 36, p: small(M, 'seat'), x: F.x + 58, dy: 4 }); }
     L.lamps = [];
     if (st >= 2) for (const [lx, ly] of [[F.x - 84, F.y - 30], [F.x + 96, F.y + 6]]) { things.push({ y: ly, p: small(M, 'lamp'), x: lx, dy: 4 }); L.lamps.push([lx + 7.5, ly - 34]); }
     if (st >= 3) { for (const f of [0.35, 0.7]) { const lx = lerp(F.x, L.pad.x - 20, f) + 22, ly = lerp(F.y, L.pad.y - 30, f); things.push({ y: ly, p: small(M, 'lamp'), x: lx, dy: 4 }); L.lamps.push([lx + 7.5, ly - 34]); } things.push({ y: L.lab.y - 34, p: small(M, 'tower'), x: 214, dy: 4, sc: 1.2 }); things.push({ y: L.lab.y + 2, p: small(M, 'flag'), x: 150, dy: 4 }); L.flag = [150, L.lab.y - 54]; L.towerLamp = [214, L.lab.y - 92]; } else { L.flag = null; L.towerLamp = null; }
-    if (has('generator')) things.push({ y: L.lab.y + 12, p: small(M, 'gen'), x: L.lab.x - 54, dy: 4 });
-    if (has('rack') || has('belt3')) things.push({ y: L.workshop.y + 16, p: small(M, 'rack'), x: L.workshop.x + 58, dy: 4 });
-    const known = ['medtent', 'generator', 'rack', 'belt3'], extra = (data.upgrades || []).filter(v => !known.includes(v)).length;
+    if (has('tools')) things.push({ y: L.lab.y + 12, p: small(M, 'gen'), x: L.lab.x - 54, dy: 4 });
+    if (has('slot')) things.push({ y: L.workshop.y + 16, p: small(M, 'rack'), x: L.workshop.x + 58, dy: 4 });
+    const known = ['pack', 'tools', 'slot'], extra = (data.upgrades || []).filter(v => !known.includes(v)).length;
     for (let i = 0; i < Math.min(3, extra); i++) things.push({ y: L.workshop.y + 22 + i * 3, p: crates(M, 2 + i), x: L.workshop.x + 10 + i * 20, dy: 2, sc: 0.8 });
     things.push({ y: L.pad.y, p: helipad(M), x: L.pad.x, dy: 42 });
     things.sort((a, b) => a.y - b.y);
@@ -313,7 +320,7 @@ export function createCamp(opts = {}) {
     x.strokeStyle = '#3a2a1c'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(F.x - 10, F.y + 2); x.lineTo(F.x + 10, F.y - 3); x.moveTo(F.x - 10, F.y - 3); x.lineTo(F.x + 10, F.y + 2); x.stroke();
     x.strokeStyle = '#6a4a30'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(F.x - 9, F.y + 1); x.lineTo(F.x + 9, F.y - 4); x.stroke();
     // the row of people still out there gets its heading
-    if (L.rowN) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.62)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText('STILL OUT THERE', 14, L.rowY - 52); }
+    if (L.rowN || L.rowMore) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.62)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText('STILL OUT THERE' + (L.rowMore ? (L.rowN ? `  +${L.rowMore} FURTHER UP` : `: ${L.rowMore} FURTHER UP`) : ''), 14, L.rowN ? L.rowY - 52 : L.rowY - 14); }
     // a vignette so the eye stays on the fire
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     const v = x.createRadialGradient(w / 2, (F.y * u), h * 0.25, w / 2, F.y * u, h * 0.85); v.addColorStop(0, 'rgba(6,10,20,0)'); v.addColorStop(1, 'rgba(6,10,20,.5)'); x.fillStyle = v; x.fillRect(0, 0, w, h);
@@ -422,12 +429,15 @@ export function createCamp(opts = {}) {
   }
 
   // ---- taps on people (the buildings have real buttons) -------------------------------------------
-  live.addEventListener('click', e => {
-    if (!L) return; const r = live.getBoundingClientRect(), px = (e.clientX - r.left - L.ox) / L.u, py = (e.clientY - r.top) / L.u;
-    let best = null, bd = 26 / Math.min(1, L.u) ;
+  // the person nearest a tap, within `reach` scene units (a tap on a building's button asks with a short reach,
+  // so someone standing at their bench or the lab door can still be picked)
+  function nearest(e, reach) {
+    if (!L) return null; const r = live.getBoundingClientRect(), px = (e.clientX - r.left - L.ox) / L.u, py = (e.clientY - r.top) / L.u;
+    let best = null, bd = reach / Math.min(1, L.u);
     for (const a of [...actors.map(a => ({ p: a.p, x: a.x, y: a.y - 20 })), ...ghosts.map(g => ({ p: g.p, x: g.x, y: g.y - 18 }))]) { const d = Math.hypot(a.x - px, (a.y - py) * 0.7); if (d < bd) { bd = d; best = a.p; } }
-    if (best) tap('person', best);
-  });
+    return best;
+  }
+  live.addEventListener('click', e => { const best = nearest(e, 26); if (best) tap('person', best); });
 
   // ---- the bar: what's on your belt, and the way out ---------------------------------------------
   function drawBar() {

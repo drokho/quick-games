@@ -23,7 +23,7 @@ export function fake(stage) {
   return {
     people,
     buildings: { lab: { built: stage > 0, hasNew: stage === 2 }, workshop: { built: stage > 0, hasNew: stage === 3 }, board: { hasNew: stage === 1 }, helipad: {} },
-    upgrades: stage === 3 ? ['medtent', 'generator', 'rack'] : stage === 2 ? ['medtent'] : [],
+    upgrades: stage === 3 ? ['pack', 'tools', 'slot'] : stage === 2 ? ['pack'] : [],
     parts: { electronics: [0, 3, 12, 26][stage], engine: [0, 1, 7, 15][stage], scrap: [2, 9, 23, 41][stage] },
     belt: stage ? [DEVICES[0], stage > 1 ? DEVICES[1] : null] : [null, null], boosts: 10, health: 3, canFly: true, flyLabel: 'Fly out'
   };

@@ -8,7 +8,7 @@ import { G } from '../core/state.js';
 import { show } from '../core/util.js';
 import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
 import { LEVELS } from '../levels/index.js';
-import { baseOpen, hideBase, initBase, showBase } from './base.js';
+import { baseOpen, basePanelOpen, hideBase, initBase, showBase } from './base.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
 import { cardText, cardsOpen, initCards, showCards } from './cards.js';
 import { belt, build, buyUpgrade, inventAfter, inventBefore, journal, kitCap, loadoutFor, markMet, owned, pageFor, parts, slots, syncOldSave, toggleBelt } from './gear.js';
@@ -87,7 +87,7 @@ function onKey(e) {
   if (reunionOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); click('mReunionOk'); } return; }
   if (mapOpen()) { if (mapKey(k)) e.preventDefault(); return; }
   if (briefingOpen()) { if (k === 'Enter') { e.preventDefault(); click('mBriefStart'); } else if (k === 'Escape') click('mBriefBack'); return; }
-  if (baseOpen()) { if (k === 'Escape' || k === 'Enter') { e.preventDefault(); click('mBaseBack'); } return; }
+  if (baseOpen()) { if (basePanelOpen()) return; if (k === 'Escape' || k === 'Enter') { e.preventDefault(); click('mBaseBack'); } return; }
   if (resultOpen()) { if (k === 'Enter') { e.preventDefault(); click('mResultMap'); } }
 }
 
