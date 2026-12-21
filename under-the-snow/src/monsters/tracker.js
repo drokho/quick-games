@@ -286,7 +286,7 @@ export const tracker = {
   isChasing: m => m.state === 'trail' || (m.state === 'burst' && m.st < TR.wind),
   isAfterYou: m => m.state === 'trail',
   // running into a building (walls.js). Not when you've gone indoors: it loses the trail at the door instead.
-  headR: 12, rams: m => m.state === 'burst' || !!m.prey || (m.state === 'trail' && !G.inside),
+  headR: 12, rams: m => m.state === 'burst' || (!!m.prey && !(m.prey === G.player && G.inside)) || (m.state === 'trail' && !G.inside),
   daze(m) { m.state = 'dazed'; m.st = 0; m.sp = 0; m.close = false; m.lastT = G.t; },
   standDown(m) { m.state = 'dazed'; m.st = 0; },
   snapAt(m, x, y, tx, ty) {

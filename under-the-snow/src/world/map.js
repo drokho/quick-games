@@ -2,6 +2,7 @@
 import { G } from '../core/state.js';
 import { clamp, rand } from '../core/util.js';
 import { PAD_GUARD, PAD_R } from '../escapes/helicopter.js';
+import { placeCocoons } from './cocoons.js';
 import { terrainLayout } from './terrain/index.js';
 
 export let MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
@@ -22,6 +23,7 @@ export function makeMap() {
   };
   // the four the team is in: far from the start, the pad and each other (the limits ease off if it can't fit)
   for (const role of [...G.roles].sort(() => Math.random() - 0.5)) {
+    if (((G.attempt && G.attempt.cocoons) || []).includes(role.id)) continue;   // taken on an earlier attempt: in a cocoon, not a hut (cocoons.js)
     const s = place((x, y, i) => {
       const e = i > 200 ? 0.6 : 1;
       return Math.hypot(x - start.x, y - start.y) > 1300 * e && Math.hypot(x - G.pad.x, y - G.pad.y) > 900 * e && far(x, y, 1250 * e);
@@ -52,5 +54,6 @@ export function makeMap() {
     G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
   }
   terrainLayout(start);   // the level's ground, if it's more than plain snow (a frozen lake...)
+  placeCocoons(start);    // people taken on an earlier attempt (after the ground: never on bare or thin ice)
   return start;
 }

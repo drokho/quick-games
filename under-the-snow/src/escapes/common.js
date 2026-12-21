@@ -28,7 +28,7 @@ export function exitPlace(start, spread = 1500, edge = 300) {
 
 // One frame of a way out. o:
 //   startText, pauseText, doneText   the cards for: the job starting, the first time it stops, it being done
-//   selfText          the card when the performer is dead and you have to do the job yourself (minigame.js)
+//   selfText          the card when the performer has been taken and you have to do the job yourself (minigame.js)
 //   inPlace(m)        the performer (m) is where they work (default: within 6 of workSpot())
 //   onStart(), onTick(job, m), onDone(), step(job, dt, m)   optional extras
 // Returns 'ending' once the job is done and you're back at it.
@@ -44,7 +44,7 @@ export function exitUpdate(dt, o) {
     G.padNote = G.t + 6;
   }
   if (playing && G.atPad && all && !fx.started) {
-    // the performer gets on with it; or, if they're dead, you do it yourself (minigame.js)
+    // the performer gets on with it; or, if they've been taken, you do it yourself (minigame.js)
     if (beginJob(fx) === 'performer') note(o.startText);
     else note(o.selfText || "There's nobody left to do it, so you'll have to. Stand at it and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
     sfx.wrench(); buzz('medium');

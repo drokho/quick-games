@@ -179,10 +179,10 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .msgOk:active { background: #d83a2e; }
 
 /* ---- losing people, decoys, doing the job yourself, the radio (party/losses.js, escapes/minigame.js, escapes/radio.js) ---- */
-/* someone eaten: their slot goes dark, with a cross through it */
-.party i.lost { background: #20262f; color: #7c8794; border: 2px solid #20262f; opacity: .95; }
-.party i.lost::after { content: ''; position: absolute; left: 3px; right: 3px; top: 50%; height: 3px; margin-top: -1.5px; background: #c8281f; transform: rotate(-45deg); border-radius: 2px; }
-.party i.lost u { display: none; }
+/* someone taken (dragged away): their slot is hollow and dashed, with drag marks under the letter */
+.party i.taken { background: rgba(32,38,47,.55); color: #b9c4d1; border: 2px dashed #c8281f; opacity: .95; }
+.party i.taken::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 2px; background: repeating-linear-gradient(90deg, #c8281f 0 4px, transparent 4px 7px); border-radius: 2px; }
+.party i.taken u { display: none; }
 /* someone it has hold of: flashing red */
 .party i.held { animation: heldFlash .28s steps(2) infinite; }
 @keyframes heldFlash { 50% { box-shadow: 0 0 0 3px #c8281f; } }
@@ -209,6 +209,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .radiobar small { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; }
 .radiobar .bar { height: 14px; border-radius: 7px; background: rgba(22, 32, 44, .16); overflow: hidden; }
 .radiobar .bar b { display: block; height: 100%; width: 0; background: #c8281f; border-radius: 7px; }
+.radiobar.late .bar b { background: #1f9d55; }
 .radiobar.stopped { border-color: #7d8a98; }
 .radiobar.stopped .bar b { background: #7d8a98; }
 

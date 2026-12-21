@@ -31,11 +31,15 @@ export function spawnMonsters() {
   G.woken = G.level.monsters.map(e => !e.wakeAtPeople);
   for (const e of G.level.monsters) if (!e.wakeAtPeople) for (let i = 0; i < (e.count || 1); i++) spawnMonster(e.type, e.far || 1400, e.props);
 }
+// How many people it takes to wake an entry's monsters this attempt. A level says it for its full
+// list of people; with fewer out there (a replay: the rest are already saved) it scales, so a
+// party of one or two still wakes what a full party would.
+export const wakeAt = e => !e.wakeAtPeople ? 0 : Math.max(1, Math.min(e.wakeAtPeople, Math.round(e.wakeAtPeople * G.roles.length / (G.level.people.length || 1))));
 // More wake once enough of the team has been found. Returns true if any did.
 export function wakeIfDue() {
   let woke = false;
   G.level.monsters.forEach((e, i) => {
-    if (G.woken[i] || G.party.length < e.wakeAtPeople) return;
+    if (G.woken[i] || G.party.length < wakeAt(e)) return;
     G.woken[i] = true; woke = true;
     for (let n = 0; n < (e.count || 1); n++) spawnMonster(e.type, e.far || 1100, e.props);
   });

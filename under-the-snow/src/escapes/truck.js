@@ -36,7 +36,7 @@ function cough(job) {
 function update(dt) {
   return exitUpdate(dt, {
     startText: 'The driver is digging out the truck. Keep them away from it!',
-    selfText: "The driver is gone, so you'll have to dig it out and start it yourself. Stand at the truck and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
+    selfText: "The driver has been taken, so you'll have to dig it out and start it yourself. Stand at the truck and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
     pauseText: "Digging stopped: it's too close. Draw it away",
     doneText: "The truck's running! Get back to it",
     step(job, dtt) {
@@ -176,6 +176,7 @@ export const truck = {
   winText: 'Everyone is in the truck.',
   goText: 'Everyone found: get to the buried truck',
   tag: 'T', readyText: 'Running: get back to it',
+  goneText: 'The truck has gone.',
   // the loud job (see job.js): digging, then starting, on one bar. minigame: for when you have to do it yourself.
   job: {
     label: 'Digging out the truck', total: TRUCK_DIG + TRUCK_START, hear: TRUCK_HEAR, guard: TRUCK_GUARD, performer: 'driver',

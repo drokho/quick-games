@@ -33,6 +33,8 @@
 .mTag.useful { background: #12827a; color: #fff; }
 .mTag.rescue { background: #b3261e; color: #fff; }
 .mTag.done { background: #16202c; color: #fff; }
+.mTag.taken { background: #eef4fa; color: #8f1d17; box-shadow: inset 0 0 0 1.5px #c8281f; }
+.mTag.wait { background: #f2c230; color: #16202c; }
 .mWho { font-size: clamp(15px, 4.2vw, 18px) !important; }
 .mWho span { font-weight: 600; opacity: .8; }
 

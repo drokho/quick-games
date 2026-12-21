@@ -25,7 +25,7 @@ const sledCount = () => Math.ceil((G.party.length + 1) / 2);
 function update(dt) {
   return exitUpdate(dt, {
     startText: 'The locksmith is forcing the garage door. Keep them away from it!',
-    selfText: "The locksmith is gone, so you'll have to force the door yourself. Stand at the door and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
+    selfText: "The locksmith has been taken, so you'll have to force the door yourself. Stand at the door and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
     pauseText: "Work on the door stopped: it's too close. Draw it away",
     doneText: 'The door is open! Get back to the garage',
     onTick(job) {
@@ -72,12 +72,15 @@ function updateEnding(dt) {
   if (e.t > lastGo + 3.9) finish(true);
 }
 
+// the building's shadow and the packed snow in front of the door
+export function garageShadow(pd) {
+  ctx.fillStyle = 'rgba(30,40,58,.24)'; ctx.fillRect(pd.x - GW / 2 + 12, pd.y - 44, GW + 6, 62);
+  ctx.fillStyle = 'rgba(160,178,200,.4)'; ctx.beginPath(); ctx.ellipse(pd.x, pd.y + 26, DW * 0.62, 26, 0, 0, 7); ctx.fill();
+}
 function drawFlat() {
   const pd = G.pad, e = G.end;
   drawExitRings(pd, EXIT_R + 20);
-  // the building's shadow and the packed snow in front of the door
-  ctx.fillStyle = 'rgba(30,40,58,.24)'; ctx.fillRect(pd.x - GW / 2 + 12, pd.y - 44, GW + 6, 62);
-  ctx.fillStyle = 'rgba(160,178,200,.4)'; ctx.beginPath(); ctx.ellipse(pd.x, pd.y + 26, DW * 0.62, 26, 0, 0, 7); ctx.fill();
+  garageShadow(pd);
   if (e) for (const s of e.sleds) {
     if (!s.out) continue;
     // the track each one leaves, and its shadow
@@ -110,9 +113,10 @@ function drawSled(q, riders) {
 }
 
 // The garage, seen from the front. (pad.x, pad.y) is the middle of the door's sill.
-function drawGarage() {
+// (`empty`: the door up and nothing inside, for an attempt after the snowmobiles have gone: escapes/gone.js)
+export function drawGarage(empty) {
   const pd = G.pad, e = G.end, x = pd.x, gy = Y(pd.y);
-  const k = e ? 1 : forced(), jolt = (G.fix.jolt || 0) * (G.fix.on ? 1 : 0);
+  const k = e || empty === true ? 1 : forced(), jolt = empty === true ? 0 : (G.fix.jolt || 0) * (G.fix.on ? 1 : 0);
   ctx.save(); ctx.translate(x, gy);
   // walls and the snow on the roof
   ctx.fillStyle = '#7b6a58'; ctx.fillRect(-GW / 2, -GH, GW, GH);
@@ -130,7 +134,7 @@ function drawGarage() {
   // the doorway: dark inside, snowmobiles waiting in it
   ctx.fillStyle = '#161c26'; ctx.fillRect(-DW / 2, -DH, DW, DH);
   const lift = k * DH * 0.9;                                    // how far the bottom of the door has come up
-  if (lift > 6 && !(e && e.t > 1.6)) {
+  if (lift > 6 && !(e && e.t > 1.6) && empty !== true) {
     ctx.save(); ctx.beginPath(); ctx.rect(-DW / 2, -lift, DW, lift); ctx.clip();
     for (const sx of [-26, 6]) {
       ctx.fillStyle = '#1f6fd0'; ctx.beginPath(); ctx.moveTo(sx - 12, -3); ctx.lineTo(sx - 12, -11); ctx.lineTo(sx + 4, -13); ctx.lineTo(sx + 16, -8); ctx.lineTo(sx + 18, -3); ctx.closePath(); ctx.fill();
@@ -161,6 +165,7 @@ export const garage = {
   winText: 'Everyone rode out on the snowmobiles.',
   goText: 'Everyone found: get to the snowmobile garage',
   tag: 'G', readyText: 'Open: get back to it',
+  goneText: 'The snowmobiles have gone.',
   // the loud job (see job.js). minigame: for when you have to do it yourself.
   job: {
     label: 'Forcing the garage door', total: GARAGE_TIME, hear: GARAGE_HEAR, guard: GARAGE_GUARD, performer: 'lock',
@@ -176,7 +181,7 @@ export const garage = {
   marker: () => exitMarker('G'),
   drawFlat,
   drawUpright(put) {
-    put(G.pad.y - 1, drawGarage);
+    put(G.pad.y - 1, () => drawGarage());
     const e = G.end;
     if (!e) return;
     // who's on which machine: you and the team, two by two, in the order they ran in
