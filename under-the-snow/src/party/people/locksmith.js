@@ -4,6 +4,7 @@ import { sfx } from '../../core/audio.js';
 import { hud } from '../../core/hud.js';
 import { G } from '../../core/state.js';
 import { PEOPLE } from '../../registry.js';
+import { gainDevice, onBelt } from '../../world/devices.js';
 
 export const LOCK_CARRY = Infinity;  // the extra is a noisemaker or a boost, whichever you have fewer of; there is no limit any more (it was 4)
 
@@ -19,9 +20,9 @@ export const locksmith = {
     if (n <= f.chests) return;
     f.chests = n;
     // the false bottom: one more of whichever you're shorter of
-    const lure = G.lures <= G.boosts;
+    const lure = onBelt('noise') && G.lures <= G.boosts;
     if (lure ? G.lures >= LOCK_CARRY : G.boosts >= LOCK_CARRY) return;
-    if (lure) G.lures++; else G.boosts++;
+    if (lure) gainDevice('noise'); else G.boosts++;
     G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: lure ? '+1 NOISEMAKER' : '+1 BOOST', gold: true, long: true });
     sfx.pickup(); buzz('light'); hud();
   },

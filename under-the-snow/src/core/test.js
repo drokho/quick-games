@@ -25,6 +25,8 @@ import { BACK_CUE, DECOY_HEAR, GONE_TIME, HAUL_TIME, MARK_R, SAVE_R, SEIZE_TIME,
 import { DOOR, HUT_D, HUT_W } from '../world/buildings.js';
 import { BONK, solids, underBuilding } from '../monsters/walls.js';
 import { DIG_HEAR, DIG_R, DIG_TIME, SQ_TIME, STICK_HEAR, STICK_RANGE, STICK_TIME, digUp, setForceDig } from '../world/bumps.js';
+import { openChest } from '../world/buildings.js';
+import { DEVICES, HEAT_TIME, KIT_CARRY, PACK_HEAL, PAGE_BY, SWEEP_BLIND, SWEEP_R, SWEEP_TIME, chestPage, devCount, gainDevice, gainKit, useDevice, useKit } from '../world/devices.js';
 import { BOOST_SPEED, BOOST_TIME, throwLure, useBoost } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 
@@ -91,6 +93,12 @@ export function initTest() {
     wakeAt: () => G.level.monsters.map(wakeAt),
     digNext: kind => setForceDig(kind),   // 'boost' | 'lure' | 'kit' | 'drink' | 'stick' | 'squirrel' | 'none'
     digUp: b => digUp(b),
+    // devices, the belt, health packs, parts, the page (world/devices.js)
+    useDevice: slot => useDevice(slot), useKit: () => useKit(), gainDevice: (id, n) => gainDevice(id, n), gainKit: () => gainKit(), devCount: id => devCount(id),
+    openChest: i => { const list = G.huts.filter(h => h.chest && !h.open); const h = list[i || 0]; if (h) openChest(h); return h ? { loot: h.loot, parts: h.parts, kind: h.kind } : null; },
+    chestPage: roll => chestPage(roll), page: () => G.page && { ...G.page, def: { ...G.page.def } },
+    gear: () => ({ belt: G.belt.slice(), dev: { ...G.dev }, lures: G.lures, boosts: G.boosts, sticks: G.sticks, kits: G.kits, kitCap: G.kitCap, toCamp: JSON.parse(JSON.stringify(G.toCamp)), parts: { ...G.partsGot }, sweep: G.sweep, heat: G.heat }),
+    DEVICES, deviceConsts: { SWEEP_TIME, SWEEP_R, SWEEP_BLIND, HEAT_TIME, PACK_HEAL, KIT_CARRY, PAGE_BY },
     // start a run at the helipad with the whole team, the leviathans `far` away (the last fight)
     toPad: (hp, far) => {
       window.__test.startWith(['sci', 'mech', 'pilot', 'medic']);

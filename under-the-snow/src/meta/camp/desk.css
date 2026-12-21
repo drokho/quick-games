@@ -1,0 +1,121 @@
+/* The field desk (meta/camp/desk.js): a lamp-lit table. Wood drawn with gradients, paper pages,
+   clipped photos, trays of parts, a leather belt. Built for a 320-wide phone first. */
+.desk {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; color: #f3ead6;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 196, 110, .28), rgba(255, 196, 110, 0) 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .0) 0 46px, rgba(0, 0, 0, .10) 46px 47px, rgba(255, 255, 255, .02) 47px 49px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .05) 0 2px, rgba(0, 0, 0, 0) 2px 7px),
+    linear-gradient(180deg, #4a3320 0%, #35230f 55%, #1d130a 100%);
+  -webkit-user-select: none; user-select: none;
+}
+.desk *, .desk *::before, .desk *::after { box-sizing: border-box; }
+.deskHead { display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid rgba(0, 0, 0, .35); box-shadow: 0 1px 0 rgba(255, 220, 170, .08); }
+.deskHead h2 { flex: 1; margin: 0; font-size: clamp(19px, 5.6vw, 26px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; line-height: 1.05; text-wrap: balance; }
+.deskClose { min-width: 64px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid rgba(243, 234, 214, .55); background: rgba(0, 0, 0, .25); color: #f3ead6; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.deskBody { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px 12px 20px; outline: none; }
+.deskBody > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+.deskLead { margin: 0 auto 12px; font-size: clamp(14px, 3.9vw, 17px); font-weight: 600; line-height: 1.4; color: rgba(243, 234, 214, .88); }
+.deskFoot { display: flex; gap: 10px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: rgba(12, 8, 4, .6); border-top: 1px solid rgba(255, 220, 170, .14); }
+.deskFoot .deskBtn { flex: 1; }
+.deskSec { margin-bottom: 18px; }
+.deskSec h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: rgba(243, 234, 214, .72); }
+.deskBtn { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: #f7b955; color: #1d130a; font: inherit; font-size: clamp(15px, 4.2vw, 18px); font-weight: 900; letter-spacing: .04em; cursor: pointer; box-shadow: 0 3px 0 #9a6414; }
+.deskBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #9a6414; }
+.deskBtn.ghost { background: rgba(0, 0, 0, .25); color: #f3ead6; box-shadow: inset 0 0 0 1.5px rgba(243, 234, 214, .5); }
+.deskBtn.small { min-height: 44px; padding: 0 14px; font-size: 15px; align-self: center; }
+.deskBtn:disabled { opacity: .4; box-shadow: none; cursor: default; }
+.desk button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
+.deskNote { min-height: 2.7em; margin: 10px 0 0; font-size: clamp(14px, 3.8vw, 16px); font-weight: 600; line-height: 1.35; color: #f3ead6; }
+.deskTally { margin: 0 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(243, 234, 214, .75); }
+
+/* photos clipped to the board */
+.deskPhotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 10px; padding-top: 6px; }
+.deskPhoto { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 6px 7px; border: 0; border-radius: 2px; background: #f4ecd8; color: #1d130a; font: inherit; cursor: pointer; transform: rotate(var(--r, 0deg)); box-shadow: 0 5px 10px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.deskPhoto.on { outline: 3px solid #ffe08a; outline-offset: 2px; z-index: 1; }
+.deskClip { position: absolute; top: -7px; left: 50%; width: 16px; height: 14px; margin-left: -8px; border-radius: 2px; background: linear-gradient(180deg, #c9ced6, #858c96); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.deskPic { display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; background: linear-gradient(180deg, #2c3646, #161c26); }
+.desk canvas.deskFace { position: static; display: block; width: 100%; height: 100%; }
+.deskPhoto.taken .deskFace { filter: grayscale(.75) brightness(.8); }
+.deskUnknown { font-size: 30px; font-weight: 900; color: rgba(160, 176, 200, .6); }
+.deskName { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 800; }
+.deskPhoto.waiting { background: #cfc6b0; }
+.deskPhoto.waiting.known { background: #f4ecd8; }
+.deskStamp { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-14deg); padding: 1px 6px; border: 2.5px solid currentColor; border-radius: 3px; font-style: normal; font-size: 13px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; background: rgba(244, 236, 216, .25); }
+.deskStamp.taken { color: #c22a1e; }
+.deskStamp.saved { top: 14%; left: 74%; padding: 0 4px; border-width: 2px; font-size: 9px; color: #1f7a3c; background: rgba(244, 236, 216, .8); transform: translate(-50%, -50%) rotate(9deg); }
+
+/* pages */
+.deskJournal { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 12px; padding-top: 8px; }
+.deskPage { position: relative; min-height: 124px; display: flex; flex-direction: column; gap: 8px; padding: 16px 9px 10px; border: 0; border-radius: 2px; text-align: left; font: inherit; color: #2a2016; cursor: pointer; transform: rotate(var(--r, 0deg)); background: linear-gradient(180deg, #f2ead3, #e2d6b6); box-shadow: 0 5px 10px rgba(0, 0, 0, .45); }
+.deskPage b { font-size: 13px; font-weight: 800; line-height: 1.15; }
+.deskLines { flex: 1; background: repeating-linear-gradient(180deg, rgba(60, 46, 30, .5) 0 1.5px, transparent 1.5px 8px); -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
+.deskPage.lost { align-items: center; justify-content: center; cursor: default; background: linear-gradient(180deg, #5a4630, #45341f); box-shadow: 0 3px 6px rgba(0, 0, 0, .4); }
+.deskPage.lost small { font-size: 11px; font-weight: 700; color: rgba(243, 234, 214, .6); text-align: center; }
+.deskPin { position: absolute; top: 5px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a7a, #b3261e); box-shadow: 0 2px 2px rgba(0, 0, 0, .45); }
+.deskNew { position: absolute; right: -6px; top: -8px; padding: 2px 7px; border-radius: 9px; background: #ffd84a; color: #1d130a; font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+.deskReader { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 2, .72); overflow-y: auto; }
+.deskSheet { position: relative; width: min(100%, 460px); padding: 26px 18px 18px; border-radius: 2px; color: #2a2016; background: linear-gradient(180deg, #f5edd8, #e6dabb); box-shadow: 0 12px 30px rgba(0, 0, 0, .6); -webkit-user-select: text; user-select: text; }
+.deskSheet h4 { margin: 0 0 4px; font-size: clamp(18px, 5vw, 22px); font-weight: 900; line-height: 1.1; }
+.deskSheet p { margin: 8px 0; font-size: clamp(15px, 4.1vw, 17px); font-weight: 500; line-height: 1.45; font-family: Georgia, 'Times New Roman', serif; }
+.deskSheet .deskFrom { margin: 0 0 8px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(42, 32, 22, .6); }
+.deskSheet .deskBtn { margin-top: 10px; width: 100%; }
+.deskSheet.inline { width: 100%; margin-bottom: 14px; box-shadow: 0 6px 14px rgba(0, 0, 0, .45); }
+.deskSheet.inline.tilt { transform: rotate(-.6deg); }
+
+/* trays of parts */
+.deskTrays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.deskTray { position: relative; min-height: 76px; padding: 6px 8px; border-radius: 4px; background: linear-gradient(180deg, #1d2634, #121924); box-shadow: inset 0 0 0 2px #39485d, inset 0 6px 10px rgba(0, 0, 0, .5); display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; overflow: hidden; }
+.deskBits { position: absolute; inset: 0; }
+.deskBits i { position: absolute; width: 11px; height: 7px; border-radius: 1.5px; box-shadow: 0 1px 1px rgba(0, 0, 0, .5); }
+.deskTrayName { position: relative; font-size: clamp(11px, 3vw, 13px); font-weight: 700; color: rgba(226, 234, 246, .82); line-height: 1.1; text-shadow: 0 1px 2px #000; }
+.deskTray b { position: relative; font-size: 20px; font-weight: 900; color: #f3f6fa; text-shadow: 0 1px 2px #000; }
+
+/* things to build */
+.deskList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.deskItem { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 6px; background: rgba(16, 10, 5, .5); box-shadow: inset 0 0 0 1px rgba(255, 220, 170, .14); }
+.deskIcon { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .5); }
+.deskWhat { flex: 1; min-width: 0; }
+.deskWhat b { font-size: clamp(15px, 4.2vw, 18px); font-weight: 800; }
+.deskHave { margin-left: 8px; font-size: 13px; font-weight: 700; color: rgba(243, 234, 214, .7); white-space: nowrap; }
+.deskWhat p { margin: 3px 0 6px; font-size: clamp(13px, 3.6vw, 15px); font-weight: 500; line-height: 1.35; color: rgba(243, 234, 214, .86); }
+.deskRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.deskRow small { font-size: 13px; font-weight: 700; color: #ff9d8a; }
+.deskCost { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.deskChip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 8px; background: rgba(0, 0, 0, .4); font-size: 13px; font-weight: 700; }
+.deskChip i { width: 9px; height: 9px; border-radius: 2px; }
+.deskChip.short { box-shadow: inset 0 0 0 1.5px #e2544a; color: #ffb3a6; }
+.deskItem.cant .deskWhat b { opacity: .8; }
+
+/* the belt */
+.deskBelt { display: flex; align-items: stretch; gap: 6px; padding: 9px 8px; border-radius: 6px; background: linear-gradient(180deg, #5b3d22, #3d2814); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), inset 0 2px 0 rgba(255, 220, 170, .12), 0 4px 8px rgba(0, 0, 0, .4); outline: 1.5px dashed rgba(240, 214, 170, .38); outline-offset: -5px; }
+.deskSlot { position: relative; flex: 1; min-width: 0; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 3px; border-radius: 5px; border: 2px solid #f2c531; background: #1b130b; color: #f3ead6; font: inherit; font-size: clamp(11px, 3vw, 13px); font-weight: 700; line-height: 1.05; text-align: center; cursor: pointer; }
+.deskSlot .deskIcon { width: 16px; height: 16px; margin: 0; }
+.deskSlot span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.deskSlot.empty { border-style: dashed; border-color: rgba(242, 197, 49, .55); color: rgba(243, 234, 214, .5); }
+.deskSlot.fixed { border-color: #6a5a48; cursor: default; }
+.deskSlot b { position: absolute; right: -5px; top: -8px; min-width: 22px; padding: 1px 5px; border-radius: 3px; background: #f2b84a; color: #1d130a; font-size: 12px; font-weight: 900; }
+.deskBuckle { flex: 0 0 8px; align-self: center; height: 34px; border-radius: 2px; background: linear-gradient(180deg, #d8dde4, #7d858f); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.deskShelf { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.deskDev { position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 6px; border: 2px solid transparent; background: rgba(16, 10, 5, .5); box-shadow: inset 0 0 0 1px rgba(255, 220, 170, .14); color: #f3ead6; font: inherit; text-align: left; cursor: pointer; }
+.deskDev.on { border-color: #f2c531; background: rgba(60, 42, 14, .7); }
+.deskDev.none { opacity: .6; }
+.deskDev .deskIcon { margin: 0; }
+.deskDevName { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.deskDevName b { font-size: clamp(15px, 4.1vw, 17px); font-weight: 800; }
+.deskDevName small { font-size: clamp(12px, 3.4vw, 14px); font-weight: 500; line-height: 1.3; color: rgba(243, 234, 214, .8); }
+.deskDevCount { font-size: 16px; font-weight: 900; }
+.deskTick { flex: 0 0 auto; min-width: 62px; padding: 6px 8px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1.5px rgba(243, 234, 214, .4); }
+.deskDev.on .deskTick { background: #f2c531; color: #1d130a; box-shadow: none; }
+@media (max-width: 350px) { .deskBody { padding: 10px 9px 18px; } .deskTick { min-width: 54px; } .deskHave { display: block; margin-left: 0; } }
+
+/* pieces the real camp and briefing add (meta/workshop.js, meta/briefing.js) */
+.desk p.deskSmall { margin: 8px 0 0; font-size: clamp(13px, 3.6vw, 15px); font-weight: 600; line-height: 1.4; color: rgba(243, 234, 214, .78); }
+.desk h3.deskH { margin: 16px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: rgba(243, 234, 214, .72); }
+.desk p.deskWarn { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(179, 38, 30, .28); box-shadow: inset 0 0 0 1.5px rgba(255, 150, 130, .55); font-size: clamp(13px, 3.7vw, 15px); font-weight: 700; line-height: 1.35; color: #ffe1d8; }
+.desk p.deskWarn[hidden] { display: none; }
+.deskSheet .deskMark { font-weight: 800; }
+.deskFor { font-style: italic; }
+.deskLab .deskItem { position: relative; }
+.deskLab .deskItem .deskNew { align-self: flex-start; }

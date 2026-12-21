@@ -9,13 +9,13 @@ import { $, clamp } from './util.js';
 // piece id -> [element id, the name shown in the editor]. A piece whose element isn't on the page
 // (the Radio button, until that feature is in) is skipped. Add a control here to make it editable.
 export const PIECES = {
-  stick: ['stick', 'Joystick'], boost: ['boost', 'Boost'], throw: ['throw', 'Throw'], radio: ['radio', 'Radio'],
+  stick: ['stick', 'Joystick'], boost: ['boost', 'Boost'], throw: ['throw', 'Belt device 1'], dev2: ['dev2', 'Belt device 2'], dev3: ['dev3', 'Belt device 3'], kit: ['kit', 'Health pack'], radio: ['radio', 'Radio'],
   bars: ['hudBars', 'Health and warmth'], icons: ['hudBtns', 'Sound and pause'], party: ['party', 'Team'], fix: ['fixbar', 'Repair bar']
 };
 export const SIZE_MIN = 0.6, SIZE_MAX = 1.8;   // how small and how large a piece can be made
 export const ALPHA_MIN = 0.25;                 // how far a piece can be faded
 export const TOP_KEEP = 96;                    // the thumb controls can't be put in the strip the top bars use (px)
-const THUMB = ['stick', 'boost', 'throw', 'radio'];
+const THUMB = ['stick', 'boost', 'throw', 'dev2', 'dev3', 'kit', 'radio'];
 const EDGE = 4;                                // px a piece keeps from the edge of the screen
 
 export const hudKey = () => innerWidth > innerHeight ? 'wide' : 'tall';
@@ -24,6 +24,7 @@ export const layout = () => lay;
 export const editing = () => !!edit;
 const elOf = id => $(PIECES[id][0]);
 // the pieces that are on this page and switched on (the stick is off while the joystick is floating)
+// (a belt place with no device in it is off too: core/hud.js sets data-off)
 const live = () => Object.keys(PIECES).filter(id => elOf(id) && !elOf(id).dataset.off);
 
 // the notch and home-bar insets, read from a hidden probe the stylesheet pads with env(safe-area-inset-*)

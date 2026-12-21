@@ -112,7 +112,7 @@ export function updateSteps(dt) {
     const quick = G.boost > 0 ? BOOST_SPEED : 1;
     p.walk += dt * 11 * Math.max(0.5, pace) * quick;
     p.printT -= dt; p.stepT -= dt;
-    if (p.printT <= 0 && !G.inside && moved) {
+    if (p.printT <= 0 && !G.inside && moved && !(G.sweep > 0)) {   // (a trail sweeper running: no prints)
       p.printT = 0.15; p.foot = -p.foot;
       G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
@@ -132,6 +132,7 @@ export function updateWarmth(dt) {
     // whatever you'd lose by standing still, or by barely moving, is halved.
     let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
     if (G.inside && rate < 0) rate *= INSIDE_LOSS;
+    if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
     G.warm = clamp(G.warm + rate * dt, 0, 100);
     // freezing: a shiver every second or so while the warning is up
     if (G.warm <= FREEZE_AT) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;

@@ -6,9 +6,10 @@ import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { HP_MAX } from '../party/player.js';
 import { figureOf, join } from '../party/train.js';
-import { MAX_BOOSTS, MAX_LURES, SHORT_OF } from './items.js';
+import { DEVICES, chestPage, gainDevice, gainKit, gainParts, hutParts, onBelt } from './devices.js';
+import { MAX_BOOSTS, SHORT_OF } from './items.js';
 
-export const KIT_HEAL = 40;          // health a health kit gives back
+export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
 export const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
 
 export const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(y - h.y) < HUT_D / 2;
@@ -30,15 +31,18 @@ export function pickLoot(boostOdds) {
   const pool = [];
   const add = (kind, n) => { for (let i = 0; i < n; i++) pool.push(kind); };
   // (nothing you carry has a limit: with plenty of something it's half as likely, never ruled out)
-  add('kit', G.hp < HP_MAX ? (G.hp < 50 ? 10 : 6) : 2);
-  add('lure', G.lures < SHORT_OF ? 4 : 2);
+  add('kit', G.kits < G.kitCap ? (G.hp < 50 ? 8 : G.hp < HP_MAX ? 5 : 3) : 1);
+  add('lure', onBelt('noise') && G.lures < SHORT_OF ? 4 : 2);
+  // the other kinds of device the camp knows how to make turn up too (onto the belt, or set aside for camp)
+  for (const id of (G.level.loot.known || [])) if (id !== 'noise' && DEVICES[id]) add(id, onBelt(id) && (G.dev[id] || 0) < 2 ? 2 : 1);
   add('boost', G.boosts < SHORT_OF ? boostOdds * 2 : boostOdds);
   add('drink', G.warm < 50 ? 6 : 2);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 export function giveLoot(kind) {
-  if (kind === 'kit') { G.hp = Math.min(HP_MAX, G.hp + KIT_HEAL); return '+ HEALTH KIT'; }
-  if (kind === 'lure') { G.lures = Math.min(MAX_LURES, G.lures + 1); return '+ NOISEMAKER'; }
+  if (kind === 'kit') return gainKit();              // a health pack: carried, used with its own button
+  if (kind === 'lure') return gainDevice('noise');
+  if (DEVICES[kind]) return gainDevice(kind);
   if (kind === 'boost') { G.boosts = Math.min(MAX_BOOSTS, G.boosts + 1); return '+ SPEED BOOST'; }
   G.warm = 100; return '+ HOT DRINK';
 }
@@ -47,7 +51,12 @@ export function openChest(h) {
   const kind = pickLoot(2), text = giveLoot(kind);
   h.loot = kind;
   G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
-  sfx.pickup(); buzz('light'); hud();
+  // parts, by the kind of building: electronics in radio shacks and cabins, engine parts in sheds
+  h.parts = hutParts(h.kind);
+  G.pops.push({ x: h.x - 24, y: h.y + 6, t: G.t, text: gainParts(h.parts), gold: true, long: true });
+  sfx.pickup(); buzz('light');
+  chestPage();                 // this level's page of field notes: likelier with every chest
+  hud();
 }
 
 // buildings: who's in there, what's in the chest
