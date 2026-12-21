@@ -14,7 +14,7 @@ import { Mob, MOB_KINDS, MOBS, setShorn, REGROW } from './entities';
 import { avatar, restyle, appearanceOf, cleanAppearance, Appearance } from './avatar';
 import { itemCanvas } from './textures';
 import { I } from './items';
-import { packEdits, unpackEdits, BlockEntity, World } from './world/world';
+import { packChunk, unpackChunk, BlockEntity, World } from './world/world';
 import { WorldInfo, WorldSave, PlayerSave, loadEdits, saveWorld } from './save';
 import { H } from './world/gen';
 import { sfx } from './audio';
@@ -235,6 +235,12 @@ export class Net {
     if (this.edits.length) this.send('edit', this.editsDim ? { d: this.editsDim, e: this.edits } : this.edits);
     this.edits = []; this.editT = 0;
   }
+  /** Paint or wallpaper on one side of a block (`World.setDeco`): [x, y, z, face, value, dim]. The edits go
+   *  first, so a block placed and painted at once arrives before its paint. Older games ignore 'deco'. */
+  deco(x: number, y: number, z: number, face: number, v: number) {
+    this.flush();
+    this.send('deco', [x, y, z, face, v, this.game?.dim ?? 0]);
+  }
   hurtOther(id: string, dmg: number, m: Mob) { this.send('hurt', [dmg, m.body.x, m.body.z], id); }
   hitMob(m: Mob, dmg: number) { this.send('hit', [m.id, dmg], this.hostId || undefined); }
   /** [kind, x, y, z, shorn]: a 5th number (newer games) says a sheared sheep, so no wool. */
@@ -299,6 +305,13 @@ export class Net {
             w.applyEdit(x, y, z, id, meta);
           }
         });
+        break;
+      }
+      case 'deco': {
+        if (!Array.isArray(d) || !g) break;
+        const x = num(d[0]), y = num(d[1], 0, H - 1), z = num(d[2]), f = num(d[3], 0, 5), v = num(d[4], 0, 0xfff), dim = num(d[5] ?? 0, 0, 2);
+        if (x === null || y === null || z === null || f === null || v === null || dim === null) break;
+        this.inWorld(dim, w => w.setDeco(x, y, z, f, v));
         break;
       }
       case 'ent': {
@@ -491,7 +504,7 @@ export class Net {
   /** A world's edits cut into message-sized parts. */
   private static parts(w: World): string[] {
     const edits: Record<string, string> = {};
-    for (const [k, m] of w.edits) if (m.size) edits[k] = packEdits(m);
+    for (const [k, m] of w.edits) if (m.size) edits[k] = packChunk(k, m);
     const blob = JSON.stringify(edits), size = 40000, parts: string[] = [];
     for (let i = 0; i < blob.length; i += size) parts.push(blob.slice(i, i + size));
     if (!parts.length) parts.push('{}');
@@ -619,5 +632,5 @@ export class Net {
 }
 
 export function applyEdits(world: { edits: Map<string, Map<number, number>> }, edits: Record<string, string>) {
-  for (const [k, b64] of Object.entries(edits)) { try { world.edits.set(k, unpackEdits(b64)); } catch { /* skip a bad chunk */ } }
+  for (const [k, b64] of Object.entries(edits)) { try { world.edits.set(k, unpackChunk(k, b64)); } catch { /* skip a bad chunk */ } }
 }

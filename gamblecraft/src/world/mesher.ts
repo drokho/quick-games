@@ -1,11 +1,11 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, block, boxesOf, DIR4, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, rotBox, rotFace, TORCH_WALL } from '../blocks';
+import { B, BLOCKS, WALLPAPER, WOOL_COLORS, block, boxesOf, DIR4, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, rotBox, rotFace, TORCH_WALL } from '../blocks';
 import { cropTile, isStem, plantTile, WET_FARMLAND } from '../farming';
 import { faceTiles, metaTiles, tileUV, VARIES } from '../textures';
 import { CS, H } from './gen';
-import { ck, World } from './world';
+import { ck, DECO, DECO_PAPER, World } from './world';
 
 export interface MeshData {
   pos: Float32Array; uv: Float32Array; light: Uint8Array; index: Uint32Array | Uint16Array;
@@ -182,6 +182,18 @@ function spread(L: Uint8Array, qh: number, qt: number, yMax: number) {
   }
 }
 
+/** The tile of a side's paint or wallpaper (world.ts `decoValue`), by value. */
+const decoTiles = new Map<number, string>();
+function decoTile(v: number): string {
+  let t = decoTiles.get(v);
+  if (!t) {
+    const c = WOOL_COLORS[v & 15] ?? 'white';
+    t = v >> 8 === DECO_PAPER ? `wp_${Math.min(WALLPAPER.length - 1, (v >> 4) & 15)}_${c}` : `paint_${c}`;
+    decoTiles.set(v, t);
+  }
+  return t;
+}
+
 // ---------------------------------------------------------------- building the mesh
 export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
   const yMax = fillRegion(world, cx, cz);
@@ -189,6 +201,8 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
   solidBuf.reset(); waterBuf.reset(); glassBuf.reset();
   const fancy = settings.fancyLeaves;
   const ox = cx * CS, oz = cz * CS;
+  // paint and wallpaper on single sides of this chunk's blocks (only looked up when it has any)
+  const deco = world.edits.get(DECO + ck(cx, cz));
 
   const isLeaf = (id: number) => LEAF[id] === 1;
   // does a face of block `id` next to neighbour `nid` need drawing?
@@ -221,6 +235,8 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         if (!show(id, ids[j])) continue;
         // a lit stove glows only on its burners and its oven window
         const kind = isLeaf(id) ? KIND_SWAY_LEAF : lightOf[id] && (id !== B.stove_lit || f === 2 || f === front) ? KIND_GLOW : 0;
+        const dv = deco ? deco.get(((y * CS + z) * CS + x) * 8 + f) : undefined;
+        if (dv) { cubeFace(solidBuf, f, x, y, z, wx, wz, decoTile(dv), kind); continue; }
         cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], kind, TURNS[id] ? metas[i] & 3 : 0);
       }
     } else if (d.shape === 'liquid') {
