@@ -309,7 +309,8 @@ export function bodyPoints(b) {
 // that's the front half of the footprint ellipse with a low arch over it.
 export function capTop(R, h) { return h + R * K * 0.45; }   // how far above the ground point its top edge is drawn
 export function dome(x, y, R, h) {
-  const gy = Y(y), H = capTop(R, h);
+  R = Math.max(0, R);                                       // (a negative size would make the canvas throw)
+  const gy = Y(y), H = Math.max(0, capTop(R, h));
   ctx.beginPath();
   ctx.ellipse(x, gy, R, H, 0, Math.PI, Math.PI * 2);        // the arch over the top
   ctx.ellipse(x, gy, R, R * K, 0, 0, Math.PI);              // the front edge of the footprint

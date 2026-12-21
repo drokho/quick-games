@@ -47,7 +47,8 @@ function adapt(ms) {
 }
 let still = 0;      // frames drawn since the game last stopped for a card or a menu
 export function frame(now) {
-  const ms = now - lastT, dt = Math.min(STEP * MAX_STEPS, ms / 1000); lastT = now;
+  // (a frame's own time can be a little BEFORE the clock was last reset, when the page was busy: never step backwards)
+  const ms = Math.max(0, now - lastT), dt = Math.min(STEP * MAX_STEPS, ms / 1000); lastT = now;
   if (!paused) {
     pumpMsgs();
     // a message card stops everything: the picture stays up, nothing moves
@@ -65,12 +66,14 @@ export function frame(now) {
     if (wasResized() || still < 3) draw();
     if (!still) adapt(ms);
   }
-  requestAnimationFrame(frame);
 }
+// The next frame is asked for BEFORE this one runs, so a frame that throws can't stop the game for good
+// (the error still shows in the console).
+function tick(now) { requestAnimationFrame(tick); frame(now); }
 
 export function startLoop() {
 onPause(() => setPaused(true));
 onResume(() => setPaused(false));
 document.addEventListener('visibilitychange', () => setPaused(document.hidden));
-requestAnimationFrame(frame);
+requestAnimationFrame(tick);
 }
