@@ -35,3 +35,5 @@ for (let i = 0; i < 80; i++) G.flakes.push({ x: Math.random() * W, y: Math.rando
 prepareMission(LEVEL_1);          // laid out behind the title screen; Start plays it
 window.addEventListener('resize', resize);
 startLoop();
+// a look at the camp scene and desk panels with made-up data (meta/camp/demo.js): only with ?campdemo in the address
+if (/[?&]campdemo\b/.test(location.search)) import('./meta/camp/demo.js');
