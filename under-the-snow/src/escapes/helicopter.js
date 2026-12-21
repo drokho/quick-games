@@ -11,9 +11,7 @@ import { exitPlace } from './common.js';
 import { runJob } from './job.js';
 import { beginJob } from './minigame.js';
 import { lost } from '../party/losses.js';
-import { finish, quitMission } from '../level.js';
-import { radioAllowed } from './radio.js';
-import { ask } from '../core/messages.js';
+import { finish } from '../level.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
 import { MAP_W } from '../world/map.js';
@@ -43,19 +41,17 @@ function update(dt) {
     if (G.missTold !== text) { G.missTold = text; note(text); } else toast(text);
     G.padNote = G.t + 6;
   }
-  // someone the helicopter can't do without is dead (nobody else can fly it): the radio is the only way out
+  // someone the helicopter can't do without has been taken (nobody else can fly it): the radio is the only way out
   const grounded = (helicopter.needsAlive || []).filter(lost);
   if (playing && G.atPad && all && grounded.length && G.missTold !== 'grounded') {
     G.missTold = 'grounded';
-    const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} is gone, and nobody else can fly it.`.replace(/^t/, 'T');
-    if (radioAllowed()) note(who + ' Call for a pickup on the radio.');
-    // no radio battery either: there is no way out of this one
-    else ask(who + ' You have no radio battery left, so there is no way out this time. Start the mission again?', 'Restart', 'Not yet', () => quitMission(true));
+    const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} has been taken, and nobody else can fly it.`.replace(/^t/, 'T');
+    note(who + ' Call for a pickup on the radio.');
   }
   if (playing && G.atPad && all && !grounded.length && !fx.started) {
-    // the mechanic gets on with it; or, if he's dead, you do it yourself (minigame.js)
+    // the mechanic gets on with it; or, if he's been taken, you do it yourself (minigame.js)
     if (beginJob(fx) === 'performer') note('The mechanic is fixing the helicopter. Keep them away from it!');
-    else note("The mechanic is gone, so you'll have to fix it yourself. Stand at the helicopter and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
+    else note("The mechanic has been taken, so you'll have to fix it yourself. Stand at the helicopter and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
     sfx.wrench(); buzz('medium');
     // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none
     // (the "repair paused" message waits its turn, so this one can be read)
@@ -124,13 +120,15 @@ export function updateEnding(dt) {
 }
 
 // the helipad: a pad on the snow (flat) and a helicopter waiting on it (upright)
-export function drawPadFlat(pd) {
+// (`empty`: just the pad, for an attempt after the helicopter has gone: escapes/gone.js)
+export function drawPadFlat(pd, empty) {
   ctx.fillStyle = 'rgba(52,74,108,.25)'; ctx.beginPath(); ctx.arc(pd.x + 6, pd.y + 8, PAD_R + 3, 0, 7); ctx.fill();
   ctx.fillStyle = '#8791a0'; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R, 0, 7); ctx.fill();
   ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R - 8, 0, 7); ctx.stroke();
   ctx.strokeStyle = '#f6f9fc'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
   ctx.beginPath(); ctx.moveTo(pd.x - 15, pd.y + 8); ctx.lineTo(pd.x - 15, pd.y + 44); ctx.moveTo(pd.x + 15, pd.y + 8); ctx.lineTo(pd.x + 15, pd.y + 44);
   ctx.moveTo(pd.x - 15, pd.y + 26); ctx.lineTo(pd.x + 15, pd.y + 26); ctx.stroke();
+  if (empty) return;
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) {
     // the ring a leviathan has to stay out of for the work to go on
     const bad = G.fix.paused;
@@ -172,11 +170,12 @@ export const helicopter = {
   id: 'helicopter', name: 'Helicopter',
   requires: ['mech'],               // who has to be there for the job (today everyone must be found as well)
   tag: 'H', readyText: 'Fixed: get back to it',
-  needsAlive: ['pilot'],            // who it can't leave without: if they've been eaten, only the radio is left
+  goneText: 'The helicopter has gone.',   // the briefing's line on a later attempt, when it isn't there any more
+  needsAlive: ['pilot'],            // who it can't leave without: if they've been taken, only the radio is left
   winText: 'Everyone is on the helicopter.',
   // the loud job (see job.js)
   job: { label: 'Helicopter repair', total: FIX_TIME, hear: FIX_HEAR, guard: PAD_GUARD, performer: 'mech',
-    // doing it yourself if the mechanic is dead (see minigame.js)
+    // doing it yourself if the mechanic has been taken (see minigame.js)
     minigame: { kind: 'timing', prompt: 'Tighten the bolts', hits: 10, zone: 0.22, speed: 1.2 }, selfHarder: 1.5 },
   place: start => exitPlace(start),   // where it is on the map (near the far end, on a map of any size)
   workSpot: heliSpot,               // where the performer stands to work

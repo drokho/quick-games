@@ -12,7 +12,7 @@ import { baseOpen, hideBase, initBase, showBase } from './base.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
 import { initMenu } from './menu.js';
 import { hideMap, initOverworld, mapKey, mapOpen, mapState, showMap } from './overworld.js';
-import { bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
+import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
 import { initSave, persist, save, wipeSave } from './save.js';
 
@@ -35,11 +35,12 @@ export function openBriefing(lv) {
 }
 
 // Plays a level and deals with how it went. The level handed to the game is a copy carrying
-// what the save adds: whether a radio extraction is allowed, and the camp's bonuses.
+// what the save adds: who is out there this attempt (`attempt`), what you carry, and the camp's bonuses.
+// The radio is always on: there are no batteries.
 export async function play(lv) {
   hideAll();
   const s = save(); s.played = true; s.at = lv.id; persist();
-  const def = { ...lv, loot: { ...lv.loot, radio: s.batteries > 0, stock: { ...s.stock } }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+  const def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, stock: { ...s.stock } }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
   const mine = ++runNo;
   inRun = true;
   const res = await (fake ? fake(def) : startMission(def, { showResult: false }));
@@ -91,6 +92,7 @@ export function initMeta() {
     fake: fn => { fake = fn; },                    // fn(levelDef) -> a mission result, instead of playing it
     openMap, openBase, openBriefing: id => openBriefing(levels.find(l => l.id === id)), play: id => play(levels.find(l => l.id === id)),
     titleStart, mapState, lastChange: () => lastChange,
+    attempt: id => attemptFor(levels, levels.find(l => l.id === id)),
     status: () => sorted(levels).map(l => ({ id: l.id, ...statusOf(levels, l), open: isOpen(levels, l) })),
     bonuses: () => bonusesNow(levels), open: () => ({ map: mapOpen(), briefing: briefingOpen(), base: baseOpen(), result: resultOpen(), reunion: reunionOpen() })
   };

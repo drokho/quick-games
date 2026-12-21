@@ -1,8 +1,11 @@
 // LOSING PEOPLE. The people following you can be taken. A monster that is chasing you goes for
 // the LAST person in the line when it reaches them first: it seizes them and drags them off, and
 // you have SEIZE_TIME seconds to make it let go (a noisemaker or a stick thrown near it, or a
-// speed boost run right into it). If you don't, they're eaten: a pool of blood on the snow, their
-// slot goes dark, their skill is gone. This file also has DECOYS: while you are doing the escape's
+// speed boost run right into it). If you don't, they're TAKEN: it drags them off along the snow
+// and under (a furrow, a smear and a pool of blood), their slot shows "taken", their skill is gone,
+// and that monster stays away for GONE_TIME seconds before it comes back in from an edge of the map.
+// Nobody is eaten: someone taken waits in a cocoon on the next attempt (world/cocoons.js).
+// (`G.lost` and `lost(id)` keep their old names: they mean "taken this mission".) This file also has DECOYS: while you are doing the escape's
 // job yourself (escapes/minigame.js), tap a follower's slot to send them out to make noise.
 //
 // For a new monster: call catchWho(m, radius) where the leviathan does (it returns the player, a
@@ -13,9 +16,12 @@ import { sfx, tone, noiseHit } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
 import { note } from '../core/messages.js';
+import { toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { $, clamp, dist, rand } from '../core/util.js';
-import { Y, ctx } from '../core/view.js';
+import { W, Y, ctx } from '../core/view.js';
+import { figureOf } from './train.js';
+import { headR, pushOut } from '../monsters/walls.js';
 import { lureRange } from '../monsters/noise.js';
 import { PLAYER_SPEED, SAFE_TIME } from './player.js';
 import { MONSTERS } from '../registry.js';
@@ -28,7 +34,11 @@ export const MARK_R = 135;           // it's this close to the last person, and 
 export const SEIZE_GAP = 70;         // seconds after one of the line is seized before another can be (about one scare a mission, not three)
 export const TAIL_R = 13;            // how close its head has to get to the last person to seize them
 export const DRAG_SPEED = 26;        // how fast it drags someone it has hold of
-export const EAT_REST = 7;           // seconds it is busy (deaf) after eating someone
+export const EAT_REST = 7;           // (no longer used: nobody is eaten)
+export const HAUL_TIME = 1.9;        // seconds it drags someone it has taken along the snow before it goes under with them...
+export const HAUL_SPEED = 135;       // ...and how fast
+export const GONE_TIME = 60;         // seconds the monster that took someone stays away
+export const BACK_CUE = 5;           // seconds before it comes back that you're told
 export const DECOY_OUT = 320;        // how far from the job a decoy runs their loop...
 export const DECOY_R = 120;          // ...how wide the loop is...
 export const DECOY_SPEED = 1.22;     // ...how fast they run it (x your walking speed; a hunting monster is a little faster)...
@@ -37,7 +47,10 @@ export const DECOY_MARK = 110;        // a monster this close behind a decoy: th
 
 // (called from reset() in level.js) nobody lost, nothing going on
 export function resetLosses() {
-  G.lost = [];          // ids of the people eaten this mission
+  G.lost = [];          // ids of the people taken (dragged away) this mission
+  G.haul = null;        // someone being dragged off for good right now: { f, b, t, ux, uy, pts }
+  G.furrows = [];       // the grooves that leaves on the snow: { pts: [{ x, y }], t }
+  G.away = [];          // monsters that have gone under with someone: { m, left, told }
   G.blood = [];         // pools of blood on the snow: { x, y, t, blobs }
   G.seize = null;       // someone it has hold of right now: { f, b, t, told }
   G.mark = null;        // the person it's about to reach: { f, b }
@@ -52,7 +65,7 @@ export function resetLosses() {
 export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy);
 export const tail = () => { const l = inLine(); return l.length ? l[l.length - 1] : null; };
 export const lost = id => !!G.lost && G.lost.includes(id);
-// everyone still alive has been found
+// everyone who hasn't been taken has been found
 export const allAliveFound = () => G.party.length === G.roles.length - G.lost.length;
 
 // Who a monster with its head at m catches this frame, if anyone: you first; then a decoy it was
@@ -95,9 +108,10 @@ function release(how) {
 }
 // it ran into a building while it had hold of someone (monsters/walls.js)
 export function dropSeized(b) { if (G.seize && G.seize.b === b) release('bonk'); }
-// too late
-function eaten() {
-  const s = G.seize, f = s.f, b = s.b;
+// too late: it drags them off along the snow, away from you, and then under. They leave the party
+// now (their skill stops); the card comes when it has gone, so the dragging is seen.
+function taken() {
+  const s = G.seize, f = s.f, b = s.b, p = G.player;
   G.seize = null;
   G.party.splice(G.party.indexOf(f), 1);
   G.lost.push(f.role.id);
@@ -106,14 +120,77 @@ function eaten() {
   for (let i = 0; i < 7; i++) { const a = rand(0, 6.283), r = rand(0, 15); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(7, 15) }); }
   for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), r = rand(22, 44); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(1.5, 4) }); }
   G.blood.push({ x: f.x, y: f.y, t: G.t, blobs });
-  G.jaws = { x: f.x, y: f.y, a: b.a || 0, t: 0, snapped: false, type: b.type };
-  b.fed = false; MONSTERS[b.type].daze(b); b.rest = EAT_REST;
+  const d = dist(b, p) || 1, a = Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.35, 0.35);
+  G.haul = { f, b, t: 0, ux: Math.cos(a), uy: Math.sin(a), turn: rand(-0.5, 0.5), pts: [{ x: f.x, y: f.y }] };
+  G.furrows.push({ pts: G.haul.pts, t: G.t });
+  b.fed = true; f.seized = false; f.taken = true;
   G.safe = SAFE_TIME;
   G.shake = 13; puff(f.x, f.y, 30, 170, 0.8); crack(f.x, f.y, 12, 140);
+  G.pops.push({ x: f.x, y: f.y - 30, t: G.t, text: "IT'S TAKING " + f.role.the.toUpperCase() + '!', long: true });
   sfx.caught(); buzz('heavy');
-  const skill = f.role.id === (G.fix && G.fix.performer) ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
-  note(`It took ${f.role.the}. ${cap(f.role.the)} is gone, and so is what they did for you.${skill}`);
   hud();
+}
+// one frame of the dragging; at the end it goes under with them and stays away for GONE_TIME
+function updateHaul(dt) {
+  const h = G.haul, f = h.f, b = h.b;
+  if (!F.playing) { goUnder(true); return; }
+  h.t += dt;
+  const a = Math.atan2(h.uy, h.ux) + h.turn * dt; h.ux = Math.cos(a); h.uy = Math.sin(a);
+  b.a = a;
+  b.x = clamp(b.x + h.ux * HAUL_SPEED * dt, 30, MAP_W - 30); b.y = clamp(b.y + h.uy * HAUL_SPEED * dt, 60, MAP_H - 30);
+  // they slide along behind its head, on their back, kicking
+  const fx = b.x - h.ux * 20, fy = b.y - h.uy * 20;
+  f.x += (fx - f.x) * Math.min(1, dt * 14); f.y += (fy - f.y) * Math.min(1, dt * 14);
+  const last = h.pts[h.pts.length - 1];
+  if (dist(last, f) > 7) h.pts.push({ x: f.x, y: f.y });
+  if (Math.random() < dt * 22) puff(f.x, f.y, 2, 80, 0.45);
+  if (Math.random() < dt * 5) sfx.scrape();
+  if (h.t >= HAUL_TIME) goUnder(false);
+}
+function goUnder(quiet) {
+  const h = G.haul, f = h.f, b = h.b;
+  G.haul = null;
+  b.fed = false;
+  const i = G.beasts.indexOf(b);
+  if (i >= 0) G.beasts.splice(i, 1);
+  G.away.push({ m: b, left: GONE_TIME, told: false });
+  if (quiet) return;
+  puff(f.x, f.y, 26, 150, 0.8); crack(f.x, f.y, 10, 130); G.shake = Math.max(G.shake, 8);
+  G.holes.push({ x: f.x, y: f.y });
+  tone(220, 60, 0.3, 0.5, 'sawtooth'); buzz('heavy');
+  const job = f.role.id === (G.fix && G.fix.performer) && G.escape.id !== 'gone' ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
+  note(`It dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} The monster has gone with them: it will be back in about a minute.`);
+  hud();
+}
+// the monsters that have gone under with someone: off the map, silent, until their time is up
+function updateAway(dt) {
+  if (!F.playing) return;
+  for (const q of G.away.slice()) {
+    q.left -= dt;
+    if (!q.told && q.left <= BACK_CUE) {
+      q.told = true;
+      toast("It's coming back"); sfx.wake(); buzz('medium');
+    }
+    if (q.left > 0) continue;
+    G.away.splice(G.away.indexOf(q), 1);
+    comeBack(q.m);
+  }
+}
+// back in from an edge of the map, a fair way from you
+function comeBack(m) {
+  const p = G.player;
+  let best = null, bd = -1;
+  for (let i = 0; i < 24; i++) {
+    const side = Math.floor(rand(0, 4)), q = side === 0 ? { x: 40, y: rand(80, MAP_H - 40) } : side === 1 ? { x: MAP_W - 40, y: rand(80, MAP_H - 40) } : side === 2 ? { x: rand(40, MAP_W - 40), y: 80 } : { x: rand(40, MAP_W - 40), y: MAP_H - 40 };
+    const d = dist(q, p), score = d > 700 && d < 1500 ? 2000 - d : d > 1500 ? 400 : d - 2000;   // near enough to matter, never on top of you
+    if (score > bd) { bd = score; best = q; }
+  }
+  m.x = best.x; m.y = best.y; m.a = Math.atan2(p.y - m.y, p.x - m.x); m.hist = []; m.trail = []; m.fed = false; m.prey = null; m.preyBy = null; m.rest = 0; m.wp = null; m.camp = false;
+  MONSTERS[m.type].daze(m);
+  pushOut(m, headR(m) + 2);
+  G.beasts.push(m);
+  G.pops.push({ x: p.x, y: p.y - 40, t: G.t, text: "IT'S BACK", long: true });
+  sfx.growl(); G.shake = Math.max(G.shake, 5);
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -201,9 +278,12 @@ export function updateLosses(dt) {
       const lure = G.lure && dist(G.lure, b) < (G.lure.r || lureRange());
       const rammed = G.boost > 0 && dist(p, b) < SAVE_R;
       if (lure || rammed) release(lure ? 'noise' : 'boost');
-      else if (s.t >= SEIZE_TIME) eaten();
+      else if (s.t >= SEIZE_TIME) taken();
     }
   }
+
+  if (G.haul) updateHaul(dt);
+  updateAway(dt);
 
   // the cue: it's closing on the last person in the line
   G.mark = null;
@@ -230,14 +310,14 @@ export function updateLosses(dt) {
   syncSlots(); syncMini();
 }
 
-// the party slots: dark with a cross for someone eaten, ringed for a decoy, tappable when decoys are on offer
+// the party slots: dimmed and dashed for someone taken, ringed for a decoy, tappable when decoys are on offer
 function syncSlots() {
   const pick = canDecoy();
   $('party').classList.toggle('pick', pick);
   for (const r of G.roles) {
     const el = $('slot-' + r.id); if (!el) continue;
     const f = G.party.find(q => q.role.id === r.id);
-    el.classList.toggle('lost', lost(r.id));
+    el.classList.toggle('taken', lost(r.id));
     el.classList.toggle('decoy', !!(f && f.decoy));
     el.classList.toggle('held', !!(f && f.seized));
   }
@@ -246,6 +326,19 @@ function syncSlots() {
 // ---------- drawing ----------
 // flat on the snow: blood, the mark under the person it's after, a decoy's loop
 export function drawLossesFlat() {
+  // the groove someone dragged away leaves, with a smear of blood along the start of it
+  for (const q of G.furrows || []) {
+    const P = q.pts; if (P.length < 2) continue;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.beginPath(); P.forEach((o, i) => i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke();
+    ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
+    const n = Math.min(P.length, 9);
+    for (let i = 1; i < n; i++) {
+      ctx.strokeStyle = `rgba(158,18,26,${0.75 * (1 - i / n)})`; ctx.lineWidth = 7 * (1 - i / n) + 1.5;
+      ctx.beginPath(); ctx.moveTo(P[i - 1].x, P[i - 1].y); ctx.lineTo(P[i].x, P[i].y); ctx.stroke();
+    }
+  }
   for (const q of G.blood || []) {
     const k = clamp((G.t - q.t) / 1.4, 0.15, 1);
     ctx.fillStyle = 'rgba(96,8,14,.55)';
@@ -273,6 +366,14 @@ export function drawLossesFlat() {
 }
 // upright: the "!" over whoever it's after, and the countdown over someone it has hold of
 export function drawLossesUp(put) {
+  // someone being dragged away: on their back behind its head, kicking, sinking at the end
+  const h = G.haul;
+  if (h) put(h.f.y + 1, () => {
+    const f = h.f, k = clamp((HAUL_TIME - h.t) / 0.4, 0, 1), side = h.ux >= 0 ? -1 : 1;
+    ctx.save(); ctx.translate(f.x, Y(f.y) - 3); ctx.rotate(side * (1.25 + 0.12 * Math.sin(G.t * 21))); ctx.translate(-f.x, -Y(f.y));
+    figureOf(f.role, f.x, f.y, -side, Math.sin(G.t * 26), 0.35 + 0.65 * k);
+    ctx.restore();
+  });
   if (G.mode !== 'play') return;
   const s = G.seize;
   if (s) put(s.f.y + 3, () => {
@@ -294,4 +395,18 @@ export function drawLossesUp(put) {
     ctx.fillStyle = '#12827a'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('DECOY', f.x, Y(f.y) - 44);
   });
+}
+
+// A small line under the bars while a monster is away with someone: how long until it's back.
+// (Screen pixels; called from draw() after the tracker arrows, with their top edge.)
+export function drawAwayCue(top) {
+  if (G.mode !== 'play' || !G.away || !G.away.length) return;
+  const left = Math.max(0, Math.min(...G.away.map(q => q.left))), soon = left <= BACK_CUE;
+  const text = soon ? `It's coming back: ${Math.ceil(left)}` : `One has gone under with ${G.away.length > 1 ? 'your people' : 'someone'} · back in 0:${String(Math.ceil(left)).padStart(2, '0')}`;
+  ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = Math.min(W - 16, ctx.measureText(text).width + 22), x = W / 2, y = top + 48;   // (under the row of arrows that sit along the top edge)
+  ctx.fillStyle = soon && Math.floor(G.t * 4) % 2 ? 'rgba(179,38,30,.92)' : 'rgba(22,32,44,.78)';
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 22, 11); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 0.5, W - 30);
+  ctx.textBaseline = 'alphabetic';
 }

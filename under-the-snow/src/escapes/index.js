@@ -15,3 +15,4 @@
 import './helicopter.js';
 import './truck.js';
 import './garage.js';
+import './gone.js';

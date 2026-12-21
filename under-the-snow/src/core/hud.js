@@ -5,6 +5,7 @@ import { $, clamp } from './util.js';
 import { H, W, ctx, onScreen } from './view.js';
 import { FREEZE_AT, HP_MAX, grabCost } from '../party/player.js';
 import { has } from '../party/train.js';
+import { radioMarker } from '../escapes/radio.js';
 import { MONSTERS, PEOPLE } from '../registry.js';
 
 // the party slots at the top: one for each person this mission has to find
@@ -59,18 +60,24 @@ export function hud() {
 }
 
 export let lastArrows = [];
+export let trackerTop = 116;       // where the arrows' area starts under the bars (screen pixels), as of the last frame
 export function drawTracker() {
   lastArrows = [];
   if (G.mode !== 'play') return;
   const p = G.player, targets = [];
   for (const h of G.huts) if (h.role && !h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
-  targets.push(G.escape.marker());
+  // someone taken on an earlier attempt, in their cocoon: their own colour and letter, with a cocoon badge
+  for (const c of G.cocoons || []) if (!c.freed) targets.push({ x: c.x, y: c.y, color: c.role.color, letter: c.role.letter, id: c.role.id, cocoon: true });
+  const way = G.escape.marker();          // (none on a replay: the vehicle has gone)
+  if (way) targets.push(way);
+  const pick = radioMarker();             // the extraction point of a radio call (escapes/radio.js)
+  if (pick) targets.push(pick);
   // every leviathan that's off the screen, always. With the scientist you can also tell whether
   // it has heard you: red and flashing when it's after something, grey and steady when it isn't.
   for (const b of G.beasts) {
     targets.push(MONSTERS[b.type].marker(b));
   }
-  const left = 30, right = W - 30, top = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 128 : 208);
+  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 128 : 208);
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
@@ -89,7 +96,7 @@ export function drawTracker() {
       if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) ax2 = clamp(ax2 + (ax2 < W / 2 ? 42 : -42), left, right);
       else ay2 = clamp(ay2 + (ay2 < H / 2 ? 42 : -42), top, bottom);
     }
-    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad });
+    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad, cocoon: !!t.cocoon, pickup: !!t.pickup });
     ctx.save(); ctx.translate(ax2, ay2);
     ctx.globalAlpha = t.danger ? 0.65 + 0.35 * Math.sin(G.t * 8) : 0.95;
     ctx.save(); ctx.rotate(ang);
@@ -98,6 +105,18 @@ export function drawTracker() {
     ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.font = '900 14px system-ui, sans-serif'; ctx.fillText(t.letter, 0, 1);
+    if (t.pickup) {
+      // the pickup's own icon: a small helicopter, seen from the side
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(7, -6); ctx.moveTo(-1, -6); ctx.lineTo(-1, -3); ctx.moveTo(3, 1); ctx.lineTo(10, -1); ctx.moveTo(-6, 7); ctx.lineTo(4, 7); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-2, 1, 6.5, 4.2, 0, 0, 7); ctx.fill();
+    }
+    if (t.cocoon) {
+      // the cocoon badge: a small pale egg with a crack, on the corner of the circle
+      ctx.fillStyle = '#eef4fa'; ctx.strokeStyle = '#5d7595'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(11, -11, 6, 7.5, 0.35, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(9, -16); ctx.lineTo(12, -12); ctx.lineTo(10, -10); ctx.lineTo(13, -6); ctx.stroke();
+    }
     // how far, written on the side that's on the screen
     const lx = Math.abs(Math.cos(ang)) > 0.5 ? -Math.sign(Math.cos(ang)) * 32 : 0, ly = Math.abs(Math.cos(ang)) > 0.5 ? 0 : -Math.sign(Math.sin(ang)) * 24;
     ctx.font = '800 11px system-ui, sans-serif';

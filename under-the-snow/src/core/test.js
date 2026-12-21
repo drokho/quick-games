@@ -18,8 +18,10 @@ import { DROP_TIME, FREEZE_AT, INSIDE_LOSS, PACE, PLAYER_SPEED, WARM_LOSS, grab,
 import { FOLLOW_GAP } from '../party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from '../registry.js';
 import { hitMini } from '../escapes/minigame.js';
-import { RADIO_TIME, askRadio, startRadio } from '../escapes/radio.js';
-import { DECOY_HEAR, MARK_R, SAVE_R, SEIZE_TIME, TAIL_R, catchWho, tail, toggleDecoy } from '../party/losses.js';
+import { PICK_MAX, PICK_MIN, PICK_R, RADIO_TIME, askRadio, pickOk, pickPoint, radioTime, startRadio } from '../escapes/radio.js';
+import { COCOON_R, COCOON_TIME, cocoonPicture, cocoonStage, freeCocoon } from '../world/cocoons.js';
+import { wakeAt } from '../monsters/index.js';
+import { BACK_CUE, DECOY_HEAR, GONE_TIME, HAUL_TIME, MARK_R, SAVE_R, SEIZE_TIME, TAIL_R, catchWho, tail, toggleDecoy } from '../party/losses.js';
 import { DOOR, HUT_D, HUT_W } from '../world/buildings.js';
 import { BONK, solids, underBuilding } from '../monsters/walls.js';
 import { DIG_HEAR, DIG_R, DIG_TIME, SQ_TIME, STICK_HEAR, STICK_RANGE, STICK_TIME, digUp, setForceDig } from '../world/bumps.js';
@@ -42,7 +44,8 @@ export function initTest() {
     startWith: ids => {
       reset(); quietStart(); G.started = true; G.time = DRIFT_AFTER + 1;
       for (const id of ids) {
-        const h = G.huts.find(q => q.role && q.role.id === id); h.found = true;
+        if (freeCocoon(id)) continue;
+        const h = G.huts.find(q => q.role && q.role.id === id); if (!h) continue; h.found = true;
         G.party.push({ role: h.role, x: G.player.x, y: G.player.y + 12 * (G.party.length + 1), fx: 0 });
         wakeIfDue();
       }
@@ -53,6 +56,7 @@ export function initTest() {
     addPeople: ids => {
       for (const id of ids || G.roles.map(r => r.id)) {
         if (G.party.some(f => f.role.id === id) || (G.lost || []).includes(id)) continue;
+        if (freeCocoon(id)) continue;                      // (someone in a cocoon this attempt is broken out)
         const h = G.huts.find(q => q.role && q.role.id === id); if (!h) continue;
         h.found = true; G.party.push({ role: h.role, x: G.player.x, y: G.player.y + 12 * (G.party.length + 1), fx: 0 });
         wakeIfDue();
@@ -78,7 +82,13 @@ export function initTest() {
     seize: (id, i) => { const f = G.party.find(q => q.role.id === id), b = G.beasts[i || 0]; b.x = f.x; b.y = f.y; b.hist = []; grab(b, f); return !!f.seized; },
     tail: () => { const t = tail(); return t ? t.role.id : null; }, catchWho: (i, r) => { const w = catchWho(G.beasts[i || 0], r || 14); return w ? (w === G.player ? 'you' : w.role.id) : null; },
     decoy: id => toggleDecoy(id), hitMini: () => hitMini(), askRadio: () => askRadio(), startRadio: () => startRadio(),
-    lossConsts: { SEIZE_TIME, SAVE_R, MARK_R, TAIL_R, DECOY_HEAR, RADIO_TIME },
+    lossConsts: { SEIZE_TIME, SAVE_R, MARK_R, TAIL_R, DECOY_HEAR, RADIO_TIME, HAUL_TIME, GONE_TIME, BACK_CUE, COCOON_TIME, COCOON_R },
+    // taken people and cocoons: who is away with a monster, the cocoons on this map, break one open, its picture, the radio's length now
+    away: () => (G.away || []).map(q => ({ type: q.m.type, left: q.left })),
+    cocoons: () => (G.cocoons || []).map(c => ({ id: c.role.id, x: c.x, y: c.y, t: c.t, freed: c.freed, stage: cocoonStage(c) })),
+    freeCocoon: id => freeCocoon(id), cocoonPicture: (id, stage) => cocoonPicture(id, stage), radioTime: () => radioTime(),
+    pickPoint: from => pickPoint(from || G.player), pickOk: (x, y, ice) => pickOk(x, y, ice), radioConsts: { PICK_MIN, PICK_MAX, PICK_R, RADIO_TIME },
+    wakeAt: () => G.level.monsters.map(wakeAt),
     digNext: kind => setForceDig(kind),   // 'boost' | 'lure' | 'kit' | 'drink' | 'stick' | 'squirrel' | 'none'
     digUp: b => digUp(b),
     // start a run at the helipad with the whole team, the leviathans `far` away (the last fight)

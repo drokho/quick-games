@@ -45,7 +45,7 @@ function layout() {
     },
       el('b', { text: nd.camp ? '⌂' : lock ? '' : st.complete ? '✓' : String(i) }),
       lock ? el('i', { class: 'mLock', 'aria-hidden': 'true' }) : null,
-      el('span', { text: nd.camp ? 'Camp' : lock ? (lock.why === 'needs' ? `needs ${lock.needs}` : 'locked') : st.saved || st.escaped ? `${st.saved}/${st.of}` : nd.lv.name }));
+      el('span', { text: nd.camp ? 'Camp' : lock ? (lock.why === 'needs' ? `needs ${lock.needs}` : 'locked') : st.saved || st.escaped || st.taken ? `${st.saved}/${st.of}` : nd.lv.name }));
     world.append(b);
     if (nd.lv && zoneOf(nd.lv) !== zone) {
       zone = zoneOf(nd.lv);
@@ -129,7 +129,7 @@ function mark() {
   for (const b of world.querySelectorAll('.mNode')) b.classList.toggle('sel', +b.dataset.i === sel);
   const nd = nodes[sel];
   clear(panel);
-  stat.textContent = `Saved ${totalSaved()} · Batteries ${save().batteries} · Boosts ${save().stock.boosts} · Noisemakers ${save().stock.lures}`;
+  stat.textContent = `Saved ${totalSaved()} · Boosts ${save().stock.boosts} · Noisemakers ${save().stock.lures}`;
   if (!nd) return;
   if (nd.camp) {
     panel.append(el('div', {}, el('b', { text: 'Camp' }), el('span', { text: totalSaved() ? `${totalSaved()} people here` : 'Nobody here yet' })),
@@ -139,7 +139,7 @@ function mark() {
   const st = statusOf(levels, nd.lv), lock = lockOf(levels, nd.lv);
   const line = lock
     ? (lock.why === 'needs' ? `Locked: needs ${lock.needs} people saved. You have ${lock.have}.` : `Locked: get out of "${lock.prev.name}" first.`)
-    : st.complete ? `Everyone saved (${st.of}/${st.of})` : st.escaped || st.saved ? `${st.saved} of ${st.of} saved` : `${st.of} people to find`;
+    : st.complete ? `Everyone saved (${st.of}/${st.of})` : (st.escaped || st.saved || st.taken ? `${st.saved} of ${st.of} saved` : `${st.of} people to find`) + (st.taken ? ` · ${st.taken} taken` : '');
   panel.append(el('div', {}, el('b', { text: nd.lv.name }), el('span', { text: `${zoneName(zoneOf(nd.lv))} · ${line}` })),
     lock ? null : el('button', { class: 'mBtn', id: 'mMapGo', text: 'Briefing', onclick: () => opts.onLevel(nd.lv) }));
 }

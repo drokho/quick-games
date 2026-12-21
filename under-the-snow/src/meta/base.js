@@ -3,7 +3,7 @@
 // A parent whose child is still out there stands beside an empty place. No timers, no currency:
 // a benefit is on from the moment that person is saved.
 import { bonusesNow, everyone, relativeOf, totalSaved } from './progress.js';
-import { allSaved } from './save.js';
+import { allSaved, takenIn } from './save.js';
 import { portrait } from './sprites.js';
 import { clear, el, screen } from './ui.js';
 
@@ -49,7 +49,7 @@ function tell(levels, q, home) {
   info.append(...[
     el('p', { class: 'mWho' }, el('b', { text: q.name }), el('span', { text: ' · ' + q.typeName }),
       el('em', { class: 'mTag ' + q.kind, text: q.kind === 'useful' ? 'Useful' : 'Rescue' })),
-    !home ? el('p', { class: 'mWhy hard', text: `Not found yet. Look on "${q.level.name}".` }) : null,
+    !home ? el('p', { class: 'mWhy hard', text: takenIn(q.level.id).has(q.id) ? `Dragged away on "${q.level.name}". They are in a cocoon there: go back and break them out.` : `Not found yet. Look on "${q.level.name}".` }) : null,
     home && q.benefit ? el('p', { class: 'mWhy', text: 'Gives you: ' + q.benefit + '.' }) : null,
     home && !q.benefit ? el('p', { class: 'mWhy', text: 'Safe at camp.' }) : null,
     r ? el('p', { class: 'mWhy', text: got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : `${r.name} is waiting for them here.` }) : null,
