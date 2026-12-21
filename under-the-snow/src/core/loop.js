@@ -53,7 +53,8 @@ export function frame(now) {
     // a message card stops everything: the picture stays up, nothing moves
     // (so do the pause menu, the settings and the layout editor)
     uiTick();
-    const stopped = msgs.open || uiOpen() || warningOpen();   // (and the warning screen at load)
+    // (and the warning screen at load, and the main menu, which covers the whole screen with its own picture)
+    const stopped = msgs.open || uiOpen() || warningOpen() || G.mode === 'title';
     if (!stopped) {
       const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)), h = dt / n;
       for (let i = Math.max(1, window.__test.speed | 0) * n; i > 0 && !msgs.open; i--) { update(h); pumpMsgs(); }

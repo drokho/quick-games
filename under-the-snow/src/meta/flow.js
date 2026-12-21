@@ -10,6 +10,7 @@ import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
 import { LEVELS } from '../levels/index.js';
 import { baseOpen, hideBase, initBase, showBase } from './base.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
+import { initMenu } from './menu.js';
 import { hideMap, initOverworld, mapKey, mapOpen, mapState, showMap } from './overworld.js';
 import { bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
@@ -79,6 +80,7 @@ export function initMeta() {
   levels = LEVELS;
   initSave(); initOverworld(); initBriefing(); initBase(); initResult();
   setFlowHooks({ start: titleStart, again() {} });
+  initMenu({ startFresh: titleStart });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
   // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and
   // play() above deals with it; one started some other way (a test) just goes back to the map
   setQuitHandler(() => { if (!inRun) openMap(); });

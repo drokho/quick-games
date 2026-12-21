@@ -1,0 +1,69 @@
+/* THE MAIN MENU (the #title overlay): the game card's key art, the title lettered over it, and
+   Start, or Continue and Restart. The art fills the top of a tall screen and the left of a wide one;
+   the buttons sit on the dark below or beside it. Nothing of the game shows behind it. */
+#title {
+  padding: 0; background: #0e1622; color: #fff; justify-content: flex-end; align-items: stretch; overflow: hidden;
+  transition: none;
+}
+#title.on { pointer-events: auto; }
+#title:not(.on) { visibility: hidden; }
+#title .menu-art {
+  position: absolute; left: 0; top: 0; width: 100%; height: 66%; object-fit: cover; object-position: 56% 46%;
+  user-select: none; -webkit-user-drag: none; pointer-events: none; opacity: 0; transition: opacity .35s;
+}
+#title .menu-art.in { opacity: 1; }
+#title .menu-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(14, 22, 34, 0) 40%, rgba(14, 22, 34, .82) 58%, #0e1622 67%);
+}
+#title .menu-body {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 0 calc(20px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+}
+#title .menu-title {
+  margin: 0 0 4px; font-size: clamp(26px, min(9.2vw, 7.2vh), 70px); line-height: .92; font-weight: 900; letter-spacing: .02em;
+  text-transform: uppercase; white-space: nowrap; text-shadow: 0 2px 14px rgba(6, 12, 22, .85);
+}
+#title .menu-title small { display: block; font-size: .58em; letter-spacing: .08em; margin-bottom: .1em; }
+#title .menu-btns { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: min(300px, 100%); }
+#title .start { min-width: 0; width: 100%; padding: 15px 20px; border-color: #fff; font-size: 19px; }
+#title .start.second { background: rgba(14, 22, 34, .55); }
+#title .start:active { background: #fff; color: #0e1622; }
+#title .start:focus-visible, #title .mlink:focus-visible { outline: 3px solid #f7c600; outline-offset: 3px; }
+#title .start[hidden] { display: none; }
+#title .menu-links { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+#title .mlink { color: #fff; padding: 10px 10px; }
+#title:not(.on) .mlink, #title:not(.on) .start { pointer-events: none; }
+
+/* short screens: the two buttons go side by side so the art keeps its room */
+@media (max-height: 600px) and (orientation: portrait) {
+  #title .menu-btns { flex-direction: row; width: min(360px, 100%); }
+  #title .menu-btns .start { flex: 1 1 0; padding: 13px 8px; font-size: 16px; letter-spacing: .12em; }
+  #title .menu-body { gap: 8px; }
+  #title .menu-links .mlink { padding: 8px 10px; }
+}
+/* wide screens: the art on the left, the menu on the dark to the right of it */
+@media (orientation: landscape) {
+  #title { justify-content: center; align-items: flex-end; }
+  #title .menu-art { width: min(58%, 115vh); height: 100%; object-position: 50% 50%; }
+  #title .menu-shade { background: linear-gradient(to right, rgba(14, 22, 34, 0) calc(min(58%, 115vh) - 22vh), #0e1622 min(58%, 115vh)); }
+  #title .menu-body {
+    width: calc(100% - min(58%, 115vh)); box-sizing: border-box; justify-content: center; height: 100%; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 8px;
+  }
+  #title .menu-title { font-size: clamp(20px, min(3.9vw, 10vh), 56px); }
+  #title .menu-btns { width: min(280px, 100%); }
+  #title .start { padding: 11px 16px; font-size: 16px; }
+}
+
+/* How to play, and the "start over?" question: cards like the pause menu's */
+.howCard { width: min(440px, 100%); }
+.how-text {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  text-align: left; outline: none; padding-right: 4px;
+}
+.how-text p { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.how-text ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.how-text li { font-size: 14.5px; font-weight: 600; line-height: 1.3; padding: 4px 0 4px 12px; border-left: 3px solid #d83a2e; margin: 7px 0; }
+.how-text li b { font-weight: 900; }
+.so-text { margin: 0 0 6px; font-size: 16px; font-weight: 600; line-height: 1.35; }

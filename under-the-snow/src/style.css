@@ -87,28 +87,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   background: rgba(223, 231, 239, .8); padding: 3px 8px; border-radius: 999px; }
 .inside.on { opacity: .9; }
 
-/* the title screen carries the mission briefing, on a pale backing so it reads over the snow */
-#title, #over { background: rgba(223, 231, 239, .88); }
-/* The title screen: the briefing scrolls if it doesn't fit, and Start is always in reach at the bottom.
-   Touches on it scroll the text; only the Start button (or a key) starts a run. */
-#title { justify-content: flex-start; align-items: stretch; padding: 0; }
-#title.on { pointer-events: auto; }
-#title .intro {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
-  display: flex; flex-direction: column; align-items: center;
-  padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 10px calc(20px + env(safe-area-inset-left));
-  outline: none;
-}
-#title h1 { margin: auto 0 10px; font-size: clamp(24px, min(8.4vw, 5.2vh), 54px); }
-#title p { font-size: clamp(13px, min(3.9vw, 2.3vh), 17px); max-width: 36ch; margin: 4px 0; }
-#title ul { list-style: none; margin: 10px 0 auto; padding: 0; max-width: 36ch; text-align: left; }
-#title li { font-size: clamp(12.5px, min(3.6vw, 2.15vh), 16px); font-weight: 600; padding: 4px 0 4px 12px; border-left: 3px solid #d83a2e; margin: 5px 0; }
-#title li b { font-weight: 900; }
-#title .startbar {
-  flex: none; display: flex; justify-content: center;
-  padding: 10px 20px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(22, 32, 44, .16); background: rgba(223, 231, 239, .96);
-}
+/* the result overlay sits on a pale backing so it reads over the snow (the main menu's own look is in meta/menu.css) */
+#over { background: rgba(223, 231, 239, .88); }
 .start {
   pointer-events: auto; min-width: 180px; padding: 13px 34px; border-radius: 999px; border: 2px solid #16202c; cursor: pointer;
   background: #d83a2e; color: #fff; font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase;

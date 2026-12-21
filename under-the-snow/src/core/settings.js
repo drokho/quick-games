@@ -149,5 +149,5 @@ export function initSettings() {
   $('editLayout').addEventListener('click', editLayout);
   $('resetLayout').addEventListener('click', () => { resetLayout(); toast('Layout reset'); });
   // for tests and the console
-  window.__ui = { opts, uiOpen, openPause, closePause, openSettings, setStick, stickGeom, state: () => ({ screen, editing: editing() }) };
+  window.__ui = Object.assign(window.__ui || {}, { opts, uiOpen, openPause, closePause, openSettings, setStick, stickGeom, state: () => ({ screen, editing: editing() }) });
 }
