@@ -4,7 +4,7 @@
 // the line matters.
 import { G } from '../../core/state.js';
 import { Y, ctx } from '../../core/view.js';
-import { drawFigure } from '../train.js';
+import { drawRole } from '../figure.js';
 import { PEOPLE } from '../../registry.js';
 
 export const CHILD_SLOW = 0.72;      // everyone's walking speed while the child has no hand to hold
@@ -24,9 +24,9 @@ export const child = {
   harder: 'slows everyone down unless they walk right behind you or one of your helpers',
   joinText: 'small legs. Everyone slows down for them unless they are right behind you or one of your helpers, holding a hand',
   get speed() { return childHeld() ? 1 : CHILD_SLOW; },
-  // half the size of everyone else, in a bright yellow coat and a bobble hat
+  // a child's size and shape, in a bright yellow coat and a bobble hat
   look(x, y, fx, step, sc) {
-    drawFigure(x, y, fx, step * 1.3, '#f0b429', '#2f7f86', sc * 0.66, 0);
+    drawRole(child, x, y, fx, step, sc);
     if (G.mode === 'play' && !childHeld()) {
       // falling behind: three dots over their head
       ctx.fillStyle = '#16202c';

@@ -5,6 +5,7 @@ import { charge, hud } from '../core/hud.js';
 import { note } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
+import { drawPlain, drawRole } from './figure.js';
 import { wakeIfDue } from '../monsters/index.js';
 
 export const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
@@ -82,27 +83,8 @@ export function monsterNear(b, dp, kind) {
 export const grabHurt = base => G.party.reduce((h, f) => f.role.onGrabModifier ? f.role.onGrabModifier(h, f) : h, base);
 
 // A small standing figure: coat, scarf, hat. You wear a dark coat and a red hat; the team wear their own colours.
-export function drawFigure(x, y, fx, step, coat, hat, sc, frozen, medic) {
-  ctx.save(); ctx.translate(x, Y(y)); ctx.scale(sc * 1.15, sc * 1.15);
-  ctx.strokeStyle = coat; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-2.6, -6); ctx.lineTo(-2.6 + step * 2.5, 0); ctx.moveTo(2.6, -6); ctx.lineTo(2.6 - step * 2.5, 0); ctx.stroke();
-  ctx.fillStyle = coat;
-  ctx.beginPath(); ctx.ellipse(0, -12 - Math.abs(step) * 0.8, 6.8, 8.5, 0, 0, 7); ctx.fill();
-  if (medic) {
-    // the medic: a white coat (outlined so it shows on the snow) with a red cross
-    ctx.strokeStyle = '#5d6b7c'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#d2262b'; ctx.fillRect(-1.3 + fx * 1.5, -16.5, 2.6, 7.4); ctx.fillRect(-3.7 + fx * 1.5, -14.1, 7.4, 2.6);
-  }
-  ctx.strokeStyle = hat; ctx.lineWidth = 3;                                  // scarf, trailing behind
-  ctx.beginPath(); ctx.moveTo(-4, -19); ctx.lineTo(4, -19); ctx.moveTo(-fx * 3, -19); ctx.lineTo(-fx * 9, -16 + step); ctx.stroke();
-  ctx.fillStyle = frozen ? coat : '#f0d3b8';
-  ctx.beginPath(); ctx.arc(fx * 1.2, -24, 5, 0, 7); ctx.fill();
-  ctx.fillStyle = hat;
-  ctx.beginPath(); ctx.arc(fx * 1.2, -25.5, 5.4, Math.PI, Math.PI * 2); ctx.fill();
-  ctx.fillRect(fx * 1.2 - 5.8, -26.4, 11.6, 2.2);
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx * 1.2, -31.5, 2.1, 0, 7); ctx.fill();
-  ctx.restore();
-}
+// People are drawn by party/figure.js. `drawFigure` is the old call (a coat and a hat colour).
+export function drawFigure(x, y, fx, step, coat, hat, sc) { drawPlain(x, y, fx, step, coat, hat, sc); }
 // The little bar over the medic and the mechanic: how far their speed burst or noisemaker has recharged.
 export function drawCharge(f) {
   const k = charge(f.role.id), w = 26, x = f.x - w / 2, y = Y(f.y) - 50;
@@ -114,8 +96,8 @@ export function drawCharge(f) {
     ctx.strokeStyle = `rgba(255,255,255,${0.55 + 0.45 * Math.sin(G.t * 7)})`; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2, y - 2, w + 4, 9);
   }
 }
-// one of the team: their own `look` if they have one, otherwise a coat in their colour
+// one of the team: their own `look` if they have one, otherwise the figure for their kind
 export function figureOf(role, x, y, fx, step, sc) {
   if (role.look) role.look(x, y, fx, step, sc);
-  else drawFigure(x, y, fx, step, role.color, '#1d2a3a', sc, 0);
+  else drawRole(role, x, y, fx, step, sc);
 }
