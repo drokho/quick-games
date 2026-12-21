@@ -197,6 +197,7 @@ The flow is warning → main menu → map → briefing → mission → result �
 | `meta/base.js` | the camp |
 | `meta/result.js` | the result screen and the reunion cards |
 | `meta/sprites.js` | `sprite(type)` / `portrait(type, px)`: a person's picture from `party/figure.js` (a master, reduced) |
+| `meta/camp/` | the new camp scene and desk panels (look only, not wired in yet; see "Camp scene and desk panels") |
 
 **What it reads from a level** (`levels/<id>.js`, listed in `LEVELS` in `levels/index.js`): `id`, `name`, `overworld: { order, zone, needs }` (place on the path, zone it's drawn in, people you must have saved in all before it opens; `zone` falls back to the level's `zone`), `briefing: { text }`, `escape.type` (its `ESCAPES` entry's `name` and `requires`), and `people: [{ id, type, name, kind: 'useful' | 'rescue', family, relation, harder }]`. `id` is unique in the whole game; `family` is the id of a relative on any level (either one may name the other); `relation` ("daughter") and `harder` (one line) are optional. A zone id not in `ZONE_NAMES` shows capitalised.
 **What it reads from a kind of person** (`PEOPLE`): `name`, `the`, `look`, `benefit: { text, apply(run, count) }`, and optionally `harder` (one line shown on the briefing; a kind with `speed < 1` gets "slows the whole group down").
@@ -271,6 +272,47 @@ The owner asked for people who look like people, drawn in code (no generated art
 - **Kept from before:** the contact shadows (`drawPartyFlat`), the recharge bars (`drawCharge`, still at 50 over the feet), `drawFigure` (now a plain figure in the coat and hat colours given) and `figureOf`.
 - **Tests:** `window.__fig`: `made`, `ms`, `worst`, `queued`, `cleared`, `at` (where each was last drawn, in canvas pixels), `prewarm(type)`. `figureCanvasPose(look, facing, frame, pose, px, direct)` makes one picture (`direct` draws it at that size instead of reducing a master, to compare).
 - **Measured** (390x780, pixel ratio 3, CPU slowed 4x, party of five walking a circle on levels 1 and 4): no difference from the old pegs that the test can see. With the sharpness held, medians were 33.3 ms for both and averages 33 to 50 old, 29 to 37 new over three runs each (the machine was busy, so runs vary more than the builds do). With the sharpness free, both builds sometimes settle at 0.75 (17 to 20 ms a frame) and sometimes stay at 1 (26 to 35 ms); which one depends on the machine's load in the 1.5 seconds it measures, in the old build too. A picture costs about 2.1 ms to make (about 10 ms at 4x); the worst single one seen was about 7 ms (27 ms at 4x), and a mission started cold (no briefing) makes about 5 a second for its first seconds.
+
+## Camp scene and desk panels (`src/meta/camp/`, 2026-12-21: built, NOT wired in yet)
+The owner picked the camp's look from sketches: a living night camp as the camp's home screen, and a lamp-lit field desk for every panel that opens from it and for the briefing. These files are the look only. They read no save and know no rules: the screen that uses them passes plain data in and gets taps back. `meta/base.js` and `meta/briefing.js` still draw the old screens; wiring them to this is the hand-off below.
+
+| File | What's in it |
+|---|---|
+| `camp/scene.js`, `camp.css` | `createCamp({ onTap })`: the camp scene (two canvases, real buttons over the buildings, parts chips, the bar with the belt and Fly out); `stageOf(n)`, `STAGE_AT` |
+| `camp/desk.js`, `desk.css` | the desk: `panel`, `section`, `deskButton`, `photoBoard`, `journal`, `partsTrays`, `costChips`, `workshopList`, `beltPicker`, `paper`, `PARTS` |
+| `camp/demo.js` | the camp and every panel with made-up data. Loaded by `main.js` only when the address has `?campdemo` (`&stage=0..3`, `&panel=lab\|workshop\|board\|belt\|briefing`, `&bare` hides the stage switcher). Tests: `window.__camp` (`setStage`, `open`, `close`, `panel()`, `log`, `camp`) |
+
+**The scene's data** (`camp.set(data)`; call it again whenever anything changes):
+```js
+{
+  people: [{ id, kind, name, state: 'saved' | 'taken' | 'waiting', with }],   // kind: a PEOPLE id; with: the id of their relative
+  buildings: { lab: { built, hasNew, label }, workshop: { built, hasNew }, board: { hasNew }, helipad: { hasNew } },
+  upgrades: ['medtent', 'generator', 'rack', 'belt3', ...],   // known ones get their own prop; any other id adds a stack of crates
+  parts: { electronics, engine, scrap },
+  belt: [{ id, name, count, color } | null, ...],             // one entry per belt slot (2, or 3 after the upgrade)
+  boosts, health,                                             // always with you: shown after the belt slots
+  canFly: true, flyLabel: 'Fly out'
+}
+```
+- **Taps** come back as `onTap(id, detail)`: `'lab'`, `'workshop'`, `'board'`, `'helipad'` (the buttons over the buildings, never under 64 CSS pixels either way), `'person'` (detail: that person's object; people standing at a building are under its button), `'belt'` (detail: the slot index, `'boost'` or `'health'`), `'parts'`, `'fly'`.
+- **Use:** `const camp = createCamp({ onTap }); root.append(camp.el); camp.set(data); camp.start();` and `camp.stop()` when the screen hides (it also stops by itself while the tab is hidden). `camp.el` fills its parent (`position: absolute; inset: 0`), so the parent needs a size. `camp.destroy()` removes it.
+- **Growing:** `stageOf(saved)` is 0 (nobody: unlit logs, one tent), 1 (1 saved: the fire is lit, a woodpile), 2 (4: lamp posts, log seats), 3 (8: a watchtower, a flag, lamps down the path to the helipad). Tents are `1 + ceil(saved / 2)` up to 7 (5 on a short screen). `built: false` draws a building as a snowed-in frame and dims its label. `hasNew` puts a bouncing "!" on the label and makes the lab's window pulse (the workshop's glow, the helipad's ring).
+- **Who stands where:** saved people stand round the fire facing it (the side nearest you is left open), a child beside the relative named by `with`. Once more than three adults are home, the first scientist goes to the lab door, the first mechanic to the workshop bench (working, with sparks) and the first pilot to the helipad. Now and then someone walks to a tent, the board or the crates and back. Someone not saved whose relative is home is a dashed outline beside that relative; the rest are a row of outlines under "STILL OUT THERE". A taken person's outline is red with a lit lantern.
+- **How it's drawn:** the still layer (sky, mountains, trees, snow, paths, buildings, tents, helipad) is drawn once per `set` or resize; each prop is painted on its own canvas at 4 to 8 times size and reduced (the house rule for code-drawn art). The moving layer (fire, smoke, sparks, light pools, people, lanterns, rotor, snow) is a second canvas redrawn at 30 a second. People are the game's own figures (`figureCanvasPose` in `party/figure.js`), made two a frame at most and kept.
+- **Layout:** 390 units wide; a screen with fewer than 470 units of height for its width gets margins instead of shrinking further. Checked at 390x780, 320x480 and 820x1180.
+- **Cost** (390x780, pixel ratio 3, CPU slowed 4x): 1.3 ms a frame with nobody home, 3.5 ms with 11 people; the still layer takes 21 to 69 ms once; each person's picture about 11 ms once.
+- **Tests:** `camp.spots()` (button boxes), `camp.people()` (where each person is, CSS pixels), `camp.info()` (`stage`, `tents`), `camp.stats`.
+
+**The desk's blocks** (each returns an element; append it where you like):
+- `panel(title, content, onClose, { lead, foot })`: a full-screen desk with a heading, Close, a scrolling middle and an optional bar of buttons. Esc closes it. The caller appends it and removes it in `onClose`.
+- `photoBoard(people, onPick)`: clipped photos with stamps. `people: [{ id, kind, name, state, note, known }]`; `note` is the line shown when a photo is tapped; a waiting person is a "?" unless `known` (a briefing knows who is out there).
+- `journal(pages, onRead)`: `pages: [{ id, title, text, from, found, isNew, hint }]`. A found page opens to read; one not found is a dark sheet with `hint` (where to look).
+- `partsTrays(parts)` and `costChips(cost, have)`.
+- `workshopList(items, onBuild, have)`: `items: [{ id, name, desc, color, count, cost, can, why, button }]`. Rebuild the list after a build (it holds no state).
+- `beltPicker(owned, belt, onChange, { slots, fixed })`: `owned: [{ id, name, count, color, desc, isNew }]`, `belt`: ids on it. Tapping something owned puts it on (taking the place of the oldest when full) or takes it off; `onChange(ids)` each time. `fixed: [{ name, count, color }]` are boost and health packs.
+- `paper(title, lines, { tilt })`, `section(title, ...kids)`, `deskButton(text, onclick, { ghost, disabled })`.
+
+**Wiring it in (not done):** in `meta/base.js`, `showBase` should build the data object from the save (`everyone(levels)`, `allSaved()`, `takenIn`, `relativeOf` for `with`, the stock and parts), create the camp once in `initBase`, call `camp.set(data)` and `camp.start()` on show and `camp.stop()` in `hideBase`, and open a `panel(...)` on each tap: lab = `journal` + what the lab has made; workshop and parts = `partsTrays` + `workshopList`; board and person = `photoBoard` with each person's existing "who they are" text as `note`; belt = `beltPicker`; helipad and fly = the map. `meta/briefing.js` can be a `panel(level.name, [paper(...), photoBoard(known people), beltPicker(...)], back, { foot: [Back, Head out] })`. The `.meta` rule `canvas { position: static }` does not reach `.camp` or `.desk` canvases (they set their own).
 
 ## Losing people, doing the job yourself, and the radio
 Three things that sit on top of the mission. The code is in `party/losses.js`, `escapes/minigame.js` and `escapes/radio.js`; the tuning constants are at the top of each.
