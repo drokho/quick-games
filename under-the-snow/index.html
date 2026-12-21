@@ -34,7 +34,10 @@
 <button class="mini" id="mini" aria-label="Do the job: tap when the marker is in the green" hidden><small><span id="miniTxt">Tighten the bolts</span> <span id="miniCount">0 / 15</span></small><span class="track"><i id="miniZone"></i><b id="miniMark"></b></span></button>
 
 <button class="boost" id="boost" aria-label="Use a speed boost" hidden><i aria-hidden="true"></i><b id="boosts">2</b><span>Boost</span></button>
-<button class="throw" id="throw" aria-label="Throw a noisemaker or a stick" hidden><em id="lureBadge" title="Noisemakers" hidden>2</em><i aria-hidden="true"></i><b id="lures">2</b><span id="throwLbl">Throw</span></button>
+<button class="throw dev" id="throw" aria-label="Belt device 1" hidden><em id="lureBadge" title="Noisemakers" hidden>2</em><i aria-hidden="true"></i><b id="lures">2</b><span id="throwLbl">Throw</span></button>
+<button class="throw dev dev2" id="dev2" aria-label="Belt device 2" hidden><i aria-hidden="true"></i><b id="dev2N">0</b><span id="dev2Lbl">Device</span></button>
+<button class="throw dev dev3" id="dev3" aria-label="Belt device 3" hidden><i aria-hidden="true"></i><b id="dev3N">0</b><span id="dev3Lbl">Device</span></button>
+<button class="kit" id="kit" aria-label="Use a health pack" hidden><i aria-hidden="true"></i><b id="kits">3</b><span>Heal</span></button>
 
 <div class="chill" id="chill" aria-hidden="true"></div>
 <div class="freeze" id="freeze" aria-live="assertive"><b>You're freezing!</b><span id="freezeTxt">Move, or you'll freeze to death</span></div>
@@ -89,8 +92,9 @@
       <p>The leviathan can't see. It hunts sound and vibration. Use that.</p>
       <ul>
         <li><b>Move:</b> push the stick a little to creep silently, further to walk. Walking is louder, and warmer. Standing still is silent, but coldest.</li>
-        <li><b>Buildings</b> are safe: nothing hears you inside. Their chests hold supplies.</li>
-        <li><b>Noisemakers</b> draw the monsters to wherever you throw them.</li>
+        <li><b>Buildings</b> are safe: nothing hears you inside. Their chests hold supplies and parts for the camp's workshop. One chest on each level holds a page of notes: the more you open, the likelier you find it.</li>
+        <li><b>Your belt</b> holds two kinds of device, chosen before each level. Each has its own button. <b>Noisemakers</b> draw anything that hunts by sound to wherever you throw them. Other devices are built by the scientists at camp.</li>
+        <li><b>Health packs</b> have their own button: health and some warmth back.</li>
         <li><b>Speed boost:</b> everyone runs for 6 seconds. It's the only way to outrun it, and it's loud.</li>
         <li><b>Bumps</b> in the snow: stand still on one to dig it up. It might be supplies, a stick to throw, a squirrel, or nothing.</li>
         <li><b>Arrows</b> point to each person and the way out. The ! is a monster. An arrow with a small egg on it points to someone in a cocoon.</li>
@@ -98,6 +102,7 @@
         <li><b>The way out</b> needs a loud job done first: a helicopter repaired, a truck dug out, a door forced. One of your people does it. Make noise to draw the monsters away from it, and keep some speed boosts for this.</li>
         <li><b>If your expert is taken,</b> you do the job yourself: tap when the marker is in the green. Tap a teammate at the top of the screen to send them out as a decoy.</li>
         <li><b>Radio:</b> you can always call for a pickup. A flare marks a spot about 300m away, and the helicopter is there in 60 seconds. Get there with whoever is with you: every monster hears the call and hunts you the whole way, indoors too. If you're late it waits. Anyone not with you stays out there for next time.</li>
+        <li><b>Camp:</b> parts you get out with build more devices, boosts and health packs, and pay for upgrades. Everyone you bring home hands over parts too. A device you find that isn't on your belt goes to camp.</li>
         <li><b>Go back for the rest.</b> Replay a level from the map and only the people you don't have yet are out there. Anyone who was dragged away is in a cocoon: stand on it and keep still, 15 seconds in all, to break them out. The way out you used has gone, so radio for pickup. Nobody you've saved is ever taken back.</li>
       </ul>
     </div>

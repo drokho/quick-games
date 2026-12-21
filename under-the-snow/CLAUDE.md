@@ -67,6 +67,8 @@ The game is ES modules under `src/`. Tuning constants sit at the top of the modu
 | `world/props.js` | trees and rocks |
 | `world/terrain/` | `registry.js` (`TERRAINS`), `index.js` (calls the level's terrain from `makeMap`, `update` and both draw passes), `lake.js` |
 | `world/items.js` | noisemakers, sticks in the air, speed boost |
+| `world/devices.js` | `DEVICES`, the belt, health packs, parts, the page: `useDevice`, `useKit`, `gainDevice`, `gainKit`, `gainParts`, `chestPage`, `resetDevices`, `updateDevices` |
+| `monsters/lore.js` | `LORE` (each monster's pages and device) and `STORY` pages; imports nothing |
 | `party/player.js` | you: pace, noise, warmth, health, `grab`, `die`, parachute, drawing the party |
 | `party/train.js` | followers: `join`, `updateTrain`, `updatePeople`, `has`, `member`, `allFound`, `partySpeed`, `partyEdge`, `partyShows`, `monsterNear`, `grabHurt`, `drawFigure` |
 | `party/losses.js` | followers being seized, saved, or taken (dragged away); the monster that took someone going away and coming back; decoys; the mark; `catchWho`, `lost`, `tail` |
@@ -196,6 +198,9 @@ The flow is warning → main menu → map → briefing → mission → result �
 | `meta/base.js` | the camp |
 | `meta/result.js` | the result screen and the reunion cards |
 | `meta/sprites.js` | `sprite(type)` / `portrait(type, px)`: a person drawn by the game's own `look`, copied off the game canvas |
+| `meta/gear.js` | devices owned, the belt, parts, the workshop, upgrades, pages, the scientist, `loadoutFor`, `bankGear` |
+| `meta/workshop.js` | `beltBlock` (briefing), `workshopBlock` and `journalBlock` (camp) |
+| `meta/cards.js` | `showCards`: cards over the map, camp or briefing that must be dismissed |
 
 **What it reads from a level** (`levels/<id>.js`, listed in `LEVELS` in `levels/index.js`): `id`, `name`, `overworld: { order, zone, needs }` (place on the path, zone it's drawn in, people you must have saved in all before it opens; `zone` falls back to the level's `zone`), `briefing: { text }`, `escape.type` (its `ESCAPES` entry's `name` and `requires`), and `people: [{ id, type, name, kind: 'useful' | 'rescue', family, relation, harder }]`. `id` is unique in the whole game; `family` is the id of a relative on any level (either one may name the other); `relation` ("daughter") and `harder` (one line) are optional. A zone id not in `ZONE_NAMES` shows capitalised.
 **What it reads from a kind of person** (`PEOPLE`): `name`, `the`, `look`, `benefit: { text, apply(run, count) }`, and optionally `harder` (one line shown on the briefing; a kind with `speed < 1` gets "slows the whole group down").
@@ -238,12 +243,38 @@ The user wants this to be standard across the F12 games. It was built here first
 **Tests.** `window.__ui`: `opts`, `uiOpen()`, `openPause()`, `closePause()`, `openSettings(from)`, `setStick(mode)`, `stickGeom()`, `state()`. Bots (`__test.setMove`) bypass the stick in either mode.
 
 ## Supplies are kept from level to level (2026-12-21, the owner's call)
+- **(Since devices: noisemakers are a belt device and health packs are carried; see "Devices, belt, parts, pages". The rest of this section still holds.)**
 - **The stock:** `save().stock = { boosts, lures, sticks }` (`meta/save.js`, `START_STOCK`). A new game (first launch, the menu's Restart, Wipe save) has 10 speed boosts and 10 noisemakers. A save from before this has no `stock` and gets 10 and 10 once (`migrate` lays the save over `blank()`).
 - **In:** `meta/flow.js` `play()` hands the game `loot.stock`; `reset()` in `level.js` starts the mission with it (a mission started without the map, as tests and bots do, gets `START_BOOSTS` / `START_LURES`, 10 each). Levels no longer have `loot.startLures` / `startBoosts`. Camp benefits that add items (`G.bonus.lures`, `G.bonus.boosts`: the locksmith's noisemaker) are added on top at the start of every mission, so they are a small gift each mission that you keep if you get out.
 - **Out:** a mission's result carries `stock` (what you held at the end). `bank()` in `meta/progress.js` saves it only when `outcome` is `'escaped'` (the level's way out or the radio). Dying, freezing, quitting and Restart leave the stock as it was when you went in, so a failed try never costs supplies. Health and warmth are fresh every mission.
 - **No limit** on boosts, noisemakers or sticks. `MAX_LURES`, `MAX_BOOSTS`, `MAX_STICKS` and `LOCK_CARRY` are still exported (other files import them) but are `Infinity`. `pickLoot` no longer rules anything out: with fewer than `SHORT_OF` (4) of something it is twice as likely to come up. The locksmith always adds one of whichever you have fewer of.
 - **Shown:** the map's top line ("Boosts 7 · Noisemakers 9"), the briefing ("Carrying: ..."), and the result ("You came out carrying: ..." or "Your supplies are back to what you went in with: ..."). `carrying(stock)` in `meta/ui.js` writes it. The Boost and Throw buttons were checked with three-digit counts.
 - **Fixed on the way:** holding a stick gave the Throw button the class `stick`, which is also the fixed joystick's class, so the button jumped onto the joystick. The button's class is now `twig`.
+
+## Devices, belt, parts, pages (2026-12-21, the owner's design)
+The mission side is `world/devices.js`; what you own, costs and banking are `meta/gear.js`; what is known about each monster is `monsters/lore.js`; the page blocks are `meta/workshop.js`; cards outside a mission are `meta/cards.js`.
+
+- **Buttons:** Boost (always), Heal (health packs, always), and one button per kind of device on your belt: `#throw` is belt place 1, `#dev2` place 2, `#dev3` place 3 (only with the upgrade). Four 72px buttons two by two at the bottom right (Boost and place 1 below, Heal and place 2 above; place 3 on top). All are pieces in the layout editor (`throw`, `dev2`, `dev3`, `kit`); an empty place has `data-off` and is skipped. Keys: Space / E / 1, Q / 2, 3, H, F. The minigame bar sits above both rows (low on screens 600px or wider). Checked for overlaps at 390x780, 360x640, 320x568, 820x1180 and 780x390 with two and three places.
+- **The belt:** `BELT_SLOTS` (2) KINDS of device, picked on the briefing (`beltBlock`); the last choice is remembered (`save().belt`), so nothing has to be touched to start. Everything you own of a chosen kind is carried. Speed boosts and health packs are not belt devices. Noisemakers are (they still live in `G.lures` / `save().stock.lures`); with the noisemaker left at camp `G.lures` is 0, sticks dug up become scrap, and the locksmith gives boosts.
+- **Devices (`DEVICES`):**
+  | id | Name | Does | Made for | Costs |
+  |---|---|---|---|---|
+  | `noise` | Noisemaker | as before | the leviathan | 1 electronics + 1 scrap |
+  | `sweep` | Trail sweeper | wipes prints within `SWEEP_R` (420), no new prints for `SWEEP_TIME` (20 s), every tracker loses its trail and smells nothing for `SWEEP_BLIND` (6 s) (`loseScent` on the tracker) | the tracker | 1 electronics + 1 engine part |
+  | `heat` | Heat pack | warmth to 100, none lost for `HEAT_TIME` (30 s) | nothing (utility) | 1 engine part + 2 scrap |
+  `SUPPLIES`: speed boost (1 engine part + 1 scrap), health pack (1 electronics + 2 scrap).
+- **Health packs:** `PACK_HEAL` 40 health and `PACK_WARM` 30 warmth, at once; not used up at full health. Chests give a pack to carry now, not healing on the spot. You carry `KIT_CARRY` (3; +2 per medical-bag upgrade); one found with the bag full goes to camp.
+- **Found but not on the belt:** `gainDevice(id)` puts it in `G.toCamp` and the pop says "(TO CAMP)"; it is yours if you get out. Chests and bumps can hold any kind the camp knows (`loot.known`).
+- **Parts:** `elec`, `engine`, `scrap`. A chest gives its usual supply plus parts by building (`HUT_PARTS`: radio shack 2 electronics, cabin 1 electronics + 1 scrap, shed 2 engine parts), shown as a second pop; a bump that held something gives 1 scrap. On an escape `bankGear` adds: what you picked up (half, rounded down, if everyone on the level was already saved: `REPLAY_PAY`), what each person saved for the first time hands over (`PERSON_PARTS`: scientist 3 electronics, mechanic and driver 3 engine parts, pilot 2 + 1, locksmith 1 engine + 2 scrap, medic 3 scrap, anyone else 2 scrap), and the first time out of a level `FIRST_CLEAR` (2, 2, 3) plus 3 engine parts for the truck or the garage. Any other ending banks no parts, devices or supplies.
+- **Workshop and upgrades** (camp): one tap builds one (`build(id)`); `UPGRADES`: medical bag (twice: +2 packs carried each), better tools (every build makes 2), a third belt place (30 + 30 + 40: the far goal).
+- **The page:** one per level until it is found there (`rec.page`). `chestPage()` runs for every chest opened: the chance is chests opened / `PAGE_BY` (6, or the number of chests if fewer), so the 6th is certain (400 maps: found at chest 1 to 6 in 65, 119, 115, 63, 35, 3). It is a card that stops the game, and it is kept however the mission ends (not if you quit from the pause menu). It is about the next monster the campaign brings that you have not met (`nextUnseen`), one page after another from `LORE[monster].pages`; with none left it is the level's `STORY` page. The journal at camp lists them.
+- **The scientist:** opening the briefing of a level with a monster you have a page about and no device for (`inventBefore`) builds its device: a card ("Ansel read the pages..."; the first scientist you have saved, else "A researcher at camp"), `GIFT_EARLY` (3) of them, and the belt becomes noisemaker + the new device. With no page, the device is built after the first mission on a level with that monster, whatever its outcome (`inventAfter`, from `bank()` and from `openMap()`), with `GIFT_LATE` (2).
+- **Only two kinds of monster exist,** so in the shipped campaign the pages on levels 1 to 3 are the three tracker pages and levels 4 and 5 hold story pages. No third monster was added (level 5 is already the hardest and monster art is being redrawn elsewhere). **To add a monster's page and device:** add `LORE.<monster> = { name, device, pages: [...], built }` in `monsters/lore.js`, the device to `DEVICES` with its `use` in `USE` (`world/devices.js`), and, if it needs the monster to react, an optional hook on the monster kind like the tracker's `loseScent(m, seconds)`. The belt, buttons, workshop, loot and cards pick it up.
+- **Save (version 3):** adds `stock.kits`, `devices`, `known`, `belt`, `parts`, `pages`, `met`, `up`, and `page` on a level's record. A version 2 save keeps everything (noisemakers stay in `stock.lures`), gets 3 health packs and 2 heat packs, and `syncOldSave` works out `met` from the levels it has played; if it had met the tracker the sweeper is built the next time the map opens.
+- **Into and out of a mission:** `loadoutFor(levels, lv)` is laid over `loot` (`stock { boosts, lures, sticks, kits, dev }`, `belt`, `kitCap`, `known`, `page`); the result adds `belt`, `toCamp`, `parts`, `page`, `used`, and `stock.kits` / `stock.dev`. A mission started without the map carries noisemakers only and 3 packs.
+- **For a camp picture (`src/meta/camp/`):** draw what you like and call these; none of them touch the page. Read: `parts()`, `known()`, `buildable()`, `costOf(id)`, `canAfford(cost)`, `owned(id)` (devices, `'boost'`, `'kit'`), `buildMakes()`, `belt()`, `slots()`, `kitCap()`, `UPGRADES`, `upLevel(id)`, `upgradeCost(id)` (null when done), `journal(levels)` (`[{ title, text, where, about }]`), `pageFor(levels, lv)`, `carryText()`, and `DEVICES` / `SUPPLIES` (name, text, color, cost) from `world/devices.js`; people and their states come from `meta/progress.js` (`everyone`, `stateOf`, `relativeOf`, `bonusesNow`) and `meta/save.js` (`allSaved`, `takenIn`). Act: `build(id)`, `toggleBelt(id)`, `buyUpgrade(id)` (each returns what happened and saves). `workshopBlock`, `journalBlock` and `beltBlock` in `meta/workshop.js` are plain-page versions that can be replaced or restyled; `showCards([{ title, text, kicker }])` in `meta/cards.js` shows cards that must be dismissed.
+- **Tests:** `__test.useDevice(slot | id)`, `useKit()`, `gainDevice(id, n)`, `gainKit()`, `devCount(id)`, `openChest(i)`, `chestPage(roll)`, `page()`, `gear()`, `DEVICES`, `deviceConsts`; `__test.meta.gear`: `belt()`, `toggleBelt(id)`, `owned(id)`, `parts()`, `slots()`, `kitCap()`, `build(id)`, `buyUpgrade(id)`, `journal()`, `pageFor(levelId)`, `loadout(levelId)`, `card()`, `okCard()`.
+- **Decisions made without the owner** (all easy to change): the heat pack exists so the belt is a choice from the first level; a page survives a failed mission; a stick is scrap without the noisemaker; the page odds are chests / 6; 3 devices given with a page and 2 without; costs and upgrade prices as above; replay pay is half only once a level is complete.
 
 ## Buildings are solid to monsters (`monsters/walls.js`, 2026-12-21)
 The owner asked for this: a monster can't go under a house, and one that runs into a house gets dizzy.
@@ -409,9 +440,9 @@ Measured on 2026-12-20 after the owner said the full game ran slowly (Playwright
 
 ## Not built yet
 - Saving in the middle of a mission (leave and that run is gone).
-- Skill upgrades for people, or anything to spend at camp: benefits are fixed and always on.
+- Skill upgrades for people (camp upgrades bought with parts exist: see "Devices, belt, parts, pages").
 - More zones, monsters and ways out: two zones (pines, lake), two monsters (leviathan, tracker), three ways out (helicopter, truck, garage) and the radio.
-- Story notes in the houses.
+- A third kind of monster (its page and device would plug into `monsters/lore.js`).
 - A second person of the same type on one level (see "Who is who").
 - The briefing's story text is not rewritten for a replay (level 1's still says the helicopter is on its pad; the line under "The way out" says it has gone).
 - The snowmobile ride-out is not steered; noisemakers do nothing to the tracker.

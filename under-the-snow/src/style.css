@@ -238,3 +238,46 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .msgNo:active { background: #c9d3de; }
 .mini small span:last-child { white-space: nowrap; }
 .mini small span:first-child { min-width: 0; }
+
+/* ---- the belt, health packs (world/devices.js): four thumb buttons, two by two, bottom right ----
+   bottom row: Boost, belt device 1.  Row above: health pack, belt device 2.  A third belt place (a camp upgrade) sits on top. */
+.boost, .throw, .kit { width: 72px; height: 72px; }
+.boost b, .throw b, .kit b { font-size: 18px; }
+.boost span, .throw span, .kit span { font-size: 9.5px; letter-spacing: .12em; }
+.throw { right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+.boost { right: calc(94px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); }
+.throw.dev2 { bottom: calc(98px + env(safe-area-inset-bottom)); }
+.throw.dev3 { bottom: calc(178px + env(safe-area-inset-bottom)); }
+.kit {
+  position: fixed; right: calc(94px + env(safe-area-inset-right)); bottom: calc(98px + env(safe-area-inset-bottom));
+  border-radius: 50%; border: 3px solid #b3261e; cursor: pointer;
+  background: rgba(223, 231, 239, .82); color: #16202c; font: inherit; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.kit[hidden] { display: none; }
+.kit:active { background: #f3c6c2; }
+.kit.none { opacity: .4; }
+.kit b { line-height: 1; font-weight: 900; }
+.kit span { font-weight: 800; text-transform: uppercase; }
+/* a white box with a red cross */
+.kit i { width: 18px; height: 15px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1.5px #b3261e;
+  background-image: linear-gradient(#b3261e, #b3261e), linear-gradient(#b3261e, #b3261e); background-size: 4px 11px, 11px 4px; background-position: center; background-repeat: no-repeat; }
+/* a belt button takes its device's colour (--dc, set by core/hud.js) and its icon (data-dev) */
+.throw.dev { border-color: var(--dc, #12827a); }
+.throw.dev.going { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dc, #12827a) 45%, transparent); background: #f4f8fb; }
+.throw.dev[data-dev="sweep"] i { width: 22px; height: 16px; border-radius: 0; background: none; box-shadow: none;
+  background-image: linear-gradient(#6b4a2c, #6b4a2c), repeating-linear-gradient(90deg, #4f63b0 0 3px, transparent 3px 5px); background-size: 3px 8px, 22px 8px; background-position: center top, center bottom; background-repeat: no-repeat; }
+.throw.dev[data-dev="heat"] i { width: 15px; height: 18px; border-radius: 0; box-shadow: none; background: #d9661f; clip-path: polygon(50% 0, 78% 34%, 70% 44%, 100% 70%, 78% 100%, 22% 100%, 0 70%, 22% 38%, 36% 52%); }
+.throw.dev.twig { border-color: #6b4a2c; }
+/* the minigame bar sits above both rows of buttons (and above a third belt place when there is one) */
+.mini { bottom: calc(184px + env(safe-area-inset-bottom)); }
+body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
+@media (max-width: 339px) {
+  .stick:not([hidden]) ~ .mini { left: 50%; right: auto; transform: translateX(-50%); width: min(350px, 92vw); bottom: calc(240px + env(safe-area-inset-bottom)); }
+  body.belt3 .stick:not([hidden]) ~ .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
+}
+/* a long message card (a page of field notes): smaller, left-aligned, keeps its line breaks */
+.msgCard p { white-space: pre-line; }
+.msgCard.long p { font-size: clamp(15px, 4.2vw, 18px); font-weight: 650; line-height: 1.4; text-align: left; text-wrap: pretty; }
+/* a wide screen: there is room between the joystick and the buttons, so the minigame bar stays low */
+@media (min-width: 600px) { .mini, body.belt3 .mini { bottom: calc(40px + env(safe-area-inset-bottom)); } }

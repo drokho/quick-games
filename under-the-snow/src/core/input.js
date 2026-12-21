@@ -7,7 +7,8 @@ import { $, lerp } from './util.js';
 import { K, ctx } from './view.js';
 import { begin } from '../level.js';
 import { PACE } from '../party/player.js';
-import { throwLure, useBoost } from '../world/items.js';
+import { useDevice, useKit } from '../world/devices.js';
+import { useBoost } from '../world/items.js';
 import { STICK_REACH } from './settings.js';
 
 // k: how much the layout has scaled the fixed stick (1 for the floating one); fixed: this press is on the fixed stick
@@ -53,14 +54,20 @@ window.addEventListener('keydown', e => {
   if (uiOpen()) return;       // a menu is up: its own buttons take Enter and Space
   inp.shift = e.shiftKey;
   if (KEYS[k]) { e.preventDefault(); inp.keys.add(k); begin(); }
-  else if (k === ' ' || k === 'e') { e.preventDefault(); if (G.mode === 'play') throwLure(); else begin(); }
+  else if (k === ' ' || k === 'e' || k === '1') { e.preventDefault(); if (G.mode === 'play') useDevice(0); else if (k !== '1') begin(); }   // belt device 1
+  else if (k === 'q' || k === '2') { if (G.mode === 'play') useDevice(1); }    // belt device 2
+  else if (k === '3') { if (G.mode === 'play') useDevice(2); }                 // belt device 3 (a camp upgrade)
+  else if (k === 'h') { if (G.mode === 'play') useKit(); }                      // health pack
   else if (k === 'f') { if (G.mode === 'play') useBoost(); }
   else if (k === 'Enter') begin();
 });
 window.addEventListener('keyup', e => { inp.shift = e.shiftKey; inp.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
 window.addEventListener('blur', () => { inp.keys.clear(); inp.active = false; if (inp.fixed) setKnob(0, 0); });
 $('start').addEventListener('click', () => { if (G.mode === 'title') begin(); });
-$('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); throwLure(); });
+$('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useDevice(0); });
+$('dev2').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useDevice(1); });
+$('dev3').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useDevice(2); });
+$('kit').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useKit(); });
 $('boost').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useBoost(); });
 }
 

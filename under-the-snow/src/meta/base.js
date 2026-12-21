@@ -6,6 +6,7 @@ import { bonusesNow, everyone, relativeOf, totalSaved } from './progress.js';
 import { allSaved, takenIn } from './save.js';
 import { portrait } from './sprites.js';
 import { clear, el, screen } from './ui.js';
+import { journalBlock, workshopBlock } from './workshop.js';
 
 let root = null, info = null;
 export function initBase() { root = screen('mBase', 'Camp'); }
@@ -90,7 +91,10 @@ export function showBase(levels, opts) {
         bonuses.length
           ? el('ul', { class: 'mBenefits' }, bonuses.map(b => el('li', {}, el('b', { text: b.name + (b.count > 1 ? ' ×' + b.count : '') }), el('span', { text: b.text + '.' }))))
           : el('p', { class: 'mWhy', text: 'Nothing yet. Useful people switch on a benefit for every mission after you save them.' }),
-        el('p', { class: 'mWhy', text: 'Benefits are always on. Nothing to wait for and nothing to buy.' }))),
+        el('p', { class: 'mWhy', text: 'Benefits are always on. Nothing to wait for and nothing to buy.' }),
+        // the workshop and the journal (meta/workshop.js): blocks a new camp picture can place where it likes
+        el('h3', { text: 'Workshop' }), workshopBlock(levels),
+        el('h3', { text: 'Journal' }), journalBlock(levels))),
     el('div', { class: 'mBar' }, el('button', { class: 'mBtn', id: 'mBaseBack', text: 'Map', onclick: opts.onBack })));
   root.classList.add('on');
   drawCamp(scene, here.length);

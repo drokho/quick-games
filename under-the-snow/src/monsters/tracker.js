@@ -69,6 +69,12 @@ function loseTrail(m) {
   if (F.playing) G.pops.push({ x: m.x, y: m.y - 26, t: G.t, text: 'TRAIL LOST', gold: true });
 }
 
+// A trail sweeper has wiped your prints (world/devices.js): it loses the trail where it is and smells nothing for a while.
+function loseScent(m, blind) {
+  if (m.state === 'trail' && !m.prey) loseTrail(m);
+  if (m.state !== 'burst' && m.state !== 'dazed') m.blind = Math.max(m.blind, blind);
+}
+
 function update(m, dt) {
   const p = G.player, playing = F.playing && !dropping();
   const dp = Math.hypot(p.x - m.x, p.y - m.y);
@@ -101,7 +107,7 @@ function update(m, dt) {
     if (!G.inside && dp < TR.reach && G.safe <= 0) { m.state = 'burst'; m.st = 0; m.leapt = false; m.aim = null; want = 0; sfx.growl(); }   // it has caught up with you
     else if (!next) {
       // the end of the trail. If you're standing at it, it has you; if you've gone (inside, or over bare ice), it hasn't.
-      if (!G.inside && dp < TR.gap) {
+      if (!G.inside && dp < TR.gap && !(G.sweep > 0)) {   // (a trail sweeper running: there is nothing to follow)
         steer(m, p.x, p.y, TR.turn, dt); want = PLAYER_SPEED * TR.speedFresh * partyEdge();
       } else loseTrail(m);
     } else if (m.joining && G.t - next.t <= TR.cold) {
@@ -281,7 +287,7 @@ function marker(m) {
 
 export const tracker = {
   id: 'tracker', name: 'Tracker',
-  spawn, update,
+  spawn, update, loseScent,
   isAttacking: m => m.state === 'trail' || m.state === 'burst',     // on your trail, or bursting out
   isChasing: m => m.state === 'trail' || (m.state === 'burst' && m.st < TR.wind),
   isAfterYou: m => m.state === 'trail',

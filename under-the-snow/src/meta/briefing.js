@@ -5,7 +5,10 @@ import { ESCAPES, PEOPLE } from '../registry.js';
 import { attemptFor, peopleOf, relativeOf, stateOf, statusOf, zoneName, zoneOf } from './progress.js';
 import { allSaved, save, savedIn } from './save.js';
 import { portrait } from './sprites.js';
-import { carrying, clear, el, names, screen } from './ui.js';
+import { DEVICES } from '../world/devices.js';
+import { belt, owned } from './gear.js';
+import { clear, el, names, screen } from './ui.js';
+import { beltBlock } from './workshop.js';
 
 let root = null;
 export function initBriefing() { root = screen('mBrief', 'Mission briefing'); }
@@ -18,6 +21,8 @@ function familyLine(levels, q) {
   if (q.relation) return `${r.name}'s ${q.relation}` + (home ? `. ${r.name} is waiting at camp.` : `. ${r.name} hasn't been found yet.`);
   return home ? `${r.name} is waiting for them at camp.` : `Family of ${r.name}, who hasn't been found yet.`;
 }
+
+const beltLine = () => belt().map(id => `${DEVICES[id].name} ×${owned(id)}`).join(', ') || 'nothing';
 
 // opts: { onStart(), onBack(), backLabel }
 export function showBriefing(levels, lv, opts) {
@@ -36,6 +41,9 @@ export function showBriefing(levels, lv, opts) {
       lv.briefing && lv.briefing.text ? el('p', { class: 'mLead', text: lv.briefing.text }) : null,
       st.complete ? el('p', { class: 'mNoteLine', id: 'mBriefFun', text: 'You have saved everyone here. Playing it again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
         : st.saved || st.taken ? el('p', { class: 'mNoteLine', id: 'mBriefFun', text: `${st.saved} of ${st.of} saved here. This time you are going back for ${names(out.map(q => q.name))}.` }) : null,
+      // what's on your belt, at the top: tap it to jump to the picker further down
+      el('button', { class: 'mBeltJump', id: 'mBeltJump', onclick: () => { const b = root.querySelector('#mBeltH'); if (b) b.scrollIntoView({ block: 'start' }); } },
+        el('b', { text: 'Your belt: ' }), el('span', { id: 'mBeltNow', text: beltLine() }), el('em', { text: 'Change' })),
       el('h3', { text: 'Who is out there' }),
       el('ul', { class: 'mPeople' }, ppl.map(q => el('li', { class: got.has(q.id) ? 'got' : '', 'data-state': stateOf(lv, q) },
         portrait(q.type, 54),
@@ -50,7 +58,9 @@ export function showBriefing(levels, lv, opts) {
       el('h3', { text: 'The way out' }),
       el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for it.` : '') : 'Unknown.' }),
       hard.length ? el('p', { text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
-      el('p', { class: 'mWhy', id: 'mBriefStock', text: `Carrying: ${carrying(save().stock)}. What you get out with comes with you to the next level.` }),
+      el('h3', { id: 'mBeltH', text: 'Your belt' }),
+      beltBlock(levels, lv),
+      el('p', { class: 'mWhy', id: 'mBriefStock', text: 'What you get out with comes back with you. Parts and anything you find that is not on your belt go to camp, if you get out.' }),
       el('p', { class: 'mWhy', id: 'mBriefRadio', text: at.noVehicle
         ? 'The Radio button calls a helicopter to a flare about 300m from where you call it, 60 seconds later. Get there with whoever is with you: every monster hears the call.'
         : 'You can also leave at any time with the Radio button: a helicopter comes to a flare about 300m away in 60 seconds for you and whoever is with you, and anyone else stays out here for next time. Every monster hears the call.' })),
