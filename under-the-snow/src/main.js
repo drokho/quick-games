@@ -18,6 +18,7 @@ import { H, W, makeSnowPattern, resize } from './core/view.js';
 import { prepareMission } from './level.js';
 import { LEVEL_1 } from './levels/index.js';
 import { initMeta } from './meta/flow.js';
+import { initWarning } from './meta/warning.js';
 
 initTest();
 initInput();
@@ -25,6 +26,7 @@ initAudio();
 initMessages();
 initMeta();                       // the map, briefings, camp and saving: Start on the title screen goes to them
 initSettings();
+initWarning();                    // the first thing on every load: "this game is hard"
 
 G.player = null;
 resize();

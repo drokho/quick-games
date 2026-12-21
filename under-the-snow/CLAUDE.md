@@ -201,6 +201,9 @@ The flow is title → map → briefing → mission → result → map. A first-t
 **Hooks in shared files:** `setFlowHooks({ start, again })` in `level.js` (what Start on the title and "go again" do), `setQuitHandler` (what the pause menu's Restart and Quit do), `G.bonus`, the `benefit` on the four kinds of people, and `LEVELS` now imports one file per level.
 **Family wording:** `relation` describes the person who carries it ("Tomas has their son Milo back"); the reunion card puts that person second whichever of the two names the other.
 
+### The warning screen (`src/meta/warning.js`, `warning.css`, markup in `index.html`)
+The first thing on every load, before the title: a yellow panel on black-and-yellow diagonal hazard stripes with a warning triangle, "WARNING", three lines (the game is hard and takes patience; you're not alone if you don't beat the first level all the way the first time; any level can be replayed) and an "I'm ready" button (Enter and Space also dismiss it). Its markup is in `index.html` so it shows from the first paint. While it is up `core/loop.js` stops the game (`warningOpen()`), every key and press is swallowed so the dismissing press can't also press Start, and presses in the first `GUARD_MS` (350 ms) are ignored. Tests: anything started through `__test` closes it first; `__ui.warningOpen()` and `__ui.skipWarning()` are for testing the screen itself.
+
 ## Controls standard (fixed joystick, layout editing, pause menu)
 The user wants this to be standard across the F12 games. It was built here first; copy `src/core/layout.js`, `src/core/settings.js` and `src/controls.css` to bring it to another game.
 
