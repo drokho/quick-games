@@ -1,0 +1,90 @@
+// THE MAIN MENU: what you see after the warning screen. It is the #title overlay dressed as the
+// game card: the key art, the title lettered over it, and Start (nothing saved yet) or Continue
+// and Restart (a game in progress), with How to play and Settings underneath. Nothing of the
+// game runs or draws behind it (core/loop.js stops for the title).
+//   Start / Continue is the same #start button as ever (core/input.js -> begin() -> flow.js).
+import './menu.css';
+import artUrl from './menu-art.jpg';
+import { uiOpen } from '../core/settings.js';
+import { G } from '../core/state.js';
+import { $, show } from '../core/util.js';
+import { save, wipeSave } from './save.js';
+import { warningOpen } from './warning.js';
+
+let panel = null;              // 'how' | 'startOver' while one of the menu's own cards is up
+let startFresh = null;         // what Restart does once the save is wiped (flow.js: the first level's briefing)
+export const menuPanelOpen = () => !!panel;
+const titleUp = () => G.mode === 'title' && $('title').classList.contains('on');
+
+// Start when there's nothing saved, Continue and Restart when there is
+export function paintMenu() {
+  const going = !!save().played;
+  $('start').textContent = going ? 'Continue' : 'Start';
+  $('restartGame').hidden = !going;
+}
+
+function openPanel(p) {
+  panel = p; show(p, true);
+  (p === 'how' ? $('howClose') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer)
+  if (p === 'how') $('howText').scrollTop = 0;
+}
+function closePanel() {
+  if (!panel) return;
+  show(panel, false); panel = null;
+  if (titleUp()) $('start').focus({ preventScroll: true });
+}
+function startOver() {
+  closePanel();
+  wipeSave();                  // the same wipe as Settings': progress goes, settings and layout stay
+  paintMenu();
+  if (startFresh) startFresh();
+}
+
+// The menu's keys. Enter / Space press the main button (or the one that has the focus), the
+// arrows move between buttons, Esc closes a card. Nothing gets through to the game underneath.
+function buttons() {
+  if (panel === 'how') return [$('howClose')];
+  if (panel === 'startOver') return [$('startOverNo'), $('startOverYes')];
+  return [$('start'), $('restartGame'), $('howLink'), $('settingsLink')].filter(b => !b.hidden);
+}
+function onKey(e) {
+  if (warningOpen() || uiOpen()) return;           // the warning or the settings have the keys
+  if (!panel && !titleUp()) return;
+  const k = e.key;
+  if (k === 'Tab') return;
+  e.stopPropagation();
+  const list = buttons(), at = list.indexOf(document.activeElement);
+  if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowLeft') {
+    e.preventDefault();
+    if (panel === 'how' && (k === 'ArrowDown' || k === 'ArrowUp')) { $('howText').scrollTop += k === 'ArrowDown' ? 60 : -60; return; }
+    const step = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1;
+    list[at < 0 ? 0 : (at + step + list.length) % list.length].focus({ preventScroll: true });
+  } else if (k === 'Escape') {
+    e.preventDefault(); if (!e.repeat) closePanel();
+  } else if (k === 'Enter' || k === ' ') {
+    if (at >= 0) return;                           // the focused button takes it as a click
+    e.preventDefault();
+    if (!e.repeat) list[0].click();                // otherwise the main one: Start / Continue, Close, No
+  }
+}
+
+export function initMenu(hooks) {
+  startFresh = hooks && hooks.startFresh;
+  // the art: fetched straight away, while the warning screen is being read; the dark shows until it's in
+  const img = $('menuArt');
+  img.addEventListener('load', () => img.classList.add('in'));
+  img.src = artUrl;
+  paintMenu();
+  // whenever the menu comes back (from Settings, where the save can be wiped, or from a test) its buttons are brought up to date
+  // repaint whenever the menu comes up, and when Settings closes over it (its Wipe save changes the buttons)
+  const repaint = new MutationObserver(() => { if ($('title').classList.contains('on')) paintMenu(); });
+  for (const id of ['title', 'settings']) repaint.observe($(id), { attributes: true, attributeFilter: ['class'] });
+  $('restartGame').addEventListener('click', () => { if (titleUp() && !panel) openPanel('startOver'); });
+  $('startOverNo').addEventListener('click', closePanel);
+  $('startOverYes').addEventListener('click', startOver);
+  $('howLink').addEventListener('click', () => { if (titleUp() && !panel) openPanel('how'); });
+  $('howClose').addEventListener('click', closePanel);
+  window.addEventListener('keydown', onKey, true);
+  try { $('start').focus({ preventScroll: true }); } catch (e) {}
+  window.__ui = Object.assign(window.__ui || {}, { menuPanel: () => panel, paintMenu });
+}
