@@ -21,7 +21,7 @@ const BOOST_COLOR = '#c98a00', KIT_COLOR = '#b3261e';
 export const deskParts = p => ({ electronics: (p && p.elec) || 0, engine: (p && p.engine) || 0, scrap: (p && p.scrap) || 0 });
 const kitsCarried = () => Math.min(owned('kit'), kitCap());
 // short names for the narrow slots in the camp's bar
-const SHORT = { noise: 'Noise', sweep: 'Sweep', heat: 'Heat' };
+const SHORT = { noise: 'Noise', sweep: 'Sweep', heat: 'Heat', ping: 'Ping' };
 const monstersOf = lv => [...new Set(((lv && lv.monsters) || []).map(m => m.type))];
 export const alwaysWithYou = () => [{ name: 'Boost', count: owned('boost'), color: BOOST_COLOR }, { name: 'Health', count: kitsCarried(), color: KIT_COLOR }];
 const devList = lv => {

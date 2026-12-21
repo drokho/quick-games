@@ -21,6 +21,14 @@ export const LORE = {
       'If it follows prints, take the prints away. A weighted mat dragged behind the last person in line fills them in as you go. A blower motor and a relay would do it. I have drawn it up. Someone get this page to the camp.'
     ],
     built: 'read the pages about the thing that follows footprints and built a TRAIL SWEEPER. It wipes your prints around you and you leave none for 20 seconds: the tracker loses your trail.'
+  },
+  lurker: {
+    name: 'the lurker', device: 'ping',
+    // (one page: only the level before its first one can hold it)
+    pages: [
+      'Far shore, day 2. Ilse dug at a drift for the supply cache and the drift opened. A third kind: pale, broad, all mouth. It was not hunting anything. It had been lying there shaped like every other bump on the slope, and it struck when she stood on it. They do not listen and they do not follow: they feel footfalls. Kaya crept past one and it never stirred; I walked past and it had my boot. It rears first. Turn aside. The live ones breathe: watch the bumps. A hard thump on the ground makes every one of them flinch. Build something that thumps.'
+    ],
+    built: 'read the pages about the thing that lies in wait and built a GROUND PINGER. It thumps the snow: every lurker near you shows itself for 40 seconds, with a ring for how close you can walk, and is slow to strike while it shows.'
   }
 };
 export const STORY = {

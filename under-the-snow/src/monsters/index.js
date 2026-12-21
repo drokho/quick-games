@@ -18,6 +18,7 @@ import { MONSTERS } from '../registry.js';
 import { headR, keepOut, pushOut, seeingStars, solids } from './walls.js';
 import './leviathan.js';
 import './tracker.js';
+import './lurker.js';
 
 export function spawnMonster(type, far, props) {
   const m = MONSTERS[type].spawn(far);

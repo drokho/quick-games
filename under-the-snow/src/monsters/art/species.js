@@ -3,6 +3,8 @@
 // between a whale and a shark, a deep wedge of a head with a pale lower jaw and rows of pale
 // teeth, snow lying on its back, tall swept-back fins with frosted edges. The tracker is a
 // different animal in the same world: slim and rust-coloured, with a long thin snout for sniffing.
+// The lurker is a third: short, broad and flat, ash-pale with a charcoal back, nearly all mouth
+// (its jaws open far wider than the others'), needle teeth, and rows of short thorns for fins.
 
 export const LEVIATHAN = {
   id: 'leviathan',
@@ -35,5 +37,22 @@ export const TRACKER = {
     scar: 0.02, scarCol: [206, 140, 90], snowFrom: 1.2, snowPatch: 1.1, snowCol: [238, 243, 249], snowShade: [200, 196, 200], frost: 0.1, frostCol: [214, 170, 130], detail: 1.8,
     gum: [120, 56, 60], mouth: [40, 14, 16], tongue: [110, 48, 52], tooth: [244, 240, 224], eye: [250, 226, 120],
     amb: 0.55, dif: 0.7, sheen: 0.4, moon: [160, 150, 150]
+  }
+};
+
+export const LURKER = {
+  id: 'lurker',
+  head: { x0: -9, x1: 18, hinge: -7, w: 15.5, wTip: 0.74, wPow: 2.4, hu: 7.6, huTip: 0.6, huPow: 1.8, hl: 6.8, hlTip: 0.62, box: 0.5, lowerLen: 1, lowerW: 0.98, eye: 0.42 },
+  neck: { x0: -20, x1: -6, w0: 13, w1: 15, top0: 6.6, top1: 7.4, bot0: -5.6, bot1: -6.4 },
+  jaw: { up: 1.0, down: 0.5 },
+  teeth: { n: 13, from: 0.12, len: 3.6, lowerLen: 3.1, r: 0.62, rake: -0.15 },
+  seg: { len: 1.5, top: 0.72, belly: 0.6 },
+  fin: { H: 11, thick: 1.1, front: s => 2.6 - 4.2 * s, back: s => -2.6 - 1.2 * s },
+  body: { len: 66, sway: 5, r: [13.5, 14, 12.5, 10, 7, 3.6], fins: [[0.1, 1, -1], [0.1, 1, 1], [0.1, 0.8, 0], [0.3, 0.9, -1], [0.3, 0.9, 1], [0.3, 0.7, 0], [0.5, 0.75, -1], [0.5, 0.75, 1], [0.7, 0.55, 0]] },
+  pal: {
+    back: [52, 54, 66], flank: [158, 164, 174], belly: [238, 234, 224], bellyDark: [196, 190, 184],
+    scar: 0.05, scarCol: [70, 72, 86], snowFrom: 1.02, snowPatch: 1.5, snowCol: [240, 245, 250], snowShade: [190, 204, 222], frost: 0.2, frostCol: [206, 214, 226], detail: 1.5,
+    gum: [150, 64, 86], mouth: [58, 10, 30], tongue: [168, 72, 92], tooth: [250, 248, 236], eye: [210, 236, 120],
+    amb: 0.56, dif: 0.7, sheen: 0.35, moon: [150, 170, 200]
   }
 };
