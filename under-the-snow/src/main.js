@@ -16,11 +16,13 @@ import { initTest } from './core/test.js';
 import { rand } from './core/util.js';
 import { H, W, makeSnowPattern, resize } from './core/view.js';
 import { prepareMission } from './level.js';
+import { initMonsterArt } from './monsters/art/index.js';
 import { LEVEL_1 } from './levels/index.js';
 import { initMeta } from './meta/flow.js';
 import { initWarning } from './meta/warning.js';
 
 initTest();
+initMonsterArt();                 // how the monsters look (monsters/art/): replaces their drawing, not what they do
 initInput();
 initAudio();
 initMessages();
