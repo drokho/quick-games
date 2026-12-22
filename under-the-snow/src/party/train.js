@@ -11,6 +11,13 @@ import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 
 export const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
 
+export const MOVE_SPEED = 8;         // world units a second: slower than this a follower is standing
+export const MOVE_HOLD = 0.14;       // seconds they keep walking after the last frame they moved (no flicker between frames)
+const PLAYER_PACE = 95;              // PLAYER_SPEED (not imported: player.js imports this file)
+// The follower's walk as the sine the figures want: their own phase, advanced by how fast they go
+// (the same rate as yours, `p.walk`). Endings and the panicker move people themselves: those keep the clock.
+export const walkOf = (f, i) => f.walkAt != null && Math.abs(G.t - f.walkAt) < 0.1 ? Math.sin(f.walk) : Math.sin(G.t * 12 * (G.boost > 0 ? 1.4 : 1) + i * 1.7);
+
 export const has = id => G.party.some(f => f.role.id === id);
 
 export const member = id => G.party.find(f => f.role.id === id);
@@ -66,7 +73,12 @@ export function updateTrain(dt) {
     const want = f.atJob ? G.escape.workSpot() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, 150 * dt);
-    f.moving = d > 1.5;
+    // Walking or not is judged by speed, held for a moment, never by how far this one frame went: at a
+    // walk a frame covers about 1.5 units, so the old test (`d > 1.5`) flipped every frame (see walkOf).
+    const v = dt > 0 ? step / dt : 0;
+    if (v > MOVE_SPEED) f.moveT = MOVE_HOLD; else f.moveT = Math.max(0, (f.moveT || 0) - dt);
+    f.moving = f.moveT > 0;
+    if (f.moving) { f.walk = (f.walk == null ? place * 1.7 : f.walk) + dt * 11 * Math.max(0.5, Math.min(1.4, v / PLAYER_PACE)); f.walkAt = G.t; }
     if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
   });
 }

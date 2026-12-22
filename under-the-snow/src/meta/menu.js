@@ -13,7 +13,8 @@ import { warningOpen } from './warning.js';
 import { replayIntro } from '../core/tutorial.js';
 
 let panel = null;              // 'how' | 'startOver' while one of the menu's own cards is up
-let startFresh = null;         // what Restart does once the save is wiped (flow.js: the first level's briefing)
+let startFresh = null;         // what Restart does once the save is wiped (flow.js: the guided first play, or the map)
+let skipIntro = null;          // marks the intro as had (flow.js), for "Skip the intro" after a Restart
 export const menuPanelOpen = () => !!panel;
 const titleUp = () => G.mode === 'title' && $('title').classList.contains('on');
 
@@ -26,7 +27,7 @@ export function paintMenu() {
 
 function openPanel(p) {
   panel = p; show(p, true);
-  (p === 'how' ? $('howClose') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer)
+  (p === 'how' ? $('howClose') : p === 'introAsk' ? $('introPlay') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer; Play the intro is)
   if (p === 'how') $('howText').scrollTop = 0;
 }
 function closePanel() {
@@ -38,6 +39,15 @@ function startOver() {
   closePanel();
   wipeSave();                  // the same wipe as Settings': progress goes, settings and layout stay
   paintMenu();
+  // Someone starting over has played before: the guided first play is offered, not forced. (A brand
+  // new player is never asked: Start drops them straight into it.) Closing the card leaves the menu
+  // on Start, which plays the intro.
+  openPanel('introAsk');
+}
+function afterRestart(skip) {
+  if (panel !== 'introAsk') return;
+  closePanel();
+  if (skip && skipIntro) skipIntro();   // the normal game: the map, with level 1's briefing
   if (startFresh) startFresh();
 }
 
@@ -46,6 +56,7 @@ function startOver() {
 function buttons() {
   if (panel === 'how') return [$('howClose'), $('howReplay')];
   if (panel === 'startOver') return [$('startOverNo'), $('startOverYes')];
+  if (panel === 'introAsk') return [$('introPlay'), $('introSkip')];
   return [$('start'), $('restartGame'), $('howLink'), $('settingsLink')].filter(b => !b.hidden);
 }
 function onKey(e) {
@@ -70,7 +81,7 @@ function onKey(e) {
 }
 
 export function initMenu(hooks) {
-  startFresh = hooks && hooks.startFresh;
+  startFresh = hooks && hooks.startFresh; skipIntro = hooks && hooks.skipIntro;
   // the art: fetched straight away, while the warning screen is being read; the dark shows until it's in
   const img = $('menuArt');
   img.addEventListener('load', () => img.classList.add('in'));
@@ -83,6 +94,8 @@ export function initMenu(hooks) {
   $('restartGame').addEventListener('click', () => { if (titleUp() && !panel) openPanel('startOver'); });
   $('startOverNo').addEventListener('click', closePanel);
   $('startOverYes').addEventListener('click', startOver);
+  $('introPlay').addEventListener('click', () => afterRestart(false));
+  $('introSkip').addEventListener('click', () => afterRestart(true));
   $('howLink').addEventListener('click', () => { if (titleUp() && !panel) openPanel('how'); });
   $('howClose').addEventListener('click', closePanel);
   $('howReplay').addEventListener('click', () => { if (panel !== 'how') return; closePanel(); replayIntro(); });

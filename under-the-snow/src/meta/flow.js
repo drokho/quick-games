@@ -141,7 +141,7 @@ export function initMeta() {
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
   setTutorialHooks({ skip: endIntro, replay: replayIntro });
   setFlowHooks({ start: titleStart, again() {} });
-  initMenu({ startFresh: titleStart });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
+  initMenu({ startFresh: titleStart, skipIntro: endIntro });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
   // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and
   // play() above deals with it; one started some other way (a test) just goes back to the map
   setQuitHandler(() => { if (!inRun) openMap(); });
