@@ -281,3 +281,15 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 .msgCard.long p { font-size: clamp(15px, 4.2vw, 18px); font-weight: 650; line-height: 1.4; text-align: left; text-wrap: pretty; }
 /* a wide screen: there is room between the joystick and the buttons, so the minigame bar stays low */
 @media (min-width: 600px) { .mini, body.belt3 .mini { bottom: calc(40px + env(safe-area-inset-bottom)); } }
+
+/* ITEM ICONS (core/icons.js): pictures of the things you find, build and carry */
+.ico { display: inline-block; flex: 0 0 auto; vertical-align: middle; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.icoRow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; vertical-align: middle; }
+.icoChip { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; white-space: nowrap; }
+.icoChip b { font-weight: 900; }
+.icoChip span { font-weight: 700; }
+/* the game's buttons carry the same pictures as what you pick up */
+.boost i.ico, .throw i.ico, .throw.dev i.ico, .throw.twig i.ico, .kit i.ico { width: 26px !important; height: 26px !important; margin: -2px 0 -1px !important; border-radius: 0 !important; background-color: transparent !important; background-position: center !important; background-size: contain !important; background-repeat: no-repeat !important; box-shadow: none !important; clip-path: none !important; transform: none !important; }
+.throw i.ico::before, .throw i.ico::after, .kit i.ico::before, .kit i.ico::after, .boost i.ico::before, .boost i.ico::after { display: none !important; }
+.msgIcon { align-self: center; margin-bottom: -6px; }
+.msgIcon[hidden] { display: none; }

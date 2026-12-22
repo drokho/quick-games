@@ -8,6 +8,7 @@
 //   labView(levels, o)               what the lab has made, and what it still has no answer for
 //   boardView(levels, o)             a photo of everyone: saved, TAKEN, or still out there
 //   campData(levels, seen)           the object the camp scene draws from (meta/camp/scene.js `set`)
+import { iconEl } from '../core/icons.js';
 import { LORE } from '../monsters/lore.js';
 import { DEVICES, SUPPLIES } from '../world/devices.js';
 import { beltPicker, journal as deskJournal, partsTrays, photoBoard, workshopList } from './camp/desk.js';
@@ -23,7 +24,7 @@ const kitsCarried = () => Math.min(owned('kit'), kitCap());
 // short names for the narrow slots in the camp's bar
 const SHORT = { noise: 'Noise', sweep: 'Sweep', heat: 'Heat', ping: 'Ping' };
 const monstersOf = lv => [...new Set(((lv && lv.monsters) || []).map(m => m.type))];
-export const alwaysWithYou = () => [{ name: 'Boost', count: owned('boost'), color: BOOST_COLOR }, { name: 'Health', count: kitsCarried(), color: KIT_COLOR }];
+export const alwaysWithYou = () => [{ name: 'Boost', icon: 'boost', count: owned('boost'), color: BOOST_COLOR }, { name: 'Health', icon: 'kit', count: kitsCarried(), color: KIT_COLOR }];
 const devList = lv => {
   const here = monstersOf(lv);
   return known().map(id => {
@@ -57,7 +58,7 @@ export function workshopView(onChange) {
     const items = [...known().map(id => item(id, DEVICES[id], DEVICES[id].color)), item('boost', SUPPLIES.boost, BOOST_COLOR), item('kit', SUPPLIES.kit, KIT_COLOR)];
     const ups = Object.values(UPGRADES).map(u => {
       const cost = upgradeCost(u.id), n = upLevel(u.id), can = !!cost && canAfford(cost);
-      return { id: 'up-' + u.id, up: u.id, name: u.name + (u.costs.length > 1 ? ` (${n} of ${u.costs.length})` : ''), color: '#f2c531', desc: u.text, cost: cost ? deskParts(cost) : {}, can, why: cost ? 'Not enough parts' : '', button: cost ? 'Buy' : 'Done' };
+      return { id: 'up-' + u.id, up: u.id, icon: { pack: 'kit', tools: 'tools', slot: 'belt' }[u.id], name: u.name + (u.costs.length > 1 ? ` (${n} of ${u.costs.length})` : ''), color: '#f2c531', desc: u.text, cost: cost ? deskParts(cost) : {}, can, why: cost ? 'Not enough parts' : '', button: cost ? 'Buy' : 'Done' };
     });
     const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
     box.replaceChildren(...[
@@ -90,7 +91,7 @@ export function journalView(levels, o = {}) {
 export function labView(levels, o = {}) {
   const isNew = id => (o.newDevices || []).includes(id);
   const made = known().map(id => { const d = DEVICES[id], m = Object.keys(LORE).find(k => LORE[k].device === id); return el('li', { class: 'deskItem', 'data-id': id },
-    el('i', { class: 'deskIcon', style: `background:${d.color}`, 'aria-hidden': 'true' }),
+    el('span', { class: 'deskIcon pic', 'aria-hidden': 'true' }, iconEl(id, 30, '')),
     el('div', { class: 'deskWhat' }, el('b', { text: d.name }), el('span', { class: 'deskHave', text: 'You have ' + owned(id) }), el('p', { text: d.text }), m ? el('p', { class: 'deskFor', text: `Built against ${LORE[m].name}.` }) : null),
     isNew(id) ? el('em', { class: 'deskNew', text: 'New' }) : null); });
   const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));

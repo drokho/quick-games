@@ -4,6 +4,7 @@
 // It only draws: everything it shows comes from one plain data object (see `set`), and every tap
 // goes back through `onTap(id, detail)`. Nothing here reads the save or knows the game's rules.
 // How to call it is in under-the-snow/CLAUDE.md, "Camp scene and desk panels".
+import { hasIcon, iconEl } from '../../core/icons.js';
 import './camp.css';
 import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
 import { el } from '../ui.js';
@@ -444,12 +445,12 @@ export function createCamp(opts = {}) {
   function drawBar() {
     belt.replaceChildren(); chips.replaceChildren();
     const slot = (o, key, cls) => el('button', { class: 'campSlot ' + cls + (o ? '' : ' empty'), type: 'button', 'data-slot': key, 'aria-label': o ? `${o.name}: ${o.count}` : 'Empty belt slot', onclick: () => tap('belt', key) },
-      o ? el('i', { class: 'campDot', style: `background:${o.color || '#8fa3bd'}` }) : null, el('span', { text: o ? o.name : 'Empty' }), o ? el('b', { text: String(o.count) }) : null);
+      o ? (hasIcon(o.icon || o.id) ? iconEl(o.icon || o.id, 22, '') : el('i', { class: 'campDot', style: `background:${o.color || '#8fa3bd'}` })) : null, el('span', { text: o ? o.name : 'Empty' }), o ? el('b', { text: String(o.count) }) : null);
     (data.belt || [null, null]).forEach((d, i) => belt.append(slot(d, i, 'dev')));
-    belt.append(slot({ name: 'Boost', count: data.boosts || 0, color: '#f2c531' }, 'boost', 'fixed'), slot({ name: 'Health', count: data.health || 0, color: '#e2544a' }, 'health', 'fixed'));
+    belt.append(slot({ name: 'Boost', icon: 'boost', count: data.boosts || 0, color: '#f2c531' }, 'boost', 'fixed'), slot({ name: 'Health', icon: 'kit', count: data.health || 0, color: '#e2544a' }, 'health', 'fixed'));
     fly.textContent = data.flyLabel || 'Fly out'; fly.disabled = data.canFly === false;
     const P = data.parts || {};
-    for (const [k, name, col] of [['electronics', 'Electronics', '#3fd0c0'], ['engine', 'Engine', '#e58a3a'], ['scrap', 'Scrap', '#aab4c2']]) chips.append(el('span', { class: 'campChip' }, el('i', { style: `background:${col}` }), el('span', { text: name }), el('b', { text: String(P[k] || 0) })));
+    for (const [k, name, col] of [['electronics', 'Electronics', '#3fd0c0'], ['engine', 'Engine', '#e58a3a'], ['scrap', 'Scrap', '#aab4c2']]) chips.append(el('span', { class: 'campChip', 'data-part': k }, iconEl(k, 20, ''), el('span', { text: name }), el('b', { text: String(P[k] || 0) })));
     const n = saved().length, all = data.people.length;
     count.textContent = n ? `${n} of ${all} people home` : 'Nobody here yet';
     for (const id of Object.keys(NAMES)) { const b = (data.buildings || {})[id] || {}; spotBtn[id].classList.toggle('new', !!b.hasNew); spotBtn[id].classList.toggle('unbuilt', b.built === false); label[id].firstChild.textContent = b.label || NAMES[id]; spotBtn[id].setAttribute('aria-label', (b.label || NAMES[id]) + (b.hasNew ? ': something new' : '') + (b.built === false ? ': not built yet' : '')); }

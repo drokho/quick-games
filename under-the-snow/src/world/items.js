@@ -40,7 +40,7 @@ export function useBoost() {
   if (G.mode !== 'play' || G.boosts < 1 || dropping() || G.boost > 0.6) return false;
   const p = G.player;
   G.boosts--; G.boost = G.boostOf = BOOST_TIME;
-  G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'SPEED BOOST!', gold: true });
+  G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'SPEED BOOST!', gold: true, items: [{ id: 'boost', text: 'SPEED BOOST!' }] });
   sfx.boost(); buzz('medium'); hud();
   return true;
 }

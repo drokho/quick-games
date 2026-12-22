@@ -1,9 +1,10 @@
 // AFTER A MISSION: who got out, who was dragged away, and what changed at camp (new people, benefits,
 // reunions, levels opened). Then a card for each family brought back together.
+import { itemChips } from '../core/icons.js';
 import { statusOf } from './progress.js';
 import { portrait } from './sprites.js';
 import { DEVICES } from '../world/devices.js';
-import { carryText, partsText } from './gear.js';
+import { belt, kitCap, owned, partsText } from './gear.js';
 import { clear, clockText, el, names, screen } from './ui.js';
 
 let root = null, modal = null;
@@ -15,17 +16,20 @@ export function initResult() {
 const faces = list => el('div', { class: 'mFaces' }, list.map(q => el('span', {}, portrait(q.type, 46), el('small', { text: q.name }))));
 
 // parts, devices sent to camp and the page (ch.gear from meta/gear.js bankGear)
+// parts as chips: [icon n]
+const PART_IDS = ['elec', 'engine', 'scrap'];
+const partChips = got => itemChips(PART_IDS.filter(k => got[k]).map(k => ({ id: k, n: got[k] })), 22);
 function gearLines(ch, out) {
   const g = ch.gear; if (!g) return [];
-  const sent = Object.keys(g.toCamp.dev).map(id => `${g.toCamp.dev[id]} ${DEVICES[id].name.toLowerCase()}`).concat(g.toCamp.kits ? [`${g.toCamp.kits} health pack${g.toCamp.kits > 1 ? 's' : ''}`] : []);
+  const sent = Object.keys(g.toCamp.dev).map(id => ({ id, n: g.toCamp.dev[id], text: DEVICES[id].name.toLowerCase() })).concat(g.toCamp.kits ? [{ id: 'kit', n: g.toCamp.kits, text: `health pack${g.toCamp.kits > 1 ? 's' : ''}` }] : []);
   const t = g.parts.total, any = t.elec || t.engine || t.scrap;
   const from = [Object.keys(g.parts.found).length ? `found: ${partsText(g.parts.found)}` : null, Object.keys(g.parts.people).length ? `from the people you brought home: ${partsText(g.parts.people)}` : null, Object.keys(g.parts.first).length ? `first time out of here: ${partsText(g.parts.first)}` : null].filter(Boolean);
   return [
-    g.page ? el('li', { id: 'mResultPage' }, el('b', { text: 'Page found: ' }), g.page.about === 'story' ? 'it is in the journal at camp.' : 'the scientists at camp are reading it. It is in the journal.') : null,
-    out && any ? el('li', { id: 'mResultParts' }, el('b', { text: 'Parts for the workshop: ' }), `${partsText(t)} (${from.join('; ')}).` + (g.replay ? ' Everyone here was already saved, so what you found counts half.' : '')) : null,
+    g.page ? el('li', { id: 'mResultPage', class: 'mHasIco' }, itemChips([{ id: 'page' }], 22), el('b', { text: 'Page found: ' }), g.page.about === 'story' ? 'it is in the journal at camp.' : 'the scientists at camp are reading it. It is in the journal.') : null,
+    out && any ? el('li', { id: 'mResultParts' }, el('b', { text: 'Parts for the workshop: ' }), partChips(t), el('span', { class: 'mSub', text: ` (${from.join('; ')}).` + (g.replay ? ' Everyone here was already saved, so what you found counts half.' : '') })) : null,
     !out && ch.outcome !== 'quit' ? el('li', { id: 'mResultParts' }, el('b', { text: 'Parts: ' }), 'none. What you pick up only counts if you get out.') : null,
-    out && sent.length ? el('li', { id: 'mResultCamp' }, el('b', { text: 'Sent to camp: ' }), names(sent) + '.') : null,
-    ...(ch.built || []).map(b => el('li', { 'data-built': b.device }, el('b', { text: 'New device: ' }), `${DEVICES[b.device].name}.`))
+    out && sent.length ? el('li', { id: 'mResultCamp' }, el('b', { text: 'Sent to camp: ' }), itemChips(sent, 22)) : null,
+    ...(ch.built || []).map(b => el('li', { 'data-built': b.device }, el('b', { text: 'New device: ' }), itemChips([{ id: b.device, text: DEVICES[b.device].name }], 22)))
   ].filter(Boolean);
 }
 
@@ -41,7 +45,7 @@ export function showResult(levels, lv, ch, opts) {
     ...ch.reunions.map(([a, b]) => el('li', {}, el('b', { text: 'Reunited: ' }), `${a.name} and ${b.name}.`)),
     ch.completeNow ? el('li', {}, el('b', { text: 'Level complete: ' }), 'everyone here is saved.') : null,
     ...gearLines(ch, out),
-    ch.stock ? el('li', { id: 'mResultStock' }, el('b', { text: out ? 'You have now: ' : 'Your supplies are back to what you went in with: ' }), carryText() + '.') : null,
+    ch.stock ? el('li', { id: 'mResultStock' }, el('b', { text: out ? 'You have now: ' : 'Your supplies are back to what you went in with: ' }), itemChips([{ id: 'boost', n: owned('boost'), text: 'speed boosts' }, { id: 'kit', n: Math.min(owned('kit'), kitCap()), text: 'health packs' }, ...belt().map(id => ({ id, n: owned(id), text: DEVICES[id].name.toLowerCase() + 's' }))], 22)) : null,
     ...ch.opened.map(l => el('li', {}, el('b', { text: 'Opened: ' }), l.name + '.'))
   ].filter(Boolean);
   clear(root);

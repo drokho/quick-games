@@ -119,3 +119,10 @@
 .deskFor { font-style: italic; }
 .deskLab .deskItem { position: relative; }
 .deskLab .deskItem .deskNew { align-self: flex-start; }
+
+/* item icons (core/icons.js) in place of the coloured dots */
+.deskIcon.pic { width: auto; height: auto; border-radius: 0; box-shadow: none; background: none; display: inline-flex; }
+.deskSlot .deskIcon.pic { width: auto; height: auto; }
+.deskChip .ico { margin: -2px 0; }
+.deskTrayName { display: inline-flex; align-items: center; gap: 4px; }
+.deskTrayName { flex-direction: column; align-items: flex-start; gap: 2px; }

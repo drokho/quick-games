@@ -3,6 +3,7 @@
 // blocks: each takes plain data and returns an element. Nothing here reads the save or knows the
 // rules; the screen that uses them passes the data in and gets taps back through callbacks.
 // How to call them is in under-the-snow/CLAUDE.md, "Camp scene and desk panels".
+import { hasIcon, iconEl } from '../../core/icons.js';
 import './desk.css';
 import { lookOf, LOOKS } from '../../party/figure.js';
 import { SPRITE_H, SPRITE_W, sprite } from '../sprites.js';
@@ -13,6 +14,8 @@ export const PARTS = [
   { id: 'engine', name: 'Engine parts', short: 'Engine', color: '#e58a3a' },
   { id: 'scrap', name: 'Scrap', short: 'Scrap', color: '#aab4c2' }
 ];
+// the round mark beside a thing: its icon when it has one (core/icons.js), else a dot of its colour
+const mark = (it, px = 22) => { const k = it && (it.icon || it.id); return k && hasIcon(k) ? el('span', { class: 'deskIcon pic', 'aria-hidden': 'true' }, iconEl(k, px, '')) : el('i', { class: 'deskIcon', style: `background:${(it && it.color) || '#8fa3bd'}`, 'aria-hidden': 'true' }); };
 const partOf = id => PARTS.find(p => p.id === id) || { id, name: id, short: id, color: '#aab4c2' };
 
 // panel(title, content, onClose, { foot, lead }) -> a full-screen desk with a heading, a Close
@@ -94,12 +97,12 @@ export function partsTrays(parts) {
     const n = parts[p.id] || 0, bits = Math.min(14, n);
     return el('div', { class: 'deskTray', 'data-part': p.id, 'aria-label': `${p.name}: ${n}` },
       el('span', { class: 'deskBits', 'aria-hidden': 'true' }, Array.from({ length: bits }, (_, i) => el('i', { style: `background:${p.color};left:${6 + ((i * 29 + k * 7) % 78)}%;top:${10 + ((i * 47 + k * 13) % 46)}%;transform:rotate(${(i * 67) % 180}deg)` }))),
-      el('span', { class: 'deskTrayName', text: p.name }), el('b', { text: String(n) }));
+      el('span', { class: 'deskTrayName' }, iconEl(p.id, 22, ''), p.name), el('b', { text: String(n) }));
   }));
 }
 // what something costs, as chips: cost { electronics: 2, scrap: 1 }, have { ... } (short ones go red)
 export function costChips(cost, have = {}) {
-  return el('span', { class: 'deskCost' }, Object.keys(cost || {}).filter(k => cost[k] > 0).map(k => { const p = partOf(k), short = (have[k] || 0) < cost[k]; return el('span', { class: 'deskChip' + (short ? ' short' : ''), 'aria-label': `${cost[k]} ${p.name}${short ? ' (not enough)' : ''}` }, el('i', { style: `background:${p.color}` }), el('b', { text: String(cost[k]) }), el('span', { text: p.short })); }));
+  return el('span', { class: 'deskCost' }, Object.keys(cost || {}).filter(k => cost[k] > 0).map(k => { const p = partOf(k), short = (have[k] || 0) < cost[k]; return el('span', { class: 'deskChip' + (short ? ' short' : ''), 'aria-label': `${cost[k]} ${p.name}${short ? ' (not enough)' : ''}` }, iconEl(k, 18, ''), el('b', { text: String(cost[k]) }), el('span', { text: p.short })); }));
 }
 
 // workshopList(items, onBuild, have) -> things that can be built. items: [{ id, name, desc, color,
@@ -108,7 +111,7 @@ export function costChips(cost, have = {}) {
 // you hold, so a cost you can't meet shows red. onBuild(item) is called on the button.
 export function workshopList(items, onBuild, have = {}) {
   return el('ul', { class: 'deskList' }, items.map(it => el('li', { class: 'deskItem' + (it.can === false ? ' cant' : ''), 'data-id': it.id },
-    el('i', { class: 'deskIcon', style: `background:${it.color || '#8fa3bd'}`, 'aria-hidden': 'true' }),
+    mark(it, 30),
     el('div', { class: 'deskWhat' }, el('b', { text: it.name }), it.count != null ? el('span', { class: 'deskHave', text: 'You have ' + it.count }) : null, it.desc ? el('p', { text: it.desc }) : null,
       el('div', { class: 'deskRow' }, costChips(it.cost, have), it.can === false && it.why ? el('small', { text: it.why }) : null)),
     el('button', { class: 'deskBtn small', type: 'button', disabled: it.can === false ? '' : null, text: it.button || 'Build', onclick: () => onBuild && onBuild(it) }))));
@@ -126,11 +129,11 @@ export function beltPicker(owned, belt, onChange, o = {}) {
   const flip = id => { if (on.includes(id)) on = on.filter(v => v !== id); else { if (on.length >= slots) on = on.slice(1); on = [...on, id]; } draw(); const d = dev(id); say.textContent = on.includes(id) ? `${d.name} is on your belt.` + (d.desc ? ' ' + d.desc : '') : `${d.name} stays at camp.`; if (onChange) onChange([...on]); };
   function draw() {
     strip.replaceChildren(
-      ...Array.from({ length: slots }, (_, i) => { const d = dev(on[i]); return el('button', { class: 'deskSlot' + (d ? '' : ' empty'), type: 'button', 'data-slot': i, 'aria-label': d ? `${d.name}, ${d.count}. Tap to take off the belt` : 'Empty belt slot', onclick: () => d && flip(d.id) }, d ? el('i', { class: 'deskIcon', style: `background:${d.color || '#8fa3bd'}` }) : null, el('span', { text: d ? d.short || d.name : 'Empty' }), d ? el('b', { text: String(d.count) }) : null); }),
+      ...Array.from({ length: slots }, (_, i) => { const d = dev(on[i]); return el('button', { class: 'deskSlot' + (d ? '' : ' empty'), type: 'button', 'data-slot': i, 'aria-label': d ? `${d.name}, ${d.count}. Tap to take off the belt` : 'Empty belt slot', onclick: () => d && flip(d.id) }, d ? mark(d, 22) : null, el('span', { text: d ? d.short || d.name : 'Empty' }), d ? el('b', { text: String(d.count) }) : null); }),
       el('i', { class: 'deskBuckle', 'aria-hidden': 'true' }),
-      ...(o.fixed || []).map(f => el('div', { class: 'deskSlot fixed', 'aria-label': `${f.name}, ${f.count}, always with you` }, el('i', { class: 'deskIcon', style: `background:${f.color || '#8fa3bd'}` }), el('span', { text: f.name }), el('b', { text: String(f.count) }))));
+      ...(o.fixed || []).map(f => el('div', { class: 'deskSlot fixed', 'aria-label': `${f.name}, ${f.count}, always with you` }, mark(f, 22), el('span', { text: f.name }), el('b', { text: String(f.count) }))));
     shelf.replaceChildren(...owned.map(d => el('button', { class: 'deskDev' + (on.includes(d.id) ? ' on' : '') + (d.count ? '' : ' none'), type: 'button', 'data-id': d.id, 'aria-pressed': on.includes(d.id) ? 'true' : 'false', onclick: () => flip(d.id) },
-      el('i', { class: 'deskIcon', style: `background:${d.color || '#8fa3bd'}` }), el('span', { class: 'deskDevName' }, el('b', { text: d.name }), d.desc ? el('small', { text: d.desc }) : null), el('span', { class: 'deskDevCount', text: '×' + d.count }), d.isNew ? el('em', { class: 'deskNew', text: 'New' }) : null, el('span', { class: 'deskTick', 'aria-hidden': 'true', text: on.includes(d.id) ? 'On belt' : 'Take' }))));
+      mark(d, 30), el('span', { class: 'deskDevName' }, el('b', { text: d.name }), d.desc ? el('small', { text: d.desc }) : null), el('span', { class: 'deskDevCount', text: '×' + d.count }), d.isNew ? el('em', { class: 'deskNew', text: 'New' }) : null, el('span', { class: 'deskTick', 'aria-hidden': 'true', text: on.includes(d.id) ? 'On belt' : 'Take' }))));
   }
   draw();
   return el('div', { class: 'deskPicker' }, el('p', { class: 'deskTally', text: `Pick ${slots} kinds to carry` }), strip, shelf, say);

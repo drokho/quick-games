@@ -33,3 +33,7 @@
 .campFly:disabled { opacity: .45; }
 @media (max-width: 350px) { .campFly { min-width: 76px; padding: 0 8px; } .campBar { gap: 6px; padding-left: 6px; padding-right: 6px; } .campBelt { gap: 5px; } }
 @media (prefers-reduced-motion: reduce) { .campSpot.new .campBang { animation: none; } }
+
+/* item icons (core/icons.js) in the bar and the parts chips */
+.campChip .ico { margin: -3px 0; }
+.campSlot .ico { margin: -1px 0 -2px; }

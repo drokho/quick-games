@@ -56,7 +56,12 @@ export const SUPPLIES = {
 // how many of a device you are carrying (noisemakers keep their old home, G.lures)
 export const devCount = id => id === 'noise' ? G.lures : (G.dev[id] || 0);
 export const onBelt = id => G.belt.includes(id);
-const pop = (text, x, y) => G.pops.push({ x: x ?? G.player.x, y: (y ?? G.player.y) - 20, t: G.t, text, gold: true, long: true });
+// what the last gain*/giveLoot calls handed over, as [{ id, text }] for a pop with icons (core/fx.js drawPops):
+// a caller empties it with takeGains() before giving, and again after to get this find's items
+const got = [];
+export const gained = (id, text) => { got.push({ id, text }); return text; };
+export const takeGains = () => got.splice(0);
+const pop = (text, x, y, icon) => G.pops.push({ x: x ?? G.player.x, y: (y ?? G.player.y) - 20, t: G.t, text, gold: true, long: true, items: icon ? [{ id: icon, text }] : null });
 
 // Set up at the start of a mission (level.js reset()): the belt and what is on it, the packs, and the page.
 // A mission started without the map (tests, bots) carries noisemakers only, as before.
@@ -78,19 +83,19 @@ export function resetDevices(loot) {
 // You found a device: onto the belt if its kind is there, otherwise it is set aside for camp.
 export function gainDevice(id, n = 1) {
   const d = DEVICES[id];
-  if (onBelt(id)) { if (id === 'noise') G.lures += n; else G.dev[id] = (G.dev[id] || 0) + n; return `+${n} ${d.name.toUpperCase()}`; }
+  if (onBelt(id)) { if (id === 'noise') G.lures += n; else G.dev[id] = (G.dev[id] || 0) + n; return gained(id, `+${n} ${d.name.toUpperCase()}`); }
   G.toCamp.dev[id] = (G.toCamp.dev[id] || 0) + n;
-  return `+${n} ${d.name.toUpperCase()} (TO CAMP)`;
+  return gained(id, `+${n} ${d.name.toUpperCase()} (TO CAMP)`);
 }
 // A health pack: carried if there is room, otherwise set aside for camp.
 export function gainKit() {
-  if (G.kits < G.kitCap) { G.kits++; return '+1 HEALTH PACK'; }
-  G.toCamp.kits++; return '+1 HEALTH PACK (TO CAMP)';
+  if (G.kits < G.kitCap) { G.kits++; return gained('kit', '+1 HEALTH PACK'); }
+  G.toCamp.kits++; return gained('kit', '+1 HEALTH PACK (TO CAMP)');
 }
 // Parts: { elec, engine, scrap }. Returns the line to show ("+2 ELECTRONICS").
-export function gainParts(got) {
+export function gainParts(parts) {
   const out = [];
-  for (const k in got) { if (!got[k]) continue; G.partsGot[k] = (G.partsGot[k] || 0) + got[k]; out.push(`+${got[k]} ${(k === 'engine' && got[k] === 1 ? 'engine part' : PART_NAMES[k]).toUpperCase()}`); }
+  for (const k in parts) { if (!parts[k]) continue; G.partsGot[k] = (G.partsGot[k] || 0) + parts[k]; out.push(gained(k, `+${parts[k]} ${(k === 'engine' && parts[k] === 1 ? 'engine part' : PART_NAMES[k]).toUpperCase()}`)); }
   return out.join(' · ');
 }
 export const hutParts = kind => HUT_PARTS[kind] || { scrap: 1 };
@@ -103,7 +108,7 @@ export function chestPage(roll = Math.random()) {
   if (roll >= pg.chests / pg.by) return false;
   pg.found = true; pg.at = pg.chests;
   sfx.pickup(); buzz('medium');
-  note(`${pg.def.title}\n\n${pg.def.text}`);
+  note(`${pg.def.title}\n\n${pg.def.text}`, { icon: 'page' });
   return true;
 }
 
@@ -114,7 +119,7 @@ export function useKit() {
   if (G.hp >= HP_MAX && G.warm >= 60) { pop('NOT HURT'); return false; }
   G.kits--; G.kitCd = PACK_CD;
   G.hp = Math.min(HP_MAX, G.hp + PACK_HEAL); G.warm = Math.min(100, G.warm + PACK_WARM);
-  pop('HEALTH PACK'); sfx.pickup(); buzz('medium'); hud();
+  pop('HEALTH PACK', null, null, 'kit'); sfx.pickup(); buzz('medium'); hud();
   return true;
 }
 // what each device does when its button is pressed; returns true if one was used up
@@ -127,7 +132,7 @@ const USE = {
     G.sweep = SWEEP_TIME;
     for (const m of G.beasts) { const k = MONSTERS[m.type]; if (k.loseScent) k.loseScent(m, SWEEP_BLIND); }
     G.rings.push({ x: p.x, y: p.y, t: G.t }); puff(p.x, p.y, 14, 120, 0.6);
-    pop('TRAIL WIPED'); sfx.whoosh(); buzz('medium');
+    pop('TRAIL WIPED', null, null, 'sweep'); sfx.whoosh(); buzz('medium');
     return true;
   },
   ping() {
@@ -137,13 +142,13 @@ const USE = {
     for (const m of G.beasts) { const k = MONSTERS[m.type]; if (k.reveal && Math.hypot(m.x - p.x, m.y - p.y) < PING_R) { k.reveal(m, PING_TIME); n++; } }
     G.ping = PING_TIME;
     G.rings.push({ x: p.x, y: p.y, t: G.t }); puff(p.x, p.y, 10, 90, 0.5);
-    pop(n ? `PING: ${n} LYING IN WAIT` : 'PING: NOTHING NEAR'); sfx.thump(); buzz('medium');
+    pop(n ? `PING: ${n} LYING IN WAIT` : 'PING: NOTHING NEAR', null, null, 'ping'); sfx.thump(); buzz('medium');
     return true;
   },
   heat() {
     if (G.heat > HEAT_TIME - 1) return false;
     G.heat = HEAT_TIME; G.warm = 100;
-    pop('HEAT PACK'); sfx.pickup(); buzz('medium');
+    pop('HEAT PACK', null, null, 'heat'); sfx.pickup(); buzz('medium');
     return true;
   }
 };

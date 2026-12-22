@@ -10,7 +10,7 @@ import { clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx, vis } from '../core/view.js';
 import { dropping } from '../party/player.js';
 import { giveLoot, hutAt, pickLoot } from './buildings.js';
-import { BUMP_PARTS, gainParts, onBelt } from './devices.js';
+import { BUMP_PARTS, gainParts, gained, onBelt, takeGains } from './devices.js';
 import { MAP_H, MAP_W } from './map.js';
 
 export const DIG_TIME = 1.5;         // seconds of standing still on one to dig it up
@@ -38,8 +38,9 @@ export function digUp(b) {
   let kind = forceDig || (r < DIG_ODDS.item ? pickLoot(1) : r < DIG_ODDS.item + DIG_ODDS.stick ? 'stick' : r < DIG_ODDS.item + DIG_ODDS.stick + DIG_ODDS.squirrel ? 'squirrel' : 'none');
   forceDig = null;
   let text;
-  if (kind === 'stick' && !onBelt('noise')) { text = 'A STICK: ' + gainParts({ scrap: 1 }); sfx.pickup(); }   // nothing to throw it with: it's scrap
-  else if (kind === 'stick') { G.sticks = Math.min(MAX_STICKS, G.sticks + 1); text = 'A STICK!'; sfx.pickup(); }
+  takeGains();
+  if (kind === 'stick' && !onBelt('noise')) { gained('stick', 'A STICK:'); text = 'A STICK: ' + gainParts({ scrap: 1 }); sfx.pickup(); }   // nothing to throw it with: it's scrap
+  else if (kind === 'stick') { G.sticks = Math.min(MAX_STICKS, G.sticks + 1); text = gained('stick', 'A STICK!'); sfx.pickup(); }
   else if (kind === 'squirrel') {
     // it runs from the nearest leviathan (or just away from you), zigzagging, and they go after it
     let from = p, nd = 520;
@@ -53,7 +54,8 @@ export function digUp(b) {
   else { text = giveLoot(kind) + ' · ' + gainParts(BUMP_PARTS); sfx.pickup(); }
   G.digLog.push(kind);
   if (kind !== 'none' && kind !== 'squirrel') G.finds.push({ x: b.x, y: b.y, kind, t: G.t });
-  G.pops.push({ x: b.x, y: b.y - 6, t: G.t, text, gold: kind !== 'none', long: true });
+  const items = takeGains();
+  G.pops.push({ x: b.x, y: b.y - 6, t: G.t, text, gold: kind !== 'none', long: true, items: items.length ? items : null });
   buzz('light'); hud();
 }
 

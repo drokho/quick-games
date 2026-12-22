@@ -56,3 +56,8 @@
 .msg.clear-left .msgCard, .msg.clear-right .msgCard { width: min(360px, calc(100vw - 100px)); box-sizing: border-box; }
 .msgCard p { min-height: 0; }
 @media (max-height: 440px) { .msg.at-top { padding-top: calc(12px + env(safe-area-inset-top)); } }
+
+/* the two tools carry their icons (core/icons.js) in place of the coloured dots */
+#tutCoach span.ti { padding-left: 28px; }
+#tutCoach span.ti::before { display: none; }
+#tutCoach span.ti .ico { position: absolute; left: 0; top: 0; }
