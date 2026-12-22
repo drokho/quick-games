@@ -11,7 +11,7 @@ import { finish } from '../level.js';
 import { hearRange } from '../monsters/noise.js';
 import { seize } from './losses.js';
 import { drawYou } from './figure.js';
-import { drawCharge, figureOf, grabHurt, partyShows, partySpeed } from './train.js';
+import { drawCharge, figureOf, grabHurt, partyShows, partySpeed, walkOf } from './train.js';
 import { MONSTERS } from '../registry.js';
 import { canStep, hutAt } from '../world/buildings.js';
 import { BOOST_SPEED } from '../world/items.js';
@@ -278,6 +278,6 @@ export function drawPartyFlat(psc) {
 export function drawParty(put, psc) {
   const p = G.player;
   const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
-  G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? Math.sin(G.t * 12 * (G.boost > 0 ? 1.4 : 1) + i * 1.7) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
+  G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? walkOf(f, i) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
   if (!p.gone) put(p.y, () => drawPlayer(p));
 }
