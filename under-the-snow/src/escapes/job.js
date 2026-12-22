@@ -26,8 +26,9 @@ export function makeJob(spec, site) {
 export function runJob(job, dt, h) {
   if (job.self) return runSelfJob(job, dt, h);   // the performer has been taken: you're doing it (minigame.js)
   const was = job.paused;
-  job.paused = G.beasts.some(b => !b.fed && dist(b, job) < job.guard);
-  if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold); job.pauseTold = true; }
+  const by = G.beasts.find(b => !b.fed && dist(b, job) < job.guard);   // the monster stopping the work (handed to onPause so the card can name it)
+  job.paused = !!by;
+  if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold, by); job.pauseTold = true; }
   job.on = h.inPlace() && !job.paused;
   if (job.on) {
     job.done += dt; job.tick -= dt;

@@ -14,6 +14,7 @@ import { lost } from '../party/losses.js';
 import { finish } from '../level.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
+import { hunters, theName } from '../monsters/names.js';
 import { MAP_W } from '../world/map.js';
 import { tutFixText, tutGrounded } from '../core/tutorial.js';
 
@@ -46,14 +47,14 @@ function update(dt) {
   const grounded = (helicopter.needsAlive || []).filter(lost);
   if (playing && G.atPad && all && grounded.length && G.missTold !== 'grounded') {
     G.missTold = 'grounded';
-    const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} has been taken, and nobody else can fly it.`.replace(/^t/, 'T');
+    const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} has been taken, and nobody else can fly the helicopter.`.replace(/^t/, 'T');
     const how = tutGrounded(who.replace(/ has been taken.*$/, ''));     // the first play explains the radio here
     if (how) note(how.text, how.opts); else note(who + ' Call for a pickup on the radio.');
   }
   if (playing && G.atPad && all && !grounded.length && !fx.started) {
     // the mechanic gets on with it; or, if he's been taken, you do it yourself (minigame.js)
-    if (beginJob(fx) === 'performer') note(tutFixText() || 'The mechanic is fixing the helicopter. Keep them away from it!');   // (the first play says how the last fight works)
-    else note("The mechanic has been taken, so you'll have to fix it yourself. Stand at the helicopter and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
+    if (beginJob(fx) === 'performer') note(tutFixText() || `The mechanic is fixing the helicopter. Keep ${hunters()} away from it!`);   // (the first play says how the last fight works)
+    else note("The mechanic has been taken, so you'll have to fix the helicopter yourself. Stand at it and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
     sfx.wrench(); buzz('medium');
     // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none
     // (the "repair paused" message waits its turn, so this one can be read)
@@ -64,10 +65,10 @@ function update(dt) {
     const m = member(fx.performer);
     runJob(fx, dt, {
       inPlace: () => !!m && dist(m, heliSpot()) < 6,
-      onPause(first) {
+      onPause(first, by) {
         sfx.door();
         // a card the first time it happens in a run; after that the red bar and ring say it without stopping the fight
-        if (first) note("Repair paused: it's too close. Draw it away");
+        if (first) note(`Repair paused: ${theName(by)} is too close. Draw it away`);
       },
       onTick() {
       // (it's quieter from far away, so you can tell it's still going without it drowning everything)
@@ -171,7 +172,7 @@ export function drawHeli(pd, end) {
 export const helicopter = {
   id: 'helicopter', name: 'Helicopter',
   requires: ['mech'],               // who has to be there for the job (today everyone must be found as well)
-  tag: 'H', readyText: 'Fixed: get back to it',
+  tag: 'H', readyText: 'Fixed: get to the helicopter',
   goneText: 'The helicopter has gone.',   // the briefing's line on a later attempt, when it isn't there any more
   needsAlive: ['pilot'],            // who it can't leave without: if they've been taken, only the radio is left
   winText: 'Everyone is on the helicopter.',

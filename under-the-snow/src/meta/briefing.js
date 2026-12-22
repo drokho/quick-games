@@ -42,13 +42,13 @@ export function showBriefing(levels, lv, opts) {
   const hard = out.filter(q => q.harder);
   const job = [
     lv.briefing && lv.briefing.text ? lv.briefing.text : null,
-    st.complete ? el('p', { class: 'deskMark', id: 'mBriefFun', text: 'You have saved everyone here. Playing it again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
+    st.complete ? el('p', { class: 'deskMark', id: 'mBriefFun', text: 'You have saved everyone here. Playing this level again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
       : st.saved || st.taken ? el('p', { class: 'deskMark', id: 'mBriefFun', text: `${st.saved} of ${st.of} saved here. This time you are going back for ${names(out.map(q => q.name))}.` }) : null
   ].filter(Boolean);
   const board = photoBoard(ppl.map(q => ({ id: q.id, kind: q.type, name: q.name, state: at.forFun ? 'waiting' : stateOf(lv, q), known: true, note: noteOf(levels, lv, q) })));
   board.id = 'mBriefPeople';
   const way = [
-    el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for it.` : '') : 'Unknown.' }),
+    el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for this way out.` : '') : 'Unknown.' }),
     hard.length ? el('p', { id: 'mBriefHard', text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
     el('p', { id: 'mBriefRadio', text: at.noVehicle
       ? 'The Radio button calls a helicopter to a flare about 300m from where you call it, 60 seconds later. Get there with whoever is with you: every monster hears the call.'

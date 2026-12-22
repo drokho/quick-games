@@ -12,6 +12,7 @@
 import { createCamp } from './camp/scene.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
+import { menuButton } from './metamenu.js';
 import { persist, save } from './save.js';
 import { screen } from './ui.js';
 import { beltView, boardView, campData, journalView, labView, peopleMark, peopleNow, workshopView } from './workshop.js';
@@ -44,7 +45,7 @@ function onTap(id, detail) {
   if (id === 'lab') {
     const newFrom = seen.pages, newDevices = known().filter(d => !seen.known.includes(d));
     show('lab', panel('The lab', [section('Pages found', journalView(levels, { newFrom })), section('What the lab has made', labView(levels, { newDevices }))], closePanel,
-      { lead: 'Every page you bring back tells the lab what is out there. It builds something to match.' }));
+      { lead: 'Every page you bring back tells the lab what is out there. The lab builds something to match.' }));
     seen.pages = save().pages.length; seen.known = [...known()]; persist();
   } else if (id === 'workshop' || id === 'parts') {
     show('workshop', panel('The workshop', workshopView(), closePanel));
@@ -56,11 +57,15 @@ function onTap(id, detail) {
   }
 }
 
+// the camp's menu is up (or has closed): nothing moves behind it
+export function pauseBase(on) { if (!camp || !baseOpen()) return; if (on) camp.stop(); else if (!open) camp.start(); }
+
 export function initBase() {
   root = screen('mBase', 'Camp');
   camp = createCamp({ onTap });
   root.append(camp.el);
   const fly = camp.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
+  root.append(menuButton());                     // top corner: Settings, How to play, Quit to main menu (meta/metamenu.js)
   // tests: the scene, the panel that is open, and a tap by name
   if (window.__test) window.__test.camp = { scene: camp, panel: () => (open ? open.dataset.panel : null), tap: onTap, close: closePanel, data: () => campData(levels, seenNow()) };
 }

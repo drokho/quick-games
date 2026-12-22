@@ -8,6 +8,7 @@ import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { TOP, drawPlain, drawRole } from './figure.js';
 import { wakeIfDue } from '../monsters/index.js';
+import { bareName, capName } from '../monsters/names.js';
 import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 
 export const FOLLOW_GAP = 16;        // space between people in the train (kept tight so the tail stays near you; 22 before people were drawn 30% smaller)
@@ -54,9 +55,12 @@ export function joinParty(role, x, y, text, pop, from) {
   G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });
   sfx.join(); buzz('medium');
   if (role.onJoin) role.onJoin(G.party[G.party.length - 1]);
-  if (wakeIfDue()) {
+  const woke = wakeIfDue();
+  if (woke) {
     sfx.wake(); G.shake = 8;
-    if (!tutHides('woke')) setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);   // (the first play says so on its own card)
+    // name what woke: "A second leviathan woke up", "The tracker woke up"
+    const said = woke.map(type => (G.beasts.filter(m => m.type === type).length + (G.away || []).filter(q => q.m.type === type).length > 1 ? 'A second ' + bareName(type) : capName(type))).join(' and ') + ' woke up';
+    if (!tutHides('woke')) setTimeout(() => { if (G.mode === 'play') note(said); }, 2600);   // (the first play says so on its own card)
   }
   if (allFound()) setTimeout(() => {
     if (G.mode !== 'play') return;

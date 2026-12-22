@@ -14,7 +14,7 @@
 .campBang { display: none; width: 1.55em; height: 1.55em; border-radius: 50%; background: #ffd84a; color: #16202c; font-style: normal; font-weight: 900; letter-spacing: 0; line-height: 1.55em; text-align: center; text-shadow: none; box-shadow: 0 0 0 2px rgba(10, 19, 34, .8), 0 0 10px rgba(255, 216, 74, .8); }
 .campSpot.new .campBang { display: inline-block; animation: campBang 1.2s ease-in-out infinite; }
 @keyframes campBang { 50% { transform: translateY(-3px) scale(1.12); } }
-.campParts { position: absolute; left: 8px; top: max(8px, env(safe-area-inset-top)); display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 16px); background: transparent; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.campParts { position: absolute; left: 8px; top: max(8px, env(safe-area-inset-top)); display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 68px); background: transparent; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
 .campChip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 9px; background: rgba(10, 19, 34, .78); border: 1.5px solid rgba(120, 150, 190, .5); font-size: clamp(11px, 3.1vw, 14px); font-weight: 700; }
 .campChip i { width: 9px; height: 9px; border-radius: 2px; }
 .campChip b { font-weight: 900; }

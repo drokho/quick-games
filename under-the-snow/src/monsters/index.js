@@ -36,15 +36,16 @@ export function spawnMonsters() {
 // list of people; with fewer out there (a replay: the rest are already saved) it scales, so a
 // party of one or two still wakes what a full party would.
 export const wakeAt = e => !e.wakeAtPeople ? 0 : Math.max(1, Math.min(e.wakeAtPeople, Math.round(e.wakeAtPeople * G.roles.length / (G.level.people.length || 1))));
-// More wake once enough of the team has been found. Returns true if any did.
+// More wake once enough of the team has been found. Returns the types that woke (so the card can
+// name them), or false if none did.
 export function wakeIfDue() {
-  let woke = false;
+  const woke = [];
   G.level.monsters.forEach((e, i) => {
     if (G.woken[i] || G.party.length < wakeAt(e)) return;
-    G.woken[i] = true; woke = true;
+    G.woken[i] = true; woke.push(e.type);
     for (let n = 0; n < (e.count || 1); n++) spawnMonster(e.type, e.far || 1100, e.props);
   });
-  return woke;
+  return woke.length ? woke : false;
 }
 export function updateMonsters(dt) {
   const heard = { hearR: hearRange(G.loud), lureR: lureRange() };

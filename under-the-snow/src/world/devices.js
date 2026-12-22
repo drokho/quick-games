@@ -39,7 +39,7 @@ export const BUMP_PARTS = { scrap: 1 };   // under a bump that had something in 
 // `cost` is in parts, two kinds each. `counters` is the monster it was invented for (monsters/lore.js names it too).
 export const DEVICES = {
   noise: { id: 'noise', name: 'Noisemaker', short: 'Throw', color: '#12827a', counters: 'leviathan', cost: { elec: 1, scrap: 1 },
-    text: 'Throw it. Anything that hunts by sound goes for the rattle and cannot hear you for a few seconds.' },
+    text: 'Throw it. The leviathan, and anything else that hunts by sound, goes for the rattle and cannot hear you for a few seconds.' },
   sweep: { id: 'sweep', name: 'Trail sweeper', short: 'Sweep', color: '#4f63b0', counters: 'tracker', cost: { elec: 1, engine: 1 },
     text: `Wipes the footprints around you and you leave none for ${SWEEP_TIME} seconds. The tracker loses your trail.` },
   ping: { id: 'ping', name: 'Ground pinger', short: 'Ping', color: '#a3284f', counters: 'lurker', cost: { elec: 2, scrap: 1 },

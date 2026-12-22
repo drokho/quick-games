@@ -66,7 +66,7 @@ export function workshopView(onChange) {
       el('p', { class: 'deskSmall', text: 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
       el('h3', { class: 'deskH', text: 'Build' }),
       workshopList(items, it => { if (build(it.id)) { paint(); if (onChange) onChange(); } }, have),
-      locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: 'Something out there has no answer yet. Find the field notes about it in a chest and a scientist will build one.' }) : null,
+      locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: 'A monster out there has no answer yet. Find the field notes about that monster in a chest and a scientist will build a device against it.' }) : null,
       el('h3', { class: 'deskH', text: 'Camp upgrades' }),
       workshopList(ups, it => { if (buyUpgrade(it.up)) { paint(); if (onChange) onChange(); } }, have)].filter(Boolean));
   };
@@ -96,7 +96,7 @@ export function labView(levels, o = {}) {
     isNew(id) ? el('em', { class: 'deskNew', text: 'New' }) : null); });
   const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
   return el('div', { class: 'deskLab', id: 'mLab' }, el('ul', { class: 'deskList' }, made),
-    locked.length ? el('p', { class: 'deskSmall', id: 'mLabLocked', text: 'Something out there has no answer yet. Bring back the field notes about it and the lab will build one. If you meet it first, the lab works it out afterwards.' })
+    locked.length ? el('p', { class: 'deskSmall', id: 'mLabLocked', text: 'A monster out there has no answer yet. Bring back the field notes about that monster and the lab will build a device against it. If you meet the monster first, the lab works the device out afterwards.' })
       : el('p', { class: 'deskSmall', text: 'The lab has an answer for everything you have met so far.' }));
 }
 

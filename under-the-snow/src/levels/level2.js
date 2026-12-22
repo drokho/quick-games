@@ -21,6 +21,6 @@ export const LEVEL_2 = {
   tuning: {},                     // the shipped curve: the narrow map is what makes this one harder (a raised curve won bots 1 in 4)
   overworld: { order: 2, zone: 'pines', needs: 3 },
   briefing: {
-    text: "The logging road is gone under the snow, and Hank's truck with it. Hank can dig it out and get it started, but he won't leave without his mother. Find all four and bring them to the truck; the digging is loud, so keep the leviathan off it."
+    text: "The logging road is gone under the snow, and Hank's truck with it. Hank can dig it out and get it started, but he won't leave without his mother. Find all four and bring them to the truck; the digging is loud, so keep the leviathan off the truck."
   }
 };

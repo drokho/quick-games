@@ -107,7 +107,7 @@ function rear(m, aim) {
   if (F.playing) G.pops.push({ x: m.x, y: m.y - 30, t: G.t, text: aim && aim !== G.player ? 'SPRUNG!' : 'UNDER THE BUMP!' });
   if (F.playing && !G.lurkerTold && (!aim || aim === G.player)) {
     G.lurkerTold = true;
-    note('That bump was alive: a lurker. It lies still and strikes at whatever walks past. TURN ASIDE when it rears: it strikes where you were heading. The bumps that breathe are lurkers: creep past them, go round, or throw something at one to spring it.');
+    note('That bump was alive: a lurker. It lies still and strikes at whatever walks past. TURN ASIDE when a lurker rears: it strikes where you were heading. The bumps that breathe are lurkers: creep past them, go round, or throw something at one to spring it.');
   }
 }
 

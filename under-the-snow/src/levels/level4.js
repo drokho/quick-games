@@ -3,7 +3,7 @@
 export const LEVEL_4 = {
   id: 'level-4', name: 'Thin ice', zone: 'lake',
   overworld: { order: 4, zone: 'lake', needs: 9 },
-  briefing: { text: "A helicopter went down on the frozen lake. Its crew are sheltering in the fishing huts, and the medic's little boy is out there with them. Something on this side of the mountain follows footprints: bare ice hides yours, and the leviathan is slower under it, but the ice is bitterly cold and the dark patches crack if you walk on them." },
+  briefing: { text: "A helicopter went down on the frozen lake. Its crew are sheltering in the fishing huts, and the medic's little boy is out there with them. A second monster on this side of the mountain follows footprints. Bare ice hides yours, and the leviathan is slower under the ice, but the ice is bitterly cold and the dark patches crack if you walk on them." },
   mapSize: [4400, 5600],
   terrain: 'lake',
   terrainOpts: { thin: 18, drifts: 34 },

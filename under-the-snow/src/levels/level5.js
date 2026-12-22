@@ -3,7 +3,7 @@
 export const LEVEL_5 = {
   id: 'level-5', name: 'The far shore', zone: 'lake',
   overworld: { order: 5, zone: 'lake', needs: 13 },
-  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two things hunting: one by sound, one by your footprints. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe." },
+  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two monsters hunting: the leviathan by sound, the tracker by your footprints. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe." },
   mapSize: [4800, 6600],
   terrain: 'lake',
   terrainOpts: { thin: 30, drifts: 44, holes: 12 },

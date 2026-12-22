@@ -24,6 +24,7 @@ import { W, Y, ctx } from '../core/view.js';
 import { TOP, drawFigure } from './figure.js';
 import { headR, pushOut } from '../monsters/walls.js';
 import { lureRange } from '../monsters/noise.js';
+import { capName, theName } from '../monsters/names.js';
 import { PLAYER_SPEED, SAFE_TIME } from './player.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -91,9 +92,9 @@ export function seize(b, f) {
   G.seize = { f, b, t: 0 };
   G.mark = null;
   G.shake = Math.max(G.shake, 9); puff(f.x, f.y, 22, 150, 0.7); crack(f.x, f.y, 10, 130);
-  G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: 'IT HAS ' + f.role.the.toUpperCase() + '!', long: true });
+  G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: theName(b).toUpperCase() + ' HAS ' + f.role.the.toUpperCase() + '!', long: true });
   sfx.grab(); tone(880, 440, 0.22, 0.5, 'sawtooth'); buzz('heavy');
-  if (!G.seizeTold) { G.seizeTold = true; note(`It has ${f.role.the}! You have ${SEIZE_TIME} seconds: throw a noisemaker or a stick near it, or use a speed boost and run right into it.`); }
+  if (!G.seizeTold) { G.seizeTold = true; note(`${capName(b)} has ${f.role.the}! You have ${SEIZE_TIME} seconds: throw a noisemaker or a stick near ${theName(b)}, or use a speed boost and run right into it.`); }
   hud();
 }
 // it lets go: they're shaken, and back in the line
@@ -128,7 +129,7 @@ function taken() {
   b.fed = true; f.seized = false; f.taken = true;
   G.safe = SAFE_TIME;
   G.shake = 13; puff(f.x, f.y, 30, 170, 0.8); crack(f.x, f.y, 12, 140);
-  G.pops.push({ x: f.x, y: f.y - 30, t: G.t, text: "IT'S TAKING " + f.role.the.toUpperCase() + '!', long: true });
+  G.pops.push({ x: f.x, y: f.y - 30, t: G.t, text: theName(b).toUpperCase() + ' IS TAKING ' + f.role.the.toUpperCase() + '!', long: true });
   sfx.caught(); buzz('heavy');
   hud();
 }
@@ -161,7 +162,7 @@ function goUnder(quiet) {
   G.holes.push({ x: f.x, y: f.y });
   tone(220, 60, 0.3, 0.5, 'sawtooth'); buzz('heavy');
   const job = f.role.id === (G.fix && G.fix.performer) && G.escape.id !== 'gone' ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
-  note(`It dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} The monster has gone with them: it will be back in about a minute.`);
+  note(`${capName(b)} dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} ${capName(b)} has gone with them: it will be back in about a minute.`);
   hud();
 }
 // the monsters that have gone under with someone: off the map, silent, until their time is up
@@ -171,7 +172,7 @@ function updateAway(dt) {
     q.left -= dt;
     if (!q.told && q.left <= BACK_CUE) {
       q.told = true;
-      toast("It's coming back"); sfx.wake(); buzz('medium');
+      toast(`${capName(q.m)} is coming back`); sfx.wake(); buzz('medium');
     }
     if (q.left > 0) continue;
     G.away.splice(G.away.indexOf(q), 1);
@@ -191,7 +192,7 @@ function comeBack(m) {
   MONSTERS[m.type].daze(m);
   pushOut(m, headR(m) + 2);
   G.beasts.push(m);
-  G.pops.push({ x: p.x, y: p.y - 40, t: G.t, text: "IT'S BACK", long: true });
+  G.pops.push({ x: p.x, y: p.y - 40, t: G.t, text: theName(m).toUpperCase() + ' IS BACK', long: true });
   sfx.growl(); G.shake = Math.max(G.shake, 5);
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -305,7 +306,7 @@ export function updateLosses(dt) {
     }
     if (G.mark && G.t > G.markT) {
       G.markT = G.t + 4;
-      G.pops.push({ x: G.mark.f.x, y: G.mark.f.y - 30, t: G.t, text: "IT'S ON " + G.mark.f.role.the.toUpperCase() + '!', long: true });
+      G.pops.push({ x: G.mark.f.x, y: G.mark.f.y - 30, t: G.t, text: theName(G.mark.b).toUpperCase() + ' IS ON ' + G.mark.f.role.the.toUpperCase() + '!', long: true });
       noiseHit(1900, 5, 0.16, 0.12); tone(990, 660, 0.14, 0.2, 'square'); buzz('medium');
     }
   }
@@ -403,7 +404,8 @@ export function drawLossesUp(put) {
 export function drawAwayCue(top) {
   if (G.mode !== 'play' || !G.away || !G.away.length) return;
   const left = Math.max(0, Math.min(...G.away.map(q => q.left))), soon = left <= BACK_CUE;
-  const text = soon ? `It's coming back: ${Math.ceil(left)}` : `One has gone under with ${G.away.length > 1 ? 'your people' : 'someone'} · back in 0:${String(Math.ceil(left)).padStart(2, '0')}`;
+  const first = G.away.reduce((a, q) => (q.left < a.left ? q : a)), who = capName(first.m);
+  const text = soon ? `${who} is coming back: ${Math.ceil(left)}` : `${G.away.length > 1 ? 'Monsters took your people' : who + ' took someone'} · back in 0:${String(Math.ceil(left)).padStart(2, '0')}`;
   ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = Math.min(W - 16, ctx.measureText(text).width + 22), x = W / 2, y = top + 48;   // (under the row of arrows that sit along the top edge)
   ctx.fillStyle = soon && Math.floor(G.t * 4) % 2 ? 'rgba(179,38,30,.92)' : 'rgba(22,32,44,.78)';

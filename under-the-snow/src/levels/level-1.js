@@ -32,5 +32,5 @@ export const LEVEL_1 = {
   // in, and how many people you must have saved in all before it opens
   overworld: { order: 1, zone: 'pines', needs: 0 },
   // what the briefing card says before you drop in
-  briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to it.' }
+  briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to the helicopter.' }
 };

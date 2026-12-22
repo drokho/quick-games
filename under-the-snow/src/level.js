@@ -17,6 +17,7 @@ import { resetLosses, updateLosses } from './party/losses.js';
 import { spawnMonsters, updateMonsters } from './monsters/index.js';
 import { CURVE, FIGHT, LURK, TUNE } from './monsters/leviathan.js';
 import { PULL } from './monsters/noise.js';
+import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
 import { prewarmMission } from './party/figure.js';
 import { updatePeople, updateTrain } from './party/train.js';
@@ -123,6 +124,7 @@ function endMission(outcome, extra) {
     parts: { ...G.partsGot },                         // parts picked up (banked only if you got out)
     page: !!(G.page && G.page.found),                 // this level's page was found (kept whatever the outcome)
     used: { ...G.used },
+    by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
@@ -170,7 +172,7 @@ export function finish(won) {
     $('overStats').textContent = `${G.method === 'radio' ? RADIO_WIN : G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '') + lostLine();
     sfx.win();
   } else {
-    $('overTitle').textContent = G.cause === 'caught' ? 'It got you' : 'You froze';
+    $('overTitle').textContent = G.cause === 'caught' ? capName(G.jaws && G.jaws.type) + ' got you' : 'You froze';
     $('overStats').textContent = `You found ${n + G.lost.length} of ${G.roles.length}  ·  Time: ${clock(G.time)}` + lostLine();
   }
   if (showResult) show('over', true);

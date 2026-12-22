@@ -23,6 +23,7 @@ import { $, clamp, dist, rand } from '../core/util.js';
 import { lost } from '../party/losses.js';
 import { WARM_LOSS } from '../party/player.js';
 import { member } from '../party/train.js';
+import { capName } from '../monsters/names.js';
 
 export const SELF_HARDER = 1.5;      // how much worse you are at the job than the person whose job it is
 export const SELF_REACH = 70;        // how close to the job you have to stand to work on it
@@ -30,7 +31,7 @@ export const HIT_HEAR = 0.3;         // a clean hit is heard from this share of 
 export const HIT_LOUD = 0.5;         // ...for this many seconds
 export const MISS_LOUD = 3;          // a miss is heard from the full range for this many seconds
 export const MISS_WAIT = 0.4;        // seconds after a miss before you can try again
-export const DEFAULT_GAME = { kind: 'timing', prompt: 'Do it yourself', hits: 10, zone: 0.22, speed: 1.2 };
+export const DEFAULT_GAME = { kind: 'timing', prompt: 'Do the job yourself', hits: 10, zone: 0.22, speed: 1.2 };
 
 // Starts an escape's job: the performer goes to it, or, if they've been taken, you do it yourself.
 export function beginJob(job) {
@@ -55,8 +56,9 @@ export function runSelfJob(job, dt, h) {
   if (!inited) init();
   const m = job.mini, was = job.paused;
   hooks = h; current = job;
-  job.paused = G.beasts.some(b => !b.fed && dist(b, job) < job.guard);
-  if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold); job.pauseTold = true; }
+  const by = G.beasts.find(b => !b.fed && dist(b, job) < job.guard);
+  job.paused = !!by; job.by = by || null;      // (which monster: the bar and the card name it)
+  if (job.paused && !was) { job.pauses++; if (h.onPause) h.onPause(!job.pauseTold, by); job.pauseTold = true; }
   m.near = dist(G.player, job) < (job.reach || SELF_REACH);
   m.active = m.near && !job.paused && F.playing;
   m.wait = Math.max(0, m.wait - dt); m.flash = Math.max(0, m.flash - dt);
@@ -109,7 +111,7 @@ export function syncMini() {
   const m = job.mini;
   el.classList.toggle('off', !m.active);
   el.classList.toggle('good', m.flash > 0 && m.good); el.classList.toggle('bad', m.flash > 0 && !m.good);
-  $('miniTxt').textContent = job.paused ? "Too close! Draw it away" : !m.near ? 'Go back to it to carry on' : m.prompt + ': tap in the green';
+  $('miniTxt').textContent = job.paused ? `${capName(job.by)} is too close!` : !m.near ? 'Go back to the job to carry on' : m.prompt + ': tap in the green';
   $('miniCount').textContent = m.hits + ' / ' + m.need;
   $('miniZone').style.left = (m.at - m.zone / 2) * 100 + '%'; $('miniZone').style.width = m.zone * 100 + '%';
   $('miniMark').style.left = clamp(m.pos, 0, 1) * 100 + '%';

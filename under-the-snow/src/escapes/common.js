@@ -14,6 +14,7 @@ import { beginJob } from './minigame.js';
 import { lost } from '../party/losses.js';
 import { allFound, has, member } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
+import { hunters, theName } from '../monsters/names.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 
 export const EXIT_R = 60;            // how close you have to come for it to count as being there
@@ -45,8 +46,8 @@ export function exitUpdate(dt, o) {
   }
   if (playing && G.atPad && all && !fx.started) {
     // the performer gets on with it; or, if they've been taken, you do it yourself (minigame.js)
-    if (beginJob(fx) === 'performer') note(o.startText);
-    else note(o.selfText || "There's nobody left to do it, so you'll have to. Stand at it and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
+    if (beginJob(fx) === 'performer') note(o.startText.replace('{hunters}', hunters()));
+    else note(o.selfText || "There's nobody left to do the job, so you'll have to. Stand at the way out and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
     sfx.wrench(); buzz('medium');
     if (o.onStart) o.onStart();
     // boosts are how you pull them off it and live: say so, once, to someone who turned up with none
@@ -57,7 +58,7 @@ export function exitUpdate(dt, o) {
     if (o.step) o.step(fx, dt, m);
     runJob(fx, dt, {
       inPlace: () => !!m && (o.inPlace ? o.inPlace(m) : dist(m, G.escape.workSpot()) < 6),
-      onPause(first) { sfx.door(); if (first) note(o.pauseText); },
+      onPause(first, by) { sfx.door(); if (first) note(o.pauseText.replace('{monster}', theName(by))); },
       onTick() { if (o.onTick) o.onTick(fx, m || G.player); },
       onDone() {
         for (const b of G.beasts) b.camp = false;
