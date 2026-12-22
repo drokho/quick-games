@@ -19,7 +19,7 @@ export function medicBurst() {
 }
 
 export const medic = {
-  id: 'medic', name: 'Medic', the: 'the medic', letter: 'E', color: '#d6457a',
+  id: 'medic', name: 'Medic', the: 'the medic', letter: 'M', color: '#d6457a',
   joinText: 'gives everyone a burst of speed when it gets close',
   recharge: { cd: 'medicCd', every: MEDIC_EVERY, readyText: 'BURST READY', color: '#ffc21f' },
   // at camp: what a saved medic gives every later mission
