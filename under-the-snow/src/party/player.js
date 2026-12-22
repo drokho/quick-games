@@ -10,7 +10,7 @@ import { H, S, Y, ctx } from '../core/view.js';
 import { finish } from '../level.js';
 import { hearRange } from '../monsters/noise.js';
 import { seize } from './losses.js';
-import { drawYou } from './figure.js';
+import { PS, SHOULDER, drawYou } from './figure.js';
 import { drawCharge, figureOf, grabHurt, partyShows, partySpeed, walkOf } from './train.js';
 import { MONSTERS } from '../registry.js';
 import { canStep, hutAt } from '../world/buildings.js';
@@ -197,7 +197,7 @@ export function playerScale() {
 // The parachute you come down under: a red and white canopy with lines to your shoulders.
 // `open` is 1 while you're in the air and falls to 0 as it collapses after you land.
 export function drawChute(x, y, open) {
-  const top = Y(y) - 34;                       // your shoulders
+  const top = Y(y) - SHOULDER - 2;             // your shoulders
   const w = 30 * (0.55 + 0.45 * open), h = 26 * open + 3, cy = top - 30 * open - 8;
   ctx.globalAlpha = Math.min(1, open * 1.6);
   ctx.strokeStyle = 'rgba(29,42,58,.75)'; ctx.lineWidth = 1;
@@ -255,10 +255,10 @@ export function drawPartyFlat(psc) {
     // (during the drop your shadow starts faint and wide and sharpens as you come down)
     const dk = dropAt().k, big = 1 + (1 - dk) * 1.2;
     ctx.fillStyle = `rgba(52,74,108,${0.4 * (0.2 + 0.8 * dk * dk)})`;
-    ctx.beginPath(); ctx.ellipse(p.x + 7 * dk, p.y + 5 * dk, 11 * psc * big, 7 * psc * big, 0.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x + 7 * dk * PS, p.y + 5 * dk * PS, 11 * psc * big * PS, 7 * psc * big * PS, 0.4, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(52,74,108,.4)';
   }
-  for (const f of G.party) { if (f.gone) continue; ctx.beginPath(); ctx.ellipse(f.x + 7, f.y + 5, 11, 7, 0.4, 0, 7); ctx.fill(); }
+  for (const f of G.party) { if (f.gone) continue; ctx.beginPath(); ctx.ellipse(f.x + 7 * PS, f.y + 5 * PS, 11 * PS, 7 * PS, 0.4, 0, 7); ctx.fill(); }
   if (G.mode === 'play' && G.boost > 0) {
     // a speed boost: a yellow ring under everyone, counting down
     ctx.strokeStyle = 'rgba(242,165,22,.95)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';

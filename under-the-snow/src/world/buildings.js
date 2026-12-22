@@ -10,7 +10,10 @@ import { DEVICES, chestPage, gainDevice, gainKit, gainParts, hutParts, onBelt } 
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
-export const HUT_W = 96, HUT_D = 76, HUT_H = 34, DOOR = 17;   // a building's footprint, wall height and half the door's width
+export const HUT_W = 96, HUT_D = 76, HUT_H = 37.4, DOOR = 17;   // a building's footprint, wall height and half the door's width
+// Walls and door are 10% taller than first drawn (34 and 27), so people fit the door. The height was added, not
+// stretched: one more plank line at the same spacing, a taller door, and the windows, roof and details at their sizes.
+export const DOOR_H = 29.7, PLANK = 8.5;
 
 export const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(y - h.y) < HUT_D / 2;
 export const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
@@ -109,11 +112,11 @@ export function drawHutFront(h) {
   // front wall, with the door in the middle
   ctx.fillStyle = L.wall; ctx.fillRect(x0, yf - HUT_H, HUT_W, HUT_H);
   ctx.fillStyle = 'rgba(0,0,0,.12)';
-  for (let i = 1; i < 4; i++) ctx.fillRect(x0, yf - HUT_H + i * HUT_H / 4, HUT_W, 1.2);
-  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - 27, DOOR * 2, 27);
-  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - 24, DOOR * 2 - 6, 24);
-  ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 25, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 25, 15, 12);   // lit windows
-  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 25, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 25, 15, 12);
+  for (let y = PLANK; y < HUT_H - 2; y += PLANK) ctx.fillRect(x0, yf - HUT_H + y, HUT_W, 1.2);
+  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - DOOR_H, DOOR * 2, DOOR_H);
+  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - DOOR_H + 3, DOOR * 2 - 6, DOOR_H - 3);
+  ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 27, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 27, 15, 12);   // lit windows
+  ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 27, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 27, 15, 12);
   // what marks each kind out from a distance
   if (h.kind === 'cabin') { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
   if (h.kind === 'radio') {

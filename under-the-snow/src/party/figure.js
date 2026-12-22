@@ -40,6 +40,19 @@ export function lookOf(role) {
 export const FIG_SCALE = 1.15;       // figure units to drawing units (the old pegs used the same)
 const ADULT = { knee: -9, hip: -17, sh: -27.3, head: -31.4, hr: 3.0, shW: 5.0, shD: 3.1, hipW: 4.2, hemW: 5.0, hemD: 3.7, footW: 1.9, legW: 3.1, armW: 2.7, boot: 2.5, hand: 1.45 };
 const CHILD = { knee: -6.6, hip: -12.6, sh: -21.6, head: -26.4, hr: 3.5, shW: 4.6, shD: 3.0, hipW: 4.0, hemW: 4.9, hemD: 3.7, footW: 1.8, legW: 3.1, armW: 2.7, boot: 2.6, hand: 1.6 };
+// How much shorter everyone's BODY is than first drawn (legs, torso, arms, coat). The head, face and headwear keep
+// their size, widths are unchanged and the feet stay on the ground. 0 = as first drawn.
+export const BODY_SHORTEN = 0.20;
+// How big the whole person is drawn (head included), about the feet. 1 = as first drawn.
+export const PERSON_SCALE = 0.7;
+export const PS = PERSON_SCALE;
+const HH = 1 - BODY_SHORTEN;
+const sized = D => ({ ...D, knee: D.knee * HH, hip: D.hip * HH, sh: D.sh * HH, head: D.sh * HH + (D.head - D.sh) });
+const ADULT_S = sized(ADULT), CHILD_S = sized(CHILD);
+// For anything placed by a person's height (bars, labels, the parachute), in drawing units above the feet:
+export const TOP = (-ADULT_S.head + ADULT.hr + 1.6) * FIG_SCALE * PS;   // the crown of an adult's hat (about 25)
+export const SHOULDER = -ADULT_S.sh * FIG_SCALE * PS;                   // an adult's shoulders (about 18)
+export const PORTRAIT_FIT = (-ADULT.head + ADULT.hr) / (-ADULT_S.head + ADULT.hr);   // portraits keep the height they had before bodies got shorter
 const TILT = 0.3;                    // how far "towards the camera" moves a point down the screen
 const BOX = { l: 13, r: 13, up: 45, down: 4 };   // room around the feet in a picture, in figure units
 const FACINGS = 8;                   // pictures are made for this many directions
@@ -60,7 +73,7 @@ function paint(c, sp, a, fr, po) {
   const walking = typeof fr === 'number', ph = walking ? fr / PHASES * Math.PI * 2 : 0, st = walking ? Math.sin(ph) : 0;
   const wk = typeof fr === 'string' && fr[0] === 'k' ? +fr.slice(1) / STEPS : 0;
   const sn = i => walking ? Math.sin(ph + (i > 0 ? 0 : Math.PI)) : 0, cs = i => walking ? Math.cos(ph + (i > 0 ? 0 : Math.PI)) : 0;
-  const s = Math.sin(a), co = Math.cos(a), ac = Math.abs(co), D = sp.child ? CHILD : ADULT;
+  const s = Math.sin(a), co = Math.cos(a), ac = Math.abs(co), D = sp.child ? CHILD_S : ADULT_S, hh = HH;
   const bw = sp.build || 1, k = sp.tall || 1;
   const P = (l, f, y) => ({ x: f * s + l * co, y: y + (f * co - l * s) * TILT, d: f * co - l * s });
   c.save(); c.scale(k, k); c.lineCap = 'round'; c.lineJoin = 'round';
@@ -124,7 +137,7 @@ function paint(c, sp, a, fr, po) {
 
   // ---- where the top half is
   const T = P(0, lean, shY), H = P(0, lean * 0.2, hipY);
-  const hemY = (sp.long ? D.knee + 0.8 : D.hip + 4.6) + drop * (po.duck ? 0.75 : 0.6);
+  const hemY = (sp.long ? D.knee + 0.8 : D.hip + 4.6 * hh) + drop * (po.duck ? 0.75 : 0.6);
   const Hm = P(0, lean * 0.1 - sway * 1.2, Math.min(hemY, -3.5));
   const hwS = lerp(D.shD, D.shW, ac) * bw, hwH = lerp(D.hemD, D.hemW, ac) * bw * (sp.long ? 1.06 : 1), hwW = (hwS + hwH) / 2 * 0.9;
   const head = P(0, lean * 1.25 + 0.5, D.head + drop + bob + (po.cold ? 1.5 : 0) + (po.duck ? 1 : 0)), hr = D.hr;
@@ -139,16 +152,16 @@ function paint(c, sp, a, fr, po) {
     } else if (po.duck) {                          // crouched, hands over the head
       E = P(i * (D.shW * bw + 1.6), lean + 1.5, shY - 0.3); Hn = P(i * 1.9, lean + 2, D.head + drop - hr - 0.2);
     } else if (po.work) {                          // working on something in front of them
-      E = P(i * D.shW * bw, lean + 2.2, shY + 6.3); Hn = P(i * 1.6, lean + 5, shY + 5.2 + i * wk * 2.6);
+      E = P(i * D.shW * bw, lean + 2.2, shY + 6.3 * hh); Hn = P(i * 1.6, lean + 5, shY + 5.2 * hh + i * wk * 2.6);
     } else if (po.cold) {                          // hugging themselves
-      E = P(i * (D.shW * bw + 0.4), lean + 1, shY + 6.2); Hn = P(-i * 1.5, lean + D.shD + 0.9, shY + 5.2 + i * 0.6);
+      E = P(i * (D.shW * bw + 0.4), lean + 1, shY + 6.2 * hh); Hn = P(-i * 1.5, lean + D.shD + 0.9, shY + 5.2 * hh + i * 0.6);
     } else if (po.limp && i === -1) {              // on the crutch
-      E = P(i * (D.shW * bw + 1.3), lean, shY + 6); Hn = P(i * (D.shW * bw + 1.7), lean + 0.9, hipY + 1.5);
+      E = P(i * (D.shW * bw + 1.3), lean, shY + 6 * hh); Hn = P(i * (D.shW * bw + 1.7), lean + 0.9, hipY + 1.5);
     } else {
       if (run) {                                   // elbows bent, pumping: the fist up to the chest in front, back past the hip behind
         const a = -sn(i);
-        E = P(i * (D.shW * bw + 0.7), lean * 0.7 - a * 1.9 - 0.4, shY + 6.3 - Math.max(0, -a) * 0.9);
-        Hn = P(i * (D.shW * bw + 0.2 - Math.max(0, a) * 1.2), lean * 0.7 + a * 3.5 + 1.4, shY + 7.3 - Math.max(0, a) * 3.6 + Math.max(0, -a) * 0.6);
+        E = P(i * (D.shW * bw + 0.7), lean * 0.7 - a * 1.9 - 0.4, shY + 6.3 * hh - Math.max(0, -a) * 0.9);
+        Hn = P(i * (D.shW * bw + 0.2 - Math.max(0, a) * 1.2), lean * 0.7 + a * 3.5 + 1.4, shY + 7.3 * hh - Math.max(0, a) * 3.6 + Math.max(0, -a) * 0.6);
         return { i, S, E, Hn, d: (E.d + Hn.d) / 2 };
       }
       const f = -sn(i) * swing, up = Math.max(0, f) * (po.gait === 'run' ? 0.55 : 0.3);    // against the legs; the hand rises as it comes forward
@@ -205,7 +218,7 @@ function paint(c, sp, a, fr, po) {
     const q = P(j * D.hipW * bw * 0.62, co > 0 ? D.shD * 0.9 : -D.shD * 0.9, hipY - 1.6);
     if (ac > 0.3) { c.strokeStyle = 'rgba(10,16,30,.3)'; c.lineWidth = 0.34; c.beginPath(); c.roundRect(q.x - 1.3, q.y, 2.6, 2.3, 0.5); c.stroke(); c.fillStyle = 'rgba(10,16,30,.14)'; c.fillRect(q.x - 1.3, q.y, 2.6, 0.8); }
   }
-  if (sp.pack === 'backpack' && co > 0.2) for (const j of [-1, 1]) { const a0 = P(j * D.shW * bw * 0.6, D.shD * 0.8, shY - 0.4), a1 = P(j * D.shW * bw * 0.78, D.shD * 0.7, shY + 6.5); limb([a0, a1], 0.95, shade(sp.packColor, -0.1)); c.fillStyle = '#c9ccd2'; c.fillRect(a1.x - 0.55, a1.y - 1.9, 1.1, 0.8); }
+  if (sp.pack === 'backpack' && co > 0.2) for (const j of [-1, 1]) { const a0 = P(j * D.shW * bw * 0.6, D.shD * 0.8, shY - 0.4), a1 = P(j * D.shW * bw * 0.78, D.shD * 0.7, shY + 6.5 * hh); limb([a0, a1], 0.95, shade(sp.packColor, -0.1)); c.fillStyle = '#c9ccd2'; c.fillRect(a1.x - 0.55, a1.y - 1.9, 1.1, 0.8); }
   if (sp.stripes) { c.fillStyle = '#f2f4f0'; c.fillRect(-9, H.y - 2.2, 18, 1.1); c.fillRect(-9, T.y + 4.2, 18, 1.1); }
   if (sp.belt) {
     c.fillStyle = '#4a3320'; c.fillRect(-9, H.y - 0.3, 18, 1.5);
@@ -245,7 +258,7 @@ function paint(c, sp, a, fr, po) {
     limb([{ x: nk.x - nw, y: nk.y }, { x: nk.x + nw, y: nk.y }], 2.1, sp.scarf);
     c.strokeStyle = 'rgba(10,16,30,.2)'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(nk.x - nw, nk.y + 0.25); c.quadraticCurveTo(nk.x, nk.y + 0.9, nk.x + nw, nk.y + 0.25); c.stroke();
     // its end: down the chest when standing, streaming back on the move
-    const moving = walking, e0 = P(1.4, moving ? -D.shD * 0.6 : D.shD * 0.7, shY + 0.4), e1 = moving ? P(1.9, -D.shD - (run ? 3.6 : 1.3), shY + (run ? 1.8 : 3.6) + Math.cos(2 * ph - 0.6) * (run ? 1.1 : 0.7)) : P(1.7, D.shD + 0.3, shY + 5.4);
+    const moving = walking, e0 = P(1.4, moving ? -D.shD * 0.6 : D.shD * 0.7, shY + 0.4), e1 = moving ? P(1.9, -D.shD - (run ? 3.6 : 1.3), shY + (run ? 1.8 : 3.6) + Math.cos(2 * ph - 0.6) * (run ? 1.1 : 0.7)) : P(1.7, D.shD + 0.3, shY + 5.4 * hh);
     if (!po.cold && (moving || co > -0.2)) limb([e0, e1], 1.7, shade(sp.scarf, -0.08));
   }
 
@@ -456,7 +469,7 @@ export function clearFigures() { pics.clear(); byFace.clear(); bytes = 0; queue.
 // portraits call this, so a level's people are made while its card is being read.
 stats.prewarm = (type, role) => prewarm(type, role);
 export function prewarm(type, role) {
-  const sp = type === 'player' ? LOOKS.player : lookOf(role || type), px = wantPx || Math.max(0.5, Math.round(S * dpr * FIG_SCALE * 8) / 8);
+  const sp = type === 'player' ? LOOKS.player : lookOf(role || type), px = wantPx || Math.max(0.5, Math.round(S * dpr * FIG_SCALE * PS * 8) / 8);
   for (let f = 0; f < FACINGS; f++) for (const q of ['s', ...Array(PHASES).keys()]) { const face = type + '|' + f + '|'; ask(face + '|' + q, face, sp, f, q, {}, px); }
   if (type !== 'injured') for (let f = 0; f < FACINGS; f++) for (let q = 0; q < PHASES; q++) { const face = type + '|' + f + '|run'; ask(face + '|' + q, face, sp, f, q, { gait: 'run' }, px); }
 }
@@ -475,10 +488,10 @@ function steady(prev, dx, dy) {
 // o: { key, facing (0..7; 0 towards the camera, 2 right, 4 away, 6 left), frame ('s', 0..PHASES-1, 'k<n>'), sc, pose,
 //      tilt (radians, about the feet), shake (drawing units), breathe }
 export function drawPerson(sp, x, y, o) {
-  const t = ctx.getTransform(), px = Math.max(0.5, Math.round(t.a * FIG_SCALE * 8) / 8);
+  const t = ctx.getTransform(), px = Math.max(0.5, Math.round(t.a * FIG_SCALE * PS * 8) / 8);
   const pic = picture(o.key || sp.coat, sp, o.facing || 0, o.frame == null ? 's' : o.frame, o.pose || {}, px);
   const under = o.under ? picture(o.key || sp.coat, sp, o.facing || 0, o.under.frame, o.under.pose, px) : null;
-  const sc = (o.sc == null ? 1 : o.sc) * (t.a * FIG_SCALE / px);
+  const sc = (o.sc == null ? 1 : o.sc) * (t.a * FIG_SCALE * PS / px);
   const dx = t.a * (x + (o.shake || 0)) + t.e, dy = t.d * Y(y) + t.f;
   const alpha = ctx.globalAlpha;
   if (o.key) { const q = stats.at[o.key] || (stats.at[o.key] = [0, 0, 0]); q[0] = dx; q[1] = dy; q[2] = G.t; }      // canvas pixels
@@ -602,7 +615,7 @@ export function drawPlain(x, y, fx, step, coat, hat, sc) {
 export function figureCanvas(type, role, w, h, scale, foot = 4) {
   const sp = type === 'player' ? LOOKS.player : lookOf(role || type);
   const out = document.createElement('canvas'); out.width = Math.ceil(w * scale); out.height = Math.ceil(h * scale);
-  const pic = make(sp, 0, 's', {}, scale * FIG_SCALE);
+  const pic = make(sp, 0, 's', {}, scale * FIG_SCALE * PORTRAIT_FIT);
   prewarm(type, role); if (type !== 'player') prewarm('player');
   out.getContext('2d').drawImage(pic.cv, Math.round(w * scale / 2) - pic.ox, Math.round((h - foot) * scale) - pic.oy);
   return out;
