@@ -2,6 +2,7 @@
 // (a first-time player goes title -> the first level's briefing, to be playing fast).
 // It talks to the game only through startMission() and the result it resolves with, plus two
 // hooks in level.js (what Start and "go again" do). While one of these screens is up, G.mode is 'meta'.
+import { introReset, introStep, track } from '../core/analytics.js';
 import './meta.css';
 import { msgs } from '../core/messages.js';
 import { setTutorialHooks } from '../core/tutorial.js';
@@ -17,7 +18,7 @@ import { initMenu } from './menu.js';
 import { hideMap, initOverworld, mapKey, mapOpen, mapState, showMap } from './overworld.js';
 import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
-import { initSave, persist, save, wipeSave } from './save.js';
+import { initSave, levelRec, persist, save, wipeSave } from './save.js';
 
 let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 
@@ -68,6 +69,7 @@ function replayIntro() {
   const progress = Object.values(s.levels).some(r => (r.saved || []).length || (r.taken || []).length || r.escapes > 0);
   s.tut = { done: false, seen: {}, practice: progress };
   persist();
+  introReset(); track('intro_replayed', { practice: progress });
   show('title', false);
   play(firstLevel());
 }
@@ -82,12 +84,17 @@ export async function play(lv) {
   let def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
   if (tut) def = introDef(def, lv, tut);
   markMet(lv); persist();
+  const before = levelRec(lv.id), replay = before.tries > 0, firstClear = !(before.escapes > 0), at0 = def.attempt || {};
+  track('mission_start', { level: lv.id, replay, intro: !!tut, people_out: lv.people.length - (at0.away || []).length, belt: def.loot.belt || [], boosts: (def.loot.stock || {}).boosts || 0, health: (def.loot.stock || {}).kits || 0 });
   const mine = ++runNo;
   inRun = true;
   const res = await (fake ? fake(def) : startMission(def, { showResult: false }));
   inRun = false;
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
+  const used = res.used || {}, devUsed = {}; for (const k in used) if (k !== 'boost' && k !== 'kit') devUsed[k] = used[k];
+  track('mission_end', { level: lv.id, outcome: res.outcome, method: res.outcome === 'escaped' ? res.method || 'none' : 'none', seconds: Math.round(res.time || 0), saved: (res.saved || []).length, taken: (res.taken || res.lost || []).length,
+    replay, intro: !!tut, first_clear: res.outcome === 'escaped' && firstClear, page_found: !!res.page, boosts_used: used.boost || 0, heals_used: used.kit || 0, devices_used: devUsed });
   if (tut && tut.practice) {
     // the intro replayed for practice: nothing is banked, whatever happened
     if (res.outcome === 'quit' && res.restart && !save().tut.done) { play(lv); return; }
@@ -98,8 +105,13 @@ export async function play(lv) {
   if (res.outcome === 'quit') { if (res.restart) play(lv); else openMap(lv.id); return; }   // left from the pause menu
   // the first play ends when you get out of level 1: from the result you go to camp, and the game carries on from there
   const toCamp = !!tut && res.outcome === 'escaped';
-  if (toCamp) endIntro();
+  if (toCamp) { endIntro(); introStep('intro_level1_escaped'); }
+  const doneBefore = levels.every(l => statusOf(levels, l).complete);
   const ch = lastChange = bank(levels, lv, res, { page: gear.page, kitCap: gear.kitCap });
+  if (ch.gear && ch.gear.page) track('page_found', { level: lv.id, about: ch.gear.page.about });
+  if (ch.gear && res.outcome === 'escaped') { const t = ch.gear.parts.total; track('parts_banked', { level: lv.id, electronics: t.elec || 0, engine: t.engine || 0, scrap: t.scrap || 0 }); }
+  for (const l of ch.opened) track('level_unlocked', { level: l.id });
+  if (!doneBefore && levels.every(l => statusOf(levels, l).complete)) track('campaign_complete', {});
   hideAll();
   showResult(levels, lv, ch, {
     onAgain: () => play(lv),
@@ -114,6 +126,7 @@ export async function play(lv) {
 // A new player is dropped straight onto level 1 (the guided first play); so is one who left before getting out of it.
 function titleStart() {
   const t = save().tut;
+  track(save().played ? 'menu_continue' : 'menu_start', {});
   if (levels.length && t && !t.done && !escapedAny()) play(firstLevel());
   else openMap();
 }
@@ -137,6 +150,7 @@ function onKey(e) {
 export function initMeta() {
   levels = LEVELS;
   initSave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
+  track('game_open', { has_save: !!save().played });
   syncOldSave(levels);     // a save from before devices: which monsters it has met
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
   setTutorialHooks({ skip: endIntro, replay: replayIntro });

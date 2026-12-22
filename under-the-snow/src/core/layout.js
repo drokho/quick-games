@@ -3,6 +3,7 @@
 // saved as `hud`: { tall: {...}, wide: {...} } (portrait and landscape keep their own layouts);
 // each piece keeps its centre as a fraction of the screen (x, y), a size (s) and an opacity (a),
 // all optional, so a piece nobody has touched stays where the stylesheet puts it.
+import { track } from './analytics.js';
 import { store } from '../run.js';
 import { $, clamp } from './util.js';
 
@@ -98,7 +99,7 @@ export function openEdit(done) {
 }
 export function closeEdit(save) {
   if (!edit) return;
-  if (save) { const all = store.get('hud', {}); all[hudKey()] = lay; store.set('hud', all); } else lay = JSON.parse(edit.backup);
+  if (save) { const all = store.get('hud', {}); all[hudKey()] = lay; store.set('hud', all); track('controls_changed', { stick: store.get('stick', 'fixed') === 'float' ? 'floating' : 'fixed', layout_edited: true }); } else lay = JSON.parse(edit.backup);
   for (const [e, what] of edit.shown) { if (what === 'hidden') e.hidden = true; else e.classList.remove('on'); }
   edit = null; placeLayout();
   document.body.classList.remove('editing'); $('hudEdit').classList.remove('on');

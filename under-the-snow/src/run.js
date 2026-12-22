@@ -58,3 +58,12 @@ export async function topScores() {
     return { top: r.context?.topEntries || r.entries || [], me: r.context?.playerEntry || null };
   } catch (e) { console.warn('[under-the-snow] leaderboard failed', e); return null; }
 }
+
+// Analytics: the only two calls the SDK has. Both are guarded and never awaited (core/analytics.js is
+// the one caller; on F12 the shim makes them no-ops, and core/analytics.js does not call them there at all).
+export function sendEvent(name, props) {
+  try { const p = RundotGameAPI.analytics.recordCustomEvent(name, props); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
+}
+export function sendFunnel(step, name, funnel, order) {
+  try { const p = RundotGameAPI.analytics.trackFunnelStep(step, name, funnel, order); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
+}

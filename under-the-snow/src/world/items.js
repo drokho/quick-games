@@ -29,7 +29,7 @@ export function throwLure() {
   const p = G.player;
   // a stick goes first if you have one: it's a weaker noisemaker (shorter throw, shorter clatter, heard from less far)
   const stick = G.sticks > 0, far = stick ? STICK_RANGE : THROW_RANGE;
-  if (stick) G.sticks--; else G.lures--;
+  if (stick) G.sticks--; else { G.lures--; if (G.used) G.used.noise = (G.used.noise || 0) + 1; }   // (noisemakers thrown, for the mission's summary)
   G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * far, 16, MAP_W - 16), y1: clamp(p.y + p.fy * far, 16, MAP_H - 16), t: 0, stick };
   sfx.throw(); buzz('light'); hud();
 }
@@ -40,6 +40,7 @@ export function useBoost() {
   if (G.mode !== 'play' || G.boosts < 1 || dropping() || G.boost > 0.6) return false;
   const p = G.player;
   G.boosts--; G.boost = G.boostOf = BOOST_TIME;
+  if (G.used) G.used.boost = (G.used.boost || 0) + 1;      // (counted for the mission's summary, with the devices)
   G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'SPEED BOOST!', gold: true, items: [{ id: 'boost', text: 'SPEED BOOST!' }] });
   sfx.boost(); buzz('medium'); hud();
   return true;
