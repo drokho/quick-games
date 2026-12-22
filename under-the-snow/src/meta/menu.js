@@ -10,6 +10,7 @@ import { G } from '../core/state.js';
 import { $, show } from '../core/util.js';
 import { save, wipeSave } from './save.js';
 import { warningOpen } from './warning.js';
+import { replayIntro } from '../core/tutorial.js';
 
 let panel = null;              // 'how' | 'startOver' while one of the menu's own cards is up
 let startFresh = null;         // what Restart does once the save is wiped (flow.js: the first level's briefing)
@@ -43,7 +44,7 @@ function startOver() {
 // The menu's keys. Enter / Space press the main button (or the one that has the focus), the
 // arrows move between buttons, Esc closes a card. Nothing gets through to the game underneath.
 function buttons() {
-  if (panel === 'how') return [$('howClose')];
+  if (panel === 'how') return [$('howClose'), $('howReplay')];
   if (panel === 'startOver') return [$('startOverNo'), $('startOverYes')];
   return [$('start'), $('restartGame'), $('howLink'), $('settingsLink')].filter(b => !b.hidden);
 }
@@ -84,6 +85,7 @@ export function initMenu(hooks) {
   $('startOverYes').addEventListener('click', startOver);
   $('howLink').addEventListener('click', () => { if (titleUp() && !panel) openPanel('how'); });
   $('howClose').addEventListener('click', closePanel);
+  $('howReplay').addEventListener('click', () => { if (panel !== 'how') return; closePanel(); replayIntro(); });
   window.addEventListener('keydown', onKey, true);
   try { $('start').focus({ preventScroll: true }); } catch (e) {}
   window.__ui = Object.assign(window.__ui || {}, { menuPanel: () => panel, paintMenu });

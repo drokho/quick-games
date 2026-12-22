@@ -10,6 +10,7 @@ import { buildSlots, hud } from './core/hud.js';
 import { F, G } from './core/state.js';
 import { $, clock, show } from './core/util.js';
 import { aimCamera } from './core/view.js';
+import { resetTutorial, updateTutorial } from './core/tutorial.js';
 import { makeJob } from './escapes/job.js';
 import { RADIO_WIN, resetRadio, updateRadio, updateRadioEnding } from './escapes/radio.js';
 import { resetLosses, updateLosses } from './party/losses.js';
@@ -82,6 +83,7 @@ export function reset() {
   resetDevices(G.level.loot);
   if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
   spawnMonsters();
+  resetTutorial();               // the first play (a level carrying `tutorial`): holds the monster back, picks the one arrow to show
   aimCamera(1);
   hud();
 }
@@ -201,6 +203,7 @@ export function update(dt) {
   updateRadio(dt);                // a pickup called on the radio
   if (G.mode === 'ending' && G.rend) return;
   updateMonsters(dt);
+  updateTutorial(dt);             // the first play: what to explain now
   setRumble();
   if (playing && F.nearHunting && F.near < 70) G.shake = Math.max(G.shake, (1 - F.near / 70) * 3);
   updateDeath(dt);

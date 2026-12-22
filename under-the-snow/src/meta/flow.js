@@ -4,6 +4,7 @@
 // hooks in level.js (what Start and "go again" do). While one of these screens is up, G.mode is 'meta'.
 import './meta.css';
 import { msgs } from '../core/messages.js';
+import { setTutorialHooks } from '../core/tutorial.js';
 import { G } from '../core/state.js';
 import { show } from '../core/util.js';
 import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
@@ -23,12 +24,12 @@ let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 function enterMeta() { G.mode = 'meta'; msgs.queue.length = 0; show('title', false); show('over', false); }
 function hideAll() { hideMap(); hideBriefing(); hideBase(); hideResult(); }
 
-export function openMap(at) {
+export function openMap(at, more) {
   enterMeta(); hideAll();
   showMap(levels, { at, onLevel: lv => openBriefing(lv), onCamp: () => openBase() });
   // a device a scientist owes you (you have met its monster: a mission left from the pause menu, or an older save)
   const built = inventAfter(levels);
-  showCards(built);
+  showCards([...built, ...(more || [])]);
 }
 export function openBase() {
   enterMeta(); hideAll();
@@ -45,13 +46,41 @@ export function openBriefing(lv) {
 // Plays a level and deals with how it went. The level handed to the game is a copy carrying
 // what the save adds: who is out there this attempt (`attempt`), what you carry, and the camp's bonuses.
 // The radio is always on: there are no batteries.
+// THE FIRST PLAY (core/tutorial.js). Until the save says the intro is over, level 1 is played as the guided
+// run: no briefing, the noisemaker alone on the belt, its second monster held until everyone is found, and
+// `tutorial` on the level so the game explains itself. `practice` is the intro replayed from Settings by
+// someone with a game in progress: everyone is out there again, and nothing it does is saved.
+const firstLevel = () => sorted(levels)[0];
+const introFor = lv => { const t = save().tut; return lv && lv === firstLevel() && t && !t.done ? t : null; };
+const escapedAny = () => Object.values(save().levels).some(r => r.escapes > 0);
+function introDef(def, lv, tut) {
+  const st = def.loot.stock || {};
+  return { ...def,
+    tutorial: { seen: { ...tut.seen }, practice: !!tut.practice, mark(k) { tut.seen[k] = 1; persist(); } },
+    monsters: lv.monsters.map(m => (m.wakeAtPeople ? { ...m, wakeAtPeople: lv.people.length } : m)),
+    attempt: tut.practice ? {} : def.attempt,
+    loot: { ...def.loot, belt: ['noise'], page: tut.practice ? null : def.loot.page, stock: { ...st, dev: {}, lures: Math.max(3, st.lures | 0), boosts: Math.max(3, st.boosts | 0) } } };
+}
+function endIntro() { const t = save().tut; t.done = true; t.practice = false; persist(); }
+// Settings / How to play > Replay the intro
+function replayIntro() {
+  const s = save();
+  const progress = Object.values(s.levels).some(r => (r.saved || []).length || (r.taken || []).length || r.escapes > 0);
+  s.tut = { done: false, seen: {}, practice: progress };
+  persist();
+  show('title', false);
+  play(firstLevel());
+}
+
 export async function play(lv) {
   hideAll();
   const s = save(); s.played = true; s.at = lv.id; persist();
+  const tut = introFor(lv);
   // what you take: everything you own of the kinds on your belt, your boosts, as many health packs as you can carry;
   // and the page this level's chests can hold (meta/gear.js)
   const gear = loadoutFor(levels, lv);
-  const def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+  let def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+  if (tut) def = introDef(def, lv, tut);
   markMet(lv); persist();
   const mine = ++runNo;
   inRun = true;
@@ -59,20 +88,34 @@ export async function play(lv) {
   inRun = false;
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
+  if (tut && tut.practice) {
+    // the intro replayed for practice: nothing is banked, whatever happened
+    if (res.outcome === 'quit' && res.restart && !save().tut.done) { play(lv); return; }
+    endIntro();
+    openMap(lv.id, [{ kicker: 'Intro', title: 'Practice over', text: 'That was the intro, replayed. Nothing in your saved game was changed.' }]);
+    return;
+  }
   if (res.outcome === 'quit') { if (res.restart) play(lv); else openMap(lv.id); return; }   // left from the pause menu
+  // the first play ends when you get out of level 1: from the result you go to camp, and the game carries on from there
+  const toCamp = !!tut && res.outcome === 'escaped';
+  if (toCamp) endIntro();
   const ch = lastChange = bank(levels, lv, res, { page: gear.page, kitCap: gear.kitCap });
   hideAll();
   showResult(levels, lv, ch, {
     onAgain: () => play(lv),
+    mapLabel: toCamp ? 'To camp' : null,
     // (a family brought back together gets its card over the map)
-    onMap: () => { openMap(lv.id); if (ch.reunions.length) showReunions(ch.reunions, () => {}); }
+    onMap: () => { if (toCamp) openBase(); else openMap(lv.id); if (ch.reunions.length) showReunions(ch.reunions, () => {}); }
   });
   showCards(ch.built);     // a device a scientist built because of this mission
 }
 
 // Start on the title screen: a first-time player goes straight to the first level's briefing.
+// A new player is dropped straight onto level 1 (the guided first play); so is one who left before getting out of it.
 function titleStart() {
-  if (!save().played && levels.length) openBriefing(sorted(levels)[0]); else openMap();
+  const t = save().tut;
+  if (levels.length && t && !t.done && !escapedAny()) play(firstLevel());
+  else openMap();
 }
 
 const anyOpen = () => mapOpen() || briefingOpen() || baseOpen() || resultOpen() || reunionOpen() || cardsOpen();
@@ -95,6 +138,8 @@ export function initMeta() {
   levels = LEVELS;
   initSave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
   syncOldSave(levels);     // a save from before devices: which monsters it has met
+  if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
+  setTutorialHooks({ skip: endIntro, replay: replayIntro });
   setFlowHooks({ start: titleStart, again() {} });
   initMenu({ startFresh: titleStart });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
   // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and
@@ -106,7 +151,7 @@ export function initMeta() {
     setLevels: list => { levels = list; },         // tests play the screens with levels of their own
     fake: fn => { fake = fn; },                    // fn(levelDef) -> a mission result, instead of playing it
     openMap, openBase, openBriefing: id => openBriefing(levels.find(l => l.id === id)), play: id => play(levels.find(l => l.id === id)),
-    titleStart, mapState, lastChange: () => lastChange,
+    titleStart, replayIntro, mapState, lastChange: () => lastChange,
     attempt: id => attemptFor(levels, levels.find(l => l.id === id)),
     status: () => sorted(levels).map(l => ({ id: l.id, ...statusOf(levels, l), open: isOpen(levels, l) })),
     gear: { belt, toggleBelt, owned, parts, slots, kitCap, build, buyUpgrade, journal: () => journal(levels), pageFor: id => pageFor(levels, levels.find(l => l.id === id)), loadout: id => loadoutFor(levels, levels.find(l => l.id === id)), card: cardText, okCard: () => { const b = document.getElementById('mCardOk'); if (b) b.click(); } },

@@ -5,6 +5,7 @@ import { escKey, fixedStick, setKnob, stickGeom, uiOpen } from './settings.js';
 import { G } from './state.js';
 import { $, lerp } from './util.js';
 import { K, ctx } from './view.js';
+import { tutHold, tutKey } from './tutorial.js';
 import { begin } from '../level.js';
 import { PACE } from '../party/player.js';
 import { useDevice, useKit } from '../world/devices.js';
@@ -21,6 +22,7 @@ window.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('button')) return;
   if (msgs.open) return;   // a message card is up: nothing in the game takes a press
   if (uiOpen()) return;       // the pause menu, the settings or the layout editor is up
+  if (tutHold()) return;      // the first play is waiting for one button (core/tutorial.js)
   if (G.mode === 'title') return;   // the title screen scrolls under your finger; only its Start button (or a key) starts a run
   begin();
   if (fixedStick()) {
@@ -50,6 +52,8 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
   if (msgs.open) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) dismissMsg(); } return; }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  // the first play is waiting for one button: only its key does anything
+  if (tutHold()) { e.preventDefault(); if (!e.repeat) tutKey(k, what => { if (what === 'noise') useDevice(0); else useBoost(); }); return; }
   if (k === 'Escape' || k === 'p') { e.preventDefault(); if (!e.repeat) escKey(); return; }   // pause, or back out of a menu
   if (uiOpen()) return;       // a menu is up: its own buttons take Enter and Space
   inp.shift = e.shiftKey;

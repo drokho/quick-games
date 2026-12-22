@@ -15,6 +15,7 @@ import { finish } from '../level.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
 import { MAP_W } from '../world/map.js';
+import { tutFixText, tutGrounded } from '../core/tutorial.js';
 
 // The helicopter, the last fight. When you reach the helipad with all four, the mechanic goes to
 // the helicopter and starts fixing it by himself, and he stays there when you walk away. Fixing is
@@ -46,11 +47,12 @@ function update(dt) {
   if (playing && G.atPad && all && grounded.length && G.missTold !== 'grounded') {
     G.missTold = 'grounded';
     const who = `${grounded.map(id => G.roles.find(r => r.id === id).the).join(' and ')} has been taken, and nobody else can fly it.`.replace(/^t/, 'T');
-    note(who + ' Call for a pickup on the radio.');
+    const how = tutGrounded(who.replace(/ has been taken.*$/, ''));     // the first play explains the radio here
+    if (how) note(how.text, how.opts); else note(who + ' Call for a pickup on the radio.');
   }
   if (playing && G.atPad && all && !grounded.length && !fx.started) {
     // the mechanic gets on with it; or, if he's been taken, you do it yourself (minigame.js)
-    if (beginJob(fx) === 'performer') note('The mechanic is fixing the helicopter. Keep them away from it!');
+    if (beginJob(fx) === 'performer') note(tutFixText() || 'The mechanic is fixing the helicopter. Keep them away from it!');   // (the first play says how the last fight works)
     else note("The mechanic has been taken, so you'll have to fix it yourself. Stand at the helicopter and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.");
     sfx.wrench(); buzz('medium');
     // boosts are how you pull them off the pad and live: say so, once, to someone who turned up with none

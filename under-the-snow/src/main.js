@@ -19,6 +19,7 @@ import { prepareMission } from './level.js';
 import { initMonsterArt } from './monsters/art/index.js';
 import { LEVEL_1 } from './levels/index.js';
 import { initMeta } from './meta/flow.js';
+import { initTutorial } from './core/tutorial.js';
 import { initWarning } from './meta/warning.js';
 
 initTest();
@@ -28,6 +29,7 @@ initAudio();
 initMessages();
 initMeta();                       // the map, briefings, camp and saving: Start on the title screen goes to them
 initSettings();
+initTutorial();                   // the first play: the guided run of level 1 (core/tutorial.js)
 initWarning();                    // the first thing on every load: "this game is hard"
 
 G.player = null;

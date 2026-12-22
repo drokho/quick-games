@@ -8,6 +8,7 @@ import { has } from '../party/train.js';
 import { radioMarker } from '../escapes/radio.js';
 import { MONSTERS, PEOPLE } from '../registry.js';
 import { DEVICES, devCount, devGoing, devSecs } from '../world/devices.js';
+import { tutHides, tutTrack } from './tutorial.js';
 
 // the belt's buttons: [button id, count id, label id] for each place
 const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], ['dev3', 'dev3N', 'dev3Lbl']];
@@ -48,7 +49,7 @@ export function hud() {
   wide('fixFill', clamp(fx.done / fx.total * 100, 0, 100));
   txt('fixTxt', fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`);
   const play = G.mode === 'play';
-  hide('boost', !play); hide('kit', !play);
+  hide('boost', !play); hide('kit', !play || tutHides('kit'));   // (the first play keeps Heal back until you are hurt)
   paintControls();            // the fixed joystick, if that's the one in use
   $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
   // the belt: one button for each kind of device you brought (#throw is the first place, then #dev2, #dev3)
@@ -101,7 +102,13 @@ export function drawTracker() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
     const [sx, sy] = onScreen(t.x, t.y);
-    if (sx > left && sx < right && sy > top && sy < bottom) continue;      // it's on the screen: no arrow needed
+    // the first play (core/tutorial.js) hides arrows it hasn't explained yet and makes the one it is talking about pulse
+    const tv = tutTrack(t), beat = 0.5 + 0.5 * Math.sin(performance.now() / 150);
+    if (tv === 'hide') continue;
+    if (sx > left && sx < right && sy > top && sy < bottom) {              // it's on the screen: no arrow needed
+      if (tv === 'pulse') { ctx.strokeStyle = t.color; ctx.globalAlpha = 0.85 - 0.5 * beat; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(sx, sy - 14, 44 + 16 * beat, 30 + 11 * beat, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+      continue;
+    }
     // from you towards it, stopped at the edge of the safe area
     const dx = sx - px, dy = sy - py;
     let k = 1e9;
@@ -115,8 +122,14 @@ export function drawTracker() {
       if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) ax2 = clamp(ax2 + (ax2 < W / 2 ? 42 : -42), left, right);
       else ay2 = clamp(ay2 + (ay2 < H / 2 ? 42 : -42), top, bottom);
     }
-    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad, cocoon: !!t.cocoon, pickup: !!t.pickup });
+    lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad, cocoon: !!t.cocoon, pickup: !!t.pickup, pulse: tv === 'pulse' });
     ctx.save(); ctx.translate(ax2, ay2);
+    if (tv === 'pulse') {
+      // a glow that beats, and the arrow swelling with it
+      ctx.globalAlpha = 0.5 - 0.35 * beat; ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(0, 0, 24 + 14 * beat, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 21 + 9 * beat, 0, 7); ctx.stroke();
+      ctx.scale(1.12 + 0.22 * beat, 1.12 + 0.22 * beat);
+    }
     ctx.globalAlpha = t.danger ? 0.65 + 0.35 * Math.sin(G.t * 8) : 0.95;
     ctx.save(); ctx.rotate(ang);
     ctx.fillStyle = t.color; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(11, -9); ctx.lineTo(11, 9); ctx.fill();

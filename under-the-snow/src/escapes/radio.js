@@ -15,6 +15,7 @@ import { hud } from '../core/hud.js';
 import { inp } from '../core/input.js';
 import { ask, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
+import { tutHides } from '../core/tutorial.js';
 import { $, clamp, clock, dist, rand } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
 import { drawHeli } from './helicopter.js';
@@ -37,7 +38,7 @@ export const RADIO_HOVER = 78;       // how high the rescue helicopter hovers ov
 export const radioTime = () => RADIO_TIME;
 
 export const radioAllowed = () => !!G.level && !(G.level.loot && G.level.loot.radio === false);
-export const canCall = () => G.mode === 'play' && radioAllowed() && !G.radio && !dropping() && G.started;
+export const canCall = () => G.mode === 'play' && radioAllowed() && !G.radio && !dropping() && G.started && !tutHides('radio');   // (the first play keeps the radio back until it has explained it)
 
 // (called from reset() in level.js)
 export function resetRadio() { G.radio = null; G.rend = null; }
