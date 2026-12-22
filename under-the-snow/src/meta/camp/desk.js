@@ -39,7 +39,7 @@ export const section = (title, ...kids) => el('div', { class: 'deskSec' }, el('h
 export const deskButton = (text, onclick, o = {}) => el('button', { class: 'deskBtn' + (o.ghost ? ' ghost' : ''), type: 'button', disabled: o.disabled ? '' : null, text, onclick });
 
 // a person's photo: head and shoulders cut from the game's own figure
-function photo(kind) {
+export function photo(kind) {
   const src = sprite(kind, 4), s = src.width / SPRITE_W, kid = !!(LOOKS[kind] || lookOf(kind) || {}).child;
   const c = document.createElement('canvas'), side = 26, top = kid ? 12 : 3; c.width = c.height = Math.round(side * s);
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, '#42546e'); g.addColorStop(1, '#1f2a3a'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
