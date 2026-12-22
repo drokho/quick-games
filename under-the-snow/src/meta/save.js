@@ -7,7 +7,7 @@ import { onPause, store } from '../run.js';
 
 export const SAVE_KEY = 'saga';
 export const SAVE_VERSION = 3;       // 2: no radio batteries, `taken` per level. 3: devices, the belt, parts, health packs, pages (meta/gear.js)
-export const START_STOCK = { boosts: 10, lures: 10, sticks: 0, kits: 3 };   // what a new game owns: boosts, noisemakers (a belt device), sticks, health packs
+export const START_STOCK = { boosts: 5, lures: 5, sticks: 0, kits: 3 };   // what a new game owns: boosts, noisemakers (a belt device), sticks, health packs
 export const START_DEVICES = { heat: 2 };          // devices owned besides noisemakers (which stay in stock.lures), by device id
 export const START_KNOWN = ['noise', 'heat'];      // device kinds the camp can build from the start; a scientist adds the rest
 export const START_BELT = ['noise', 'heat'];       // the kinds on your belt (meta/gear.js keeps it to the slots you have)
