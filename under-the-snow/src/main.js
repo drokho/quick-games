@@ -1,6 +1,7 @@
 // Something Under the Snow: the entry point. It sets everything up, shows the title screen and
 // plays level 1. The game itself is in core/ (engine), world/, party/, monsters/, escapes/ and
 // level.js (a mission); under-the-snow/CLAUDE.md has the map.
+import { initAnalytics } from './core/analytics.js';
 import './run.js';
 import './core/state.js';
 import './party/people/index.js';
@@ -27,6 +28,7 @@ initMonsterArt();                 // how the monsters look (monsters/art/): repl
 initInput();
 initAudio();
 initMessages();
+initAnalytics();
 initMeta();                       // the map, briefings, camp and saving: Start on the title screen goes to them
 initSettings();
 initTutorial();                   // the first play: the guided run of level 1 (core/tutorial.js)

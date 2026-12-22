@@ -3,6 +3,7 @@
 // and Restart (a game in progress), with How to play and Settings underneath. Nothing of the
 // game runs or draws behind it (core/loop.js stops for the title).
 //   Start / Continue is the same #start button as ever (core/input.js -> begin() -> flow.js).
+import { introReset, track } from '../core/analytics.js';
 import './menu.css';
 import artUrl from './menu-art.jpg';
 import { uiOpen } from '../core/settings.js';
@@ -37,6 +38,7 @@ function closePanel() {
 }
 function startOver() {
   closePanel();
+  track('menu_restart', {}); introReset();
   wipeSave();                  // the same wipe as Settings': progress goes, settings and layout stay
   paintMenu();
   // Someone starting over has played before: the guided first play is offered, not forced. (A brand
@@ -47,6 +49,7 @@ function startOver() {
 function afterRestart(skip) {
   if (panel !== 'introAsk') return;
   closePanel();
+  if (skip) track('intro_skipped', { where: 'restart_card' });
   if (skip && skipIntro) skipIntro();   // the normal game: the map, with level 1's briefing
   if (startFresh) startFresh();
 }

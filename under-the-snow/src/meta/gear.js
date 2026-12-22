@@ -4,6 +4,7 @@
 //   Save fields (meta/save.js): stock { boosts, lures (= noisemakers owned), sticks, kits }, devices { id: owned },
 //   known [device ids the camp can build], belt [ids last chosen], parts { elec, engine, scrap },
 //   pages [{ level, about, n }], met [monster ids], up { upgrade id: times bought }; per level: rec.page.
+import { track } from '../core/analytics.js';
 import { LORE, STORY } from '../monsters/lore.js';
 import { BELT_SLOTS, DEVICES, KIT_CARRY, PART_NAMES, SUPPLIES } from '../world/devices.js';
 import { everyone, sorted } from './progress.js';
@@ -57,12 +58,14 @@ export function toggleBelt(id) {
   if (b.includes(id)) b = b.filter(x => x !== id);
   else { if (b.length >= slots()) b.pop(); b.push(id); }
   s.belt = b; persist();
+  track('belt_set', { ids: b });
   return belt();
 }
 // Sets the belt outright (the camp's belt picker): kinds the camp knows, no more than your slots.
 export function setBelt(ids) {
   const k = known();
   save().belt = [...new Set(ids)].filter(id => k.includes(id)).slice(0, slots()); persist();
+  track('belt_set', { ids: save().belt });
   return belt();
 }
 
@@ -75,6 +78,7 @@ export function build(id) {
   if (!buildable().includes(id) || !canAfford(cost)) return false;
   for (const p in cost) parts()[p] -= cost[p];
   addOwned(id, buildMakes()); persist();
+  track('device_built', { id, made: buildMakes() });
   return true;
 }
 export const upgradeCost = id => UPGRADES[id].costs[upLevel(id)] || null;   // null: nothing more to buy
@@ -83,6 +87,7 @@ export function buyUpgrade(id) {
   if (!cost || !canAfford(cost)) return false;
   for (const p in cost) parts()[p] -= cost[p];
   save().up[id] = upLevel(id) + 1; persist();
+  track('upgrade_bought', { id, level: upLevel(id) });
   return true;
 }
 
@@ -128,6 +133,7 @@ function invent(levels, monster, early) {
   let b = belt().filter(x => x !== id);
   if (b.length >= slots()) b = b.includes('noise') ? ['noise', ...b.filter(x => x !== 'noise')].slice(0, slots() - 1) : b.slice(0, slots() - 1);
   s.belt = [...b, id]; persist();
+  track('scientist_device', { id, path: early ? 'page' : 'after_first_mission' });
   const who = scientist(levels);
   return { device: id, monster, early, count: n, title: `New device: ${d.name}`,
     text: `${who} ${early ? lore.built : `has seen what ${lore.name} does now, and built a ${d.name.toUpperCase()}. ${d.text}`}\n\n${n} are on your belt. The workshop at camp can build more.` };

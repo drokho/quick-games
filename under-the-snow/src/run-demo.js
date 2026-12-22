@@ -12,3 +12,6 @@ export function onPause() {}
 export function onResume() {}
 export function postScore() {}
 export async function topScores() { return null; }
+// no analytics in the demo build
+export function sendEvent() {}
+export function sendFunnel() {}

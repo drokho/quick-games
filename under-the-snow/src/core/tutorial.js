@@ -7,6 +7,7 @@
 //   Cards are the game's own message cards (core/messages.js), so the game is stopped while one is
 // up. A HOLD is the other way it stops the game: the screen is dimmed and one button is lit; play
 // starts again when that button is pressed (or Skip).
+import { introStep, track } from './analytics.js';
 import { iconEl } from './icons.js';
 import './tutorial.css';
 import { sfx } from './audio.js';
@@ -68,9 +69,13 @@ const now = () => performance.now();
 const on = () => !!G.tut;
 export const tutActive = on;
 const seen = k => !!G.tut.seen[k];
+// which steps of the first play are steps of the analytics funnel (noise and boost only when the button was really pressed)
+const FUNNEL = { land: 'intro_start', monster: 'intro_monster_seen', rescue: 'intro_first_rescue', everyone: 'intro_everyone_found', fix: 'intro_helipad_reached' };
+const practice = () => !!(G.level.tutorial && G.level.tutorial.practice);
 function mark(k) {
   const t = G.tut; if (!t || t.seen[k]) return;
   t.seen[k] = 1;
+  if (FUNNEL[k] && !practice()) introStep(FUNNEL[k]);
   if (G.level.tutorial && G.level.tutorial.mark) G.level.tutorial.mark(k);
 }
 
@@ -283,6 +288,7 @@ function endHold(used) {
   t.hold = null;
   if (h.kind === 'noise') { G.sticks += t.sticks || 0; t.sticks = 0; mark('noise'); t.noiseAt = G.time; }
   if (h.kind === 'boost') mark('boost');
+  if ((h.kind === 'noise' || h.kind === 'boost') && !practice()) { if (used) introStep(h.kind === 'noise' ? 'intro_noisemaker_used' : 'intro_boost_used'); else if (!t.skipping) track('intro_skipped', { where: 'step_link', step: h.kind }); }
   // (the monster has finished listening: a beat from now it can hear you again)
   if (h.kind === 'tools') { mark('tools'); t.toolsAt = G.time; hint(TEXT.hintCreep, G.time + TUT.creepHint); if (h.m) { h.m.state = 'wander'; h.m.st = 0; h.m.rest = 1.1; h.m.wp = null; } }
   G.safe = Math.max(G.safe, TUT.grace);
@@ -419,6 +425,8 @@ export function cardClosed(m) {
 // "Skip the intro" in the pause menu: everything shows, the monster comes as it would have, and the save is told
 export function skipTutorial() {
   const t = G.tut; if (!t) return;
+  track('intro_skipped', { where: 'pause_menu' });
+  t.skipping = true;
   if (t.hold) endHold(false);
   releaseHeld();
   clearScreen();

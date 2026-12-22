@@ -11,6 +11,7 @@
 // For a new monster: call catchWho(m, radius) where the leviathan does (it returns the player, a
 // follower, or null) and pass the answer to grab(m, who) in party/player.js; and if you want it to
 // fall for decoys and the radio, chase `m.prey` ({x, y}) when it is set (see the leviathan).
+import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { sfx, tone, noiseHit } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
@@ -115,6 +116,7 @@ function taken() {
   G.seize = null;
   G.party.splice(G.party.indexOf(f), 1);
   G.lost.push(f.role.id);
+  track('person_taken', { level: G.level.id, monster: b.type, decoy: !!f.decoy });
   // a pool of blood where it happened: it stays for the rest of the mission
   const blobs = [];
   for (let i = 0; i < 7; i++) { const a = rand(0, 6.283), r = rand(0, 15); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(7, 15) }); }

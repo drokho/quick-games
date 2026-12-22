@@ -1,6 +1,7 @@
 // The pause menu, the settings screen and the joystick choice (floating or fixed).
 // Saved: `stick` ('float' | 'fixed'), `stickChosen` (the player picked a joystick in Settings), `muted` (by core/audio.js)
 // and `hud` (the layout, by core/layout.js). Fixed is the default; Floating only sticks if the player chose it.
+import { track } from './analytics.js';
 import { store } from '../run.js';
 import { AC } from './audio.js';
 import { hud } from './hud.js';
@@ -49,6 +50,7 @@ export function paintControls() {
   else { if (s.dataset.off !== '1') s.dataset.off = '1'; if (!s.hidden) s.hidden = true; }
 }
 function setStick(mode) {
+  if (opts.stick !== mode) track('controls_changed', { stick: mode === 'float' ? 'floating' : 'fixed', layout_edited: false });
   opts.stick = mode; store.set('stick', mode); store.set('stickChosen', true);
   inp.active = false; setKnob(0, 0);
   paintControls(); placeLayout(); paintSettings();
