@@ -11,6 +11,7 @@ import './result.css';
 import { sfx } from '../core/audio.js';
 import { iconEl, itemChips } from '../core/icons.js';
 import { ESCAPES } from '../registry.js';
+import { capName } from '../monsters/names.js';
 import { DEVICES } from '../world/devices.js';
 import { photo } from './camp/desk.js';
 import { belt, kitCap, owned, partsText } from './gear.js';
@@ -55,7 +56,7 @@ function tick(b, delay) {
 // ch is what bank() in progress.js returned. opts: { onMap(), onAgain(), mapLabel }
 export function showResult(levels, lv, ch, opts) {
   const st = statusOf(levels, lv), out = ch.outcome === 'escaped', radio = ch.method === 'radio';
-  const title = !out ? (ch.outcome === 'froze' ? 'You froze' : 'It got you') : radio ? 'Radio extraction' : ch.saved.length === st.of ? 'Everyone got out' : 'You got out';
+  const title = !out ? (ch.outcome === 'froze' ? 'You froze' : capName(ch.by || 'leviathan') + ' got you') : radio ? 'Radio extraction' : ch.saved.length === st.of ? 'Everyone got out' : 'You got out';
   // someone dragged away on this run who was saved on an earlier one is still safe: a replay never takes anyone back
   const safe = ch.lost.filter(q => ch.banked.includes(q.id)), gone = ch.lost.filter(q => !ch.banked.includes(q.id));
   const ppl = peopleOf(lv), savedNow = new Set(ch.saved.map(q => q.id)), takenNow = new Set(gone.map(q => q.id)), stillTaken = new Set((ch.stillTaken || []).map(q => q.id));
@@ -81,7 +82,7 @@ export function showResult(levels, lv, ch, opts) {
     out && !ch.saved.length ? 'Only you got out this time.' : null
   ].filter(Boolean);
   const sci = ppl.find(q => q.type === 'sci' && ch.banked.includes(q.id));
-  const pageNote = g && g.page ? el('p', { class: 'rHand', id: 'mResultPage' }, iconEl('page', 20, ''), !out ? ' Page found! It is kept: look in the journal at camp.' : g.page.about === 'story' ? ' Page found! It is in the journal at camp.' : ` Page found! ${sci ? sci.name + ' is' : 'The scientists at camp are'} reading it. It is in the journal.`) : null;
+  const pageNote = g && g.page ? el('p', { class: 'rHand', id: 'mResultPage' }, iconEl('page', 20, ''), !out ? ' Page found! The page is kept: look in the journal at camp.' : g.page.about === 'story' ? ' Page found! The page is in the journal at camp.' : ` Page found! ${sci ? sci.name + ' is' : 'The scientists at camp are'} reading it. It is in the journal.`) : null;
   const hand = !out ? el('p', { class: 'rHand red', id: 'mResultLead', text: 'Nobody got out this time. Everyone you saved before is still safe at camp.' })
     : pageNote || (ch.completeNow ? el('p', { class: 'rHand', text: 'Everyone here is home.' }) : null);
   const paper = el('article', { class: 'rPaper' },

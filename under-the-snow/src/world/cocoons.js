@@ -69,7 +69,7 @@ export function updateCocoons(dt) {
     const d = dist(c, p);
     if (!G.cocoonTold && d < COCOON_HINT) {
       G.cocoonTold = true;
-      note(`That is ${c.role.the}, in a cocoon. Stand on it and keep still to break them out: ${COCOON_TIME} seconds in all. You can step away and come back, the cracks stay. It is cold work, and anything close will hear it.`);
+      note(`That is ${c.role.the}, in a cocoon. Stand on it and keep still to break them out: ${COCOON_TIME} seconds in all. You can step away and come back, the cracks stay. Breaking a cocoon is cold work, and any monster close by will hear it.`);
     }
     if (d >= COCOON_R || F.dir) continue;
     G.cocoon = c; G.digging = true;              // (heard like digging: monsters/noise.js, DIG_HEAR)

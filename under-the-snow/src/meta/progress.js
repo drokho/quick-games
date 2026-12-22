@@ -125,7 +125,7 @@ export function bank(levels, lv, res, went = {}) {
   }
   persist();
   return {
-    outcome: res.outcome, method: res.method, time: res.time,
+    outcome: res.outcome, method: res.method, time: res.time, by: res.by || null,
     saved: ppl.filter(q => savedIds.has(q.id)), taken: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), lost: ppl.filter(q => lostIds.has(q.id) && !savedIds.has(q.id)), fresh,
     stillTaken: ppl.filter(q => rec.taken.includes(q.id)), wasComplete,
     banked: rec.saved.slice(),                           // everyone saved on this level so far, this run included

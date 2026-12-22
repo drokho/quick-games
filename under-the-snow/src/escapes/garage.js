@@ -24,9 +24,9 @@ const sledCount = () => Math.ceil((G.party.length + 1) / 2);
 
 function update(dt) {
   return exitUpdate(dt, {
-    startText: 'The locksmith is forcing the garage door. Keep them away from it!',
+    startText: 'The locksmith is forcing the garage door. Keep {hunters} away from it!',
     selfText: "The locksmith has been taken, so you'll have to force the door yourself. Stand at the door and tap the bar when the marker is in the green. A miss is loud. Tap one of your team at the top to send them out as a decoy, and again to call them back.",
-    pauseText: "Work on the door stopped: it's too close. Draw it away",
+    pauseText: 'Work on the door stopped: {monster} is too close. Draw it away',
     doneText: 'The door is open! Get back to the garage',
     onTick(job) {
       const dPad = Math.hypot(G.player.x - G.pad.x, G.player.y - G.pad.y), vol = clamp(1 - dPad / 900, 0.12, 1);
@@ -165,12 +165,12 @@ export const garage = {
   requires: ['lock'],
   winText: 'Everyone rode out on the snowmobiles.',
   goText: 'Everyone found: get to the snowmobile garage',
-  tag: 'G', readyText: 'Open: get back to it',
+  tag: 'G', readyText: 'Open: get to the garage',
   goneText: 'The snowmobiles have gone.',
   // the loud job (see job.js). minigame: for when you have to do it yourself.
   job: {
     label: 'Forcing the garage door', total: GARAGE_TIME, hear: GARAGE_HEAR, guard: GARAGE_GUARD, performer: 'lock',
-    minigame: { kind: 'timing', prompt: 'Heave on the crowbar when it bites', hits: 10, zone: 0.2, speed: 1.2 }
+    minigame: { kind: 'timing', prompt: 'Heave when the crowbar bites', hits: 10, zone: 0.2, speed: 1.2 }
   },
   place: start => exitPlace(start),
   // the building is solid to monsters (monsters/walls.js); its front wall stands just behind the door spot

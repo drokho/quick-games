@@ -8,34 +8,34 @@ export const LORE = {
   leviathan: {
     name: 'the leviathan', device: 'noise',
     pages: [
-      'It has no eyes that I can find. It turned toward the generator, then toward my boots, then toward nothing at all when I stood still. It hunts sound. Whatever is loudest is what it wants.',
-      'We threw a can of bolts down the slope. It went for the can and sat on it, deaf to us, for about as long as the rattle lasted. A few seconds. Enough to move.'
+      'The leviathan has no eyes that I can find. It turned toward the generator, then toward my boots, then toward nothing at all when I stood still. The leviathan hunts sound. Whatever is loudest is what it wants.',
+      'We threw a can of bolts down the slope. The leviathan went for the can and sat on it, deaf to us, for about as long as the rattle lasted. A few seconds. Enough to move.'
     ],
     built: 'has turned the notes on the leviathan into noisemakers: throw one and it goes for the rattle.'
   },
   tracker: {
     name: 'the tracker', device: 'sweep',
     pages: [
-      'There is a second kind out by the lake. Narrower. Faster. It ignored the generator and it ignored us shouting. It went up and down our ski tracks like a dog on a scent. It is not listening. It is reading the snow.',
-      'We tested it. Walked a loop, then watched from the roof. It followed the loop exactly, slower where the prints were old. Where Petra crossed bare ice it stopped and circled, lost. Standing still does nothing against this one: the trail is already laid.',
-      'If it follows prints, take the prints away. A weighted mat dragged behind the last person in line fills them in as you go. A blower motor and a relay would do it. I have drawn it up. Someone get this page to the camp.'
+      'There is a second kind out by the lake. Narrower. Faster. We call it the tracker. It ignored the generator and it ignored us shouting. The tracker went up and down our ski tracks like a dog on a scent. It is not listening. The tracker is reading the snow.',
+      'We tested the tracker. Walked a loop, then watched from the roof. The tracker followed the loop exactly, slower where the prints were old. Where Petra crossed bare ice it stopped and circled, lost. Standing still does nothing against the tracker: the trail is already laid.',
+      'If the tracker follows prints, take the prints away. A weighted mat dragged behind the last person in line fills them in as you go. A blower motor and a relay would do the job. I have drawn the design up. Someone get this page to the camp.'
     ],
-    built: 'read the pages about the thing that follows footprints and built a TRAIL SWEEPER. It wipes your prints around you and you leave none for 20 seconds: the tracker loses your trail.'
+    built: 'read the pages about the tracker and built a TRAIL SWEEPER. It wipes your prints around you and you leave none for 20 seconds: the tracker loses your trail.'
   },
   lurker: {
     name: 'the lurker', device: 'ping',
     // (one page: only the level before its first one can hold it)
     pages: [
-      'Far shore, day 2. Ilse dug at a drift for the supply cache and the drift opened. A third kind: pale, broad, all mouth. It was not hunting anything. It had been lying there shaped like every other bump on the slope, and it struck when she stood on it. They do not listen and they do not follow: they feel footfalls. Kaya crept past one and it never stirred; I walked past and it had my boot. It rears first. Turn aside. The live ones breathe: watch the bumps. A hard thump on the ground makes every one of them flinch. Build something that thumps.'
+      'Far shore, day 2. Ilse dug at a drift for the supply cache and the drift opened. A third kind: pale, broad, all mouth. We call it the lurker. It was not hunting anything. The lurker had been lying there shaped like every other bump on the slope, and it struck when she stood on it. Lurkers do not listen and they do not follow: they feel footfalls. Kaya crept past one and it never stirred; I walked past and it had my boot. A lurker rears first. Turn aside. The live ones breathe: watch the bumps. A hard thump on the ground makes every one of them flinch. Build something that thumps.'
     ],
-    built: 'read the pages about the thing that lies in wait and built a GROUND PINGER. It thumps the snow: every lurker near you shows itself for 40 seconds, with a ring for how close you can walk, and is slow to strike while it shows.'
+    built: 'read the pages about the lurker and built a GROUND PINGER. It thumps the snow: every lurker near you shows itself for 40 seconds, with a ring for how close you can walk, and is slow to strike while it shows.'
   }
 };
 export const STORY = {
   'level-1': 'Day 3. The drilling woke something. The cores came up warm. Ansel says that is impossible and keeps saying it. We are shutting the rig down tonight.',
-  'level-2': 'The road crew say the snow moved under the grader. Not a slide: it went uphill. Hank laughed at them. He is not laughing now that the truck is under two metres of it.',
+  'level-2': 'The road crew say the snow moved under the grader. Not a slide: it went uphill. Hank laughed at them. He is not laughing now that the truck is under two metres of snow.',
   'level-3': 'Patrol log. Dogs will not go past the top station. Found the east fence pushed over from below. Locking the sleds in the garage until someone tells us what is going on.',
-  'level-4': 'They do not come up through the ice. I have watched for two nights. The big one slows down under it, as if it cannot hear well through it. The lake is the safest place on this mountain, and the coldest.',
+  'level-4': 'The things under the snow do not come up through the ice. I have watched for two nights. The leviathan slows down under the ice, as if it cannot hear well through it. The lake is the safest place on this mountain, and the coldest.',
   'level-5': 'Last entry. The things in the cocoons are alive. Warm. Breathing. They are not being eaten. They are being kept. I do not want to think about what for. If you find this, get them out.',
   more: [
     'The weather service says the storm will not move. It has sat on this mountain for nine days. Storms do not do that.',

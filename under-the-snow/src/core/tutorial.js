@@ -30,6 +30,9 @@ export const TUT = {
   monsterBy: 520,         // ...or sooner, when you are this near the first person
   showAt: 270,            // how far from you it comes up
   closeAt: 190,           // "the monster gets close": one that is after you, this near
+  calmAt: 300,            // the controls card waits until nothing that is after you is this near
+  controlsAfter: 4,       // ...and this many seconds of play after the boost lesson
+  cardGap: 2500,          // ...and this many ms after the last card closed
   closeGap: 7,            // seconds of play between the noisemaker lesson and the boost lesson
   grace: 1.3,             // seconds nothing can grab you after a hold lets go
   hintWalk: 70,           // the "drag to walk" hint goes once you have walked this far
@@ -43,19 +46,20 @@ export const TUT = {
 const NUM = ['no', 'one', '2', '3', '4', '5', '6', '7', '8'];
 const TEXT = {
   land: n => `You have parachuted onto a mountainside to rescue ${NUM[n] || n} stranded member${n === 1 ? '' : 's'} of a research team. They have lost contact with base camp, but you have a tracker that shows where they are. Go find them, but be careful.`,
-  monster: "BE QUIET! The research team is being hunted by a monster that can't see but can hunt through vibrations. You have two tools to help you stay alive.",
-  tools: ['These are your two tools.', 'SPEED BOOST: everyone runs for 6 seconds. It is loud.', 'NOISEMAKER: throw it and the monster goes for the noise.'],
-  noise: 'Throw a noisemaker to divert attention away from your footsteps!',
-  boost: "It's close again. Use a speed boost to outrun it!",
+  monster: "BE QUIET! The research team is being hunted by a monster that can't see but can hunt through vibrations. They call it the leviathan. You have two tools to help you stay alive.",
+  tools: ['These are your two tools.', 'SPEED BOOST: everyone runs for 6 seconds. It is loud.', 'NOISEMAKER: throw it and the leviathan goes for the noise.'],
+  noise: "Throw a noisemaker to divert the leviathan's attention away from your footsteps!",
+  boost: 'The leviathan is close again. Use a speed boost to outrun it!',
   rescue: (name, the, skill) => `Well done! You found ${name}, ${the}.\n\nTake them with you: they follow right behind you.\n\nWhat ${name} does for you: ${skill}.\n\nNow rescue everyone else. Their trackers are on your screen.`,
   rescueLast: (name, the, skill) => `Well done! You found ${name}, ${the}.\n\nTake them with you: they follow right behind you.\n\nWhat ${name} does for you: ${skill}.`,
-  everyone: second => `You found everyone! Now get them out.\n\nThe team's helicopter is on its pad. Its tracker, marked H, is on your screen now: follow it.` + (second ? '\n\nCareful: a second monster has just woken up.' : ''),
-  fix: (secs, who) => `The helicopter won't start, so ${who} is fixing it. That takes ${secs} seconds of work, and it is LOUD: the monsters come for it.\n\nWhile one is inside the dashed ring the work stops. Draw it away: walk off and make noise, or throw a noisemaker, then come back. The mechanic stays and keeps working while you are gone.\n\nWatch the repair bar at the top. When it is full, get back to the helicopter.`,
+  everyone: second => `You found everyone! Now get them out.\n\nThe team's helicopter is on its pad. Its tracker, marked H, is on your screen now: follow it.` + (second ? '\n\nCareful: a second leviathan has just woken up.' : ''),
+  fix: (secs, who) => `The helicopter won't start, so ${who} is fixing it. That takes ${secs} seconds of work, and the work is LOUD: the leviathans come for the helicopter.\n\nWhile a leviathan is inside the dashed ring the work stops. Draw it away: walk off and make noise, or throw a noisemaker, then come back. The mechanic stays and keeps working while you are gone.\n\nWatch the repair bar at the top. When it is full, get back to the helicopter.`,
   radio: lead => `${lead}\n\nCall for a pickup and a rescue helicopter comes to a flare about 300m away, 60 seconds later. Every monster hears the call and hunts you the whole way, indoors too. Get to the flare with whoever is with you. Anyone who is not with you stays out here for another try.`,
-  radioLead: { fight: "Can't keep them off the helicopter? There is another way out: the RADIO button.", grounded: who => `${who} has been taken, and nobody else can fly the helicopter. There is another way out: the RADIO button.`, again: 'The helicopter fight went badly last time. Remember there is another way out: the RADIO button.' },
+  radioLead: { fight: "Can't keep the leviathans off the helicopter? There is another way out: the RADIO button.", grounded: who => `${who} has been taken, and nobody else can fly the helicopter. There is another way out: the RADIO button.`, again: 'The helicopter fight went badly last time. Remember there is another way out: the RADIO button.' },
   heal: packs => `You're hurt.\n\nThe HEAL button uses a health pack: 40 health and some warmth back. You are carrying ${packs}.`,
   cold: "You're getting cold.\n\nStanding still is silent, but it freezes you. Walking warms you up. Creeping holds your warmth steady.\n\nIf the warmth bar runs out, you freeze.",
   indoors: "You're indoors. Nothing can hear you or grab you in a building, so it is a place to hide. You still get cold if you stand still.\n\nA chest opens when you walk up to it.",
+  controls: 'You can change the size and position of the joystick and buttons at any time.\n\nPress the pause button at the top of the screen, then Settings, then Edit layout.',
   hintWalk: 'Drag the joystick to walk. Follow the flashing arrow.',
   hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing arrow.',
   hintCreep: 'Push the joystick only a little to creep. Creeping is silent.'
@@ -215,6 +219,12 @@ export function updateTutorial(dt) {
     return;
   }
   if (quiet && !t.seen.cold && G.warm <= TUT.coldAt && G.started) { mark('cold'); note(TEXT.cold); return; }
+  // every button has been introduced (the boost lesson was the last): say the controls can be moved and resized.
+  // Once, at a calm moment, and never straight after another card.
+  if (quiet && t.seen.boost && !t.seen.controls && G.started && !t.hold && G.boost <= 0 && !G.seize && !(F.nearHunting && F.near < TUT.calmAt)
+    && G.time - (t.boostAt || 0) > TUT.controlsAfter && now() - (t.cardAt || 0) > TUT.cardGap) {
+    mark('controls'); note(TEXT.controls, { hi: ['pauseBtn'] }); return;
+  }
   const inside = G.inside;
   if (quiet && !t.seen.indoors && inside && inside !== t.wasInside && !inside.role) { mark('indoors'); note(TEXT.indoors); }
   t.wasInside = inside;
@@ -287,7 +297,7 @@ function endHold(used) {
   const t = G.tut, h = t && t.hold; if (!h) return;
   t.hold = null;
   if (h.kind === 'noise') { G.sticks += t.sticks || 0; t.sticks = 0; mark('noise'); t.noiseAt = G.time; }
-  if (h.kind === 'boost') mark('boost');
+  if (h.kind === 'boost') { mark('boost'); t.boostAt = G.time; }
   if ((h.kind === 'noise' || h.kind === 'boost') && !practice()) { if (used) introStep(h.kind === 'noise' ? 'intro_noisemaker_used' : 'intro_boost_used'); else if (!t.skipping) track('intro_skipped', { where: 'step_link', step: h.kind }); }
   // (the monster has finished listening: a beat from now it can hear you again)
   if (h.kind === 'tools') { mark('tools'); t.toolsAt = G.time; hint(TEXT.hintCreep, G.time + TUT.creepHint); if (h.m) { h.m.state = 'wander'; h.m.st = 0; h.m.rest = 1.1; h.m.wp = null; } }
@@ -418,6 +428,7 @@ export function cardOpened(m) {
   placeSpot();
 }
 export function cardClosed(m) {
+  if (G.tut) G.tut.cardAt = now();
   if (m && m.hi) { unlight(); const box = $('msg'); box.style.paddingTop = box.style.paddingBottom = ''; const card = box.querySelector('.msgCard'); card.style.maxHeight = card.style.boxSizing = ''; }
   if (spot) spot.hidden = true;
 }

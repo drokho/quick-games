@@ -3,6 +3,7 @@
 // Enter opens it). Locked levels show what they need; played ones show how many you've saved.
 import { lockOf, needsOf, sorted, statusOf, totalSaved, zoneName, zoneOf } from './progress.js';
 import { persist, save } from './save.js';
+import { menuButton } from './metamenu.js';
 import { clear, el, screen } from './ui.js';
 
 export const NODE_GAP = 118;         // px of path between one level and the next
@@ -19,7 +20,7 @@ export function initOverworld() {
   world = el('div', { class: 'mWorld' }, cvs);
   scroller = el('div', { class: 'mScroll', tabindex: '0' }, world);
   panel = el('div', { class: 'mPanel', id: 'mMapPanel', 'aria-live': 'polite' });
-  root.append(el('div', { class: 'mTop' }, el('b', { text: 'The mountain' }), stat), scroller, panel);
+  root.append(el('div', { class: 'mTop' }, el('b', { text: 'The mountain' }), stat, menuButton()), scroller, panel);
   window.addEventListener('resize', () => { if (mapOpen()) layout(); });
 }
 

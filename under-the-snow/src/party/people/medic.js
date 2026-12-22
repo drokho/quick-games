@@ -20,7 +20,7 @@ export function medicBurst() {
 
 export const medic = {
   id: 'medic', name: 'Medic', the: 'the medic', letter: 'M', color: '#d6457a',
-  joinText: 'gives everyone a burst of speed when it gets close',
+  joinText: 'gives everyone a burst of speed when a monster gets close',
   recharge: { cd: 'medicCd', every: MEDIC_EVERY, readyText: 'BURST READY', color: '#ffc21f' },
   // at camp: what a saved medic gives every later mission
   benefit: { text: 'The medic\'s speed burst recharges 20% faster', apply(run) { run.medicEvery *= 0.8; } },

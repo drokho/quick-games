@@ -55,7 +55,7 @@ export function hud() {
   $('fixbar').classList.toggle('stopped', fx.paused && !fx.ready);
   $('fixbar').classList.toggle('ready', fx.ready);
   wide('fixFill', clamp(fx.done / fx.total * 100, 0, 100));
-  txt('fixTxt', fx.ready ? (G.escape.readyText || 'Done: get back to it') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`);
+  txt('fixTxt', fx.ready ? (G.escape.readyText || 'Done: get to the way out') : fx.paused ? `${Math.floor(fx.done)} of ${fx.total}s · paused` : `${Math.floor(fx.done)} of ${fx.total}s`);
   const play = G.mode === 'play';
   hide('boost', !play); hide('kit', !play || tutHides('kit'));   // (the first play keeps Heal back until you are hurt)
   paintControls();            // the fixed joystick, if that's the one in use

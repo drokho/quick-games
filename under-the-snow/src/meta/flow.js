@@ -10,7 +10,9 @@ import { G } from '../core/state.js';
 import { show } from '../core/util.js';
 import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
 import { LEVELS } from '../levels/index.js';
-import { baseOpen, basePanelOpen, hideBase, initBase, showBase } from './base.js';
+import { uiOpen } from '../core/settings.js';
+import { baseOpen, basePanelOpen, hideBase, initBase, pauseBase, showBase } from './base.js';
+import { closeMetaMenu, initMetaMenu, metaMenuKey, metaMenuOpen } from './metamenu.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
 import { cardText, cardsOpen, initCards, showCards } from './cards.js';
 import { belt, build, buyUpgrade, inventAfter, inventBefore, journal, kitCap, loadoutFor, markMet, owned, pageFor, parts, slots, syncOldSave, toggleBelt } from './gear.js';
@@ -23,7 +25,9 @@ import { initSave, levelRec, persist, save, wipeSave } from './save.js';
 let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 
 function enterMeta() { G.mode = 'meta'; msgs.queue.length = 0; show('title', false); show('over', false); }
-function hideAll() { hideMap(); hideBriefing(); hideBase(); hideResult(); }
+function hideAll() { closeMetaMenu(); hideMap(); hideBriefing(); hideBase(); hideResult(); }
+// Quit to main menu (the camp's and the map's menu)
+function toTitle() { hideAll(); G.mode = 'title'; show('title', true); }
 
 export function openMap(at, more) {
   enterMeta(); hideAll();
@@ -134,6 +138,8 @@ function titleStart() {
 const anyOpen = () => mapOpen() || briefingOpen() || baseOpen() || resultOpen() || reunionOpen() || cardsOpen();
 function onKey(e) {
   if (!anyOpen()) return;
+  if (uiOpen()) return;                            // Settings or the layout editor, opened from the camp's or the map's menu, has the keys
+  if (metaMenuOpen()) { e.stopPropagation(); if (!e.repeat && metaMenuKey(e.key)) e.preventDefault(); return; }
   if (e.key === 'Tab') return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, click = id => { const b = document.getElementById(id); if (b) b.click(); };
   const inButton = e.target && e.target.tagName === 'BUTTON' && (k === 'Enter' || k === ' ');
@@ -154,6 +160,7 @@ export function initMeta() {
   syncOldSave(levels);     // a save from before devices: which monsters it has met
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
   setTutorialHooks({ skip: endIntro, replay: replayIntro });
+  initMetaMenu({ pause: on => pauseBase(on), toTitle });
   setFlowHooks({ start: titleStart, again() {} });
   initMenu({ startFresh: titleStart, skipIntro: endIntro });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
   // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and

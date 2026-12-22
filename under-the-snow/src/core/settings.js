@@ -86,24 +86,29 @@ function paintSettings() {
   const off = $('mute').classList.contains('off');
   tab('soundOn', !off); tab('soundOff', off);
 }
+let metaReturn = null;
+// meta/metamenu.js: what Done does when Settings was opened from the camp's or the map's menu
+export function setMetaReturn(fn) { metaReturn = fn; }
 export function openSettings(from) {
   back = from;
   if (from === 'pause') show('pause', false);
-  $('introSet').hidden = from !== 'title';       // (replaying the intro starts a mission: only from the main menu)
+  $('introSet').hidden = from !== 'title' && from !== 'meta';   // (replaying the intro starts a mission: not from inside one)
   screen = 'settings'; halt(); paintSettings(); show('settings', true); $('settingsDone').focus({ preventScroll: true });
 }
 function closeSettings() {
   show('settings', false);
   if (back === 'pause') { screen = 'pause'; show('pause', true); $('resume').focus({ preventScroll: true }); }
-  else { screen = null; go(); }
+  else { screen = null; go(); if (back === 'meta' && metaReturn) metaReturn('done'); }
 }
 function editLayout() {
   show('settings', false); screen = null;            // (the editor itself keeps the game standing still)
-  const title = G.mode === 'title';
+  const title = G.mode === 'title', meta = G.mode === 'meta';
   if (title) show('title', false);
+  if (meta) document.body.classList.add('metaEdit');   // (the camp or the map steps aside so the controls can be seen)
   paintControls();
   openEdit(() => {
     if (title && G.mode === 'title') show('title', true);
+    document.body.classList.remove('metaEdit');
     hud(); paintControls();
     screen = 'settings'; paintSettings(); show('settings', true);
   });
@@ -141,7 +146,10 @@ export function initSettings() {
   $('quit').addEventListener('click', () => leave(false));
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
   $('skipIntro').addEventListener('click', () => { closePause(); skipTutorial(); hud(); });
-  $('replayIntro').addEventListener('click', () => { if (G.mode !== 'title') return; closeSettings(); replayIntro(); });
+  $('replayIntro').addEventListener('click', () => {
+    if (G.mode === 'title') { closeSettings(); replayIntro(); }
+    else if (back === 'meta') { show('settings', false); screen = null; go(); if (metaReturn) metaReturn('intro'); replayIntro(); }
+  });
   $('settingsLink').addEventListener('click', () => { if (G.mode === 'title') openSettings('title'); });
   $('settingsDone').addEventListener('click', closeSettings);
   $('stickFloat').addEventListener('click', () => setStick('float'));

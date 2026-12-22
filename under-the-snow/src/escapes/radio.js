@@ -77,7 +77,7 @@ export function pickPoint(from) {
 export function askRadio() {
   if (!canCall()) return false;
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
-    'Call it in', 'Not yet', startRadio);
+    'Call for pickup', 'Not yet', startRadio);
   return true;
 }
 export function startRadio() {

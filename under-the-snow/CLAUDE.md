@@ -633,6 +633,25 @@ Measured on 2026-12-20 after the owner said the full game ran slowly (Playwright
 - Results at 4x slowdown, median frame: walking with a party about 65 ms before and 19 to 22 after; the job at the way out about 100 before and 21 to 28 after; inside a building 85 to 97 before and 17 to 20 after; map, camp and briefing 52 to 60 before and 10 to 17 after. The target of 17 ms was not quite met while walking or at the way out.
 - If more is needed: trees and rocks are still drawn as paths every frame (a sprite for each would be the next step), (The title screen used to draw the game behind it; the main menu stops it.)
 
+## The menu on the camp and the map (`src/meta/metamenu.js`, 2026-12-22, the owner's ask)
+A round ☰ button (44 px) sits in the top right corner of the camp (`#mBase > .metaMenuBtn`, over the scene; a desk panel covers it) and at the end of the map's top line. It opens `#metaMenu` (markup in `index.html`): **Back**, **Settings**, **How to play**, **Quit to main menu**. No Restart or Skip the intro: those belong to a mission.
+- **Settings** is the same screen as everywhere (`openSettings('meta')`): joystick, the layout editor, sound, Replay the intro (shown from here as from the main menu), the save. Done or Esc comes back to this menu (`setMetaReturn` in `core/settings.js`); if the save was wiped there, it goes to the main menu instead. The layout editor opened from here hides the camp / map while it is up (`body.metaEdit`), so the controls can be seen over the last mission's picture.
+- **How to play** is the main menu's card (`#how`); its Close comes back to this menu and its Replay the intro works.
+- **Quit to main menu** is `toTitle()` in `meta/flow.js` (the title with Continue).
+- The camp scene is stopped while the menu, Settings or How to play is up (`pauseBase`). Esc closes the menu (`metaMenuKey`, called from `flow.js` `onKey`, which now leaves the keys alone while `uiOpen()`).
+- Tests: `__test.metaMenu` (`open()`, `close()`, `up()`).
+
+## The intro's controls card (2026-12-22, the owner's ask)
+Once every button has been introduced (the boost lesson is the last; Heal and Radio only appear if needed), the first play shows one card, once: "You can change the size and position of the joystick and buttons at any time. Press the pause button at the top of the screen, then Settings, then Edit layout.", with the pause button lit. It is step `controls` in `save().tut.seen`. It waits for a calm moment: `TUT.controlsAfter` (4) seconds of play after the boost lesson, nothing that is after you within `TUT.calmAt` (300), no boost running, nobody seized, and `TUT.cardGap` (2.5 s) after the last card closed, so it never lands on top of the first-rescue card. Skipping the intro skips it; a replay shows it again. No analytics event.
+
+## Writing the game's text (the owner's rule, 2026-12-22)
+The owner: "Whenever the text refers to the leviathan, refer to it as that, unless it's already been directly mentioned in the sentence or the previous one. Generically referring to 'it' is confusing when it hasn't been mentioned."
+- **Name the thing.** "It", "its", "them", "one", "the thing", "something" may stand for the leviathan only when "the leviathan" is in the same sentence or the one just before. The same goes for every monster (the tracker, the lurker) and every named thing (the helicopter, the truck, a page, a job).
+- **A new card, toast, pop, HUD line, button or list item starts fresh:** its first mention must be the name, whatever the card before it said.
+- **Text that can't know which monster it is** asks `monsters/names.js`: `theName(m)` / `capName(m)` ("the leviathan" from a monster object or a type id; "the monster" if unknown), `bareName(m)` ("a second leviathan"), `hunters()` (what comes for a noise on this level: "the leviathan", "the leviathans", "the leviathans and the tracker"), `aHunter()`. A job's `startText` may hold `{hunters}` and its `pauseText` `{monster}` (`escapes/common.js` fills them in; `runJob`'s `onPause(first, by)` hands over the monster that stopped the work, also kept as `job.by` in the minigame). `wakeIfDue()` returns the types that woke, for "A second leviathan woke up". A mission's result carries `by` (the kind that caught you) for "The leviathan got you".
+- **The name is given to the player early:** the first play's monster card keeps the owner's sentence ("...hunted by a monster that can't see...") and adds "They call it the leviathan." The tracker's and the lurker's pages name them ("We call it the tracker.").
+- Generic words that are not a bare "it" are fine where any monster is meant: "a monster", "every monster", "the monsters".
+
 ## Not built yet
 - Saving in the middle of a mission (leave and that run is gone).
 - Skill upgrades for people (camp upgrades bought with parts exist: see "Devices, belt, parts, pages").
