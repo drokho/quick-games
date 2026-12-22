@@ -18,6 +18,7 @@ import { spawnMonsters, updateMonsters } from './monsters/index.js';
 import { CURVE, FIGHT, LURK, TUNE } from './monsters/leviathan.js';
 import { PULL } from './monsters/noise.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
+import { prewarmMission } from './party/figure.js';
 import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
@@ -89,7 +90,8 @@ export function reset() {
 }
 
 // Gets a level ready without starting it (the title screen shows it behind the briefing).
-export function prepareMission(def) { applyLevel(def); next = def; reset(); }
+// (the walk of everyone who is out there this attempt starts being drawn now, so nobody stands on a stand-in: party/figure.js)
+export function prepareMission(def) { applyLevel(def); next = def; reset(); prewarmMission(G.roles.map(r => r.id)); }
 function launch(opts = {}) {
   if (resolveResult) endMission('quit');
   lastOpts = opts;

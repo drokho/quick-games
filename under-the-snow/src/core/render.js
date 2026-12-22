@@ -1,5 +1,6 @@
 // Drawing a frame. The ground is drawn squashed (the tilted view), then everything that stands
 // up is drawn upright, back to front.
+import { figuresFrame } from '../party/figure.js';
 import { drawDusk, drawFlakes, drawParts, drawPops, drawRings, drawSlabs, drawZap } from './fx.js';
 import { drawTracker, trackerTop } from './hud.js';
 import { drawStickUI, inp } from './input.js';
@@ -20,6 +21,7 @@ import { drawSceneryShadows, drawSceneryUp } from '../world/props.js';
 import { terrainDrawFlat, terrainDrawUp } from '../world/terrain/index.js';
 
 export function draw() {
+  figuresFrame();
   const shx = G.shake > 0 ? rand(-1, 1) * G.shake : 0, shy = G.shake > 0 ? rand(-1, 1) * G.shake : 0;
   drawSnow(shx, shy);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

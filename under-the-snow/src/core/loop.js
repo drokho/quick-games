@@ -9,6 +9,7 @@ import { setQuality, wasResized } from './view.js';
 import { uiOpen, uiTick } from './settings.js';
 import { tutHold, tutLive, tutTick } from './tutorial.js';
 import { update } from '../level.js';
+import { figureCost } from '../party/figure.js';
 import { warningOpen } from '../meta/warning.js';
 
 // The game stops while it's hidden or RUN covers it, and picks up where it left off.
@@ -66,7 +67,8 @@ export function frame(now) {
     // cover it completely, so it isn't redrawn then (a resize wipes the canvas, so that redraws).
     still = stopped || G.mode === 'meta' ? still + 1 : 0;
     if (wasResized() || still < 3 || tutLive()) draw();   // (a card of the first play that points at a pulsing arrow keeps the picture going)
-    if (!still) adapt(ms);
+    // (time spent drawing people's pictures for the first time is not the device's pace: party/figure.js)
+    const made = figureCost(); if (!still) adapt(Math.max(1, ms - made));
   }
 }
 // The next frame is asked for BEFORE this one runs, so a frame that throws can't stop the game for good

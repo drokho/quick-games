@@ -87,6 +87,12 @@ function paint(c, sp, a, fr, po) {
   if (hurry) { stride = 4.7; lean = 0.3 + (sp.stoop || 0) + 1.6; drop = 0.3; kneeF = 0.9; swing = 3.3; bend = 1.6; handY = D.hip + 0.6; liftH = 2; kneeS = 1.7; bobH = 1.1; }
   if (run) { stride = 6.5; lean += 0.5; bobH = 1.9; }
   if (sp.child) { stride *= run ? 0.66 : 0.8; liftH *= 1.15; }
+  // At the size people are drawn (about 21 px tall on a phone) a true-to-life walk is a pixel or two of leg: the
+  // steps are drawn bigger than life so they read (the owner: "their feet and legs basically don't move"). Seen
+  // from the front or the back the stride points at the camera and all but vanishes, so there the foot comes up
+  // higher still and the body rocks more.
+  if (walking && !po.gait && !po.duck && !po.up) { stride *= 1.14; liftH = 2.5 + 1.5 * ac; kneeS += 0.5 + 0.9 * ac; bobH = 1.0 + 0.45 * ac; swing *= 1.15; }
+  else if (walking && po.gait === 'creep') { liftH = 2.4 + 1.1 * ac; bobH = 0.5 + 0.3 * ac; }
   const cph = Math.abs(Math.cos(ph));                                         // 1 with a foot planted under you, 0 in mid-air
   if (po.duck) { stride = 0; lean += 3; drop = 7.5; kneeF = 5; }
   if (po.cold) { lean += 1.1; drop += 0.4; }
@@ -349,9 +355,13 @@ function paint(c, sp, a, fr, po) {
 // all its detail, and reduced with smoothing to the size the game needs. The game keeps only the
 // reduced pictures; a master is made again when a different size of it is wanted.
 export const MASTER = 7;             // pixels per figure unit in a master
-export const PLAY_GAP = 400;         // ms between queued pictures made while a mission is running...
-export const NEED_GAP = 180;         // ...and between ones that are wanted on screen right now
-export const CACHE_BYTES = 90e6;     // reduced pictures kept, in bytes, before the lot is thrown away
+export const PLAY_GAP = 110;         // ms between background pictures made while a mission is running (ways nobody faces yet)...
+export const HOT_GAP = 16;           // ...and between ones that are wanted on screen right now
+export const HOT_MS = 2.5;           // making pictures inside one drawn frame stops after this much work (always at least one)
+export const SLOW_FRAME = 21;        // ms: with frames slower than this (under about 48 a second) nothing is made between frames
+export const KEEP_MS = 20000;        // a way nobody has faced for this long may be dropped when the store is full
+export const CACHE_BYTES = 90e6;     // reduced pictures kept, in bytes, before the least recently used are dropped
+const GAITS = ['', 'run', 'creep', 'c', 'l'];   // pose keys a walk picture may be borrowed from (plain, run, creep, cold, limp)
 export const stats = { made: 0, cleared: 0, ms: 0, worst: 0, queued: 0, at: {} };    // `at`: where each was last drawn, in canvas pixels (tests)
 if (typeof window !== 'undefined') window.__fig = stats;
 const poseKey = po => (po.gait || '') + (po.cold ? 'c' : '') + (po.duck ? 'd' : '') + (po.up ? 'u' : '') + (po.wave ? 'w' : '') + (po.work ? 'k' : '') + (po.limp ? 'l' : '') + (po.wide ? 'e' : '') + (po.ice ? 'i' + po.ice : '');
@@ -406,72 +416,151 @@ function reduce(m, px) {
 function make(sp, facing, stq, po, px, direct) {
   const t0 = performance.now();
   // (the edge goes on after the first halving when the picture will be small: a quarter of the work, and it looks the same)
-  const big = () => render(sp, facing, stq, po, MASTER);
-  const pic = direct || px >= MASTER ? edge(render(sp, facing, stq, po, px), po.ice) : px > MASTER / 2 ? reduce(edge(big(), po.ice), px) : reduce(edge(halve(big()), po.ice), px);
+  // (a picture that will be small is painted at half the master's size, still well over the size shown: a third of the work)
+  // (painted at 1.6 times the size shown or half the master's, whichever is bigger, then reduced: a third of the work of a full master)
+  const R = Math.min(MASTER, Math.max(MASTER / 2, Math.ceil(px * 1.6 * 2) / 2));
+  const pic = direct || px >= MASTER ? edge(render(sp, facing, stq, po, px), po.ice) : R >= MASTER ? reduce(edge(render(sp, facing, stq, po, MASTER), po.ice), px) : reduce(edge(render(sp, facing, stq, po, R), po.ice), px);
   const ms = performance.now() - t0; stats.made++; stats.ms += ms; if (ms > stats.worst) stats.worst = ms;
   return pic;
 }
 
 // The pictures the game has, by who | facing | pose | step. One that is the wrong size (the canvas
-// changed) is still used, stretched, until its replacement has been made. Pictures are made a few
-// at a time so nothing stalls: at once when there is nothing at all to show for someone facing
-// that way (one a frame at most), otherwise from a queue: quickly while no mission is running
-// (the briefing queues the level's people), one every PLAY_GAP ms while one is.
-const pics = new Map(), byFace = new Map(), queue = [], waiting = new Set();
-let bytes = 0, lastNow = 0, timer = 0, wantPx = 0;
+// changed) is still used, stretched, until its replacement has been made.
+//
+// A walking person must never be left on one picture (that reads as "their legs don't move"; it was
+// the fault the owner saw on a phone, 2026-12-22: pictures were made one every 180 to 400 ms in a
+// mission, a party of five wants 60 for each way it faces, and whoever was last in the queue stood
+// on a stand-in for minutes). So:
+// - a picture that is wanted on screen NOW and missing is made on the spot, up to HOT_MS of work in
+//   any one drawn frame (always at least one), and the rest of that walk (the same person, facing
+//   and pose) goes to the front of the line (`hot`), made one every HOT_GAP ms;
+// - until it is there, the stand-in is another WALK picture: the nearest step facing the same way,
+//   then the same step in another pose, then the same step facing nearly the same way. A standing
+//   picture is never shown for someone walking unless there is nothing else at all;
+// - everything else (`queue`: ways they are not facing yet) is made from the moment a mission is
+//   chosen (`prewarmMission`), quickly while no mission is running, one every PLAY_GAP ms while one is.
+const pics = new Map(), byFace = new Map(), hot = [], queue = [], waiting = new Map(), used = new Map();
+let bytes = 0, timer = 0, wantPx = 0, winAt = 0, winMs = 0, winN = 0;
 function store(id, face, pic) {
   const old = pics.get(id); if (old) bytes -= old.cv.width * old.cv.height * 4;
   bytes += pic.cv.width * pic.cv.height * 4;
-  if (bytes > CACHE_BYTES) { pics.clear(); byFace.clear(); bytes = pic.cv.width * pic.cv.height * 4; stats.cleared++; }
-  pics.set(id, pic); byFace.set(face, pic);
+  if (bytes > CACHE_BYTES) trim(face);
+  pic.id = id; pics.set(id, pic); byFace.set(face, pic);
   // a browser draws from a fixed picture faster than from another canvas: swap it in when it's ready
   if (typeof createImageBitmap === 'function') createImageBitmap(pic.cv).then(bm => { if (pics.get(id) === pic) pic.cv = bm; else bm.close(); }, () => {});
 }
+// Too many kept: drop the ones for ways nobody has faced lately (never the ones on screen now).
+function trim(keep) {
+  const now = performance.now(), old = [...used].filter(([f, t]) => f !== keep && now - t > KEEP_MS).sort((x, y) => x[1] - y[1]);
+  const gone = new Set();
+  for (const [f] of old) { if (bytes < CACHE_BYTES * 0.7) break; gone.add(f); used.delete(f); byFace.delete(f); for (const [id, pc] of pics) if (id.startsWith(f + '|')) { bytes -= pc.cv.width * pc.cv.height * 4; pics.delete(id); } }
+  for (const [f] of byFace) if (!used.has(f) && f !== keep && bytes > CACHE_BYTES * 0.7) { byFace.delete(f); for (const [id, pc] of pics) if (id.startsWith(f + '|')) { bytes -= pc.cv.width * pc.cv.height * 4; pics.delete(id); } }
+  stats.cleared++;
+}
 const busy = () => G.mode === 'play' || G.mode === 'ending' || G.mode === 'dying';
+// How long the game's frames are taking (a moving average, measured where figures are drawn). On a
+// device with no time to spare, pictures are only made inside a drawn frame (one a frame), never
+// between frames as well, and nothing is made ahead while a mission runs.
+let frameMs = 16, frameAt0 = 0, madeAt = -1e9;
+const strained = () => busy() && frameMs > SLOW_FRAME;
+const gap = () => !busy() ? 12 : hot.length ? (strained() ? 250 : HOT_GAP) : PLAY_GAP;
+function build(j) {
+  waiting.delete(j.id);
+  const have = pics.get(j.id);
+  if (!have || have.px !== wantPx) store(j.id, j.face, make(j.sp, j.facing, j.stq, j.po, wantPx || j.px));
+}
 function pump() {
   timer = 0;
   const t0 = performance.now(), slow = busy();
-  while (queue.length) {
-    const j = queue.shift(); waiting.delete(j.id);
-    const have = pics.get(j.id);
-    if (!have || have.px !== wantPx) store(j.id, j.face, make(j.sp, j.facing, j.stq, j.po, wantPx || j.px));
+  if (slow && strained()) { timer = setTimeout(pump, 250); return; }      // no time to spare: the drawn frames make what is on screen
+  while (hot.length || queue.length) {
+    build(hot.length ? hot.shift() : queue.shift());
+    if (slow) { madeAt = t0; costMs += performance.now() - t0; }
     if (slow || performance.now() - t0 > 7) break;
   }
-  stats.queued = queue.length;
-  if (queue.length) timer = setTimeout(pump, busy() ? (queue[0].first ? NEED_GAP : PLAY_GAP) : 12);
+  stats.queued = hot.length + queue.length;
+  if (stats.queued) timer = setTimeout(pump, gap());
 }
 function ask(id, face, sp, facing, stq, po, px, first) {
-  if (waiting.has(id)) return;
-  waiting.add(id); const j = { id, face, sp, facing, stq, po, px, first };
-  if (first) queue.unshift(j); else queue.push(j);
-  stats.queued = queue.length;
-  if (!timer) timer = setTimeout(pump, busy() ? (first ? NEED_GAP : PLAY_GAP) : 12);
+  const was = waiting.get(id);
+  if (was) {                                       // already in line: wanted on screen now? move it to the front
+    if (first && !was.first) { const i = queue.indexOf(was); if (i >= 0) queue.splice(i, 1); was.first = true; hot.push(was); if (timer) { clearTimeout(timer); timer = setTimeout(pump, HOT_GAP); } }
+    return;
+  }
+  const j = { id, face, sp, facing, stq, po, px, first };
+  waiting.set(id, j); (first ? hot : queue).push(j);
+  stats.queued = hot.length + queue.length;
+  if (!timer) timer = setTimeout(pump, gap());
 }
+// may one more picture be made inside this drawn frame? (HOT_MS of making a frame, and always one)
+// core/render.js says when a new frame is being drawn (a slow frame takes longer than any fixed window)
+let frameNo = 0, winFrame = -1, costMs = 0;
+export function figuresFrame() { frameNo++; }
+function newFrame() {
+  const now = performance.now();
+  if (winFrame !== frameNo || now - winAt > 400) {
+    if (frameAt0 && now - frameAt0 < 250) frameMs += (now - frameAt0 - winMs - frameMs) * 0.1;      // (less what making pictures cost)
+    frameAt0 = now; winAt = now; winMs = 0; winN = 0; winFrame = frameNo;
+  }
+}
+// ms spent making pictures since this was last asked (core/loop.js takes it off the frame time it judges the device by)
+export function figureCost() { const c = costMs; costMs = 0; return c; }
+function room() {
+  return winN === 0 || (winMs < HOT_MS && !strained());      // (a device with no time to spare: one a frame)
+}
+function makeNow(id, face, sp, facing, stq, po, px) {
+  const j = waiting.get(id);
+  if (j) { waiting.delete(id); const q = j.first ? hot : queue, i = q.indexOf(j); if (i >= 0) q.splice(i, 1); }
+  const t0 = performance.now(), pic = make(sp, facing, stq, po, px);
+  const cost = performance.now() - t0; winMs += cost; costMs += cost; winN++; madeAt = t0; stats.now = (stats.now || 0) + 1;
+  store(id, face, pic); return pic;
+}
+const NEAR = [1, FACINGS - 1, 2, FACINGS - 2];     // the facings either side, nearest first
 function picture(key, sp, facing, stq, po, px) {
-  const face = key + '|' + facing + '|' + poseKey(po), id = face + '|' + stq;
-  wantPx = px;
+  const got = pictureOf(key, sp, facing, stq, po, px);
+  if (stats.rec) stats.rec.push([G.t, key, facing, poseKey(po), stq, got.id, got.px === px ? 1 : 0]);
+  return got;
+}
+function pictureOf(key, sp, facing, stq, po, px) {
+  const pk = poseKey(po), face = key + '|' + facing + '|' + pk, id = face + '|' + stq;
+  wantPx = px; newFrame(); used.set(face, winAt);
   let pic = pics.get(id);
-  if (pic) { if (pic.px !== px) ask(id, face, sp, facing, stq, po, px); return pic; }
-  // not made yet: want the whole walk this way, and show the nearest thing meanwhile
+  if (pic) { if (pic.px !== px) ask(id, face, sp, facing, stq, po, px); return pic; }      // (the wrong size still walks: its replacement can wait its turn)
+  const walking = typeof stq === 'number';
+  // wanted now: the rest of this walk goes to the front of the line, this step is made on the spot if there is room
+  if (walking) for (let d = 1; d < PHASES; d++) { const q = (stq + d) % PHASES; if (!pics.has(face + '|' + q)) ask(face + '|' + q, face, sp, facing, q, po, px, true); }
+  if (room()) return makeNow(id, face, sp, facing, stq, po, px);
   ask(id, face, sp, facing, stq, po, px, true);
-  if (typeof stq === 'number') {
-    for (let q = 0; q < PHASES; q++) if (q !== stq) ask(face + '|' + q, face, sp, facing, q, po, px);
+  if (walking) {
+    // another step of the same walk (the nearest), the same step in another pose, the same step facing nearly this way
     for (let d = 1; d <= PHASES / 2; d++) { pic = pics.get(face + '|' + (stq + d) % PHASES) || pics.get(face + '|' + (stq - d + PHASES) % PHASES); if (pic) return pic; }
+    for (const g of GAITS) if (g !== pk && (pic = pics.get(key + '|' + facing + '|' + g + '|' + stq))) return pic;
+    for (const n of NEAR) for (const g of [pk, ...GAITS]) if ((pic = pics.get(key + '|' + (facing + n) % FACINGS + '|' + g + '|' + stq))) return pic;
+    return makeNow(id, face, sp, facing, stq, po, px);          // nothing that walks: make it, whatever it costs
   }
   for (const [k, v] of byFace) if (k.startsWith(key + '|' + facing + '|')) return v;      // the same way in another pose
-  const now = performance.now();
-  if (now - lastNow < 12) for (const [k, v] of byFace) if (k.startsWith(key + '|')) return v;   // one new picture a frame at most
-  lastNow = now; waiting.delete(id); const i = queue.findIndex(j => j.id === id); if (i >= 0) queue.splice(i, 1);
-  store(id, face, pic = make(sp, facing, stq, po, px)); return pic;
+  return makeNow(id, face, sp, facing, stq, po, px);
 }
-export function clearFigures() { pics.clear(); byFace.clear(); bytes = 0; queue.length = 0; waiting.clear(); }
-// Get a kind of person's walk ready (all eight ways) before they are needed. The briefing's
-// portraits call this, so a level's people are made while its card is being read.
+export function clearFigures() { pics.clear(); byFace.clear(); used.clear(); bytes = 0; hot.length = 0; queue.length = 0; waiting.clear(); }
+// Get a kind of person's walk ready (all eight ways) before they are needed: standing and walking
+// first, then running and creeping. `prewarmMission` (level.js, when a mission is chosen) does it for
+// you and that level's people, walks first for everyone; the portraits outside a mission do it too.
 stats.prewarm = (type, role) => prewarm(type, role);
+const guessPx = () => wantPx || Math.max(0.5, Math.round(S * dpr * FIG_SCALE * PS * 8) / 8);
+function warm(type, role, pose, stand) {
+  const sp = type === 'player' ? LOOKS.player : lookOf(role || type), px = guessPx(), pk = poseKey(pose);
+  for (let f = 0; f < FACINGS; f++) for (const q of stand ? ['s', ...Array(PHASES).keys()] : [...Array(PHASES).keys()]) { const face = type + '|' + f + '|' + pk, id = face + '|' + q; if (!pics.has(id)) ask(id, face, sp, f, q, pose, px); }
+}
 export function prewarm(type, role) {
-  const sp = type === 'player' ? LOOKS.player : lookOf(role || type), px = wantPx || Math.max(0.5, Math.round(S * dpr * FIG_SCALE * PS * 8) / 8);
-  for (let f = 0; f < FACINGS; f++) for (const q of ['s', ...Array(PHASES).keys()]) { const face = type + '|' + f + '|'; ask(face + '|' + q, face, sp, f, q, {}, px); }
-  if (type !== 'injured') for (let f = 0; f < FACINGS; f++) for (let q = 0; q < PHASES; q++) { const face = type + '|' + f + '|run'; ask(face + '|' + q, face, sp, f, q, { gait: 'run' }, px); }
+  warm(type, role, type === 'injured' ? { limp: 1 } : {}, true);
+  if (type !== 'injured') warm(type, role, { gait: 'run' });
+  if (type !== 'injured') warm(type, role, { gait: 'creep' });
+}
+export function prewarmMission(types) {
+  const all = ['player', ...types.filter(t => t !== 'player')];
+  for (const t of all) warm(t, null, t === 'injured' ? { limp: 1 } : {}, true);
+  for (const t of all) if (t !== 'injured') warm(t, null, { gait: 'run' });
+  for (const t of all) if (t !== 'injured') warm(t, null, { gait: 'creep' });
 }
 
 // the nearest of the eight facings to a direction on the ground (dx right, dy down the screen)
@@ -578,7 +667,9 @@ export function drawRole(role, x, y, fx, step, sc, extra) {
     else if (G.player.moving && G.pace <= QUIET && !po.limp) po.gait = 'creep';     // everyone creeps when you do, even between steps
     if (G.warm <= COLD_AT && !G.inside && po.gait !== 'run') po.cold = 1;
   }
-  const wf = moving && !po.up && !po.duck ? frameOf(id, step || 0) : null;
+  // (a follower in the train has their own walk phase, `f.walk` (party/train.js): read the step straight from it;
+  // working it back out of the sine loses a step at each end of the stride when frames are slow)
+  const wf = moving && !po.up && !po.duck ? (f.walk != null && Math.abs(G.t - (f.walkAt == null ? -9 : f.walkAt)) < 0.1 ? frameAt(f.walk) : frameOf(id, step || 0)) : null;
   if (!moving && !po.work && !po.up) o.breathe = Math.sin(G.t * 2.2 + x) * 0.012;
   if (po.cold && !moving) o.shake = Math.sin(G.t * 34) * 0.28;
   o.facing = here ? (po.work || po.duck ? (fx < 0 ? 7 : 1) : facingFor(id, x, y, fx)) : (fx < 0 ? 7 : 1);
