@@ -1,4 +1,5 @@
 // Messages. note() is a card that stops the game until it's dismissed; toast() is a passing line.
+import { iconURL } from './icons.js';
 import { AC } from './audio.js';
 import { inp } from './input.js';
 import { paused, resetClock } from './loop.js';
@@ -20,7 +21,7 @@ export function toast(text) {
 export const MSG_GUARD = 350;         // ms a new card ignores presses, so a thumb already down can't dismiss it unread
 export const msgs = { queue: [], open: null, at: 0, log: [] };
 // opts (the first play's cards, core/tutorial.js): { onOpen(), onClose(), at: 'top' | 'bottom', with ' clear-left' or ' clear-right' if wanted, or a function returning that (where the card sits),
-// clear (no dimming of its own), live (the picture behind keeps moving), hi: [button ids lit while it is up], spot: a thing ringed while it is up }
+// icon (an item id from core/icons.js, shown at the top of the card), clear (no dimming of its own), live (the picture behind keeps moving), hi: [button ids lit while it is up], spot: a thing ringed while it is up }
 const textOf = m => (m && typeof m === 'object' ? m.text : m);
 export function note(text, opts) {
   msgs.log.push(text); if (msgs.log.length > 60) msgs.log.shift();
@@ -46,6 +47,7 @@ export function openMsg() {
   for (const c of ['top', 'bottom']) box.classList.toggle('at-' + c, !!at && at.includes(c));
   for (const c of ['clear-left', 'clear-right']) box.classList.toggle(c, !!at && at.includes(c));     // (leaves that edge of the screen free: an arrow is there)
   box.classList.toggle('tut-clear', !!(n && n.clear)); box.classList.toggle('tut-live', !!(n && n.live));
+  const ic = $('msgIcon'), icon = n && n.icon; ic.hidden = !icon; if (icon) ic.src = iconURL(icon, 44);   // (a page of notes shows the page)
   $('msgText').textContent = text; show('msg', true);
   $('msgText').parentNode.classList.toggle('long', text.length > 170);   // a page of notes: smaller, left-aligned
   if (n) cardOpened(n);

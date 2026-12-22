@@ -1,4 +1,5 @@
 // Bits that fly about: puffs of snow, chunks of crust, sparks, the words that pop up, falling snow.
+import { iconCanvas } from './icons.js';
 import { G } from './state.js';
 import { clamp, rand } from './util.js';
 import { H, W, Y, ctx } from './view.js';
@@ -122,10 +123,31 @@ export function drawParts() {
   }
 }
 
+// A pop for something you were given: each thing's icon (core/icons.js, kept pictures) and its words, on one line.
+const POP_ICON = 22, POP_GAP = 4, POP_SEP = 12;
+function drawItemPop(q, k) {
+  ctx.textAlign = 'left';
+  if (!q.w) { q.w = 0; for (const it of q.items) { it.tw = ctx.measureText(it.text || '').width; q.w += POP_ICON + (it.text ? POP_GAP + it.tw : 0); } q.w += POP_SEP * (q.items.length - 1); }
+  const y = Y(q.y) - 24 - k * 22, a = 1 - k;
+  let x = q.x - q.w / 2;
+  for (const it of q.items) {
+    const c = iconCanvas(it.id, POP_ICON);
+    if (c) { ctx.globalAlpha = a; ctx.drawImage(c, x, y - POP_ICON + 6, POP_ICON, POP_ICON); ctx.globalAlpha = 1; }
+    x += POP_ICON + POP_GAP;
+    if (it.text) {
+      ctx.lineWidth = 3; ctx.strokeStyle = `rgba(244,248,251,${0.9 * a})`; ctx.strokeText(it.text, x, y);
+      ctx.fillStyle = `rgba(150,92,0,${a})`; ctx.fillText(it.text, x, y);
+      x += it.tw;
+    }
+    x += POP_SEP - POP_GAP;
+  }
+  ctx.textAlign = 'center';
+}
 export function drawPops() {
   ctx.font = '900 15px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif'; ctx.textAlign = 'center';
   for (const q of G.pops) {
     const k = (G.t - q.t) / (q.long ? 1.8 : 0.9);
+    if (q.items && q.items.length) { drawItemPop(q, k); continue; }
     ctx.lineWidth = 3; ctx.strokeStyle = `rgba(244,248,251,${0.9 * (1 - k)})`; ctx.strokeText(q.text, q.x, Y(q.y) - 24 - k * 22);
     ctx.fillStyle = q.gold ? `rgba(150,92,0,${1 - k})` : `rgba(216,58,46,${1 - k})`; ctx.fillText(q.text, q.x, Y(q.y) - 24 - k * 22);
   }

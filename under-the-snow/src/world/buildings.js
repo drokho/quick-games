@@ -6,7 +6,7 @@ import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { HP_MAX } from '../party/player.js';
 import { figureOf, join } from '../party/train.js';
-import { DEVICES, chestPage, gainDevice, gainKit, gainParts, hutParts, onBelt } from './devices.js';
+import { DEVICES, chestPage, gainDevice, gainKit, gainParts, gained, hutParts, onBelt, takeGains } from './devices.js';
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
@@ -46,17 +46,18 @@ export function giveLoot(kind) {
   if (kind === 'kit') return gainKit();              // a health pack: carried, used with its own button
   if (kind === 'lure') return gainDevice('noise');
   if (DEVICES[kind]) return gainDevice(kind);
-  if (kind === 'boost') { G.boosts = Math.min(MAX_BOOSTS, G.boosts + 1); return '+ SPEED BOOST'; }
-  G.warm = 100; return '+ HOT DRINK';
+  if (kind === 'boost') { G.boosts = Math.min(MAX_BOOSTS, G.boosts + 1); gained('boost', '+1 SPEED BOOST'); return '+ SPEED BOOST'; }
+  G.warm = 100; gained('drink', 'HOT DRINK'); return '+ HOT DRINK';
 }
 export function openChest(h) {
   h.open = true;
+  takeGains();
   const kind = pickLoot(2), text = giveLoot(kind);
   h.loot = kind;
-  G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true });
+  G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true, items: takeGains() });
   // parts, by the kind of building: electronics in radio shacks and cabins, engine parts in sheds
   h.parts = hutParts(h.kind);
-  G.pops.push({ x: h.x - 24, y: h.y + 6, t: G.t, text: gainParts(h.parts), gold: true, long: true });
+  G.pops.push({ x: h.x - 24, y: h.y + 22, t: G.t, text: gainParts(h.parts), gold: true, long: true, items: takeGains() });
   sfx.pickup(); buzz('light');
   chestPage();                 // this level's page of field notes: likelier with every chest
   hud();

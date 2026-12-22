@@ -1,6 +1,7 @@
 // A CARD over one of the screens outside a mission: a title, some text, OK. They queue, one at a
 // time, and each must be dismissed (the same rule as message cards in a mission).
 // Used for a device a scientist has built, and anything else that must be read at camp or on the map.
+import { hasIcon, iconEl } from '../core/icons.js';
 import { clear, el, screen } from './ui.js';
 
 let modal = null, queue = [], after = null;
@@ -11,6 +12,7 @@ function next() {
   clear(modal);
   modal.append(el('div', { class: 'mCard' },
     el('p', { class: 'mKicker', text: c.kicker || 'At camp' }),
+    (c.icon || c.device) && hasIcon(c.icon || c.device) ? el('div', { class: 'mCardIcon' }, iconEl(c.icon || c.device, 56, '')) : null,
     el('h2', { id: 'mCardTitle', text: c.title }),
     el('p', { class: 'mLead mCardText', id: 'mCardText', text: c.text }),
     el('button', { class: 'mBtn', id: 'mCardOk', text: 'OK', onclick: next })));

@@ -1,4 +1,5 @@
 // The bars and buttons over the game, and the tracker arrows at the edge of the screen.
+import { iconURL } from './icons.js';
 import { paintControls } from './settings.js';
 import { G } from './state.js';
 import { $, clamp } from './util.js';
@@ -28,6 +29,13 @@ const hide = (id, v) => { const e = $(id); if (e.hidden !== v) e.hidden = v; };
 // bar widths move in half-percent steps so a slowly changing bar isn't a new layout every frame
 const wide = (id, pct) => { const e = $(id), v = Math.round(pct * 2) / 2 + '%'; if (e.style.width !== v) e.style.width = v; };
 
+// a button's picture: the item's icon (core/icons.js), set only when it changes
+function btnIcon(btn, id) {
+  const e = $(btn); if (e.dataset.ico === id) return;
+  e.dataset.ico = id; const i = e.querySelector('i'); if (!i) return;
+  i.classList.add('ico'); i.style.backgroundImage = `url(${iconURL(id, 26)})`;
+}
+
 export function hud() {
   wide('hpBar', clamp(G.hp / HP_MAX * 100, 0, 100));
   $('hp').classList.toggle('low', G.hp <= grabCost());
@@ -51,6 +59,7 @@ export function hud() {
   const play = G.mode === 'play';
   hide('boost', !play); hide('kit', !play || tutHides('kit'));   // (the first play keeps Heal back until you are hurt)
   paintControls();            // the fixed joystick, if that's the one in use
+  btnIcon('boost', 'boost'); btnIcon('kit', 'kit');
   $('boost').classList.toggle('none', G.boosts < 1 && G.boost <= 0);
   // the belt: one button for each kind of device you brought (#throw is the first place, then #dev2, #dev3)
   let sticksShown = false;
@@ -65,6 +74,7 @@ export function hud() {
     if (twig) sticksShown = true;
     e.classList.toggle('none', (id === 'noise' ? G.lures + G.sticks : have) < 1 && left <= 0);
     e.classList.toggle('twig', twig); e.classList.toggle('going', left > 0);
+    btnIcon(btn, twig ? 'stick' : id);
     txt(lbl, twig ? 'Stick' : left > 0 ? Math.ceil(devSecs(id)) + 's' : d.short); txt(n, have);
   });
   txt('lureBadge', G.lures); hide('lureBadge', !sticksShown || G.belt[0] !== 'noise');

@@ -7,6 +7,7 @@
 //   Cards are the game's own message cards (core/messages.js), so the game is stopped while one is
 // up. A HOLD is the other way it stops the game: the screen is dimmed and one button is lit; play
 // starts again when that button is pressed (or Skip).
+import { iconEl } from './icons.js';
 import './tutorial.css';
 import { sfx } from './audio.js';
 import { crack, puff } from './fx.js';
@@ -334,7 +335,7 @@ function paintHold() {
   coachText.textContent = '';
   if (h.kind === 'tools') {
     light(['boost', 'throw'], true);
-    TEXT.tools.forEach((line, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = line; if (i) e.className = i === 1 ? 'tb' : 'tn'; coachText.append(e); });
+    TEXT.tools.forEach((line, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = line; if (i) { e.className = (i === 1 ? 'tb' : 'tn') + ' ti'; e.prepend(iconEl(i === 1 ? 'boost' : 'noise', 20, '')); } coachText.append(e); });
     const go = document.createElement('small'); go.textContent = 'Tap anywhere to carry on.'; coachText.append(go);
     skipBtn.hidden = true;
   } else {
