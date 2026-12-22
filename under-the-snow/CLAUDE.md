@@ -56,6 +56,7 @@ The game is ES modules under `src/`. Tuning constants sit at the top of the modu
 | `core/messages.js` | `note()` (card that stops the game), `ask()` (a card with two buttons), `toast()`, `msgs`, `pumpMsgs`, `dismissMsg` |
 | `core/hud.js` | `buildSlots()`, `hud()`, `charge(id)`, `drawTracker()` |
 | `core/fx.js` | snow puffs, crust slabs, rings, pops, snowflakes, dusk |
+| `core/analytics.js` | `track`, `introStep`: the only door to RUN's analytics; off on F12 and in the demo (see "Analytics (RUN only)") |
 | `core/icons.js` | item icons, drawn in code: `iconCanvas`, `iconURL`, `iconEl`, `itemChips` (see "Item icons and the medic's letter") |
 | `core/loop.js` | `frame`, pause, `startLoop()` |
 | `core/render.js` | `draw()`: the flat pass, then the upright pass sorted by `y` |
@@ -325,6 +326,40 @@ After a mission the result is a typed report on a clipboard on the lamp-lit desk
 - **One icon for everything you can be given or build:** parts (`elec`, `engine`, `scrap`), belt devices (`noise`, `sweep`, `ping`, `heat`), `boost`, `kit`, `page`, `stick`, `drink`, and `tools` / `belt` for camp upgrades. Each is drawn once on a 256 px master, reduced by halves with smoothing and kept (`iconCanvas(id, px)`, `iconURL`, `iconEl(id, px, label)`, `itemChips([{ id, n, text }])`, `hasIcon`). Aliases cover the other spellings (`electronics`, `lure`, `pack`, `slot`, `health`). A new device needs an entry in `DRAW` there, or it falls back to its coloured dot.
 - **Where they show:** the pops when a chest or bump gives something (`items` on a pop: `gained(id, text)` / `takeGains()` in `world/devices.js` record what the `gain…` calls handed over, and `drawItemPop` in `core/fx.js` draws icon + words on one line; the pop's `text` is still set for tests), the Boost / Heal / belt buttons (`btnIcon` in `core/hud.js`; a stick shows the stick), the page card (`note(text, { icon })`), the first play's "two tools", the result's parts / sent to camp / new device / what you have now, the camp's bar and parts chips, the workshop's trays, costs and rows, the belt picker, the lab's list, and the "New device" card.
 - Nothing is drawn per frame beyond one `drawImage` per item in a pop.
+
+## Analytics (RUN only) (`src/core/analytics.js`, 2026-12-22)
+The owner asked for analytics before the full game goes to RUN. Everything goes through one module: `track(name, props)` for an event and `introStep(name)` for the first play's funnel; `src/run.js` has the only two SDK calls (`sendEvent` → `analytics.recordCustomEvent`, `sendFunnel` → `analytics.trackFunnelStep`), guarded and never awaited.
+- **Nothing is sent on F12 or in the demo build.** `OFF` is true when the build mode is `pwa` or `demo`, so no call is even made there (F12 is a kids' platform: no tracking; the shim's analytics is a no-op as well and was not changed; `run-demo.js` has empty stand-ins).
+- **Only game facts:** level ids, outcomes, counts, device ids. No names, no free text, nothing about the person or the device. `clean()` drops anything that is not a number, true / false, a short word, a short list of words (sent joined with commas) or one level of `{ word: number }` (sent as `key_word`).
+- **It can't hurt the game:** every call is in try / catch, nothing is awaited, nothing is stored.
+- **Debug:** `?analyticsdebug=1` in a dev build prints each event. Tests read `window.__an` (`off`, `sent`, `clear()`).
+- **RUN's dashboards show custom events only after the RUN Operators team is told about them**: a note for whoever does the RUN release.
+
+| Event | Props | Where it fires |
+|---|---|---|
+| `game_open` | `has_save` | `initMeta` (once a load) |
+| `menu_start`, `menu_continue` | | Start / Continue on the main menu (`titleStart`) |
+| `menu_restart` | | Restart confirmed (`startOver` in `meta/menu.js`) |
+| funnel `intro` (order 1), steps 1 to 8: `intro_start`, `intro_monster_seen`, `intro_noisemaker_used`, `intro_boost_used`, `intro_first_rescue`, `intro_everyone_found`, `intro_helipad_reached`, `intro_level1_escaped` | | `core/tutorial.js` (`mark`, `endHold`) and `meta/flow.js`. Each once a session, as a funnel step AND an event of the same name (the funnel drops a step that arrives after a later one, and the boost lesson often comes after the first rescue). Not in a practice replay |
+| `intro_skipped` | `where`: `restart_card`, `pause_menu`, `step_link` (+ `step`) | the Restart card's Skip, the pause menu's Skip the intro, a lesson's Skip link |
+| `intro_replayed` | `practice` | Replay the intro |
+| `mission_start` | `level`, `replay`, `intro`, `people_out`, `belt` (ids, comma-joined), `boosts`, `health` | `play()` in `meta/flow.js` (missions started by tests and bots without the flow send nothing) |
+| `mission_end` | `level`, `outcome` (`escaped`, `died`, `froze`, `quit`), `method` (`helicopter`, `truck`, `garage`, `radio`, `none`), `seconds`, `saved`, `taken`, `replay`, `intro`, `first_clear`, `page_found`, `boosts_used`, `heals_used`, `devices_used_<id>` | `play()` after the mission |
+| `person_rescued` | `level`, `from` (`hut`, `cocoon`) | `joinParty` |
+| `person_taken` | `level`, `monster`, `decoy` | `taken()` in `party/losses.js` |
+| `player_caught` | `level`, `monster`, `fatal` | each grab that costs you health (`grab` in `party/player.js`) |
+| `radio_called` | `level`, `reason` (`no_vehicle`, `job_started`, `has_everyone`, `early`), `with` | `startRadio` |
+| `page_found` | `level`, `about` (a monster id or `story`) | when the mission's result is banked |
+| `parts_banked` | `level`, `electronics`, `engine`, `scrap` | an escape, when banked |
+| `level_unlocked` | `level` | a level opening |
+| `campaign_complete` | | the first time every level is complete |
+| `scientist_device` | `id`, `path` (`page`, `after_first_mission`) | `invent` in `meta/gear.js` |
+| `device_built` | `id`, `made` | the workshop |
+| `upgrade_bought` | `id`, `level` | the workshop |
+| `belt_set` | `ids` | the belt picker |
+| `controls_changed` | `stick` (`fixed`, `floating`), `layout_edited` | Settings' joystick tabs; Done in the layout editor |
+
+`G.used` now also counts `boost`, `kit` and `noise` (it used to count only the other devices), for `mission_end`.
 
 ## Buildings are solid to monsters (`monsters/walls.js`, 2026-12-21)
 The owner asked for this: a monster can't go under a house, and one that runs into a house gets dizzy.

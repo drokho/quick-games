@@ -117,7 +117,7 @@ const canUse = () => !msgs.open && G.mode === 'play' && !dropping();
 export function useKit() {
   if (!canUse() || G.kits < 1 || G.kitCd > 0) return false;
   if (G.hp >= HP_MAX && G.warm >= 60) { pop('NOT HURT'); return false; }
-  G.kits--; G.kitCd = PACK_CD;
+  G.kits--; G.kitCd = PACK_CD; G.used.kit = (G.used.kit || 0) + 1;
   G.hp = Math.min(HP_MAX, G.hp + PACK_HEAL); G.warm = Math.min(100, G.warm + PACK_WARM);
   pop('HEALTH PACK', null, null, 'kit'); sfx.pickup(); buzz('medium'); hud();
   return true;

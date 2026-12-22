@@ -9,6 +9,8 @@
 // the count has reached zero AND you are inside the ring: early, and you hold out there; late,
 // and the helicopter hovers over the point until you get to it (it waits for ever). Whoever is
 // with you climbs the ladder: the mission ends 'escaped' with method 'radio'.
+import { allFound } from '../party/train.js';
+import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { AC, sfx, startEngine, tone } from '../core/audio.js';
 import { hud } from '../core/hud.js';
@@ -81,6 +83,7 @@ export function askRadio() {
 export function startRadio() {
   if (!canCall()) return false;
   const at = pickPoint(G.player);
+  track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
   G.radio = { t: 0, total: RADIO_TIME, tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
   toast('Pickup called. Get to the flare!');
   tone(1200, 0, 0.14, 0.1, 'square'); tone(1600, 0, 0.14, 0.14, 'square', 0.12); buzz('medium');

@@ -91,7 +91,7 @@ function breakOut(c) {
   c.t = COCOON_TIME; c.freed = true; c.openT = G.t; G.cocoon = null;
   puff(c.x, c.y, 26, 150, 0.8); crack(c.x, c.y, 14, 150); G.shake = Math.max(G.shake, 7);
   noiseHit(1800, 3, 0.4, 0.3); tone(300, 90, 0.25, 0.3, 'sawtooth');
-  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon and with you again: ${c.role.joinText}`, c.role.name.toUpperCase() + ' IS FREE');
+  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon and with you again: ${c.role.joinText}`, c.role.name.toUpperCase() + ' IS FREE', 'cocoon');
   hud();
 }
 // (tests) break one open now

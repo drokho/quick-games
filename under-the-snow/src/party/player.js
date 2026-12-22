@@ -1,4 +1,5 @@
 // You: walking, warmth, the parachute drop, being grabbed, and how you're drawn.
+import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
@@ -158,6 +159,7 @@ export function grab(b, who) {
   G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
   const hurt = grabHurt(grabCost());
   G.hp -= hurt;
+  track('player_caught', { level: G.level.id, monster: b.type, fatal: G.hp <= 0 });
   if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
   G.safe = SAFE_TIME;
   for (const o of G.beasts) {
