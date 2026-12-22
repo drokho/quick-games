@@ -61,7 +61,7 @@ export function showResult(levels, lv, ch, opts) {
       el('p', { class: 'mNoteLine', id: 'mTally', text: st.complete ? `This level: everyone saved (${st.of}/${st.of}).` : `This level: ${st.saved} of ${st.of} saved so far` + (st.taken ? `, ${st.taken} taken.` : '.') })),
     el('div', { class: 'mBar' },
       el('button', { class: 'mBtn ghost', id: 'mResultAgain', text: 'Try again', onclick: opts.onAgain }),
-      el('button', { class: 'mBtn', id: 'mResultMap', text: 'Map', onclick: opts.onMap })));
+      el('button', { class: 'mBtn', id: 'mResultMap', text: opts.mapLabel || 'Map', onclick: opts.onMap })));
   root.classList.add('on');
 }
 export function hideResult() { root.classList.remove('on'); }

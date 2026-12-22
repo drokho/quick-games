@@ -13,6 +13,7 @@ import { $, show } from './util.js';
 import { quitMission } from '../level.js';
 import { wipeSave } from '../meta/save.js';
 import { PACE } from '../party/player.js';
+import { replayIntro, skipTutorial, tutActive } from './tutorial.js';
 
 export const STICK_REACH = 1.3;      // a touch this many stick-radii from the fixed stick's centre still takes hold of it
 export const opts = { stick: 'fixed' };
@@ -58,6 +59,7 @@ function halt() { inp.active = false; inp.keys.clear(); inp.shift = false; setKn
 function go() { resetClock(); if (AC && !msgs.open && !document.hidden) AC.resume().catch(() => {}); }
 export function openPause() {
   if (G.mode !== 'play' || msgs.open || uiOpen()) return false;
+  $('skipIntro').hidden = !tutActive();          // (only while the guided first play is on)
   screen = 'pause'; halt(); show('pause', true); $('resume').focus({ preventScroll: true });
   return true;
 }
@@ -85,6 +87,7 @@ function paintSettings() {
 export function openSettings(from) {
   back = from;
   if (from === 'pause') show('pause', false);
+  $('introSet').hidden = from !== 'title';       // (replaying the intro starts a mission: only from the main menu)
   screen = 'settings'; halt(); paintSettings(); show('settings', true); $('settingsDone').focus({ preventScroll: true });
 }
 function closeSettings() {
@@ -135,6 +138,8 @@ export function initSettings() {
   $('restart').addEventListener('click', () => leave(true));
   $('quit').addEventListener('click', () => leave(false));
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
+  $('skipIntro').addEventListener('click', () => { closePause(); skipTutorial(); hud(); });
+  $('replayIntro').addEventListener('click', () => { if (G.mode !== 'title') return; closeSettings(); replayIntro(); });
   $('settingsLink').addEventListener('click', () => { if (G.mode === 'title') openSettings('title'); });
   $('settingsDone').addEventListener('click', closeSettings);
   $('stickFloat').addEventListener('click', () => setStick('float'));

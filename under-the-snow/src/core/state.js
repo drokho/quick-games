@@ -29,6 +29,7 @@ export const G = {
   // seconds left of the trail sweeper and the heat pack, how many of each device were used, the page in this level's chests
   belt: ['noise'], dev: {}, kits: 0, kitCap: 3, kitCd: 0, toCamp: { dev: {}, kits: 0 }, partsGot: { elec: 0, engine: 0, scrap: 0 },
   sweep: 0, heat: 0, ping: 0 /* seconds a ground pinger's finds stay shown */, used: {}, page: null,
+  tut: null,            // the first play (core/tutorial.js): its state while level 1 is being played as the guided intro, else null
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],
   // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):

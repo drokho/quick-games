@@ -5,6 +5,7 @@ import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
 import { note } from '../core/messages.js';
 import { F, G } from '../core/state.js';
+import { tutHides } from '../core/tutorial.js';
 import { clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx, vis } from '../core/view.js';
 import { dropping } from '../party/player.js';
@@ -73,7 +74,7 @@ export function updateDig(dt) {
       if (dg.t >= DIG_TIME) digUp(bmp);
     } else G.dig = null;
   } else G.dig = null;
-  if (playing && !G.digHint && G.started && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
+  if (playing && !G.digHint && G.started && !tutHides('dig') && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
     G.digHint = true; note('A bump in the snow. Stand on it and keep still to dig it up');
   }
 }

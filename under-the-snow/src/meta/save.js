@@ -29,7 +29,8 @@ const blank = () => ({
   seen: {},                     // messages already shown once, by key
   settings: {},                 // anything a settings screen wants kept
   at: null,                     // the level the figure on the map is standing at
-  played: false                 // a mission has been started at least once
+  played: false,                // a mission has been started at least once
+  tut: { done: false, seen: {} }   // the first play (core/tutorial.js): over or not, and which of its steps have been shown
 });
 // Brings an older save up to this version. v1 is the first, so anything that isn't a v1+ blob starts fresh.
 function migrate(d) {
@@ -54,6 +55,9 @@ function migrate(d) {
   const out = { ...blank(), ...d, v: SAVE_VERSION };
   out.stock = { ...blank().stock, ...(d.stock || {}) };
   if (fresh) out.fromV2 = true;
+  // a save from before the guided first play: anyone who has started a mission or has anything on a level has had their intro
+  if (!d.tut || typeof d.tut !== 'object') out.tut = { done: !!d.played || Object.keys(d.levels || {}).length > 0, seen: {} };
+  if (!out.tut.seen) out.tut.seen = {};
   return out;
 }
 

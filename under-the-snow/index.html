@@ -91,6 +91,7 @@
       <p>On each part of the mountain: drop in, find everyone, and get them to the way out. Everyone you save comes back to camp and helps on the next rescue.</p>
       <p>The leviathan can't see. It hunts sound and vibration. Use that.</p>
       <ul>
+        <li><b>New here?</b> Your first mission explains itself as you go. Replay the intro (below) plays it again.</li>
         <li><b>Move:</b> push the stick a little to creep silently, further to walk. Walking is louder, and warmer. Standing still is silent, but coldest.</li>
         <li><b>Buildings</b> are safe: nothing hears you inside. Their chests hold supplies and parts for the camp's workshop. One chest on each level holds a page of notes: the more you open, the likelier you find it.</li>
         <li><b>Your belt</b> holds two kinds of device, chosen before each level. Each has its own button. <b>Noisemakers</b> draw anything that hunts by sound to wherever you throw them. Other devices are built by the scientists at camp.</li>
@@ -108,6 +109,7 @@
       </ul>
     </div>
     <button class="mbtn" id="howClose">Close</button>
+    <button class="mlink" id="howReplay">Replay the intro</button>
   </div>
 </section>
 
@@ -132,6 +134,7 @@
     <button class="mbtn" id="resume">Resume</button>
     <button class="mbtn ghost" id="restart">Restart mission</button>
     <button class="mbtn ghost" id="pauseSettings">Settings</button>
+    <button class="mbtn ghost" id="skipIntro" hidden>Skip the intro</button>
     <button class="mbtn ghost" id="quit">Quit to map</button>
   </div>
 </section>
@@ -153,6 +156,11 @@
       <div>
         <label>Sound</label>
         <div class="tabs" role="radiogroup" aria-label="Sound"><button class="tab" role="radio" id="soundOn">On</button><button class="tab" role="radio" id="soundOff">Off</button></div>
+      </div>
+      <div id="introSet">
+        <label>Intro</label>
+        <p class="set-note">Play the guided first mission again. Nothing you have saved is changed.</p>
+        <div class="set-row"><button class="mbtn ghost" id="replayIntro">Replay the intro</button></div>
       </div>
       <div>
         <label>Saved game</label>

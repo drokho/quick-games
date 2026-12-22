@@ -7,6 +7,7 @@ import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { drawPlain, drawRole } from './figure.js';
 import { wakeIfDue } from '../monsters/index.js';
+import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 
 export const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
 
@@ -39,15 +40,20 @@ export function join(h) {
 }
 export function joinParty(role, x, y, text, pop) {
   G.party.push({ role, x, y, fx: 0 });
-  note(text);
+  const first = tutJoin(role);          // the first play explains the first rescue (core/tutorial.js)
+  if (first) note(first.text, first.opts); else note(text);
   G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });
   sfx.join(); buzz('medium');
   if (role.onJoin) role.onJoin(G.party[G.party.length - 1]);
   if (wakeIfDue()) {
     sfx.wake(); G.shake = 8;
-    setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);
+    if (!tutHides('woke')) setTimeout(() => { if (G.mode === 'play') note('Something else woke up'); }, 2600);   // (the first play says so on its own card)
   }
-  if (allFound()) setTimeout(() => { if (G.mode === 'play') note(G.escape.goText || 'Everyone found: get to the helipad'); }, 2700);
+  if (allFound()) setTimeout(() => {
+    if (G.mode !== 'play') return;
+    const all = tutEveryone();          // the first play explains the helicopter and shows its arrow
+    if (all) note(all.text, all.opts); else note(G.escape.goText || 'Everyone found: get to the helipad');
+  }, 2700);
   hud();
 }
 

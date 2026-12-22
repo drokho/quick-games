@@ -1,0 +1,58 @@
+/* The first play (core/tutorial.js): the dimmed screen with one thing lit, the words beside it,
+   the ring round the monster, and the line by the joystick. */
+#tutDim { position: fixed; inset: 0; z-index: 96; background: rgba(12, 20, 32, .58); touch-action: none; }
+#tutDim[hidden], #tutCoach[hidden], #tutHint[hidden], #tutSpot[hidden] { display: none; }
+
+/* a button the lesson is about: above the dimmed screen (and above a message card), with a ring that beats */
+.tut-hi { z-index: 105 !important; filter: none !important; opacity: 1 !important; animation: tutBeat .9s ease-in-out infinite; }
+.tut-hi.tut-look { pointer-events: none; }
+@keyframes tutBeat {
+  0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px #f2a516, 0 0 18px 8px rgba(242, 165, 22, .55); scale: 1; }
+  50% { box-shadow: 0 0 0 3px #fff, 0 0 0 13px rgba(242, 165, 22, .85), 0 0 30px 16px rgba(242, 165, 22, .5); scale: 1.08; }
+}
+
+/* the words of a hold: the same paper as a message card, with no OK (the lit button is the way on) */
+#tutCoach { position: fixed; z-index: 104; width: min(330px, calc(100vw - 16px)); box-sizing: border-box;
+  padding: 16px 16px 12px; border-radius: 16px; background: #f4f8fb; border: 3px solid #16202c; color: #16202c;
+  box-shadow: 0 12px 40px rgba(10, 20, 35, .45); text-align: center; touch-action: none; }
+#tutCoach p { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+#tutCoach b { font-size: clamp(18px, 5.2vw, 22px); line-height: 1.25; font-weight: 900; text-wrap: balance; }
+#tutCoach span { font-size: clamp(14px, 4vw, 16px); line-height: 1.3; font-weight: 700; text-align: left; padding-left: 26px; position: relative; }
+#tutCoach span::before { content: ''; position: absolute; left: 4px; top: 3px; width: 14px; height: 14px; border-radius: 50%; }
+#tutCoach span.tb::before { background: #f2a516; }
+#tutCoach span.tn::before { background: #12827a; }
+#tutCoach small { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+#tutCoach.tail::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -13px; width: 20px; height: 20px; margin-left: -10px;
+  background: #f4f8fb; border-right: 3px solid #16202c; border-bottom: 3px solid #16202c; rotate: 45deg; }
+#tutSkip { margin-top: 8px; padding: 9px 18px; min-height: 40px; border: 0; background: none; color: #16202c; font: inherit; font-size: 13px;
+  font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-decoration: underline; opacity: .65; cursor: pointer; }
+#tutSkip[hidden] { display: none; }
+
+/* the ring round the monster while its card is up: everything outside it is dimmed by its shadow */
+#tutSpot { position: fixed; z-index: 99; width: 0; height: 0; pointer-events: none; }
+#tutSpot::before { content: ''; position: absolute; left: -84px; top: -70px; width: 168px; height: 140px; border-radius: 50%;
+  box-shadow: 0 0 0 200vmax rgba(12, 20, 32, .6); }
+#tutSpot i { position: absolute; left: -84px; top: -70px; width: 168px; height: 140px; border-radius: 50%; box-sizing: border-box;
+  border: 4px solid #e2372b; animation: tutRing .8s ease-in-out infinite; }
+@keyframes tutRing { 0%, 100% { scale: 1; opacity: 1; box-shadow: 0 0 0 0 rgba(226, 55, 43, .6); } 50% { scale: 1.1; opacity: .8; box-shadow: 0 0 0 12px rgba(226, 55, 43, 0); } }
+
+/* a tutorial card that points at something: no dimming of its own, and it sits in the half of the screen away from it */
+.msg.tut-clear { background: none; }
+.msg.at-top { align-items: flex-start; padding-top: calc(118px + env(safe-area-inset-top)); }
+.msg.at-bottom { align-items: flex-end; }
+.msg.tut-live { background: rgba(22, 32, 44, .2); }
+
+/* the line by the joystick: it stops nothing */
+#tutHint { position: fixed; z-index: 30; max-width: min(250px, calc(100vw - 16px)); box-sizing: border-box; padding: 9px 13px; border-radius: 12px;
+  background: rgba(22, 32, 44, .88); color: #f4f8fb; font-size: 14px; font-weight: 800; line-height: 1.3; text-align: center; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(10, 20, 35, .3); animation: tutHint 1.6s ease-in-out infinite; }
+#tutHint.off { visibility: hidden; }
+@keyframes tutHint { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+.mbtn[hidden], #introSet[hidden] { display: none; }
+#howReplay { margin-top: 2px; }
+/* ...and leaves one edge of the screen free, where the arrow it is about sits */
+.msg.clear-left { justify-content: flex-end; }
+.msg.clear-right { justify-content: flex-start; }
+.msg.clear-left .msgCard, .msg.clear-right .msgCard { width: min(360px, calc(100vw - 100px)); box-sizing: border-box; }
+.msgCard p { min-height: 0; }
+@media (max-height: 440px) { .msg.at-top { padding-top: calc(12px + env(safe-area-inset-top)); } }

@@ -7,6 +7,7 @@ import { draw } from './render.js';
 import { G } from './state.js';
 import { setQuality, wasResized } from './view.js';
 import { uiOpen, uiTick } from './settings.js';
+import { tutHold, tutLive, tutTick } from './tutorial.js';
 import { update } from '../level.js';
 import { warningOpen } from '../meta/warning.js';
 
@@ -54,8 +55,9 @@ export function frame(now) {
     // a message card stops everything: the picture stays up, nothing moves
     // (so do the pause menu, the settings and the layout editor)
     uiTick();
+    tutTick();                 // the first play: a hold waiting for its button, and what it has put on the page
     // (and the warning screen at load, and the main menu, which covers the whole screen with its own picture)
-    const stopped = msgs.open || uiOpen() || warningOpen() || G.mode === 'title';
+    const stopped = msgs.open || uiOpen() || warningOpen() || G.mode === 'title' || tutHold();
     if (!stopped) {
       const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)), h = dt / n;
       for (let i = Math.max(1, window.__test.speed | 0) * n; i > 0 && !msgs.open; i--) { update(h); pumpMsgs(); }
@@ -63,7 +65,7 @@ export function frame(now) {
     // Nothing on the canvas changes while the game is stopped, and the map, camp and briefing
     // cover it completely, so it isn't redrawn then (a resize wipes the canvas, so that redraws).
     still = stopped || G.mode === 'meta' ? still + 1 : 0;
-    if (wasResized() || still < 3) draw();
+    if (wasResized() || still < 3 || tutLive()) draw();   // (a card of the first play that points at a pulsing arrow keeps the picture going)
     if (!still) adapt(ms);
   }
 }
