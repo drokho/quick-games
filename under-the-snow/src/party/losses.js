@@ -20,7 +20,7 @@ import { toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { $, clamp, dist, rand } from '../core/util.js';
 import { W, Y, ctx } from '../core/view.js';
-import { drawFigure } from './figure.js';
+import { TOP, drawFigure } from './figure.js';
 import { headR, pushOut } from '../monsters/walls.js';
 import { lureRange } from '../monsters/noise.js';
 import { PLAYER_SPEED, SAFE_TIME } from './player.js';
@@ -392,7 +392,7 @@ export function drawLossesUp(put) {
   });
   for (const f of G.party) if (f.decoy) put(f.y + 2, () => {
     ctx.fillStyle = '#12827a'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('DECOY', f.x, Y(f.y) - 44);
+    ctx.fillText('DECOY', f.x, Y(f.y) - (TOP + 4));
   });
 }
 

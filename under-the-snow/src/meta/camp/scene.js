@@ -348,8 +348,9 @@ export function createCamp(opts = {}) {
     const s = gh.small ? 0.72 : 1, gx = gh.x, gy = gh.y, taken = gh.p.state === 'taken';
     x.save(); x.translate(gx, gy); x.scale(s, s);
     x.setLineDash([2.6, 2.4]); x.lineWidth = 1.1; x.strokeStyle = taken ? 'rgba(255,170,150,.75)' : 'rgba(200,216,240,.6)';
-    x.beginPath(); x.arc(0, -35, 4.6, 0, 7); x.stroke();
-    x.beginPath(); x.moveTo(-6.5, -29); x.quadraticCurveTo(0, -31.5, 6.5, -29); x.lineTo(7.5, -12); x.lineTo(3.6, -12); x.lineTo(3.6, 0); x.lineTo(-3.6, 0); x.lineTo(-3.6, -12); x.lineTo(-7.5, -12); x.closePath(); x.stroke();
+    // (the height of the figures now that bodies are 20% shorter: BODY_SHORTEN in party/figure.js)
+    x.beginPath(); x.arc(0, -29.5, 4.6, 0, 7); x.stroke();
+    x.beginPath(); x.moveTo(-6.5, -23.5); x.quadraticCurveTo(0, -26, 6.5, -23.5); x.lineTo(7.5, -10); x.lineTo(3.6, -10); x.lineTo(3.6, 0); x.lineTo(-3.6, 0); x.lineTo(-3.6, -10); x.lineTo(-7.5, -10); x.closePath(); x.stroke();
     x.setLineDash([]); x.restore();
     if (taken) {                         // a lantern kept lit for someone who was dragged away
       const f = 0.75 + Math.sin(now * 7 + gx) * 0.12 + Math.sin(now * 13 + gx * 2) * 0.08;

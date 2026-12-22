@@ -105,9 +105,10 @@ function drawSled(q, riders) {
   // the riders: coats, heads and hats
   riders.forEach((r, i) => {
     const rx = 2 - i * 11;
-    ctx.fillStyle = r.coat; ctx.beginPath(); ctx.ellipse(rx, -15, 5.2, 7, 0.25, 0, 7); ctx.fill();
-    ctx.fillStyle = '#f0d3b8'; ctx.beginPath(); ctx.arc(rx + 2, -25, 4.2, 0, 7); ctx.fill();
-    ctx.fillStyle = r.hat; ctx.beginPath(); ctx.arc(rx + 2, -26.4, 4.6, Math.PI, Math.PI * 2); ctx.fill();
+    // (sized to the people as they are drawn now: see PERSON_SCALE in party/figure.js)
+    ctx.fillStyle = r.coat; ctx.beginPath(); ctx.ellipse(rx, -12.5, 4, 5.2, 0.25, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f0d3b8'; ctx.beginPath(); ctx.arc(rx + 1.5, -19.6, 3.1, 0, 7); ctx.fill();
+    ctx.fillStyle = r.hat; ctx.beginPath(); ctx.arc(rx + 1.5, -20.6, 3.4, Math.PI, Math.PI * 2); ctx.fill();
   });
   ctx.restore();
 }

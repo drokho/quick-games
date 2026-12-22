@@ -5,11 +5,11 @@ import { charge, hud } from '../core/hud.js';
 import { note } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
-import { drawPlain, drawRole } from './figure.js';
+import { TOP, drawPlain, drawRole } from './figure.js';
 import { wakeIfDue } from '../monsters/index.js';
 import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 
-export const FOLLOW_GAP = 22;        // space between people in the train (kept tight so the tail stays near you)
+export const FOLLOW_GAP = 16;        // space between people in the train (kept tight so the tail stays near you; 22 before people were drawn 30% smaller)
 
 export const MOVE_SPEED = 8;         // world units a second: slower than this a follower is standing
 export const MOVE_HOLD = 0.14;       // seconds they keep walking after the last frame they moved (no flicker between frames)
@@ -109,7 +109,7 @@ export const grabHurt = base => G.party.reduce((h, f) => f.role.onGrabModifier ?
 export function drawFigure(x, y, fx, step, coat, hat, sc) { drawPlain(x, y, fx, step, coat, hat, sc); }
 // The little bar over the medic and the mechanic: how far their speed burst or noisemaker has recharged.
 export function drawCharge(f) {
-  const k = charge(f.role.id), w = 26, x = f.x - w / 2, y = Y(f.y) - 50;
+  const k = charge(f.role.id), w = 20, x = f.x - w / 2, y = Y(f.y) - (TOP + 9);
   const ready = k >= 1, col = f.role.recharge.color;
   ctx.fillStyle = 'rgba(22,32,44,.7)'; ctx.fillRect(x - 2, y - 2, w + 4, 9);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x, y, w, 5);
