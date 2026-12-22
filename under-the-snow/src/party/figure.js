@@ -463,7 +463,9 @@ const busy = () => G.mode === 'play' || G.mode === 'ending' || G.mode === 'dying
 // between frames as well, and nothing is made ahead while a mission runs.
 let frameMs = 16, frameAt0 = 0, madeAt = -1e9;
 const strained = () => busy() && frameMs > SLOW_FRAME;
-const gap = () => !busy() ? 12 : hot.length ? (strained() ? 250 : HOT_GAP) : PLAY_GAP;
+// (behind the warning and the main menu nothing is moving: most of the time goes on pictures there)
+const idle = () => G.mode === 'title';
+const gap = () => !busy() ? (idle() ? 4 : 12) : hot.length ? (strained() ? 250 : HOT_GAP) : PLAY_GAP;
 function build(j) {
   waiting.delete(j.id);
   const have = pics.get(j.id);
@@ -476,7 +478,7 @@ function pump() {
   while (hot.length || queue.length) {
     build(hot.length ? hot.shift() : queue.shift());
     if (slow) { madeAt = t0; costMs += performance.now() - t0; }
-    if (slow || performance.now() - t0 > 7) break;
+    if (slow || performance.now() - t0 > (idle() ? 12 : 7)) break;
   }
   stats.queued = hot.length + queue.length;
   if (stats.queued) timer = setTimeout(pump, gap());
