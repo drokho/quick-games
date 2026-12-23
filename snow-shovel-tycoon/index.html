@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Snow Shovel Tycoon</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="money"><img id="coinIco" alt=""><div><b id="coins">0</b><small id="rate"></small></div></div>
+    <div class="energy" id="energy"><small>Energy</small><div class="bar"><b id="stamBar"></b></div></div>
+    <button id="mute" class="iconbtn" aria-label="Sound on or off"><img id="muteIco" alt=""></button>
+  </header>
+  <div id="goal" aria-live="polite"><span class="tag">GOAL</span><span id="goalText"></span><span id="goalReward"></span></div>
+  <div id="lotbar"><button id="placeBtn"></button><div id="chips"></div></div>
+  <div id="stage">
+    <canvas id="scene" aria-label="The snowy lot you are shoveling"></canvas>
+    <button id="stomp" hidden><img id="stompIco" alt=""><span>YETI<br>STOMP</span><i id="stompCd"></i></button>
+    <div id="toasts"></div>
+  </div>
+  <nav id="tabs">
+    <button data-tab="gear">Gear</button>
+    <button data-tab="crew">Crew</button>
+    <button data-tab="places">Places</button>
+    <button data-tab="empire">Empire</button>
+    <button data-tab="finds">Finds</button>
+  </nav>
+  <section id="panel"></section>
+</div>
+<div id="modal" hidden><div class="card"><img id="mImg" alt=""><h2 id="mTitle"></h2><p id="mText"></p><div id="mBtns"></div></div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

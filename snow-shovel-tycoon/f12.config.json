@@ -1,0 +1,15 @@
+{
+  "slug": "snow-shovel-tycoon",
+  "title": "Snow Shovel Tycoon",
+  "shortName": "Snow Tycoon",
+  "description": "Shovel your neighbors' driveways, hire your friends and build a snow-clearing empire. What's buried in the snow?",
+  "about": "It's a snow day! Grab a shovel and clear the driveways on your street for money. Buy a bigger shovel, better boots and hot cocoa, then hire your friends to shovel for you.\n\nUnlock the cul-de-sac, downtown, the mall and even the airport. Dig up surprises buried in the snow: lost toys, frozen treasure chests, sleepy penguins and golden snowflakes. And whatever is snoring under that giant drift in the park... might just become your best friend.",
+  "themeColor": "#2f4f9c",
+  "background": "#dfeaf7",
+  "orientation": "portrait",
+  "icons": { "192": "f12/icon-192.png", "512": "f12/icon-512.png" },
+  "thumbnail": "public/thumbnail.jpg",
+  "rooms": {},
+  "lazy": [],
+  "order": 50
+}
