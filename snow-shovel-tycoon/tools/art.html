@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- Makes the store art (thumbnail + F12 icons) from the game's own code art. Run: node tools/make-art.mjs -->
+<meta charset="utf-8"><body style="margin:0;background:#888">
+<script type="module">
+import * as A from '../src/art.js';
+function scene(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  const k = size / 512;
+  g.drawImage(A.backdrop('house', 0, 1300 * k, 520 * k), -394 * k, -40 * k, 1300 * k, 520 * k);
+  g.fillStyle = '#eef5fd'; g.fillRect(0, 300 * k, size, size);
+  g.drawImage(A.ground('house', 330 * k, 260 * k), -10 * k, 300 * k, 330 * k, 260 * k);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) if (x + y > 2) { const t = 50 * k; g.drawImage(A.snowTile(1 + ((x + y) % 3), (x * 3 + y) % 7, Math.round(t * 1.32)), x * t - t * 0.16, 300 * k + y * t * 1.3 - t * 0.2, t * 1.32, t * 1.32); }
+  peek(g, 380 * k, 330 * k, 300 * k);
+  const kh = 220 * k; g.drawImage(A.person(0, 'dig1', Math.round(kh)), 40 * k, 250 * k, kh * 400 / 520, kh);
+  g.drawImage(A.item('chest', Math.round(90 * k), true), 190 * k, 400 * k, 90 * k, 90 * k);
+  g.textAlign = 'center'; g.lineJoin = 'round';
+  g.font = `900 ${64 * k}px system-ui, sans-serif`; g.lineWidth = 14 * k; g.strokeStyle = '#1b2a55'; g.fillStyle = '#fff';
+  g.strokeText('SNOW SHOVEL', 256 * k, 80 * k); g.fillText('SNOW SHOVEL', 256 * k, 80 * k);
+  g.fillStyle = '#ffd23f'; g.font = `900 ${76 * k}px system-ui, sans-serif`; g.strokeText('TYCOON', 256 * k, 152 * k); g.fillText('TYCOON', 256 * k, 152 * k);
+  return c;
+}
+// a giant drift with horns and two eyes peeking out: the surprise, not spoiled
+function peek(g, cx, cy, w) {
+  const yh = w * 1.1;
+  g.drawImage(A.yeti({ eyes: 'open', mouth: 'smile', arms: 'down' }, Math.round(yh)), cx - yh * 0.43, cy - yh * 0.52, yh * 6 / 7, yh);
+  const mound = (x, y, rx, ry, c) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = c; g.fill(); };
+  for (const [dx, dy, r] of [[-0.42, 0.25, 0.26], [0.42, 0.25, 0.26], [-0.22, 0.12, 0.3], [0.22, 0.12, 0.3], [0, 0.18, 0.34], [-0.1, 0.42, 0.4], [0.2, 0.45, 0.4]]) {
+    mound(cx + dx * w, cy + dy * w + 6, r * w, r * w * 0.8, '#c9dbf2'); mound(cx + dx * w, cy + dy * w, r * w, r * w * 0.78, '#ffffff');
+  }
+  g.font = `900 ${w * 0.3}px system-ui, sans-serif`; g.textAlign = 'center'; g.lineWidth = w * 0.03; g.strokeStyle = '#1b2a55'; g.fillStyle = '#ffd23f';
+  g.strokeText('?', cx + w * 0.4, cy - w * 0.05); g.fillText('?', cx + w * 0.4, cy - w * 0.05);
+}
+function iconArt(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  g.fillStyle = (() => { const gr = g.createLinearGradient(0, 0, 0, size); gr.addColorStop(0, '#9fc4ec'); gr.addColorStop(1, '#e2eefb'); return gr; })(); g.fillRect(0, 0, size, size);
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(size / 2, size * 1.02, size * 0.75, size * 0.3, 0, 0, Math.PI * 2); g.fill();
+  peek(g, size * 0.68, size * 0.62, size * 0.62);
+  const kh = size * 0.62; g.drawImage(A.person(0, 'dig0', Math.round(kh)), size * 0.02, size * 0.36, kh * 400 / 520, kh);
+  return c;
+}
+window.out = { thumb: scene(512).toDataURL('image/jpeg', 0.92), i512: iconArt(512).toDataURL('image/png'), i192: iconArt(192).toDataURL('image/png') };
+</script>
