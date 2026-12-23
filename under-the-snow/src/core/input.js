@@ -34,6 +34,7 @@ window.addEventListener('pointerdown', e => {
     setKnob(inp.cx - inp.ax, inp.cy - inp.ay, inp.k);
     return;
   }
+  if (inp.active && !inp.fixed && e.pointerId !== inp.id) return;   // a second finger doesn't take the floating stick from the first
   inp.fixed = false; inp.k = 1;
   inp.active = true; inp.id = e.pointerId;
   inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;

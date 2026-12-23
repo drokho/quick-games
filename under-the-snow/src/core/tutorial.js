@@ -15,7 +15,7 @@ import { crack, puff } from './fx.js';
 import { inp } from './input.js';
 import { resetClock } from './loop.js';
 import { msgs, note } from './messages.js';
-import { stickGeom } from './settings.js';
+import { fixedStick, stickGeom } from './settings.js';
 import { F, G } from './state.js';
 import { $, clamp, dist } from './util.js';
 import { H, W, onScreen } from './view.js';
@@ -60,9 +60,11 @@ const TEXT = {
   cold: "You're getting cold.\n\nStanding still is silent, but it freezes you. Walking warms you up. Creeping holds your warmth steady.\n\nIf the warmth bar runs out, you freeze.",
   indoors: "You're indoors. Nothing can hear you or grab you in a building, so it is a place to hide. You still get cold if you stand still.\n\nA chest opens when you walk up to it.",
   controls: 'You can change the size and position of the joystick and buttons at any time.\n\nPress the pause button at the top of the screen, then Settings, then Edit layout.',
+  controlsFloat: 'You can change the size and position of the buttons at any time, and swap to a joystick that stays in one place.\n\nPress the pause button at the top of the screen, then Settings.',
   hintWalk: 'Drag the joystick to walk. Follow the flashing arrow.',
   hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing arrow.',
-  hintCreep: 'Push the joystick only a little to creep. Creeping is silent.'
+  hintCreep: 'Push the joystick only a little to creep. Creeping is silent.',
+  hintCreepFloat: 'Drag only a little to creep. Creeping is silent.'
 };
 
 let hooks = null;                 // { skip(), replay() } from meta/flow.js
@@ -184,7 +186,7 @@ export function updateTutorial(dt) {
     if (t.settle < LAND_BEAT && t.waited < 1.5) return;
     mark('land');
     note(TEXT.land(G.roles.length), { live: true, at: t.first ? awayFrom(t.first) : 'bottom' });
-    hint(stickGeom() ? TEXT.hintWalk : TEXT.hintWalkFloat, 1e9);
+    hint(fixedStick() ? TEXT.hintWalk : TEXT.hintWalkFloat, 1e9);
     return;
   }
   // (a second try after the last fight went wrong: the radio is explained on landing)
@@ -227,7 +229,7 @@ export function updateTutorial(dt) {
   // Once, at a calm moment, and never straight after another card.
   if (quiet && t.seen.boost && !t.seen.controls && G.started && !t.hold && G.boost <= 0 && !G.seize && !(F.nearHunting && F.near < TUT.calmAt)
     && G.time - (t.boostAt || 0) > TUT.controlsAfter && now() - (t.cardAt || 0) > TUT.cardGap) {
-    mark('controls'); note(TEXT.controls, { hi: ['pauseBtn'] }); return;
+    mark('controls'); note(fixedStick() ? TEXT.controls : TEXT.controlsFloat, { hi: ['pauseBtn'] }); return;
   }
   const inside = G.inside;
   if (quiet && !t.seen.indoors && inside && inside !== t.wasInside && !inside.role) { mark('indoors'); note(TEXT.indoors); }
@@ -304,7 +306,7 @@ function endHold(used) {
   if (h.kind === 'boost') { mark('boost'); t.boostAt = G.time; }
   if ((h.kind === 'noise' || h.kind === 'boost') && !practice()) { if (used) introStep(h.kind === 'noise' ? 'intro_noisemaker_used' : 'intro_boost_used'); else if (!t.skipping) track('intro_skipped', { where: 'step_link', step: h.kind }); }
   // (the monster has finished listening: a beat from now it can hear you again)
-  if (h.kind === 'tools') { mark('tools'); t.toolsAt = G.time; hint(TEXT.hintCreep, G.time + TUT.creepHint); if (h.m) { h.m.state = 'wander'; h.m.st = 0; h.m.rest = 1.1; h.m.wp = null; } }
+  if (h.kind === 'tools') { mark('tools'); t.toolsAt = G.time; hint(fixedStick() ? TEXT.hintCreep : TEXT.hintCreepFloat, G.time + TUT.creepHint); if (h.m) { h.m.state = 'wander'; h.m.st = 0; h.m.rest = 1.1; h.m.wp = null; } }
   G.safe = Math.max(G.safe, TUT.grace);
   inp.active = false; inp.keys.clear();
   clearHold(); resetClock();
@@ -399,7 +401,7 @@ function placeHint() {
   const stop = !!msgs.open || !!t.hold;
   hintEl.classList.toggle('off', stop);
   const g = stickGeom(), w = hintEl.offsetWidth, h = hintEl.offsetHeight;
-  let x = (W - w) / 2, y = H - 210 - h;
+  let x = (W - w) / 2, y = Math.max(H - 210 - h, Math.round(H * 0.62));   // (floating joystick: low in the middle, clear of the edge arrows and the buttons)
   if (g) { x = clamp(g.cx - w / 2, 8, W - w - 8); y = g.cy - g.r - h - 14; if (y < 120) y = Math.min(H - h - 8, g.cy + g.r + 12); }
   hintEl.style.left = x + 'px'; hintEl.style.top = y + 'px';
 }
