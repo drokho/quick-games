@@ -25,12 +25,11 @@ function familyLine(levels, q) {
 function noteOf(levels, lv, q) {
   const s = stateOf(lv, q);
   return [
-    `${q.name}, ${q.typeName.toLowerCase()} (${q.kind === 'useful' ? 'useful' : 'a rescue'}).`,
-    s === 'saved' ? 'Saved: at camp.' : s === 'taken' ? 'Dragged away on an earlier try. Your tracker points to the cocoon: stand on it and keep still, 15 seconds in all, to break them out.' : 'Waiting to be found.',
+    s === 'saved' ? 'Saved: at camp.' : s === 'taken' ? `Dragged away on an earlier try. ${q.name} is alive in a cocoon: your tracker points to the cocoon. Stand on it and keep still, 15 seconds in all, to break it open.` : 'Waiting to be found.',
     q.kind === 'useful' && q.benefit ? `At camp: ${q.benefit}.` : '',
     familyLine(levels, q) || '',
     q.harder ? `Harder: ${q.harder}.` : ''
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean);
 }
 
 // opts: { onStart(), onBack(), backLabel }
@@ -45,7 +44,7 @@ export function showBriefing(levels, lv, opts) {
     st.complete ? el('p', { class: 'deskMark', id: 'mBriefFun', text: 'You have saved everyone here. Playing this level again is for fun: everyone is out there as on a first visit, and nobody new is saved.' })
       : st.saved || st.taken ? el('p', { class: 'deskMark', id: 'mBriefFun', text: `${st.saved} of ${st.of} saved here. This time you are going back for ${names(out.map(q => q.name))}.` }) : null
   ].filter(Boolean);
-  const board = photoBoard(ppl.map(q => ({ id: q.id, kind: q.type, name: q.name, state: at.forFun ? 'waiting' : stateOf(lv, q), known: true, note: noteOf(levels, lv, q) })));
+  const board = photoBoard(ppl.map(q => ({ id: q.id, kind: q.type, name: q.name, state: at.forFun ? 'waiting' : stateOf(lv, q), known: true, sub: `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a rescue'}`, lines: noteOf(levels, lv, q) })));
   board.id = 'mBriefPeople';
   const way = [
     el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for this way out.` : '') : 'Unknown.' }),

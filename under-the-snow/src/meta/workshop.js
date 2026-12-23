@@ -102,27 +102,29 @@ export function labView(levels, o = {}) {
 
 // ---- people ----
 // a few lines about a person, as the camp tells it
-function noteOf(levels, q, state) {
+function linesOf(levels, q, state) {
   const r = relativeOf(levels, q), got = allSaved(), home = state === 'saved';
   return [
-    `${q.name}, ${q.typeName.toLowerCase()} (${q.kind === 'useful' ? 'useful' : 'a rescue'}).`,
-    home ? (q.benefit ? `Gives you: ${q.benefit}.` : 'Safe at camp.') : state === 'taken' ? `Dragged away on "${q.level.name}". They are in a cocoon there: go back and break them out.` : `Not found yet. Look on "${q.level.name}".`,
-    r ? (got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : got.has(r.id) ? `${r.name} is waiting for them here.` : '') : '',
+    home ? (q.benefit ? `Gives you: ${q.benefit}.` : 'Safe at camp.') : state === 'taken' ? `Dragged away on "${q.level.name}". ${q.name} is alive in a cocoon there: go back and break the cocoon open.` : `Not found yet. Look on "${q.level.name}".`,
+    !home && q.benefit ? `At camp, ${q.name} gives you: ${q.benefit}.` : '',
+    q.harder ? `On a mission: ${q.harder}.` : '',
+    r ? (got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : got.has(r.id) ? `${r.name} is waiting for ${q.name} here.` : `Family: ${r.name}.`) : '',
     home ? `Saved on "${q.level.name}".` : ''
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean);
 }
+const subOf = q => `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a rescue'} \u00b7 ${q.level.name}`;
 // Everyone on the mountain, in the order of the levels, as the scene and the board want them.
 // Someone on a level you can't reach yet is a stranger: a "?" with no name.
 export function peopleNow(levels) {
   return everyone(levels).map(q => {
     const state = stateOf(q.level, q), r = relativeOf(levels, q), reach = state !== 'waiting' || isOpen(levels, q.level);
-    return { id: q.id, kind: q.type, name: reach ? q.name : '', state, with: r ? r.id : null, known: false, far: !reach, note: reach ? noteOf(levels, q, state) : 'Somewhere further up the mountain. Nobody knows who yet.' };
+    return { id: q.id, kind: q.type, name: reach ? q.name : '', state, with: r ? r.id : null, known: false, far: !reach, sub: reach ? subOf(q) : '', lines: reach ? linesOf(levels, q, state) : ['Somewhere further up the mountain. Nobody knows who yet.'] };
   });
 }
 export function boardView(levels, o = {}) {
   const b = photoBoard(peopleNow(levels));
   b.id = 'mBoard';
-  if (o.pick) { const c = b.querySelector(`.deskPhoto[data-id="${o.pick}"]`); if (c) { c.click(); setTimeout(() => c.scrollIntoView({ block: 'center' }), 0); } }
+  if (o.pick) setTimeout(() => { if (b.isConnected) b.open(o.pick); }, 0);   // (once the board is on its panel: the card goes over the panel)
   return b;
 }
 

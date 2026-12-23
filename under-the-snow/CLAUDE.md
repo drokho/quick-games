@@ -644,6 +644,16 @@ A round ☰ button (44 px) sits in the top right corner of the camp (`#mBase > .
 ## The intro's controls card (2026-12-22, the owner's ask)
 Once every button has been introduced (the boost lesson is the last; Heal and Radio only appear if needed), the first play shows one card, once: "You can change the size and position of the joystick and buttons at any time. Press the pause button at the top of the screen, then Settings, then Edit layout.", with the pause button lit. It is step `controls` in `save().tut.seen`. It waits for a calm moment: `TUT.controlsAfter` (4) seconds of play after the boost lesson, nothing that is after you within `TUT.calmAt` (300), no boost running, nobody seized, and `TUT.cardGap` (2.5 s) after the last card closed, so it never lands on top of the first-rescue card. Skipping the intro skips it; a replay shows it again. No analytics event.
 
+## No shaking picture under a card (2026-12-23, the owner's report)
+- `G.shake` is wound down by `updateBits`, which doesn't run while the game is stopped, and `draw()` used a fresh random offset every frame. A card that keeps the picture going (`live`, the intro's landing card) therefore jittered for as long as it was open, and any other card froze the picture part-way through a jolt.
+- Now `core/loop.js` calls `draw(stopped)`: a stopped picture (card, lesson, pause menu, settings) is drawn with no shake, and the shake dies away in real time behind it. Don't add a per-frame random offset anywhere without the same guard.
+- The intro's landing card also waits for the touchdown's shake to end plus `LAND_BEAT` (0.2 s) in `updateTutorial` (never more than 1.5 s).
+
+## A person's card on the photo board (`photoBoard` in `meta/camp/desk.js`; 2026-12-23, the owner's ask)
+- Tapping a photo (camp board, a person in the camp scene, the briefing's "who is out there") opens a CARD over the panel, not a line under the board: a head-to-waist picture cut from the large master (`sprite(kind, 10)`), the name, `sub` (what they are, useful or a rescue, the level), a stamp (Saved / Taken / Out there) and `lines`. Someone on a level not open yet is "Unknown" with a question mark.
+- One card at a time. The X, a tap outside or Esc closes it; the arrows (and the left/right keys) step through the board. `board.open(id)` opens one from outside (`boardView(levels, { pick })` does, once the board is on its panel).
+- The card is a `.deskReader`, so a desk panel's own Esc handling closes it before the panel. Its text sits in `.deskNote`, as the old line did. The callers build `sub` and `lines` (`linesOf` in `meta/workshop.js`, `noteOf` in `meta/briefing.js`).
+
 ## Writing the game's text (the owner's rule, 2026-12-22)
 The owner: "Whenever the text refers to the leviathan, refer to it as that, unless it's already been directly mentioned in the sentence or the previous one. Generically referring to 'it' is confusing when it hasn't been mentioned."
 - **Name the thing.** "It", "its", "them", "one", "the thing", "something" may stand for the leviathan only when "the leviathan" is in the same sentence or the one just before. The same goes for every monster (the tracker, the lurker) and every named thing (the helicopter, the truck, a page, a job).
@@ -670,6 +680,7 @@ The original game (versions 1.0.0 to 1.0.4) was top-down and about grabbing flag
 
 ## RUN.world
 - Game id `E2TGoSgdT2flE9FFfxw4` (`game.config.prod.json`). Deployed public on 2026-12-18 (1.0.0, then 1.0.1 with the easier start and pickups); 1.0.2 on 2026-12-19 added the long-bodied monster, jaws, lunge and close calls, 1.0.3 added money, run upgrades, lives and the store, and 1.0.4 capped the flag doubling and the run upgrades. 1.1.0 on 2026-12-20 replaced the flag game with the rescue mission, and 1.1.1 the same day changed only the game card art. 2.0.0 on 2026-12-22 is the full game (`rundot deploy --public --bump major --changelog-file <notes>`), with analytics events on RUN only. 2.0.1 the same day (`--bump patch`) named the leviathan in the text and added the intro's controls card and the camp / map menu. Public versions go through RUN's review.
+- **Owner's standing instruction (23 Dec 2026): every F12 release of this game also goes to RUN as a public patch**, in the same job: after the push to `main`, `npm run build`, a quick boot check of the RUN build (warning, menu, Start into level 1, no page errors), then the deploy below with one or two plain lines of notes. If RUN refuses, report the exact message; don't work around it.
 - Update it with `npm run build`, then `rundot deploy --public --bump patch --changelog "<notes>"` from this folder.
 - Signing in from a cloud session: start `rundot login`, open the link it prints in a browser, and pass the `http://localhost:20000/callback?...` address the browser ends on to the waiting login with `curl`. The login only waits 5 minutes. The sign-in is gone when the session ends.
 
