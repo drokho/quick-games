@@ -1,7 +1,7 @@
 // Hooks for tests and for poking at the game from the console: window.__G, __T, __test and friends.
 import { hud, lastArrows } from './hud.js';
 import { setBotMove } from './input.js';
-import { dismissMsg, msgs } from './messages.js';
+import { dismissMsg, msgs, note } from './messages.js';
 import { G } from './state.js';
 import { clamp, rand } from './util.js';
 import { K, aimCamera, cam, onScreen } from './view.js';
@@ -41,7 +41,7 @@ export function initTest() {
     speed: 1,   // tests can run the game several steps a frame
     quality: () => quality(),   // how sharp the canvas is being drawn (core/loop.js)
     autoDismiss: false,   // tests: true lets message cards through without stopping (they still go in messages())
-    messages: () => msgs.log.slice(), message: () => msgs.open, dismiss: () => dismissMsg(true),
+    messages: () => msgs.log.slice(), message: () => msgs.open, dismiss: () => dismissMsg(true), say: text => note(text),
     // start a run with some of the team already found (role ids, in order)
     startWith: ids => {
       reset(); quietStart(); G.started = true; G.time = DRIFT_AFTER + 1;

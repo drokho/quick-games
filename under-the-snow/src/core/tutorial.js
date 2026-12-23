@@ -171,13 +171,17 @@ function awayFrom(place) {
   };
 }
 
+const LAND_BEAT = 0.2;   // seconds of still picture after landing before the first card
 // ----- one step of the game (level.js update, after the monsters have moved) -----
 export function updateTutorial(dt) {
   const t = G.tut; if (!t || G.mode !== 'play') return;
   const p = G.player;
   if (dropping()) return;
   // 1. landed: what you are here for, and the one arrow
+  // (not until the jolt of touching down has died away, and a beat after: the card stops the game)
   if (!t.seen.land) {
+    t.settle = G.shake > 0 ? 0 : (t.settle || 0) + dt; t.waited = (t.waited || 0) + dt;
+    if (t.settle < LAND_BEAT && t.waited < 1.5) return;
     mark('land');
     note(TEXT.land(G.roles.length), { live: true, at: t.first ? awayFrom(t.first) : 'bottom' });
     hint(stickGeom() ? TEXT.hintWalk : TEXT.hintWalkFloat, 1e9);
