@@ -66,7 +66,11 @@ export function frame(now) {
     // Nothing on the canvas changes while the game is stopped, and the map, camp and briefing
     // cover it completely, so it isn't redrawn then (a resize wipes the canvas, so that redraws).
     still = stopped || G.mode === 'meta' ? still + 1 : 0;
-    if (wasResized() || still < 3 || tutLive()) draw();   // (a card of the first play that points at a pulsing arrow keeps the picture going)
+    // A shake that was running when the game stopped dies away behind the card (in real time), and
+    // the stopped picture is drawn without it: update() isn't running to wind it down, and a card
+    // that keeps the picture going would otherwise jitter for as long as it is open.
+    if (stopped && G.shake > 0) G.shake = Math.max(0, G.shake - dt * 22);
+    if (wasResized() || still < 3 || tutLive()) draw(stopped);   // (a card of the first play that points at a pulsing arrow keeps the picture going)
     // (time spent drawing people's pictures for the first time is not the device's pace: party/figure.js)
     const made = figureCost(); if (!still) adapt(Math.max(1, ms - made));
   }

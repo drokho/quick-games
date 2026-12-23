@@ -27,7 +27,7 @@
 .deskBtn.small { min-height: 44px; padding: 0 14px; font-size: 15px; align-self: center; }
 .deskBtn:disabled { opacity: .4; box-shadow: none; cursor: default; }
 .desk button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
-.deskNote { min-height: 2.7em; margin: 10px 0 0; font-size: clamp(14px, 3.8vw, 16px); font-weight: 600; line-height: 1.35; color: #f3ead6; }
+.deskNote { margin: 10px 0 0; font-size: clamp(14px, 3.8vw, 16px); font-weight: 600; line-height: 1.35; color: #f3ead6; }
 .deskTally { margin: 0 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(243, 234, 214, .75); }
 
 /* photos clipped to the board */
@@ -55,8 +55,8 @@
 .deskPage.lost small { font-size: 11px; font-weight: 700; color: rgba(243, 234, 214, .6); text-align: center; }
 .deskPin { position: absolute; top: 5px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a7a, #b3261e); box-shadow: 0 2px 2px rgba(0, 0, 0, .45); }
 .deskNew { position: absolute; right: -6px; top: -8px; padding: 2px 7px; border-radius: 9px; background: #ffd84a; color: #1d130a; font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
-.deskReader { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 2, .72); overflow-y: auto; }
-.deskSheet { position: relative; width: min(100%, 460px); padding: 26px 18px 18px; border-radius: 2px; color: #2a2016; background: linear-gradient(180deg, #f5edd8, #e6dabb); box-shadow: 0 12px 30px rgba(0, 0, 0, .6); -webkit-user-select: text; user-select: text; }
+.deskReader { box-sizing: border-box; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 2, .72); overflow-y: auto; }
+.deskSheet { box-sizing: border-box; position: relative; width: min(100%, 460px); padding: 26px 18px 18px; border-radius: 2px; color: #2a2016; background: linear-gradient(180deg, #f5edd8, #e6dabb); box-shadow: 0 12px 30px rgba(0, 0, 0, .6); -webkit-user-select: text; user-select: text; }
 .deskSheet h4 { margin: 0 0 4px; font-size: clamp(18px, 5vw, 22px); font-weight: 900; line-height: 1.1; }
 .deskSheet p { margin: 8px 0; font-size: clamp(15px, 4.1vw, 17px); font-weight: 500; line-height: 1.45; font-family: Georgia, 'Times New Roman', serif; }
 .deskSheet .deskFrom { margin: 0 0 8px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(42, 32, 22, .6); }
@@ -126,3 +126,22 @@
 .deskChip .ico { margin: -2px 0; }
 .deskTrayName { display: inline-flex; align-items: center; gap: 4px; }
 .deskTrayName { flex-direction: column; align-items: flex-start; gap: 2px; }
+
+/* a person's card, over the board */
+.deskReader.loose { position: fixed; z-index: 60; }
+.deskWho { grid-template-columns: minmax(0, 1fr); }
+.deskWho .deskWhoCard { justify-self: center; }
+.deskWhoCard { box-sizing: border-box; width: min(100%, 380px); padding: 16px 16px 14px; text-align: center; }
+.deskX { position: absolute; top: 8px; right: 8px; z-index: 2; width: 44px; height: 44px; border: 2px solid #2a2016; border-radius: 50%; background: #f5edd8; color: #2a2016; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); font: inherit; font-size: 28px; font-weight: 700; line-height: 1; cursor: pointer; }
+.deskWhoPic { position: relative; display: grid; place-items: center; height: min(34vh, 230px); margin: 0 0 10px; border-radius: 2px; overflow: hidden; background: radial-gradient(ellipse at 50% 85%, #5b7191 0, #33435a 45%, #18202c 100%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.desk canvas.deskBig, canvas.deskBig { position: static; display: block; align-self: end; height: 100%; width: auto; max-width: 100%; }
+.deskWhoCard.taken .deskBig { filter: grayscale(.75) brightness(.8); }
+.deskWhoPic .deskUnknown { font-size: 90px; }
+.deskStamp.big, .deskStamp.big.saved { left: 10px; right: auto; top: 12px; transform: rotate(-8deg); padding: 2px 8px; border-width: 3px; font-size: 15px; background: rgba(244, 236, 216, .85); }
+.deskStamp.big.waiting { color: #4a5568; }
+.deskWhoCard h4 { margin: 0; }
+.deskWhoCard .deskFrom { margin: 2px 0 6px; }
+.deskWhoCard .deskNote { margin: 0; color: inherit; text-align: left; }
+.deskWhoCard .deskNote p { margin: 6px 0; font-size: clamp(14px, 3.9vw, 16px); line-height: 1.4; }
+.deskWhoNav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(42, 32, 22, .6); }
+.deskWhoNav .deskBtn { width: 56px; min-height: 44px; margin: 0; padding: 0; font-size: 26px; line-height: 1; color: #2a2016; border-color: rgba(42, 32, 22, .4); }

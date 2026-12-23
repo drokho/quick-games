@@ -47,16 +47,55 @@ export function photo(kind) {
   c.className = 'deskFace'; c.setAttribute('aria-hidden', 'true');
   return c;
 }
+// a big picture of a person for their card: the whole figure, from the large master
+function bigPhoto(kind) {
+  // head to waist, from the large master (the whole figure would leave the face small)
+  const src = sprite(kind, 10), k = src.width / SPRITE_W, kid = !!(LOOKS[kind] || lookOf(kind) || {}).child;
+  const w = SPRITE_W, h = 25, top = kid ? 13 : 3, c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, top * k, w * k, h * k, 0, 0, c.width, c.height); c.className = 'deskBig'; c.setAttribute('aria-hidden', 'true');
+  return c;
+}
 // photoBoard(people, onPick) -> the board of everyone. people: [{ id, kind, name, state:
-// 'saved'|'taken'|'waiting', note, known }]. A waiting person is a dark photo with a question mark
-// unless `known` is set (a briefing knows who is out there), which shows their picture. `note` is one line shown under the board when the photo is
-// tapped (who they are, what they give, where to look); onPick(person) is also called.
+// 'saved'|'taken'|'waiting', known, sub, lines | note }]. A waiting person is a dark photo with a
+// question mark unless `known` is set (a briefing knows who is out there), which shows their picture.
+// Tapping a photo opens that person's CARD over the panel: a big picture, their name, `sub` (what
+// they are and where), a stamp, and `lines` (or `note`, split into sentences): who they are, what
+// they give, where to look. One card at a time; X, a tap outside or Esc closes it, and the arrows
+// step through the board. onPick(person) is also called. board.open(id) opens a card from outside.
 export function photoBoard(people, onPick) {
-  const info = el('p', { class: 'deskNote', 'aria-live': 'polite' });
-  const STAMP = { saved: 'Saved', taken: 'Taken', waiting: '?' };
+  const STAMP = { saved: 'Saved', taken: 'Taken', waiting: '?' }, BIG = { saved: 'Saved', taken: 'Taken', waiting: 'Out there' };
+  const board = el('div', { class: 'deskBoard' });
+  let card = null, onKey = null;
+  const shut = () => { if (card) card.remove(); card = null; if (onKey) { window.removeEventListener('keydown', onKey, true); onKey = null; } for (const c of cards) c.classList.remove('on'); };
+  const show = i => {
+    const p = people[i], face = !(p.state === 'waiting' && !p.known), had = card;
+    if (card) card.remove();
+    for (const c of cards) c.classList.toggle('on', c === cards[i]);
+    const lines = p.lines || (p.note ? String(p.note).split(/(?<=[.!?])\s+(?=[A-Z"])/) : [p.state === 'saved' ? `${p.name} is safe at camp.` : p.state === 'taken' ? `${p.name} was dragged away. They can still be found.` : 'Still out there.']);
+    const step = d => () => show((i + d + people.length) % people.length);
+    card = el('div', { class: 'deskReader deskWho', role: 'dialog', 'aria-label': p.name || 'Unknown' },
+      el('article', { class: 'deskSheet deskWhoCard ' + p.state },
+        el('button', { class: 'deskX', type: 'button', 'aria-label': 'Close', text: '\u00d7', onclick: shut }),
+        el('div', { class: 'deskWhoPic' }, face ? bigPhoto(p.kind) : el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }),
+          el('em', { class: 'deskStamp big ' + p.state, text: BIG[p.state] })),
+        el('h4', { text: p.name || 'Unknown' }), p.sub ? el('p', { class: 'deskFrom', text: p.sub }) : null,
+        el('div', { class: 'deskNote' }, lines.map(t => el('p', { text: t }))),
+        people.length > 1 ? el('div', { class: 'deskWhoNav' },
+          el('button', { class: 'deskBtn ghost', type: 'button', 'aria-label': 'Previous person', text: '\u2039', onclick: step(-1) }),
+          el('span', { text: `${i + 1} of ${people.length}` }),
+          el('button', { class: 'deskBtn ghost', type: 'button', 'aria-label': 'Next person', text: '\u203a', onclick: step(1) })) : null));
+    card.addEventListener('click', e => { if (e.target === card) shut(); });
+    const desk = board.closest('.desk');
+    if (!desk) card.classList.add('loose');           // not on a desk panel: it covers the whole screen itself
+    (desk || document.body).append(card);
+    // (a desk panel closes a .deskReader on Esc by itself; anywhere else, and to clear the lit photo, this does)
+    if (!onKey) { onKey = e => { if (!card || !card.isConnected) { shut(); return; } if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); shut(); } else if (e.key === 'ArrowLeft') step(-1)(); else if (e.key === 'ArrowRight') step(1)(); }; window.addEventListener('keydown', onKey, true); }
+    if (!had) card.querySelector('.deskX').focus();
+    if (onPick) onPick(p);
+  };
   const cards = people.map((p, i) => {
     const b = el('button', { class: 'deskPhoto ' + p.state + (p.known ? ' known' : ''), type: 'button', 'data-id': p.id, style: `--r:${((i * 37) % 7 - 3) * 0.7}deg`, 'aria-label': `${p.name || 'Unknown'}: ${p.state === 'saved' ? 'saved' : p.state === 'taken' ? 'taken' : 'still out there'}`,
-      onclick: () => { for (const c of cards) c.classList.toggle('on', c === b); info.textContent = p.note || (p.state === 'saved' ? `${p.name} is safe at camp.` : p.state === 'taken' ? `${p.name} was dragged away. They can still be found.` : 'Still out there.'); if (onPick) onPick(p); } },
+      onclick: () => show(i) },
       el('i', { class: 'deskClip', 'aria-hidden': 'true' }),
       el('span', { class: 'deskPic' }, p.state === 'waiting' && !p.known ? el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }) : photo(p.kind)),
       el('span', { class: 'deskName', text: p.state === 'waiting' && !p.name ? '?' : p.name }),
@@ -64,9 +103,12 @@ export function photoBoard(people, onPick) {
     return b;
   });
   const n = k => people.filter(p => p.state === k).length;
-  return el('div', { class: 'deskBoard' },
+  board.append(
     el('p', { class: 'deskTally', text: `${n('saved')} saved` + (n('taken') ? ` · ${n('taken')} taken` : '') + (n('waiting') ? ` · ${n('waiting')} still out there` : '') }),
-    el('div', { class: 'deskPhotos' }, cards), info);
+    el('div', { class: 'deskPhotos' }, cards));
+  board.open = id => { const i = people.findIndex(p => p.id === id); if (i >= 0) show(i); };
+  board.shut = shut;
+  return board;
 }
 
 // journal(pages, onRead) -> the pages you've found, pinned up. pages: [{ id, title, text, from,

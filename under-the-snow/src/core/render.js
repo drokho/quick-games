@@ -20,9 +20,12 @@ import { drawThrown, drawThrownShadows } from '../world/items.js';
 import { drawSceneryShadows, drawSceneryUp } from '../world/props.js';
 import { terrainDrawFlat, terrainDrawUp } from '../world/terrain/index.js';
 
-export function draw() {
+// `quiet`: the game is stopped for a card, a lesson or a menu. The screen shake is left out then,
+// so the picture you read a card over is still (and not frozen part-way through a jolt).
+export function draw(quiet) {
   figuresFrame();
-  const shx = G.shake > 0 ? rand(-1, 1) * G.shake : 0, shy = G.shake > 0 ? rand(-1, 1) * G.shake : 0;
+  const sh = quiet ? 0 : G.shake;
+  const shx = sh > 0 ? rand(-1, 1) * sh : 0, shy = sh > 0 ? rand(-1, 1) * sh : 0;
   drawSnow(shx, shy);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -32,7 +35,7 @@ export function draw() {
   const padOn = G.escape.visible();
 
   ctx.save();
-  if (G.shake > 0) ctx.translate(shx, shy);
+  if (sh > 0) ctx.translate(shx, shy);
 
   // ----- everything that lies flat on the snow, drawn squashed -----
   ctx.save();
