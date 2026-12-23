@@ -6,6 +6,7 @@
 import { store } from './run.js';
 import { audioInit, setRumble, sfx, stopEngine } from './core/audio.js';
 import { updateBits } from './core/fx.js';
+import { clearWaves, updateWaves } from './party/waves.js';
 import { buildSlots, hud } from './core/hud.js';
 import { F, G } from './core/state.js';
 import { $, clock, show } from './core/util.js';
@@ -212,5 +213,6 @@ export function update(dt) {
   if (playing && F.nearHunting && F.near < 70) G.shake = Math.max(G.shake, (1 - F.near / 70) * 3);
   updateDeath(dt);
   updateBits(dt);
+  updateWaves(dt);                // the ripples your noise makes on the snow (party/waves.js)
   hud();
 }

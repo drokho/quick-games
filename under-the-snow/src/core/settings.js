@@ -33,6 +33,11 @@ export function stickGeom() {
   const r = e.getBoundingClientRect(); if (!r.width) return null;
   return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, r: r.width / 2, k: r.width / (PACE.stickFull * 2) };
 }
+// the fixed stick's rings are the size the pace settings say (party/player.js PACE)
+export function syncStickSize() {
+  const s = $('stick'); if (!s) return;
+  s.style.setProperty('--full', `${PACE.stickFull * 2}px`); s.style.setProperty('--quiet', `${PACE.stickQuiet * 2}px`);
+}
 // moves the knob to where the thumb is (dx, dy in screen pixels from the stick's centre)
 export function setKnob(dx, dy, k) {
   const b = $('stickKnob'); if (!b) return;
@@ -140,7 +145,7 @@ export function initSettings() {
   opts.stick = store.get('stickChosen', false) ? (saved === 'fixed' ? 'fixed' : 'float') : placed ? 'fixed' : 'float';
   if (saved !== opts.stick) store.set('stick', opts.stick);
   const s = $('stick');
-  s.style.setProperty('--full', `${PACE.stickFull * 2}px`); s.style.setProperty('--quiet', `${PACE.stickQuiet * 2}px`);
+  syncStickSize();
   paintControls();
   initLayout();
   $('pauseBtn').addEventListener('click', () => openPause());

@@ -692,3 +692,21 @@ This game is also on F12 Games (https://games.f12crowd.com/games/under-the-snow/
 (the RUN SDK is swapped for `../f12-games/platform/run-shim.ts`).
 - Release to F12 with `npm run release -- --pwa`; a `rundot deploy` that Claude runs also updates F12 (hook).
 - After adding a new RundotGameAPI call, run `node ../f12-games/tools/check-sdk.mjs .` and fill any gap in the shim.
+
+## Sound waves and the wider creep zone (DEMO branch, not released)
+
+Branch `claude/saga-sound-waves`, for the owner to approve. Not on main.
+
+- `src/party/waves.js`: ripples on the snow from your feet, always on (no scientist needed). They use the
+  numbers the monsters hear (`monsters/noise.js`): a ripple leaves you every 0.95 s just above a creep
+  down to 0.2 s at a full walk (0.14 s boosted), travels at 62 to 250 units a second (330 boosted), goes
+  out to `hearRange(G.loud)` and fades to nothing there. No noise, no ripples. Digging, a thrown
+  noisemaker and the way out's loud job make their own from where they are. A ripple is red if a
+  leviathan was inside that noise when it left. `WAVES.style` is 'rings', 'arcs' or 'off'.
+- `PACE` (party/player.js): the stick's creep zone is 42 of 78 px (was 26 of 56) and the pace anywhere
+  inside it is the one quiet pace (`flat`). `STICKS.old` / `setStickFeel()` switch back for comparing.
+  A light `buzz` as the thumb crosses the edge (core/input.js).
+- The scientist's `noiseRing` is still there and now doubles up with the ripples: it needs a new skill
+  before this ships.
+- Demo build: `VITE_WAVES_DEMO=1 npm run build:demo` starts straight in level 1 with two switches
+  (`src/core/waves-demo.js`); nothing of it is in the normal builds.

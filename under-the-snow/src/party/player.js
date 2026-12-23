@@ -38,9 +38,15 @@ export const DROP_TIME = 2.6;        // seconds the parachute drop at the start 
 export const PACE = {
   quiet: 0.32,     // at or below this you make no noise at all (about a third of a normal walk: safe, and very slow)
   walk: 1,         // the stick pushed all the way
-  stickQuiet: 26,  // the stick's quiet zone: pushed less than this many pixels you creep...
-  stickFull: 56    // ...and pushed this far you walk
+  // The stick's creep zone is the inner half and a bit of its travel, and anywhere inside it you
+  // creep at the one quiet pace (flat: true), so a wobbling thumb doesn't matter. Before, it was
+  // 26 of 56 pixels and the pace inside it ran from 60% to 100% of the quiet pace.
+  stickQuiet: 42,  // the stick's quiet zone: pushed less than this many pixels you creep...
+  stickFull: 78,   // ...and pushed this far you walk
+  flat: true       // one creep pace anywhere in the quiet zone
 };
+export const STICKS = { old: { stickQuiet: 26, stickFull: 56, flat: false }, new: { stickQuiet: 42, stickFull: 78, flat: true } };
+export function setStickFeel(name) { Object.assign(PACE, STICKS[name]); }
 export const HP_MAX = 100;
 export const GRAB_HURT = 34;         // health a grab costs (a level can set its own: `grabHurt` in its data)
 export const grabCost = () => (G.level && G.level.grabHurt) || GRAB_HURT;

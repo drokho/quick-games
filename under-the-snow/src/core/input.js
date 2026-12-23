@@ -11,9 +11,17 @@ import { PACE } from '../party/player.js';
 import { useDevice, useKit } from '../world/devices.js';
 import { useBoost } from '../world/items.js';
 import { STICK_REACH } from './settings.js';
+import { buzz } from '../run.js';
 
 // k: how much the layout has scaled the fixed stick (1 for the floating one); fixed: this press is on the fixed stick
 export const inp = { active: false, id: null, ax: 0, ay: 0, cx: 0, cy: 0, keys: new Set(), shift: false, k: 1, fixed: false };
+// a tick under your thumb as it crosses the edge of the creep zone (with a little slack, so it can't chatter)
+let creeping = true;
+function edgeTick() {
+  const d = Math.hypot(inp.cx - inp.ax, inp.cy - inp.ay) / (inp.k || 1);
+  const now = creeping ? d <= PACE.stickQuiet + 3 : d < PACE.stickQuiet - 3;
+  if (now !== creeping) { creeping = now; if (G.mode === 'play') buzz('light'); }
+}
 export const lift = e => { if (e.pointerId === inp.id) { inp.active = false; if (inp.fixed) setKnob(0, 0); } };
 export const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 
@@ -31,17 +39,18 @@ window.addEventListener('pointerdown', e => {
     if (!g || Math.hypot(e.clientX - g.cx, e.clientY - g.cy) > g.r * STICK_REACH) return;
     inp.fixed = true; inp.k = g.k; inp.ax = g.cx; inp.ay = g.cy;
     inp.active = true; inp.id = e.pointerId; inp.cx = e.clientX; inp.cy = e.clientY;
-    setKnob(inp.cx - inp.ax, inp.cy - inp.ay, inp.k);
+    setKnob(inp.cx - inp.ax, inp.cy - inp.ay, inp.k); creeping = true;
     return;
   }
   if (inp.active && !inp.fixed && e.pointerId !== inp.id) return;   // a second finger doesn't take the floating stick from the first
   inp.fixed = false; inp.k = 1;
   inp.active = true; inp.id = e.pointerId;
-  inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY;
+  inp.ax = inp.cx = e.clientX; inp.ay = inp.cy = e.clientY; creeping = true;
 });
 window.addEventListener('pointermove', e => {
   if (!inp.active || e.pointerId !== inp.id) return;
   inp.cx = e.clientX; inp.cy = e.clientY;
+  edgeTick();
   if (inp.fixed) { setKnob(inp.cx - inp.ax, inp.cy - inp.ay, inp.k); return; }
   // the stick's centre follows a long drag, so turning back is always quick
   const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay, d = Math.hypot(dx, dy), max = PACE.stickFull;
@@ -91,7 +100,7 @@ export function moveDir() {
     const dx = inp.cx - inp.ax, dy = inp.cy - inp.ay, d = Math.min(PACE.stickFull, Math.hypot(dx, dy) / (inp.k || 1));
     if (d > 9) {
       x = dx; y = dy;
-      want = d <= PACE.stickQuiet ? PACE.quiet * lerp(0.6, 1, (d - 9) / (PACE.stickQuiet - 9))
+      want = d <= PACE.stickQuiet ? (PACE.flat ? PACE.quiet : PACE.quiet * lerp(0.6, 1, (d - 9) / (PACE.stickQuiet - 9)))
         : lerp(PACE.quiet, PACE.walk, (d - PACE.stickQuiet) / (PACE.stickFull - PACE.stickQuiet));
     }
   }
@@ -107,9 +116,9 @@ export function drawStickUI() {
     const d = Math.hypot(inp.cx - inp.ax, inp.cy - inp.ay), quiet = d <= PACE.stickQuiet;
     ctx.strokeStyle = 'rgba(22,32,44,.22)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickFull, 0, 7); ctx.stroke();
-    ctx.fillStyle = quiet ? 'rgba(47,125,58,.16)' : 'rgba(47,125,58,.07)';
+    ctx.fillStyle = quiet ? 'rgba(47,125,58,.2)' : 'rgba(47,125,58,.08)';
     ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickQuiet, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(47,125,58,.6)'; ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = quiet ? 'rgba(47,125,58,.85)' : 'rgba(47,125,58,.6)'; ctx.lineWidth = quiet ? 2.5 : 2; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.arc(inp.ax, inp.ay, PACE.stickQuiet, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = quiet ? 'rgba(47,125,58,.5)' : 'rgba(22,32,44,.26)';
     ctx.beginPath(); ctx.arc(inp.cx, inp.cy, 18, 0, 7); ctx.fill();

@@ -14,6 +14,7 @@ import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/play
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawBonks } from '../monsters/walls.js';
+import { drawWaves } from '../party/waves.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -52,6 +53,7 @@ export function draw(quiet) {
   drawSceneryShadows();
   drawBumpsFlat();
   drawCocoonsFlat();
+  drawWaves();                    // the noise you are making, as ripples on the snow
   for (const b of beasts) MONSTERS[b.type].drawTrail(b);
   drawRings();
   // shadows under the things that stand up
