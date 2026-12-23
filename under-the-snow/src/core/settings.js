@@ -1,6 +1,7 @@
 // The pause menu, the settings screen and the joystick choice (floating or fixed).
 // Saved: `stick` ('float' | 'fixed'), `stickChosen` (the player picked a joystick in Settings), `muted` (by core/audio.js)
-// and `hud` (the layout, by core/layout.js). Fixed is the default; Floating only sticks if the player chose it.
+// and `hud` (the layout, by core/layout.js). Floating is the default (the owner's call, 2026-12-23); Fixed sticks if the player
+// chose it in Settings, or had already moved or resized the fixed joystick in the layout editor.
 import { track } from './analytics.js';
 import { store } from '../run.js';
 import { AC } from './audio.js';
@@ -17,7 +18,7 @@ import { PACE } from '../party/player.js';
 import { replayIntro, skipTutorial, tutActive } from './tutorial.js';
 
 export const STICK_REACH = 1.3;      // a touch this many stick-radii from the fixed stick's centre still takes hold of it
-export const opts = { stick: 'fixed' };
+export const opts = { stick: 'float' };
 let screen = null;                   // which of our screens is up: null | 'pause' | 'settings'
 let back = 'title';                  // where Settings was opened from, so Done goes back there
 
@@ -131,10 +132,12 @@ export function uiTick() {
 }
 
 export function initSettings() {
-  // Fixed unless the player picked Floating in Settings. A 'float' saved before Fixed became the
-  // default carries no `stickChosen` mark, so it is moved to Fixed once.
-  const saved = store.get('stick', 'fixed');
-  opts.stick = saved === 'float' && store.get('stickChosen', false) ? 'float' : 'fixed';
+  // Floating unless the player picked a joystick in Settings (`stickChosen`), which is kept either way.
+  // A save with no pick was on the old default (Fixed): it moves to Floating, unless its layout has
+  // the fixed joystick moved, resized or faded, which shows the player wanted that one.
+  const saved = store.get('stick', 'float'), hudSaved = store.get('hud', {}) || {};
+  const placed = Object.values(hudSaved).some(l => l && l.stick);
+  opts.stick = store.get('stickChosen', false) ? (saved === 'fixed' ? 'fixed' : 'float') : placed ? 'fixed' : 'float';
   if (saved !== opts.stick) store.set('stick', opts.stick);
   const s = $('stick');
   s.style.setProperty('--full', `${PACE.stickFull * 2}px`); s.style.setProperty('--quiet', `${PACE.stickQuiet * 2}px`);
