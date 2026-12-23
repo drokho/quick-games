@@ -101,3 +101,5 @@ body.editing .freeze, body.editing .chill, body.editing .note { display: none; }
 
 /* a very narrow phone: the fixed joystick sits above the row of buttons so they don't overlap */
 @media (max-width: 339px) { .stick { bottom: calc(118px + env(safe-area-inset-bottom)); } }
+/* a narrow phone: the fixed joystick where the stylesheet puts it is drawn smaller, so it clears the buttons (a placed one keeps the size it was given) */
+@media (max-width: 359px) { .stick:not(.free) { transform-origin: 0 100%; scale: .74; } }

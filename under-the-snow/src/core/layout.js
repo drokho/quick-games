@@ -38,7 +38,9 @@ function safe() {
 // controls, below the bars at the top)
 function keepOn(id, x, y, s) {
   const e = elOf(id), sf = safe();
-  const w = (e.offsetWidth || 84) * s / 2, h = (e.offsetHeight || 84) * s / 2;
+  // (a hidden piece has no size: the fixed joystick's comes from its --full, set from the pace settings)
+  const full = parseFloat(e.style.getPropertyValue('--full')) || 84;
+  const w = (e.offsetWidth || full) * s / 2, h = (e.offsetHeight || full) * s / 2;
   const x0 = sf.l + EDGE + w, x1 = innerWidth - sf.r - EDGE - w;
   const y0 = sf.t + (THUMB.includes(id) ? TOP_KEEP : EDGE) + h, y1 = innerHeight - sf.b - EDGE - h;
   return [x0 > x1 ? innerWidth / 2 : clamp(x, x0, x1), y0 > y1 ? (y0 + y1) / 2 : clamp(y, y0, y1)];

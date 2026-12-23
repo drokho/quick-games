@@ -41,7 +41,5 @@ for (let i = 0; i < 80; i++) G.flakes.push({ x: Math.random() * W, y: Math.rando
 prepareMission(LEVEL_1);          // laid out behind the title screen; Start plays it
 window.addEventListener('resize', resize);
 startLoop();
-// the sound-waves demo build (VITE_WAVES_DEMO=1 npm run build:demo): straight into level 1, with switches to compare
-if (import.meta.env.VITE_WAVES_DEMO) import('./core/waves-demo.js');
 // a look at the camp scene and desk panels with made-up data (meta/camp/demo.js): only with ?campdemo in the address
 if (/[?&]campdemo\b/.test(location.search)) import('./meta/camp/demo.js');

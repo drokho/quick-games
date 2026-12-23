@@ -26,7 +26,9 @@ export function initOverworld() {
 
 // where each stop is: the camp at the foot (index 0), then the levels up the mountain
 function layout() {
-  const w = scroller.clientWidth || 360, vh = scroller.clientHeight || 500;
+  // (the width of the mountain's own column, which the stylesheet caps and centres: not the whole screen's,
+  // or on a wide screen everything is laid out round a centre line far to the right of the column)
+  const w = world.clientWidth || Math.min(560, scroller.clientWidth) || 360, vh = scroller.clientHeight || 500;
   const n = levels.length, h = Math.max(vh, 190 + n * NODE_GAP + 120), cx = w / 2;
   world.style.height = h + 'px';
   nodes = [{ camp: true, x: cx, y: h - 78 }];

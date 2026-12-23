@@ -1,6 +1,6 @@
 // Stand-in for run.js in the demo build (`vite build --mode demo`): no RUN SDK, no leaderboard.
 // The save lives in memory, with a copy in the browser's storage when that's allowed.
-const KEY = import.meta.env.VITE_WAVES_DEMO ? 'under-the-snow-waves-demo' : 'under-the-snow-demo';
+const KEY = 'under-the-snow-demo';
 let save = {};
 try { save = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 export const store = {

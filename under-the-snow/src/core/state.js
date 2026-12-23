@@ -34,7 +34,7 @@ export const G = {
   level: null, roles: [], escape: null, woken: [],
   // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):
   // speed (x walking speed), fixTime (x the escape job's seconds), medicEvery (x the medic's recharge),
-  // lures / boosts (extra to start with), shows ({ noiseRing, monsterMood } on from the start)
+  // lures / boosts (extra to start with), shows ({ hearRing, monsterMood } on from the start)
   bonus: { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} }
 };
 

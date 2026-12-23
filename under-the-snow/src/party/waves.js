@@ -10,10 +10,11 @@ import { clamp, lerp } from '../core/util.js';
 import { ctx } from '../core/view.js';
 import { hearRange, jobNoise, lureNoise } from '../monsters/noise.js';
 import { DIG_HEAR } from '../world/bumps.js';
+import { partyShows } from './train.js';
 
 export const WAVES = {
   style: 'rings',            // 'rings', 'arcs' (broken rings) or 'off'
-  gapQuiet: 0.95, gapLoud: 0.2, gapBoost: 0.14,      // seconds between ripples: just above a creep / a full walk / a speed boost
+  gapQuiet: 1.0, gapLoud: 0.3, gapBoost: 0.22,      // seconds between ripples: just above a creep / a full walk / a speed boost
   speedQuiet: 62, speedLoud: 250, speedBoost: 330,   // how fast a ripple travels (ground units a second)
   dig: { gap: 0.32, speed: 95 }, lure: { gap: 0.26, speed: 340 }, job: { gap: 0.45, speed: 430 }
 };
@@ -57,8 +58,28 @@ export function updateWaves(dt) {
   for (const w of pool) if (w.on) { w.r += w.v * dt; if (w.r >= w.max) w.on = false; }
 }
 
+// THE SCIENTIST'S INSTRUMENTS: a ring round each leviathan at the distance it would hear you from.
+// While you are making a noise that is how far this noise carries (step inside the ring, or let
+// the ring reach you, and you are heard: it turns red). While you are silent it is a faint dashed
+// ring at the distance a full walk would be heard from, so you can see how close a walk can take you.
+function drawHearRings() {
+  if (G.mode !== 'play' || !partyShows('hearRing')) return;
+  const p = G.player, loud = G.loud > 0, want = hearRange(loud ? G.loud : 1);
+  for (const b of G.beasts) {
+    if (b.type !== 'leviathan') continue;
+    b.hearShown = b.hearShown ? b.hearShown + (want - b.hearShown) * 0.12 : want;
+    const inside = loud && Math.hypot(b.x - p.x, b.y - p.y) < b.hearShown;
+    ctx.lineWidth = inside ? 3 : 2;
+    ctx.strokeStyle = inside ? 'rgba(196,62,48,.6)' : loud ? 'rgba(18,130,122,.5)' : 'rgba(18,130,122,.28)';
+    ctx.setLineDash(loud ? [14, 7] : [5, 11]);
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.hearShown, 0, 6.2832); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
 // flat on the snow (the squashed ground pass), under everything that stands up
 export function drawWaves() {
+  drawHearRings();
   if (WAVES.style === 'off') return;
   const arcs = WAVES.style === 'arcs';
   for (const w of pool) {
@@ -66,14 +87,16 @@ export function drawWaves() {
     const k = w.r / w.max;
     // bright as it leaves you, fading to nothing as it reaches the edge of where it can be heard
     const a = w.a * clamp(w.r / 14, 0, 1) * (1 - k) * (1 - k * k * 0.5) * 1.35;
-    if (a < 0.012) continue;
-    ctx.lineWidth = 3.4 - 1.6 * k;
+    if (a < 0.03) continue;
+    ctx.lineWidth = 2.6 - 1.2 * k;
     ctx.strokeStyle = w.hot ? `rgba(196,62,48,${a})` : `rgba(44,84,150,${a})`;
     ctx.beginPath();
     if (arcs) { for (let i = 0; i < 3; i++) { const s = w.rot + i * 2.094; ctx.moveTo(w.x + Math.cos(s) * w.r, w.y + Math.sin(s) * w.r); ctx.arc(w.x, w.y, w.r, s, s + 1.45); } }
     else ctx.arc(w.x, w.y, w.r, 0, 6.2832);
     ctx.stroke();
     // a thin pale crest just inside it, so it reads as a ripple on the snow and not a drawn line
+    // (only on the near ones: far out it can't be seen, and a big circle is the dear part of this)
+    if (k > 0.35) continue;
     ctx.lineWidth = 1.2; ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, a * 1.5)})`;
     ctx.beginPath();
     if (arcs) { for (let i = 0; i < 3; i++) { const s = w.rot + i * 2.094; ctx.moveTo(w.x + Math.cos(s) * (w.r - 2.6), w.y + Math.sin(s) * (w.r - 2.6)); ctx.arc(w.x, w.y, Math.max(1, w.r - 2.6), s, s + 1.45); } }

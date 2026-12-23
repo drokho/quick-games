@@ -36,7 +36,7 @@ export const TUT = {
   closeGap: 7,            // seconds of play between the noisemaker lesson and the boost lesson
   grace: 1.3,             // seconds nothing can grab you after a hold lets go
   hintWalk: 70,           // the "drag to walk" hint goes once you have walked this far
-  creepHint: 9,           // seconds the creeping hint stays
+  creepHint: 12,          // seconds the creeping hint stays
   pulse: 7000,            // ms the other people's arrows pulse once they appear
   coldAt: 42,             // warmth at which the cold is explained
   hurtBy: 40, fightLong: 80   // the radio is explained when the last fight is going badly: health this low, or this many seconds of it
@@ -63,8 +63,8 @@ const TEXT = {
   controlsFloat: 'You can change the size and position of the buttons at any time, and swap to a joystick that stays in one place.\n\nPress the pause button at the top of the screen, then Settings.',
   hintWalk: 'Drag the joystick to walk. Follow the flashing arrow.',
   hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing arrow.',
-  hintCreep: 'Push the joystick only a little to creep. Creeping is silent.',
-  hintCreepFloat: 'Drag only a little to creep. Creeping is silent.'
+  hintCreep: 'Keep the joystick inside its inner ring to creep. Creeping is silent. The ripples on the snow show how far your noise carries.',
+  hintCreepFloat: 'Keep your thumb inside the inner ring to creep. Creeping is silent. The ripples on the snow show how far your noise carries.'
 };
 
 let hooks = null;                 // { skip(), replay() } from meta/flow.js

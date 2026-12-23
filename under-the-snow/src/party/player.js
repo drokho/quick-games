@@ -45,8 +45,7 @@ export const PACE = {
   stickFull: 78,   // ...and pushed this far you walk
   flat: true       // one creep pace anywhere in the quiet zone
 };
-export const STICKS = { old: { stickQuiet: 26, stickFull: 56, flat: false }, new: { stickQuiet: 42, stickFull: 78, flat: true } };
-export function setStickFeel(name) { Object.assign(PACE, STICKS[name]); }
+
 export const HP_MAX = 100;
 export const GRAB_HURT = 34;         // health a grab costs (a level can set its own: `grabHurt` in its data)
 export const grabCost = () => (G.level && G.level.grabHurt) || GRAB_HURT;
@@ -250,14 +249,9 @@ export function drawPrints() {
   }
 }
 
-// flat on the snow under the party: the scientist's noise ring, shadows, the boost rings, the hole a catch leaves
+// flat on the snow under the party: shadows, the boost rings, the hole a catch leaves
 export function drawPartyFlat(psc) {
   const p = G.player;
-  if (G.mode === 'play' && partyShows('noiseRing') && G.loud > 0) {
-    // the scientist's instruments: how far your noise carries right now
-    ctx.strokeStyle = 'rgba(18,130,122,.55)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.arc(p.x, p.y, hearRange(G.loud), 0, 7); ctx.stroke(); ctx.setLineDash([]);
-  }
   ctx.fillStyle = 'rgba(52,74,108,.4)';
   if (psc > 0.02 && !p.gone) {
     // (during the drop your shadow starts faint and wide and sharpens as you come down)
