@@ -80,6 +80,7 @@ export function reset() {
   G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
   for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
   G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
+  G.freed = [];                   // types broken out of a cocoon this mission (world/cocoons.js)
   resetLosses(); resetRadio();   // nobody taken, no pickup called
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = stock.sticks || 0; G.sq = null; G.finds = []; G.digLog = [];
   // the belt (which devices you brought), health packs and this level's page; noisemakers and sticks only count with the noisemaker on the belt
@@ -119,6 +120,7 @@ function endMission(outcome, extra) {
   const result = {
     levelId: current.id, outcome, method: escaped ? G.method || G.escape.id : null, time: G.time,
     saved: escaped ? withYou : [],
+    freed: (G.freed || []).slice(),                   // types broken out of a cocoon this mission (banked as `heard` for the ones who got out)
     taken: lostIds, lost: lostIds,
     stock: { boosts: G.boosts, lures: G.lures, sticks: G.sticks, kits: G.kits, dev: { ...G.dev } },   // what you were carrying at the end (banked by the map only if you got out)
     belt: G.belt.slice(),                             // the device kinds you had with you

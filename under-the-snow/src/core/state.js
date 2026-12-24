@@ -20,7 +20,7 @@ export const G = {
   // haul = someone being dragged off now, furrows = the grooves that leaves, away = monsters gone under with someone ({ m, left })
   haul: null, furrows: [], away: [],
   // this attempt at the level (level.js applyLevel, from the save): { away: [types already saved], cocoons: [types taken earlier], noVehicle, forFun }
-  attempt: {}, cocoons: [], cocoon: null, cocoonTold: false,
+  attempt: {}, cocoons: [], cocoon: null, cocoonTold: false, freed: [],
   lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
   // the radio (escapes/radio.js): the pickup on its way, its ending, and how you got out if not by the level's escape
   radio: null, rend: null, method: null,

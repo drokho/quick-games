@@ -7,6 +7,9 @@
 //   G.cocoons: [{ role, x, y, t (seconds of work done), freed, a (the way the drag marks lead in), v }]
 //   G.cocoon:  the one being worked on this frame, or null
 // Which people are in one comes from the level's `attempt.cocoons` (set from the save by meta/flow.js).
+// Every level also has one person who was in a cocoon before you ever got there (the level's `cocooned`,
+// the owner's rule of 2026-12-24): they are in `attempt.found` too, and their cocoon has `start: true`.
+// Nothing else about that cocoon is different. Anyone broken out says one short line (HEARD) on their card.
 import { buzz } from '../run.js';
 import { noiseHit, sfx, tone } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
@@ -18,6 +21,8 @@ import { Y, ctx, vis } from '../core/view.js';
 import { SPRITE_H, SPRITE_W, sprite } from '../meta/sprites.js';
 import { dropping } from '../party/player.js';
 import { joinParty } from '../party/train.js';
+import { tutCocoon } from '../core/tutorial.js';
+import { heardLine } from '../monsters/lore.js';
 import { PEOPLE } from '../registry.js';
 import { HUT_D, HUT_W } from './buildings.js';
 import { MAP_H, MAP_W } from './map.js';
@@ -26,12 +31,14 @@ import { bareIce, thinAt } from './terrain/lake.js';
 export const COCOON_TIME = 15;       // seconds of standing still on it, in all, to break someone out
 export const COCOON_R = 24;          // how close to its middle you have to stand
 export const COCOON_HINT = 110;      // this close to one for the first time, a card says what it is
+export const START_NEAR = 240;       // a cocoon someone starts the level in is no farther than this from a supply building's door
 export const COCOON_STAGES = 5;      // pictures of it from whole (0) to nearly open (4)
 
 // (called from makeMap() once the level's ground is laid out) a place for each person taken before
 export function placeCocoons(start) {
   G.cocoons = []; G.cocoon = null; G.cocoonTold = false;
   const pd = G.pad;
+  const found = (G.attempt && G.attempt.found) || [];
   for (const id of (G.attempt && G.attempt.cocoons) || []) {
     const role = PEOPLE[id];
     if (!role || !G.roles.includes(role)) continue;
@@ -43,12 +50,15 @@ export function placeCocoons(start) {
       if (G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + 90 && Math.abs(h.y - y) < HUT_D / 2 + 90)) continue;      // clear of every building
       if (G.huts.some(h => h.role && Math.hypot(h.x - x, h.y - y) < 700 * e)) continue;                                // not beside someone's hut
       if (G.cocoons.some(c => Math.hypot(c.x - x, c.y - y) < 900 * e)) continue;
+      // someone who was in one before you came lies within reach of a supply building: somewhere to get out of the
+      // cold and out of hearing between spells of work (the limit goes if nowhere fits)
+      if (found.includes(id) && i <= 600 && !G.huts.some(h => !h.role && Math.hypot(h.x - x, h.y + HUT_D / 2 - y) < START_NEAR)) continue;
       // on a lake: on the shore or a drift, never bare or thin ice
       if ([[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]].some(([dx, dy]) => bareIce(x + dx, y + dy) || thinAt(x + dx, y + dy))) continue;
       spot = { x, y };
     }
     if (!spot) spot = { x: clamp(start.x + rand(-400, 400), 200, MAP_W - 200), y: MAP_H / 2 };
-    G.cocoons.push({ role, x: spot.x, y: spot.y, t: 0, freed: false, a: rand(0, 6.283), v: Math.random(), tick: 0 });
+    G.cocoons.push({ role, x: spot.x, y: spot.y, t: 0, freed: false, a: rand(0, 6.283), v: Math.random(), tick: 0, start: found.includes(id) });
   }
   // nothing else stands in the hollow
   for (const c of G.cocoons) {
@@ -69,7 +79,9 @@ export function updateCocoons(dt) {
     const d = dist(c, p);
     if (!G.cocoonTold && d < COCOON_HINT) {
       G.cocoonTold = true;
-      note(`That is ${c.role.the}, in a cocoon. Stand on it and keep still to break them out: ${COCOON_TIME} seconds in all. You can step away and come back, the cracks stay. Breaking a cocoon is cold work, and any monster close by will hear it.`);
+      const first = tutCocoon(c);            // the first play explains what a cocoon is (core/tutorial.js)
+      if (first) note(first.text, first.opts);
+      else note(`That is ${c.role.the}, in a cocoon${c.start ? ', alive' : ''}. Stand on the cocoon and keep still to break them out: ${COCOON_TIME} seconds in all. You can step away and come back, the cracks stay. Breaking a cocoon is cold work, and any monster close by will hear it.`);
     }
     if (d >= COCOON_R || F.dir) continue;
     G.cocoon = c; G.digging = true;              // (heard like digging: monsters/noise.js, DIG_HEAR)
@@ -91,7 +103,9 @@ function breakOut(c) {
   c.t = COCOON_TIME; c.freed = true; c.openT = G.t; G.cocoon = null;
   puff(c.x, c.y, 26, 150, 0.8); crack(c.x, c.y, 14, 150); G.shake = Math.max(G.shake, 7);
   noiseHit(1800, 3, 0.4, 0.3); tone(300, 90, 0.25, 0.3, 'sawtooth');
-  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon and with you again: ${c.role.joinText}`, c.role.name.toUpperCase() + ' IS FREE', 'cocoon');
+  (G.freed || (G.freed = [])).push(c.role.id);
+  const said = heardLine(c.role.id);
+  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon${c.start ? '' : ' and with you again'}.\n\n"${said}"\n\n${c.role.joinText.charAt(0).toUpperCase() + c.role.joinText.slice(1)}`, c.role.name.toUpperCase() + ' IS FREE', 'cocoon', c.start ? { start: true } : null);
   hud();
 }
 // (tests) break one open now

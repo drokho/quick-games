@@ -19,6 +19,9 @@ export const LEVEL_1 = {
     { id: 'l1-pilot', type: 'pilot', name: 'Mara', kind: 'useful' },
     { id: 'l1-medic', type: 'medic', name: 'Tomas', kind: 'useful' }
   ],
+  // who is already in a cocoon when you arrive (a type from `people`): taken before you got here. Every level has one
+  // (the owner's rule, 2026-12-24): see "Someone starts in a cocoon" in CLAUDE.md
+  cocooned: 'sci',
   escape: { type: 'helicopter' },   // a kind from ESCAPES
   grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: {
@@ -32,5 +35,5 @@ export const LEVEL_1 = {
   // in, and how many people you must have saved in all before it opens
   overworld: { order: 1, zone: 'pines', needs: 0 },
   // what the briefing card says before you drop in
-  briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to the helicopter.' }
+  briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to the helicopter. The leviathan has already taken one of them: Ansel is alive in a cocoon out on the snow.' }
 };

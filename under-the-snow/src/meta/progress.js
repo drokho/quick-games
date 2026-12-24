@@ -38,6 +38,8 @@ export function relativeOf(levels, q) {
   return (q.family && all.find(o => o.id === q.family)) || all.find(o => o.family === q.id) || null;
 }
 
+// has this person been brought home out of a cocoon?
+export const wasCocooned = q => ((save().levels[(q.level && q.level.id) || q.levelId] || {}).heard || []).includes(q.id);
 export const totalSaved = () => allSaved().size;
 // A level is open when you've saved enough people in all, and you've got out of the one before it at least once.
 export function lockOf(levels, lv) {
@@ -54,18 +56,24 @@ export function statusOf(levels, lv) {
 }
 // Where each of a level's people stands before an attempt: 'saved' (at camp), 'taken' (dragged
 // away on an earlier attempt: in a cocoon) or 'waiting' (in their hut, not found yet).
+// Every level has one person who is in a cocoon before you ever get there (the level's `cocooned`, a type):
+// until they are saved they are in a cocoon on every attempt, taken by you or not.
+export const startsCocooned = (lv, q) => !!lv.cocooned && q.type === lv.cocooned;
+export const inCocoon = (lv, q) => stateOf(lv, q) === 'taken' || (stateOf(lv, q) === 'waiting' && startsCocooned(lv, q));
 export function stateOf(lv, q) { return savedIn(lv.id).has(q.id) ? 'saved' : takenIn(lv.id).has(q.id) ? 'taken' : 'waiting'; }
 // What the next attempt at a level looks like (handed to the game as the level's `attempt`):
 //   away      types already saved: not out there, not in the line
 //   cocoons   types taken before and not rescued: in a cocoon instead of a hut
 //   noVehicle the level has been got out of once, so its way out has gone: leave by radio
 //   forFun    everyone here is saved already: it plays like a first visit and banks nobody
+//   found     the types among `cocoons` who were in one before you ever got here (the level's `cocooned`), not dragged off on a try of yours
 export function attemptFor(levels, lv) {
   const ppl = peopleOf(lv), st = statusOf(levels, lv);
-  if (st.complete) return { away: [], cocoons: [], noVehicle: false, forFun: true };
+  const found = ppl.filter(q => startsCocooned(lv, q) && (st.complete || stateOf(lv, q) === 'waiting')).map(q => q.type);
+  if (st.complete) return { away: [], cocoons: found, found, noVehicle: false, forFun: true };
   return {
     away: ppl.filter(q => stateOf(lv, q) === 'saved').map(q => q.type),
-    cocoons: ppl.filter(q => stateOf(lv, q) === 'taken').map(q => q.type),
+    cocoons: ppl.filter(q => inCocoon(lv, q)).map(q => q.type), found,
     noVehicle: st.escaped, forFun: false
   };
 }
@@ -108,6 +116,9 @@ export function bank(levels, lv, res, went = {}) {
   if (escaped) {
     rec.escapes++;
     for (const q of fresh) rec.saved.push(q.id);
+    // anyone who came home out of a cocoon is marked for good (`heard`: the story uses it later; world/cocoons.js HEARD)
+    const out = idsFrom(lv, res.freed);
+    for (const q of ppl) if (out.has(q.id) && savedIds.has(q.id) && !(rec.heard || (rec.heard = [])).includes(q.id)) rec.heard.push(q.id);
     if (res.method !== 'radio' && (!rec.bestTime || res.time < rec.bestTime)) rec.bestTime = Math.round(res.time);
   }
   // what you came out carrying is your stock now (any other ending leaves it as it was when you went in);
