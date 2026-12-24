@@ -814,4 +814,5 @@ Closing the game, a phone call or a reload in the middle of a mission no longer 
 - **Not kept:** missions that are not started from the map (tests, bots), and the intro replayed for practice.
 - **`SNAP_VERSION` (in `midsave.js`) is the shape of a mission's state. Raise it in any release that changes what is on `G` or how it is read** (a new field a monster cannot do without, a renamed state). A picture of another version is thrown away on launch. A picture that cannot be read drops the player on the map with a console warning.
 - **Tests:** `__test.midsave` (`now()`, `waiting()`, `picture()`, `can()`, `stats`). The check script is `/tmp/claude-0/s/810712670409/scratchpad/save/midsave.cjs` (scratch; it may be gone).
+- **Released:** F12 build `d9ef2b10bc` and RUN 2.4.0 (public, in review) on 2026-12-24, main `d9c4458`.
 - **Not done:** a picture is not taken while a card is open, so up to 5 s before the card can be replayed. Sounds that were playing (the rumble aside) are not restarted, except the pickup helicopter's and the truck's engine.
