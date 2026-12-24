@@ -166,3 +166,18 @@
 .mTop .mStat { margin-left: auto; }
 /* the layout editor opened from the camp or the map: those screens step aside so the controls show */
 body.metaEdit .meta { visibility: hidden; }
+/* a photograph used as a small portrait (meta/sprites.js portrait) */
+img.mShot { object-fit: cover; border-radius: 4px; border: 3px solid #f1ead8; box-shadow: 0 2px 5px rgba(0, 0, 0, .45); }
+/* the map over its photograph (art/gen/map.webp): dark surround, dark panel, paper-coloured stops */
+#mMap { background: #07090d; }
+.mTop { background: #0b0f15; }
+.mNode { background: #e9e2d0; border-color: #0b0f15; box-shadow: 0 3px 0 rgba(4, 6, 10, .6), 0 0 14px rgba(0, 0, 0, .55); }
+.mNode.part { background: #f3d9a0; }
+.mNode.locked { background: #5d6673; color: #0b0f15; }
+.mNode.sel { box-shadow: 0 0 0 4px #f2a516, 0 3px 0 rgba(4, 6, 10, .6), 0 0 18px rgba(242, 165, 22, .45); }
+.mNode span { background: rgba(7, 9, 13, .86); }
+.mZoneTag { background: rgba(7, 9, 13, .72); color: #cfd8e3; }
+.mPanel { background: #0f141c; color: #eef3fa; border-top: 1px solid #2a3442; }
+.mPanel .mBtn { background: #f2a516; color: #16202c; }
+@media (min-width: 600px) { .mWorld::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 60px 0 50px -30px #07090d, inset -60px 0 50px -30px #07090d; } }
+.mZoneTag, .mNode { z-index: 1; }

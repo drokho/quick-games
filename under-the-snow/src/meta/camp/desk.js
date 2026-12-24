@@ -6,6 +6,7 @@
 import { hasIcon, iconEl } from '../../core/icons.js';
 import './desk.css';
 import { lookOf, LOOKS } from '../../party/figure.js';
+import { photoImg } from '../photos.js';
 import { SPRITE_H, SPRITE_W, sprite } from '../sprites.js';
 import { el } from '../ui.js';
 
@@ -38,8 +39,10 @@ export function panel(title, content, onClose, o = {}) {
 export const section = (title, ...kids) => el('div', { class: 'deskSec' }, el('h3', { text: title }), kids);
 export const deskButton = (text, onclick, o = {}) => el('button', { class: 'deskBtn' + (o.ghost ? ' ghost' : ''), type: 'button', disabled: o.disabled ? '' : null, text, onclick });
 
-// a person's photo: head and shoulders cut from the game's own figure
-export function photo(kind) {
+// a person's photo: their photograph when there is one (meta/photos.js, by person id), else head and
+// shoulders cut from the game's own figure
+export function photo(kind, id) {
+  const im = photoImg(id, false, 'deskFace'); if (im) return im;
   const src = sprite(kind, 4), s = src.width / SPRITE_W, kid = !!(LOOKS[kind] || lookOf(kind) || {}).child;
   const c = document.createElement('canvas'), side = 26, top = kid ? 12 : 3; c.width = c.height = Math.round(side * s);
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, '#42546e'); g.addColorStop(1, '#1f2a3a'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
@@ -48,7 +51,8 @@ export function photo(kind) {
   return c;
 }
 // a big picture of a person for their card: the whole figure, from the large master
-function bigPhoto(kind) {
+function bigPhoto(kind, id) {
+  const im = photoImg(id, true, 'deskBig shot'); if (im) return im;
   // head to waist, from the large master (the whole figure would leave the face small)
   const src = sprite(kind, 10), k = src.width / SPRITE_W, kid = !!(LOOKS[kind] || lookOf(kind) || {}).child;
   const w = SPRITE_W, h = 25, top = kid ? 13 : 3, c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -76,7 +80,7 @@ export function photoBoard(people, onPick) {
     card = el('div', { class: 'deskReader deskWho', role: 'dialog', 'aria-label': p.name || 'Unknown' },
       el('article', { class: 'deskSheet deskWhoCard ' + p.state },
         el('button', { class: 'deskX', type: 'button', 'aria-label': 'Close', text: '\u00d7', onclick: shut }),
-        el('div', { class: 'deskWhoPic' }, face ? bigPhoto(p.kind) : el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }),
+        el('div', { class: 'deskWhoPic' }, face ? bigPhoto(p.kind, p.id) : el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }),
           el('em', { class: 'deskStamp big ' + p.state, text: BIG[p.state] })),
         el('h4', { text: p.name || 'Unknown' }), p.sub ? el('p', { class: 'deskFrom', text: p.sub }) : null,
         el('div', { class: 'deskNote' }, lines.map(t => el('p', { text: t }))),
@@ -97,7 +101,7 @@ export function photoBoard(people, onPick) {
     const b = el('button', { class: 'deskPhoto ' + p.state + (p.known ? ' known' : ''), type: 'button', 'data-id': p.id, style: `--r:${((i * 37) % 7 - 3) * 0.7}deg`, 'aria-label': `${p.name || 'Unknown'}: ${p.state === 'saved' ? 'saved' : p.state === 'taken' ? 'taken' : 'still out there'}`,
       onclick: () => show(i) },
       el('i', { class: 'deskClip', 'aria-hidden': 'true' }),
-      el('span', { class: 'deskPic' }, p.state === 'waiting' && !p.known ? el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }) : photo(p.kind)),
+      el('span', { class: 'deskPic' }, p.state === 'waiting' && !p.known ? el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }) : photo(p.kind, p.id)),
       el('span', { class: 'deskName', text: p.state === 'waiting' && !p.name ? '?' : p.name }),
       p.state !== 'waiting' ? el('em', { class: 'deskStamp ' + p.state, 'aria-hidden': 'true', text: STAMP[p.state] }) : null);
     return b;

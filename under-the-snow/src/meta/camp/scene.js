@@ -8,10 +8,12 @@ import { hasIcon, iconEl } from '../../core/icons.js';
 import './camp.css';
 import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
 import { el } from '../ui.js';
+import campArt from '../../art/gen/camp.webp';
 
 const K = 0.62;                       // the game's tilt: a circle on the ground is this tall
 const UW = 390;                       // the scene is laid out 390 units wide
-const MIN_UH = 470;                   // ...and never fewer units tall than this (wider screens get margins)
+const IH = UW * 1376 / 768;           // the camp photograph (art/gen/camp.webp, 9:16) is laid over the scene 390 units wide, so this tall
+const MIN_UH = 510;                   // ...and at least this much of its lower part is always in view (wider screens get margins)
 const FPS = 30;
 export const STAGE_AT = [1, 4, 8];    // people saved at which the camp steps up a stage (0..3)
 export const stageOf = n => STAGE_AT.filter(v => n >= v).length;
@@ -21,159 +23,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 const facingOf = (dx, dy) => ((Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) % 8) + 8) % 8;
 
-// ---- props: each is drawn big on its own canvas, then reduced into the scene --------------------
-function prop(w, h, M, draw) { const c = cv(w * M, h * M), x = c.getContext('2d'); x.scale(M, M); x.lineJoin = 'round'; x.lineCap = 'round'; draw(x); return { c, w, h }; }
-function snowCap(x, pts, lip) {          // a slab of snow lying on a roof: pale top, blue underside, a soft lip
-  x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath();
-  const g = x.createLinearGradient(0, pts[1][1], 0, pts[0][1] + lip); g.addColorStop(0, '#f2f7fc'); g.addColorStop(0.7, '#cbd9ea'); g.addColorStop(1, '#8ea5c2');
-  x.fillStyle = g; x.fill();
-}
-// a cabin seen from the front and a little above. o: { wall, wall2, glow, door, built, kind }
-function cabin(M, o) {
-  const W = 132, H = 118;
-  return prop(W, H, M, x => {
-    const L = 12, R = W - 12, top = 46, bot = H - 10;
-    if (!o.built) {                      // not built yet: a snowed-in frame and a stack of timber
-      x.fillStyle = 'rgba(20,30,48,.35)'; x.beginPath(); x.ellipse(W / 2, bot + 2, 56, 9, 0, 0, 7); x.fill();
-      x.strokeStyle = '#3a2e24'; x.lineWidth = 4;
-      for (const px of [L + 4, W / 2, R - 4]) { x.beginPath(); x.moveTo(px, bot); x.lineTo(px, top + 6); x.stroke(); }
-      x.beginPath(); x.moveTo(L + 4, top + 8); x.lineTo(R - 4, top + 8); x.moveTo(L + 4, top + 34); x.lineTo(R - 4, top + 34); x.stroke();
-      x.fillStyle = '#4a3a2c'; for (let i = 0; i < 4; i++) x.fillRect(L + 14 + i * 3, bot - 8 - i * 5, 54 - i * 6, 5);
-      x.fillStyle = '#dbe6f2'; for (const px of [L + 4, W / 2, R - 4]) { x.beginPath(); x.ellipse(px, top + 5, 5, 2.4, 0, 0, 7); x.fill(); }
-      x.beginPath(); x.ellipse(L + 38, bot - 25, 24, 4, 0, 0, 7); x.fill();
-      return;
-    }
-    // ground shadow and the drift it sits in
-    x.fillStyle = 'rgba(16,26,44,.4)'; x.beginPath(); x.ellipse(W / 2 + 6, bot + 1, 62, 10, 0, 0, 7); x.fill();
-    // the wall: logs, darker under the eave
-    const wg = x.createLinearGradient(0, top, 0, bot); wg.addColorStop(0, o.wall2); wg.addColorStop(0.25, o.wall); wg.addColorStop(1, o.wall2);
-    x.fillStyle = wg; x.fillRect(L, top, R - L, bot - top);
-    x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 1;
-    for (let y = top + 7; y < bot; y += 7) { x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); }
-    x.strokeStyle = 'rgba(255,255,255,.06)'; for (let y = top + 3.5; y < bot; y += 7) { x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); }
-    x.fillStyle = 'rgba(0,0,0,.25)'; for (const px of [L, R - 5]) x.fillRect(px, top, 5, bot - top);          // corner posts
-    x.fillStyle = 'rgba(0,0,0,.32)'; x.fillRect(L, top, R - L, 9);
-    // the door, a step, a small lamp over it
-    const dx = o.kind === 'lab' ? 84 : 86, dw = 22, dh = 40;
-    x.fillStyle = '#15100c'; x.fillRect(dx - 2, bot - dh - 2, dw + 4, dh + 2);
-    const dg = x.createLinearGradient(dx, 0, dx + dw, 0); dg.addColorStop(0, o.door); dg.addColorStop(1, '#1c1410'); x.fillStyle = dg; x.fillRect(dx, bot - dh, dw, dh);
-    x.strokeStyle = 'rgba(0,0,0,.4)'; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(dx + i * dw / 4, bot - dh); x.lineTo(dx + i * dw / 4, bot); x.stroke(); }
-    x.fillStyle = '#d6b25a'; x.beginPath(); x.arc(dx + 4, bot - dh / 2, 1.4, 0, 7); x.fill();
-    // the window: frame, panes, glow
-    const wx = 26, wy = top + 16, ww = 38, wh = 24;
-    x.fillStyle = '#120d0a'; x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
-    const gg = x.createLinearGradient(0, wy, 0, wy + wh); gg.addColorStop(0, o.glow[0]); gg.addColorStop(1, o.glow[1]); x.fillStyle = gg; x.fillRect(wx, wy, ww, wh);
-    x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.moveTo(wx + 3, wy + wh); x.lineTo(wx + 15, wy); x.lineTo(wx + 22, wy); x.lineTo(wx + 10, wy + wh); x.fill();
-    x.strokeStyle = '#120d0a'; x.lineWidth = 2; x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.moveTo(wx, wy + wh / 2); x.lineTo(wx + ww, wy + wh / 2); x.stroke();
-    x.fillStyle = '#e9f0f8'; x.beginPath(); x.ellipse(wx + ww / 2, wy + wh + 4, ww / 2 + 4, 3, 0, 0, 7); x.fill();   // snow on the sill
-    if (o.kind === 'workshop') {         // a workbench under the window, tools on the wall
-      x.fillStyle = '#2a1f18'; x.fillRect(18, bot - 16, 52, 5); x.fillRect(22, bot - 11, 3, 11); x.fillRect(63, bot - 11, 3, 11);
-      x.strokeStyle = '#9aa6b4'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(70, top + 16); x.lineTo(70, top + 30); x.moveTo(75, top + 16); x.lineTo(75, top + 27); x.stroke();
-      x.fillStyle = '#9aa6b4'; x.fillRect(67.5, top + 13, 5, 4); x.beginPath(); x.arc(75, top + 15, 2.6, 0, 7); x.fill();
-    } else {                             // lab: a dish of instruments, a cable
-      x.strokeStyle = '#1a2230'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(72, top + 12); x.quadraticCurveTo(76, top + 34, 70, bot - 4); x.stroke();
-      x.fillStyle = '#2b3646'; x.fillRect(66, bot - 14, 10, 14); x.fillStyle = o.glow[0]; x.fillRect(68, bot - 11, 2.4, 2.4); x.fillStyle = '#ff6a4a'; x.fillRect(72, bot - 11, 2.4, 2.4);
-    }
-    // the roof: a slab going back and up, thick with snow, icicles off the eave
-    x.fillStyle = '#241a14'; x.beginPath(); x.moveTo(2, top + 3); x.lineTo(W - 2, top + 3); x.lineTo(W - 18, 14); x.lineTo(18, 14); x.fill();
-    snowCap(x, [[0, top], [20, 10], [W - 20, 10], [W, top], [W - 3, top + 5], [3, top + 5]], 6);
-    x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(24, 13); x.lineTo(W - 30, 13); x.lineTo(W - 44, 22); x.lineTo(34, 24); x.fill();
-    x.fillStyle = '#dfeaf6'; x.beginPath(); x.moveTo(0, top);
-    for (let i = 0; i <= 12; i++) { const px = i * W / 12; x.quadraticCurveTo(px - W / 24, top + 7 + (i % 3) * 1.6, px, top + 3 + (i % 2)); } x.lineTo(W, top - 3); x.lineTo(0, top - 3); x.fill();
-    x.fillStyle = 'rgba(214,232,250,.85)'; for (let i = 0; i < 9; i++) { const px = 9 + i * 13.4 + (i % 2) * 3, l = 4 + ((i * 7) % 5) * 1.7; x.beginPath(); x.moveTo(px - 1.2, top + 5); x.lineTo(px + 1.2, top + 5); x.lineTo(px, top + 5 + l); x.fill(); }
-    if (o.kind === 'lab') {              // a mast with a red light (the light itself is drawn live)
-      x.strokeStyle = '#8a97a8'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(100, 16); x.lineTo(100, -2 + 4); x.moveTo(94, 6); x.lineTo(106, 6); x.moveTo(96, 10); x.lineTo(104, 10); x.stroke();
-    } else {                             // workshop: a stove pipe
-      x.fillStyle = '#2b2f36'; x.fillRect(96, 2, 8, 18); x.fillStyle = '#3d434c'; x.fillRect(94, 1, 12, 3); x.fillStyle = '#e9f0f8'; x.beginPath(); x.ellipse(100, 1, 6.5, 2, 0, 0, 7); x.fill();
-    }
-    // the drift against the wall
-    x.fillStyle = '#c3d3e6'; x.beginPath(); x.moveTo(L - 8, bot + 3); x.quadraticCurveTo(L + 14, bot - 8, L + 46, bot - 1); x.quadraticCurveTo(L + 70, bot + 3, dx - 6, bot + 1); x.lineTo(dx - 6, bot + 5); x.lineTo(L - 8, bot + 5); x.fill();
-    x.beginPath(); x.ellipse(R - 2, bot + 1, 12, 4, 0, 0, 7); x.fill();
-  });
-}
-function tent(M, col, col2, cross) {
-  const W = 70, H = 52;
-  return prop(W, H, M, x => {
-    x.fillStyle = 'rgba(16,26,44,.38)'; x.beginPath(); x.ellipse(W / 2 + 5, H - 6, 33, 6, 0, 0, 7); x.fill();
-    const ax = 30, ay = 7, bl = 4, br = 56, by = H - 8, back = 66;
-    x.fillStyle = col2; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + 16, ay + 3); x.lineTo(back, by - 5); x.lineTo(br, by); x.fill();      // the far side, in shade
-    const g = x.createLinearGradient(bl, 0, br, 0); g.addColorStop(0, col); g.addColorStop(1, col2);
-    x.fillStyle = g; x.beginPath(); x.moveTo(ax, ay); x.lineTo(br, by); x.lineTo(bl, by); x.fill();
-    x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 0.8; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax, by); x.stroke();
-    x.fillStyle = '#131a26'; x.beginPath(); x.moveTo(ax, ay + 15); x.lineTo(ax + 9, by); x.lineTo(ax - 9, by); x.fill();                    // the way in
-    x.fillStyle = 'rgba(255,196,110,.55)'; x.beginPath(); x.moveTo(ax, ay + 24); x.lineTo(ax + 5, by); x.lineTo(ax - 5, by); x.fill();         // a lamp inside
-    if (cross) { x.fillStyle = '#d2262b'; x.fillRect(ax + 13.5, ay + 20, 3.4, 11); x.fillRect(ax + 9.7, ay + 23.8, 11, 3.4); }
-    x.fillStyle = '#eef4fa'; x.beginPath(); x.moveTo(ax, ay - 1); x.lineTo(ax + 17, ay + 2); x.lineTo(ax + 30, ay + 22); x.quadraticCurveTo(ax + 18, ay + 17, ax + 9, ay + 13); x.quadraticCurveTo(ax, ay + 9, ax - 8, ay + 14); x.lineTo(ax - 12, ay + 19); x.fill();
-    x.strokeStyle = 'rgba(220,230,242,.5)'; x.lineWidth = 0.7; x.beginPath(); x.moveTo(ax - 14, ay + 22); x.lineTo(0, by + 2); x.moveTo(back - 6, by - 20); x.lineTo(W, by - 2); x.stroke();
-    x.fillStyle = '#c3d3e6'; x.beginPath(); x.ellipse(bl + 10, by + 1, 14, 3, 0, 0, 7); x.ellipse(br - 4, by + 1, 12, 3, 0, 0, 7); x.fill();
-  });
-}
-function board(M) {
-  const W = 66, H = 54;
-  return prop(W, H, M, x => {
-    x.fillStyle = 'rgba(16,26,44,.36)'; x.beginPath(); x.ellipse(W / 2 + 3, H - 4, 30, 4.5, 0, 0, 7); x.fill();
-    x.fillStyle = '#3a2a1e'; x.fillRect(8, 14, 4, H - 18); x.fillRect(W - 12, 14, 4, H - 18);
-    x.fillStyle = '#5a4230'; x.fillRect(4, 12, W - 8, 28); x.fillStyle = '#7b5d40'; x.fillRect(6, 14, W - 12, 24);
-    const pg = [[9, 16, 11, 14, -0.05], [22, 17, 10, 13, 0.06], [34, 16, 11, 9, -0.03], [34, 27, 11, 9, 0.04], [47, 16, 10, 14, 0.05]];
-    for (const [px, py, w, h, r] of pg) { x.save(); x.translate(px + w / 2, py + h / 2); x.rotate(r); x.fillStyle = '#efe6cf'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = 'rgba(60,50,40,.55)'; for (let i = 0; i < 3; i++) x.fillRect(-w / 2 + 1.5, -h / 2 + 2.5 + i * 2.6, w - 3 - (i % 2) * 2, 0.9); x.fillStyle = '#c4372f'; x.beginPath(); x.arc(0, -h / 2 + 1, 1, 0, 7); x.fill(); x.restore(); }
-    x.fillStyle = '#2c2018'; x.beginPath(); x.moveTo(0, 13); x.lineTo(W, 13); x.lineTo(W - 6, 6); x.lineTo(6, 6); x.fill();
-    x.fillStyle = '#eef4fa'; x.beginPath(); x.moveTo(-1, 11); x.quadraticCurveTo(W / 2, -1, W + 1, 11); x.lineTo(W - 5, 6); x.lineTo(5, 6); x.fill();
-    x.fillStyle = '#c3d3e6'; x.beginPath(); x.ellipse(10, H - 3, 8, 2.4, 0, 0, 7); x.ellipse(W - 10, H - 3, 8, 2.4, 0, 0, 7); x.fill();
-  });
-}
-function crates(M, n) {
-  const W = 64, H = 34, cols = ['#3fd0c0', '#e58a3a', '#9aa6b4', '#7d6a52'];
-  return prop(W, H, M, x => {
-    const one = (px, py, w, h, c) => { x.fillStyle = 'rgba(16,26,44,.35)'; x.beginPath(); x.ellipse(px + w / 2 + 2, py + h, w / 2 + 2, 3, 0, 0, 7); x.fill(); x.fillStyle = '#3b2c20'; x.fillRect(px, py, w, h); x.fillStyle = '#54402e'; x.fillRect(px + 1.2, py + 1.2, w - 2.4, h - 2.4); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 0.8; x.beginPath(); x.moveTo(px, py + h / 2); x.lineTo(px + w, py + h / 2); x.stroke(); x.fillStyle = c; x.fillRect(px + 2, py - 2.5, w - 4, 4); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(px + 1, py - 3.6, w * 0.6, 1.3); };
-    one(2, 16, 18, 14, cols[0]); if (n > 1) one(22, 19, 17, 12, cols[1]); if (n > 2) one(41, 16, 18, 14, cols[2]); if (n > 3) one(12, 4, 16, 12, cols[3]);
-  });
-}
-function helipad(M) {
-  const W = 150, H = 100;
-  return prop(W, H, M, x => {
-    const cx = W / 2, cy = 58, rx = 68, ry = rx * K;
-    x.fillStyle = 'rgba(12,20,34,.5)'; x.beginPath(); x.ellipse(cx, cy + 5, rx + 4, ry + 4, 0, 0, 7); x.fill();
-    const g = x.createLinearGradient(0, cy - ry, 0, cy + ry); g.addColorStop(0, '#2a3546'); g.addColorStop(1, '#161e2b'); x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill();
-    x.strokeStyle = '#e9b21c'; x.lineWidth = 3; x.beginPath(); x.ellipse(cx, cy, rx - 12, ry - 8, 0, 0, 7); x.stroke();
-    x.save(); x.translate(cx, cy); x.scale(1, K); x.fillStyle = '#e9b21c'; x.fillRect(-13, -15, 6, 30); x.fillRect(7, -15, 6, 30); x.fillRect(-13, -3, 26, 6); x.restore();
-    x.fillStyle = '#dbe6f2'; for (const a of [0.5, 1.3, 2.4, 3.6, 4.4, 5.6]) { x.beginPath(); x.ellipse(cx + Math.cos(a) * (rx - 2), cy + Math.sin(a) * (ry - 1), 9, 3, 0, 0, 7); x.fill(); }
-    // the helicopter, parked
-    x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(cx + 4, cy + 4, 38, 9, 0, 0, 7); x.fill();
-    x.strokeStyle = '#0d131c'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(cx - 26, cy + 2); x.lineTo(cx + 18, cy + 2); x.moveTo(cx - 16, cy + 2); x.lineTo(cx - 14, cy - 8); x.moveTo(cx + 8, cy + 2); x.lineTo(cx + 6, cy - 8); x.stroke();
-    x.fillStyle = '#1b2533'; x.beginPath(); x.moveTo(cx + 10, cy - 20); x.lineTo(cx + 62, cy - 24); x.lineTo(cx + 62, cy - 20); x.lineTo(cx + 12, cy - 12); x.fill();                         // tail boom
-    x.beginPath(); x.moveTo(cx + 56, cy - 34); x.lineTo(cx + 64, cy - 34); x.lineTo(cx + 62, cy - 18); x.lineTo(cx + 56, cy - 20); x.fill();
-    const bg = x.createLinearGradient(0, cy - 30, 0, cy - 4); bg.addColorStop(0, '#34445a'); bg.addColorStop(1, '#141c28'); x.fillStyle = bg; x.beginPath(); x.ellipse(cx - 4, cy - 16, 26, 13, 0, 0, 7); x.fill();
-    x.fillStyle = '#7fb4e6'; x.beginPath(); x.ellipse(cx - 17, cy - 18, 10, 8, -0.2, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.ellipse(cx - 20, cy - 21, 4, 2.2, -0.5, 0, 7); x.fill();
-    x.fillStyle = '#d2262b'; x.fillRect(cx - 2, cy - 14, 16, 2.4);
-    x.fillStyle = '#0d131c'; x.fillRect(cx - 5, cy - 33, 3, 6);
-    x.fillStyle = '#e9f0f8'; x.beginPath(); x.ellipse(cx - 2, cy - 28.5, 15, 2.2, 0, Math.PI, 0); x.fill();
-  });
-}
-function pine(M, s, shade) {
-  const W = 40, H = 70;
-  return prop(W, H, M, x => {
-    x.fillStyle = '#1c1410'; x.fillRect(W / 2 - 2, H - 10, 4, 10);
-    for (let i = 0; i < 4; i++) {
-      const y0 = 6 + i * 13, hw = 8 + i * 4.2, h = 22;
-      x.fillStyle = shade ? '#0e1c26' : ['#14303a', '#123039', '#102a33', '#0e262e'][i]; x.beginPath(); x.moveTo(W / 2, y0 - 6); x.lineTo(W / 2 + hw, y0 + h); x.lineTo(W / 2 - hw, y0 + h); x.fill();
-      if (!shade) { x.fillStyle = 'rgba(226,238,250,.85)'; x.beginPath(); x.moveTo(W / 2, y0 - 6); x.lineTo(W / 2 + hw * 0.55, y0 + h * 0.55); x.quadraticCurveTo(W / 2 + 1, y0 + h * 0.3, W / 2 - hw * 0.5, y0 + h * 0.6); x.fill(); }
-    }
-  });
-}
-function small(M, kind) {               // the small things a growing camp gathers
-  const W = 44, H = 64;
-  return prop(W, H, M, x => {
-    const sh = (rx = 16) => { x.fillStyle = 'rgba(16,26,44,.35)'; x.beginPath(); x.ellipse(W / 2 + 2, H - 4, rx, 3.6, 0, 0, 7); x.fill(); };
-    if (kind === 'wood') { sh(18); for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) { const px = 8 + i * 8 + r * 4, py = H - 9 - r * 6.5; x.fillStyle = '#4a3423'; x.beginPath(); x.arc(px, py, 4, 0, 7); x.fill(); x.fillStyle = '#b8895a'; x.beginPath(); x.arc(px, py, 2.6, 0, 7); x.fill(); } x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(W / 2, H - 27, 12, 3, 0, 0, 7); x.fill(); }
-    if (kind === 'lamp') { sh(6); x.fillStyle = '#2b221a'; x.fillRect(W / 2 - 1.5, H - 40, 3, 36); x.fillRect(W / 2 - 1.5, H - 40, 9, 2.4); x.fillStyle = '#1b1612'; x.fillRect(W / 2 + 4, H - 38, 7, 9); x.fillStyle = '#ffd98a'; x.fillRect(W / 2 + 5.2, H - 36.6, 4.6, 6); x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(W / 2 + 7.5, H - 38.5, 5, 1.6, 0, 0, 7); x.fill(); }
-    if (kind === 'tower') { sh(14); x.strokeStyle = '#3a2e24'; x.lineWidth = 2.4; x.beginPath(); x.moveTo(10, H - 4); x.lineTo(15, 22); x.moveTo(34, H - 4); x.lineTo(29, 22); x.moveTo(11, H - 18); x.lineTo(33, H - 34); x.moveTo(33, H - 18); x.lineTo(11, H - 34); x.stroke(); x.fillStyle = '#4a3a2c'; x.fillRect(9, 16, 26, 8); x.fillStyle = '#2a2018'; x.fillRect(11, 6, 2, 10); x.fillRect(31, 6, 2, 10); x.fillStyle = '#31241b'; x.beginPath(); x.moveTo(6, 7); x.lineTo(38, 7); x.lineTo(33, 1); x.lineTo(11, 1); x.fill(); x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(22, 2, 14, 2.6, 0, 0, 7); x.fill(); x.fillStyle = '#ffd98a'; x.fillRect(19.5, 10, 5, 5); }
-    if (kind === 'gen') { sh(15); x.fillStyle = '#2b3646'; x.fillRect(8, H - 22, 28, 17); x.fillStyle = '#3d4c5e'; x.fillRect(10, H - 20, 24, 6); x.fillStyle = '#e9b21c'; x.fillRect(12, H - 11, 8, 3); x.fillStyle = '#3fd0c0'; x.fillRect(28, H - 18, 3, 3); x.fillStyle = '#1b2029'; x.fillRect(30, H - 30, 4, 9); x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(20, H - 22.5, 11, 2.2, 0, 0, 7); x.fill(); }
-    if (kind === 'rack') { sh(15); x.strokeStyle = '#3a2e24'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(8, H - 4); x.lineTo(8, H - 34); x.lineTo(36, H - 34); x.lineTo(36, H - 4); x.stroke(); for (let i = 0; i < 4; i++) { x.fillStyle = ['#3fd0c0', '#e58a3a', '#b48ae8', '#e9b21c'][i]; x.fillRect(11 + i * 6.2, H - 32, 4.4, 9 + (i % 2) * 3); } x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(22, H - 35, 15, 2.2, 0, 0, 7); x.fill(); }
-    if (kind === 'flag') { sh(5); x.fillStyle = '#8a97a8'; x.fillRect(W / 2 - 1, 4, 2, H - 8); }
-    if (kind === 'seat') { sh(13); x.fillStyle = '#4a3423'; x.beginPath(); x.ellipse(W / 2, H - 8, 13, 4.6, 0, 0, 7); x.fill(); x.fillStyle = '#6a4c33'; x.beginPath(); x.ellipse(W / 2, H - 10, 13, 4.2, 0, 0, 7); x.fill(); x.fillStyle = '#eef4fa'; x.beginPath(); x.ellipse(W / 2 - 3, H - 11, 7, 1.8, 0, 0, 7); x.fill(); }
-  });
-}
-// a soft round light, drawn once and laid on with changing strength
 function glow(r, col) { const c = cv(r * 2, r * 2), x = c.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, col.replace('A', '.9')); g.addColorStop(0.35, col.replace('A', '.38')); g.addColorStop(1, col.replace('A', '0')); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2); return c; }
 
 // ---- the scene ----------------------------------------------------------------------------------
@@ -188,7 +37,10 @@ export function createCamp(opts = {}) {
     (label[id] = el('span', { class: 'campLabel' }, el('b', { text: NAMES[id] }), el('i', { class: 'campBang', 'aria-hidden': 'true', text: '!' })))))));
   const chips = el('button', { class: 'campParts', type: 'button', 'aria-label': 'Parts', onclick: () => tap('parts') });
   const count = el('p', { class: 'campCount', 'aria-live': 'polite' });
-  const view = el('div', { class: 'campView' }, back, live, spots, chips, count);
+  const wide = el('div', { class: 'campWide', 'aria-hidden': 'true', style: `background-image:url(${campArt})` });
+  const view = el('div', { class: 'campView' }, wide, back, live, spots, chips, count);
+  // the photograph: the scene is redrawn when it arrives
+  const art = { img: new Image(), ok: false }; art.img.decoding = 'async'; art.img.onload = () => { art.ok = true; if (L && data) { built = false; drawBack(); } }; art.img.src = campArt;
   const belt = el('div', { class: 'campBelt' }), fly = el('button', { class: 'campFly', type: 'button', onclick: () => tap('fly') });
   const bar = el('div', { class: 'campBar' }, belt, fly);
   const root = el('div', { class: 'camp' }, view, bar);
@@ -207,14 +59,18 @@ export function createCamp(opts = {}) {
   }
 
   // ---- layout: where everything stands, in scene units, for this size of screen ----------------
+  // The photograph is fitted like `cover`, pinned to the bottom (the sky and the mountain are what a
+  // short screen loses); a screen too wide for that shows it whole-width in the middle with margins.
+  // Everything is placed at a fraction of the picture (P), so it sits on the same snow at any size.
   function layout() {
     const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return null;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), u = Math.min(w / UW, h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2;
-    const horizon = Math.max(88, Math.min(190, UH * 0.26)), base = horizon + 112, fireY = lerp(base, UH, UH < 560 ? 0.36 : 0.34), padY = UH - 62, rowY = UH - 34;
-    const zt = base + 10, zb = Math.max(zt + 60, padY - 78), zy = f => lerp(zt, zb, f);
-    return { w, h, dpr, u, UH, ox, horizon, base, fireY, padY, rowY, zy, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8), M: Math.max(4, Math.min(8, Math.ceil(u * dpr * 2))),
-      lab: { x: 76, y: base }, workshop: { x: 312, y: base + 6 }, board: { x: 172, y: base + 34 }, fire: { x: 196, y: fireY }, pad: { x: 300, y: padY },
-      tents: [[60, 0.26, 0], [334, 0.3, 1], [40, 0.74, 2], [96, 0.6, 0], [296, 0.62, 1], [352, 0.84, 2], [16, 0.46, 1]].map(([x, f, c]) => ({ x, y: zy(f), c })) };
+    const dpr = Math.min(2, window.devicePixelRatio || 1), u = Math.min(Math.max(w / UW, h / IH), h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2, oy = UH - IH;
+    const P = (fx, fy) => ({ x: fx * UW, y: oy + fy * IH });
+    return { w, h, dpr, u, UH, ox, oy, P, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
+      lab: P(0.19, 0.515), workshop: P(0.77, 0.615), board: P(0.33, 0.652), fire: P(0.368, 0.712), pad: P(0.785, 0.882), mast: P(0.564, 0.381),
+      labWin: P(0.232, 0.478), shopWin: P(0.70, 0.558), bench: P(0.715, 0.598), pipe: P(0.716, 0.476),
+      at: { sci: P(0.275, 0.528), mech: P(0.665, 0.628), pilot: P(0.60, 0.895) },
+      tents: [[0.205, 0.69], [0.21, 0.775], [0.40, 0.80]].map(([fx, fy]) => P(fx, fy)) };
   }
   const saved = () => (data ? data.people.filter(p => p.state === 'saved') : []);
   const has = up => !!(data && data.upgrades && data.upgrades.includes(up));
@@ -225,9 +81,9 @@ export function createCamp(opts = {}) {
     const here = saved(), byId = new Map(data.people.map(p => [p.id, p])), F = L.fire, B = data.buildings || {};
     actors = []; ghosts = [];
     const stations = [];
-    if (B.lab && B.lab.built !== false) stations.push({ kinds: ['sci', 'scientist'], x: L.lab.x + 26, y: L.lab.y + 12, facing: 1, pose: 'stand' });
-    if (B.workshop && B.workshop.built !== false) stations.push({ kinds: ['mech', 'mechanic'], x: L.workshop.x - 34, y: L.workshop.y + 10, facing: 3, pose: 'work' });
-    stations.push({ kinds: ['pilot'], x: L.pad.x - 78, y: L.pad.y - 8, facing: 2, pose: 'stand' });
+    if (B.lab && B.lab.built !== false) stations.push({ kinds: ['sci', 'scientist'], x: L.at.sci.x, y: L.at.sci.y, facing: 1, pose: 'stand' });
+    if (B.workshop && B.workshop.built !== false) stations.push({ kinds: ['mech', 'mechanic'], x: L.at.mech.x, y: L.at.mech.y, facing: 2, pose: 'work' });
+    stations.push({ kinds: ['pilot'], x: L.at.pilot.x, y: L.at.pilot.y, facing: 2, pose: 'stand' });
     const ring = [], used = new Set();
     // people go to their own place of work only once the fire has company without them
     const grown = q => !(LOOKS[q.kind] || {}).child; let spare = here.filter(grown).length - 3;
@@ -238,7 +94,7 @@ export function createCamp(opts = {}) {
     for (const p of here) if (!used.has(p.id)) ring.push(p);
     // round the fire, leaving the side nearest you open so the fire is never hidden
     // (more than ten: a second, wider ring behind the first, so nobody stands on anybody)
-    const n = ring.length, n1 = n > 10 ? Math.ceil(n * 0.42) : n, rx = 42 + Math.min(n1, 10) * 2.4;
+    const n = ring.length, n1 = n > 10 ? Math.ceil(n * 0.42) : n, rx = 34 + Math.min(n1, 10) * 2.2;
     L.wide = n > n1 ? rx * 1.62 * 1.07 : 0;
     ring.forEach((p, i) => {
       const outer = i >= n1, k = outer ? i - n1 : i, m = outer ? n - n1 : n1, r = outer ? rx * 1.62 : rx;
@@ -261,75 +117,30 @@ export function createCamp(opts = {}) {
     L.rowN = row; walker = null; nextWalk = t + 4;
   }
 
-  // ---- the still layer: sky, mountains, trees, snow, paths, buildings, tents --------------------
+  // ---- the still layer: the photograph, and the little that is drawn on it ----------------------
   function drawBack() {
-    const t0 = performance.now(), { w, h, dpr, u, UH, ox, horizon, M } = L, n = saved().length, st = stageOf(n), B = data.buildings || {};
+    const t0 = performance.now(), { w, h, dpr, u, UH, ox, oy } = L, n = saved().length, st = stageOf(n), B = data.buildings || {}, F = L.fire;
     back.width = live.width = Math.round(w * dpr); back.height = live.height = Math.round(h * dpr);
     const x = back.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sky = x.createLinearGradient(0, 0, 0, horizon * u); sky.addColorStop(0, '#0a1322'); sky.addColorStop(0.6, '#172640'); sky.addColorStop(1, '#2c4262'); x.fillStyle = sky; x.fillRect(0, 0, w, horizon * u + 2);
     x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
-    const X0 = -ox / u, X1 = UW + ox / u, r = rnd(7);
-    for (let i = 0; i < 90; i++) { const sx = lerp(X0, X1, r()), sy = r() * horizon * 0.86, s = 0.35 + r() * 0.75; x.fillStyle = `rgba(226,236,255,${0.25 + r() * 0.6})`; x.fillRect(sx, sy, s, s); }
-    // the moon and its halo
-    const mx = 318, my = Math.max(34, horizon * 0.34);
-    x.drawImage(glow(64, 'rgba(190,214,255,A)'), mx - 70, my - 70, 140, 140);
-    x.fillStyle = '#dfe8f4'; x.beginPath(); x.arc(mx, my, 15, 0, 7); x.fill(); x.fillStyle = 'rgba(150,168,196,.7)'; for (const [a, b, c] of [[-5, -3, 3.4], [5, 4, 2.6], [3, -7, 1.8], [-3, 7, 1.6]]) { x.beginPath(); x.arc(mx + a, my + b, c, 0, 7); x.fill(); }
-    // far mountains, then nearer ones
-    const ridge = (y0, amp, col, seed, snow) => { const q = rnd(seed), pts = []; for (let px = X0 - 20; px <= X1 + 40; px += 34) pts.push([px + q() * 14, y0 - q() * amp]); x.fillStyle = col; x.beginPath(); x.moveTo(X0 - 20, horizon + 4); for (const p of pts) x.lineTo(p[0], p[1]); x.lineTo(X1 + 40, horizon + 4); x.fill(); if (snow) { x.fillStyle = snow; for (let i = 1; i < pts.length - 1; i++) if (pts[i][1] < pts[i - 1][1] && pts[i][1] < pts[i + 1][1]) { const p = pts[i]; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0] + 12, p[1] + 13); x.lineTo(p[0] + 4, p[1] + 10); x.lineTo(p[0] - 2, p[1] + 15); x.lineTo(p[0] - 11, p[1] + 12); x.fill(); } } };
-    ridge(horizon - 26, 46, '#1a2a44', 11, 'rgba(170,192,224,.5)'); ridge(horizon - 6, 30, '#132036', 23, 'rgba(150,172,206,.35)');
-    // the ground: moonlit snow, darker towards you, with long soft drifts
-    const g = x.createLinearGradient(0, horizon, 0, UH); g.addColorStop(0, '#6f89ad'); g.addColorStop(0.35, '#4f688c'); g.addColorStop(1, '#263852'); x.fillStyle = g; x.fillRect(X0 - 2, horizon, X1 - X0 + 4, UH - horizon + 2);
-    const d = rnd(5); for (let i = 0; i < 16; i++) { const dy = lerp(horizon + 14, UH, d()), dx = lerp(X0, X1, d()), rw = 60 + d() * 120; x.fillStyle = `rgba(190,210,236,${0.04 + d() * 0.07})`; x.beginPath(); x.ellipse(dx, dy, rw, rw * 0.07, 0, 0, 7); x.fill(); x.fillStyle = `rgba(14,24,42,${0.05 + d() * 0.06})`; x.beginPath(); x.ellipse(dx + 8, dy + rw * 0.07, rw * 0.9, rw * 0.05, 0, 0, 7); x.fill(); }
-    // the tree line
-    const put = (p, cx, by, sc = 1) => x.drawImage(p.c, cx - p.w * sc / 2, by - p.h * sc, p.w * sc, p.h * sc);
-    const far = pine(M, 1, true), near = pine(M, 1, false), q = rnd(3);
-    for (let px = X0 - 10; px < X1 + 20; px += 15) put(far, px + q() * 8, horizon + 6 + q() * 5, 0.5 + q() * 0.25);
-    for (let px = X0 - 4; px < X1 + 24; px += 27) put(near, px + q() * 12, horizon + 22 + q() * 10, 0.72 + q() * 0.4);
-    // trodden paths between the fire and where people go
-    const F = L.fire, path = (ax, ay, bx, by, wd) => { x.strokeStyle = 'rgba(18,30,52,.24)'; x.lineWidth = wd; x.lineCap = 'round'; x.beginPath(); x.moveTo(ax, ay); x.quadraticCurveTo((ax + bx) / 2 + (by - ay) * 0.08, (ay + by) / 2, bx, by); x.stroke(); x.strokeStyle = 'rgba(200,218,240,.07)'; x.lineWidth = 1.2; x.stroke(); };
-    path(F.x, F.y, L.lab.x + 28, L.lab.y + 6, 13); path(F.x, F.y, L.workshop.x - 22, L.workshop.y + 6, 13); path(F.x, F.y, L.pad.x - 20, L.pad.y - 30, 13); path(F.x, F.y - 20, L.board.x, L.board.y + 2, 9);
-    // pools of light on the snow (the fire's own pool is drawn live so it can flicker)
-    if (B.lab && B.lab.built !== false) x.drawImage(glow(64, 'rgba(70,214,200,A)'), L.lab.x - 70, L.lab.y - 22, 150, 150 * 0.42);
-    if (B.workshop && B.workshop.built !== false) x.drawImage(glow(64, 'rgba(255,176,84,A)'), L.workshop.x - 86, L.workshop.y - 24, 170, 170 * 0.42);
-    // everything that stands on the ground, back to front
-    const things = [];
-    const labOn = !B.lab || B.lab.built !== false, shopOn = !B.workshop || B.workshop.built !== false;
-    things.push({ y: L.lab.y, p: cabin(M, { kind: 'lab', built: labOn, wall: '#3d4c5e', wall2: '#27323f', door: '#2a3442', glow: ['#a8fff2', '#3fd0c0'] }), x: L.lab.x, dy: 10 });
-    things.push({ y: L.workshop.y, p: cabin(M, { kind: 'workshop', built: shopOn, wall: '#6a4a30', wall2: '#46301f', door: '#3a2616', glow: ['#fff0b0', '#f2a516'] }), x: L.workshop.x, dy: 10 });
-    things.push({ y: L.board.y, p: board(M), x: L.board.x, dy: 4 });
-    if (shopOn) things.push({ y: L.workshop.y + 14, p: crates(M, 1 + st), x: L.workshop.x - 70, dy: 2 });
-    const tcol = [['#c4372f', '#7d201b'], ['#2f6fc0', '#1b3f73'], ['#d9972a', '#8a5a12']], clear = L.wide ? L.tents.filter(tn => Math.abs(tn.x - L.fire.x) > L.wide + 26 || Math.abs(tn.y - L.fire.y) > L.wide * K + 30) : L.tents, nt = Math.min(clear.length, UH < 520 ? 5 : 7, 1 + Math.ceil(n / 2));
-    L.tentAt = clear.slice(0, nt);   // (a big crowd round the fire takes the ground the nearest tents stood on)
-    L.tentAt.forEach((tn, i) => things.push({ y: tn.y, p: i === 2 && has('pack') ? tent(M, '#eef2f6', '#aebccd', true) : tent(M, ...tcol[tn.c]), x: tn.x, dy: 8 }));
-    if (has('pack') && nt < 3) things.push({ y: L.zy(0.74), p: tent(M, '#eef2f6', '#aebccd', true), x: 40, dy: 8 });
-    if (st >= 1) things.push({ y: F.y - 34, p: small(M, 'wood'), x: F.x + 74, dy: 4 });
-    if (st >= 2) { things.push({ y: F.y + 30, p: small(M, 'seat'), x: F.x - 62, dy: 4 }); things.push({ y: F.y + 36, p: small(M, 'seat'), x: F.x + 58, dy: 4 }); }
-    L.lamps = [];
-    if (st >= 2) for (const [lx, ly] of [[F.x - 84, F.y - 30], [F.x + 96, F.y + 6]]) { things.push({ y: ly, p: small(M, 'lamp'), x: lx, dy: 4 }); L.lamps.push([lx + 7.5, ly - 34]); }
-    if (st >= 3) { for (const f of [0.35, 0.7]) { const lx = lerp(F.x, L.pad.x - 20, f) + 22, ly = lerp(F.y, L.pad.y - 30, f); things.push({ y: ly, p: small(M, 'lamp'), x: lx, dy: 4 }); L.lamps.push([lx + 7.5, ly - 34]); } things.push({ y: L.lab.y - 34, p: small(M, 'tower'), x: 214, dy: 4, sc: 1.2 }); things.push({ y: L.lab.y + 2, p: small(M, 'flag'), x: 150, dy: 4 }); L.flag = [150, L.lab.y - 54]; L.towerLamp = [214, L.lab.y - 92]; } else { L.flag = null; L.towerLamp = null; }
-    if (has('tools')) things.push({ y: L.lab.y + 12, p: small(M, 'gen'), x: L.lab.x - 54, dy: 4 });
-    if (has('slot')) things.push({ y: L.workshop.y + 16, p: small(M, 'rack'), x: L.workshop.x + 58, dy: 4 });
-    const known = ['pack', 'tools', 'slot'], extra = (data.upgrades || []).filter(v => !known.includes(v)).length;
-    for (let i = 0; i < Math.min(3, extra); i++) things.push({ y: L.workshop.y + 22 + i * 3, p: crates(M, 2 + i), x: L.workshop.x + 10 + i * 20, dy: 2, sc: 0.8 });
-    things.push({ y: L.pad.y, p: helipad(M), x: L.pad.x, dy: 42 });
-    things.sort((a, b) => a.y - b.y);
-    for (const th of things) put(th.p, th.x, th.y + th.dy, th.sc || 1);
-    // the fire's stones and logs
-    x.fillStyle = 'rgba(12,20,34,.4)'; x.beginPath(); x.ellipse(F.x, F.y + 2, 20, 20 * K, 0, 0, 7); x.fill();
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; x.fillStyle = i % 2 ? '#5b6676' : '#465264'; x.beginPath(); x.ellipse(F.x + Math.cos(a) * 15, F.y + Math.sin(a) * 15 * K, 3.6, 2.6, 0, 0, 7); x.fill(); }
-    x.strokeStyle = '#3a2a1c'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(F.x - 10, F.y + 2); x.lineTo(F.x + 10, F.y - 3); x.moveTo(F.x - 10, F.y - 3); x.lineTo(F.x + 10, F.y + 2); x.stroke();
-    x.strokeStyle = '#6a4a30'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(F.x - 9, F.y + 1); x.lineTo(F.x + 9, F.y - 4); x.stroke();
+    if (art.ok) x.drawImage(art.img, 0, oy, UW, IH);
+    else { x.fillStyle = '#0b0f16'; x.fillRect(0, 0, UW, UH); }
+    // a lab nobody works in yet is dark: its green light is put out
+    if (B.lab && B.lab.built === false) { const g = x.createRadialGradient(L.lab.x, L.lab.y - 20, 6, L.lab.x, L.lab.y - 20, 78); g.addColorStop(0, 'rgba(7,10,15,.9)'); g.addColorStop(0.6, 'rgba(7,10,15,.72)'); g.addColorStop(1, 'rgba(7,10,15,0)'); x.fillStyle = g; x.fillRect(L.lab.x - 80, L.lab.y - 100, 160, 160); }
+    // which tents have a lamp lit inside (one for every two people home), and lamps down to the pad once the camp is full
+    L.tentAt = L.tents; L.lit = L.tents.slice(0, Math.min(L.tents.length, Math.ceil(n / 2)));
+    L.lamps = st >= 3 ? [0.4, 0.75].map(f => [lerp(F.x, L.pad.x - 50, f) + 26, lerp(F.y, L.pad.y - 20, f)]) : [];
     // the row of people still out there gets its heading
-    if (L.rowN || L.rowMore) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.62)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText('STILL OUT THERE' + (L.rowMore ? (L.rowN ? `  +${L.rowMore} FURTHER UP` : `: ${L.rowMore} FURTHER UP`) : ''), 14, L.rowN ? L.rowY - 52 : L.rowY - 14); }
-    // a vignette so the eye stays on the fire
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const v = x.createRadialGradient(w / 2, (F.y * u), h * 0.25, w / 2, F.y * u, h * 0.85); v.addColorStop(0, 'rgba(6,10,20,0)'); v.addColorStop(1, 'rgba(6,10,20,.5)'); x.fillStyle = v; x.fillRect(0, 0, w, h);
+    if (L.rowN || L.rowMore) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.7)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText('STILL OUT THERE' + (L.rowMore ? (L.rowN ? `  +${L.rowMore} FURTHER UP` : `: ${L.rowMore} FURTHER UP`) : ''), 14, L.rowN ? L.rowY - 52 : L.rowY - 14); }
+    // on a screen wider than the picture its sides fade out into the blurred copy behind (camp.css .campWide)
+    if (ox > 1) { x.globalCompositeOperation = 'destination-out'; const fw = UW * 0.16; for (const [a, b2] of [[0, fw], [UW, UW - fw]]) { const g = x.createLinearGradient(a, 0, b2, 0); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(Math.min(a, b2), 0, fw, UH); } x.globalCompositeOperation = 'source-over'; }
+    wide.style.display = ox > 1 ? 'block' : 'none';
     stats.staticMs = performance.now() - t0; built = true;
     // buttons over the buildings: never smaller than 64 CSS pixels either way
-    const box = (id, cx, cy, bw, bh, ly) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id]; b.style.left = ox + cx * u - W2 / 2 + 'px'; b.style.top = cy * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - cy) * u + H2 / 2 + 'px'; };
-    box('lab', L.lab.x - 5, L.lab.y - 44, 114, 104, L.lab.y - 112); box('workshop', L.workshop.x, L.workshop.y - 40, 128, 104, L.workshop.y - 108);
-    box('board', L.board.x, L.board.y - 22, 66, 56, L.board.y - 62); box('helipad', L.pad.x, L.pad.y - 12, 140, 92, L.pad.y - 62);
+    const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes below its building instead
+    const box = (id, c, bw, bh, lf) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], under = oy + lf * IH < top / u + 14, ly = under ? c.y + H2 / u / 2 + 16 : oy + lf * IH; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
+    box('lab', L.P(0.19, 0.472), 100, 84, 0.405); box('workshop', L.P(0.78, 0.545), 150, 112, 0.445);
+    box('board', L.P(0.33, 0.622), 58, 52, 0.578); box('helipad', L.P(0.785, 0.872), 150, 104, 0.782);
   }
 
   // ---- the moving layer ---------------------------------------------------------------------------
@@ -373,26 +184,26 @@ export function createCamp(opts = {}) {
     const big = Math.min(1, n / 9), fl = 0.82 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 3.1) * 0.05;
     // light on the snow: the fire's pool, the lamps, the lab's window when something new is waiting
     if (n > 0) { const R = (110 + big * 60) * (0.96 + fl * 0.05); x.globalAlpha = 0.72 * fl; x.drawImage(gFire, F.x - R, F.y - R * K, R * 2, R * 2 * K); x.globalAlpha = 1; }
-    for (const [lx, ly] of L.lamps || []) { const f = 0.8 + Math.sin(t * 8 + lx) * 0.1; x.globalAlpha = 0.34 * f; x.drawImage(gLamp, lx - 34, ly + 26, 68, 68 * K * 0.6); x.globalAlpha = 0.7 * f; x.drawImage(gLamp, lx - 11, ly - 11, 22, 22); x.globalAlpha = 1; }
-    if (L.towerLamp) { x.globalAlpha = 0.6; x.drawImage(gLamp, L.towerLamp[0] - 14, L.towerLamp[1] - 14, 28, 28); x.globalAlpha = 1; }
+    for (const tn of L.lit || []) { const f = 0.78 + Math.sin(t * 5 + tn.x) * 0.08 + Math.sin(t * 13 + tn.y) * 0.05; x.globalAlpha = 0.5 * f; x.drawImage(gLamp, tn.x - 30, tn.y - 26, 60, 44); x.globalAlpha = 1; }
+    for (const [lx, ly] of L.lamps || []) { const f = 0.8 + Math.sin(t * 8 + lx) * 0.1; x.globalAlpha = 0.3 * f; x.drawImage(gLamp, lx - 34, ly - 10, 68, 68 * K * 0.6); x.globalAlpha = 0.8 * f; x.drawImage(gLamp, lx - 9, ly - 14, 18, 18); x.fillStyle = '#ffe2a0'; x.fillRect(lx - 0.8, ly - 5.8, 1.6, 1.6); x.globalAlpha = 1; }
+    { const blink = (t % 2.4) < 0.25 ? 1 : 0.25; x.globalAlpha = blink; x.drawImage(gRed, L.mast.x - 9, L.mast.y - 9, 18, 18); x.fillStyle = '#ff5a48'; x.fillRect(L.mast.x - 0.9, L.mast.y - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
     if (B.lab && B.lab.built !== false) {
       const pulse = B.lab.hasNew ? 0.55 + Math.sin(t * 3.2) * 0.4 : 0.22 + Math.sin(t * 0.9) * 0.05;
-      x.globalAlpha = Math.max(0, pulse); x.drawImage(gTeal, L.lab.x - 21 - 44, L.lab.y - 50 - 34, 88, 68); x.globalAlpha = 1;
-      const blink = (t % 2.4) < 0.25 ? 1 : 0.15; x.globalAlpha = blink; x.drawImage(gRed, L.lab.x + 34 - 8, L.lab.y - 106 - 8, 16, 16); x.fillStyle = '#ff5a48'; x.fillRect(L.lab.x + 33.2, L.lab.y - 106.8, 1.6, 1.6); x.globalAlpha = 1;
+      x.globalAlpha = Math.max(0, pulse); x.drawImage(gTeal, L.labWin.x - 40, L.labWin.y - 30, 80, 60); x.globalAlpha = 1;
     }
     if (B.workshop && B.workshop.built !== false) {
       const f = 0.3 + Math.sin(t * 6.3) * 0.05 + (B.workshop.hasNew ? 0.25 + Math.sin(t * 3.2) * 0.2 : 0);
-      x.globalAlpha = f; x.drawImage(gLamp, L.workshop.x - 21 - 44, L.workshop.y - 44 - 34, 88, 68); x.globalAlpha = 1;
+      x.globalAlpha = f; x.drawImage(gLamp, L.shopWin.x - 46, L.shopWin.y - 34, 92, 68); x.globalAlpha = 1;
       // sparks off the bench while the mechanic works
-      if (actors.some(a => a.pose === 'work') && Math.sin(t * 2.3) > 0.2 && sparks.length < 26) for (let i = 0; i < 2; i++) sparks.push({ x: L.workshop.x - 44, y: L.workshop.y - 12, vx: -8 + Math.random() * 34, vy: -34 - Math.random() * 30, l: 0.5 + Math.random() * 0.4 });
+      if (actors.some(a => a.pose === 'work') && Math.sin(t * 2.3) > 0.2 && sparks.length < 26) for (let i = 0; i < 2; i++) sparks.push({ x: L.bench.x, y: L.bench.y - 4, vx: -8 + Math.random() * 34, vy: -34 - Math.random() * 30, l: 0.5 + Math.random() * 0.4 });
       // smoke from the stove pipe
-      if (Math.random() < dt * 1.6) puffs.push({ x: L.workshop.x + 34, y: L.workshop.y - 106, r: 3, l: 4, v: 9, c: 190 });
+      if (Math.random() < dt * 1.6) puffs.push({ x: L.pipe.x, y: L.pipe.y, r: 3, l: 4, v: 9, c: 190 });
     }
-    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy += 150 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.l <= 0 || s.y > L.workshop.y + 12) { sparks.splice(i, 1); continue; } x.fillStyle = `rgba(255,${190 + (s.l * 80 | 0)},110,${Math.min(1, s.l * 2.4)})`; x.fillRect(s.x, s.y, 1.3, 1.3); }
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy += 150 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.l <= 0 || s.y > L.bench.y + 14) { sparks.splice(i, 1); continue; } x.fillStyle = `rgba(255,${190 + (s.l * 80 | 0)},110,${Math.min(1, s.l * 2.4)})`; x.fillRect(s.x, s.y, 1.3, 1.3); }
     // someone gets up and walks somewhere now and then, then comes back
     if (!walker && t > nextWalk) {
       const pool = actors.filter(a => a.ring && !(LOOKS[a.p.kind] || {}).child && !actors.some(k => k.kid && k.p.with === a.p.id));
-      if (pool.length > 1) { const a = pool[Math.floor(Math.random() * pool.length)], tn = (L.tentAt || [])[Math.floor(Math.random() * (L.tentAt || []).length)], goals = [[L.board.x - 4, L.board.y + 12], [L.workshop.x - 78, L.workshop.y + 26], [F.x + 64, F.y - 24]]; if (tn) goals.push([tn.x - 4, tn.y + 12]); const gq = goals[Math.floor(Math.random() * goals.length)]; walker = { a, hx: a.x, hy: a.y, hf: a.facing, gx: gq[0], gy: gq[1], phase: 0, wait: 0 }; a.walk = { d: 0 }; }
+      if (pool.length > 1) { const a = pool[Math.floor(Math.random() * pool.length)], tn = (L.tentAt || [])[Math.floor(Math.random() * (L.tentAt || []).length)], goals = [[L.board.x - 4, L.board.y + 10], [L.workshop.x - 70, L.workshop.y + 22], [F.x + 60, F.y - 20]]; if (tn) goals.push([tn.x + 22, tn.y + 16]); const gq = goals[Math.floor(Math.random() * goals.length)]; walker = { a, hx: a.x, hy: a.y, hf: a.facing, gx: gq[0], gy: gq[1], phase: 0, wait: 0 }; a.walk = { d: 0 }; }
       else nextWalk = t + 6;
     }
     if (walker) {
@@ -419,11 +230,8 @@ export function createCamp(opts = {}) {
     for (let i = embers.length - 1; i >= 0; i--) { const e = embers[i]; e.l -= dt; e.x += (e.vx + Math.sin(t * 5 + i) * 6) * dt; e.y += e.vy * dt; if (e.l <= 0) { embers.splice(i, 1); continue; } x.fillStyle = `rgba(255,${150 + (e.l * 50 | 0)},70,${Math.min(1, e.l)})`; x.fillRect(e.x, e.y, 1.1, 1.1); }
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.l -= dt; p.y -= p.v * dt; p.x += (6 + Math.sin(t + i) * 3) * dt; p.r += 3.4 * dt; if (p.l <= 0) { puffs.splice(i, 1); continue; } x.fillStyle = `rgba(${p.c},${p.c + 8},${p.c + 22},${Math.min(0.16, p.l * 0.04)})`; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); }
     // the flag, the helicopter's rotor and lights
-    if (L.flag) { const [fx, fy] = L.flag; x.fillStyle = '#c4372f'; x.beginPath(); x.moveTo(fx + 1, fy); for (let i = 0; i <= 6; i++) x.lineTo(fx + 1 + i * 3, fy + Math.sin(t * 5 + i * 0.9) * 1.4 * (i / 6)); for (let i = 6; i >= 0; i--) x.lineTo(fx + 1 + i * 3, fy + 10 + Math.sin(t * 5 + i * 0.9 + 0.5) * 1.4 * (i / 6)); x.fill(); }
-    const hx = L.pad.x - 6, hy = L.pad.y - 30.5, ra = t * 0.9;
-    x.strokeStyle = 'rgba(14,20,30,.9)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(hx - Math.cos(ra) * 40, hy - Math.sin(ra) * 5); x.lineTo(hx + Math.cos(ra) * 40, hy + Math.sin(ra) * 5); x.stroke();
-    for (const [ax, ay, ph] of [[L.pad.x - 60, L.pad.y + 2, 0], [L.pad.x + 60, L.pad.y + 2, 1.2], [L.pad.x, L.pad.y + 36, 0.6], [L.pad.x, L.pad.y - 32, 1.8]]) { const b = 0.3 + 0.7 * Math.max(0, Math.sin(t * 2.6 + ph)); x.globalAlpha = b; x.drawImage(gRed, ax - 7, ay - 7, 14, 14); x.fillStyle = '#ff6a58'; x.fillRect(ax - 0.9, ay - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
-    if (data.canFly !== false && (B.helipad || {}).hasNew) { x.globalAlpha = 0.35 + Math.sin(t * 3.2) * 0.25; x.strokeStyle = '#ffd84a'; x.lineWidth = 2; x.beginPath(); x.ellipse(L.pad.x, L.pad.y, 62, 62 * K, 0, 0, 7); x.stroke(); x.globalAlpha = 1; }
+    for (const [ax, ay, ph] of [[L.pad.x - 68, L.pad.y + 2, 0], [L.pad.x + 66, L.pad.y + 2, 1.2], [L.pad.x - 4, L.pad.y + 48, 0.6], [L.pad.x + 2, L.pad.y - 44, 1.8]]) { const b = 0.3 + 0.7 * Math.max(0, Math.sin(t * 2.6 + ph)); x.globalAlpha = b; x.drawImage(gRed, ax - 7, ay - 7, 14, 14); x.fillStyle = '#ff6a58'; x.fillRect(ax - 0.9, ay - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
+    if (data.canFly !== false && (B.helipad || {}).hasNew) { x.globalAlpha = 0.35 + Math.sin(t * 3.2) * 0.25; x.strokeStyle = '#ffd84a'; x.lineWidth = 2; x.beginPath(); x.ellipse(L.pad.x, L.pad.y + 2, 66, 46, 0, 0, 7); x.stroke(); x.globalAlpha = 1; }
     // snow drifting across everything
     x.fillStyle = 'rgba(232,240,252,.75)'; const X0 = -ox / u, span = UW + 2 * ox / u + 20;
     for (const f of flakes) { f.y += f.v * dt; f.x += (10 + Math.sin(t * 0.8 + f.w) * f.w) * dt; if (f.y > UH + 4) f.y = -4; const fx = X0 + ((f.x % span) + span) % span; x.fillRect(fx, f.y, f.r * 1.4, f.r * 1.4); }
@@ -468,7 +276,7 @@ export function createCamp(opts = {}) {
     // for tests: where the buttons and people are (CSS pixels within the scene), and what stage it's at
     spots: () => Object.fromEntries(Object.keys(NAMES).map(id => { const r = spotBtn[id].getBoundingClientRect(); return [id, { x: r.left, y: r.top, w: r.width, h: r.height }]; })),
     people: () => L ? [...actors.map(a => ({ id: a.p.id, state: 'saved', x: L.ox + a.x * L.u, y: (a.y - 20) * L.u })), ...ghosts.map(g => ({ id: g.p.id, state: g.p.state, x: L.ox + g.x * L.u, y: (g.y - 18) * L.u }))] : [],
-    info: () => ({ stage: stageOf(saved().length), tents: L && L.tentAt ? L.tentAt.length : 0, running, units: L ? { u: L.u, UH: L.UH } : null })
+    info: () => ({ stage: stageOf(saved().length), tents: L && L.lit ? L.lit.length : 0, running, units: L ? { u: L.u, UH: L.UH } : null })
   };
   return api;
 }

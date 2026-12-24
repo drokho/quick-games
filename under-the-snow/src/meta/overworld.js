@@ -5,10 +5,10 @@ import { lockOf, needsOf, sorted, statusOf, totalSaved, zoneName, zoneOf } from 
 import { persist, save } from './save.js';
 import { menuButton } from './metamenu.js';
 import { clear, el, screen } from './ui.js';
+import mapUrl from '../art/gen/map.webp';
 
 export const NODE_GAP = 118;         // px of path between one level and the next
 export const WALK_TIME = 0.42;       // seconds the figure takes from one level to the next
-const ZONE_TINT = { pines: '#3f6b57', lake: '#5b8fb5', station: '#8a7fa8', glacier: '#6fa3b8', summit: '#b9c6d6', mountain: '#6d8198' };
 
 let root = null, world = null, cvs = null, panel = null, stat = null, scroller = null;
 let levels = [], nodes = [], sel = 0, fig = { i: 0, from: 0, k: 1 }, raf = 0, opts = null, last = 0;
@@ -60,48 +60,28 @@ function layout() {
   mark();
 }
 
+// The mountain is a photograph (art/gen/map.webp, 9:16), fitted like `cover` and pinned to the foot,
+// so the camp's lights sit by the camp's stop; the path and the stops are drawn over it.
+const art = { img: null, ok: false };
+function mapArt() {
+  if (art.img) return art;
+  art.img = new Image(); art.img.decoding = 'async';
+  art.img.onload = () => { art.ok = true; if (mapOpen() && world.clientWidth) drawMountain(world.clientWidth, world.clientHeight); };
+  art.img.src = mapUrl;
+  return art;
+}
 function drawMountain(w, h) {
   const d = Math.min(2, window.devicePixelRatio || 1);
   cvs.width = w * d; cvs.height = h * d; cvs.style.width = w + 'px'; cvs.style.height = h + 'px';
   const x = cvs.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
-  const sky = x.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#1f2d44'); sky.addColorStop(0.55, '#5d7696'); sky.addColorStop(1, '#b9c9da');
-  x.fillStyle = sky; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${0.25 + (i % 5) * 0.12})`; x.fillRect((i * 97) % w, (i * 53) % (h * 0.45), 1.4, 1.4); }
-  const cx = w / 2, top = 34, foot = h - 20;
-  // far ridges
-  x.fillStyle = '#44597a'; x.beginPath(); x.moveTo(0, h * 0.5); x.lineTo(w * 0.22, h * 0.3); x.lineTo(w * 0.4, h * 0.46); x.lineTo(0, h); x.fill();
-  x.beginPath(); x.moveTo(w, h * 0.42); x.lineTo(w * 0.8, h * 0.24); x.lineTo(w * 0.6, h * 0.44); x.lineTo(w, h); x.fill();
-  // the mountain, in bands of its zones from the foot up
-  const edge = (y, side) => cx + side * ((y - top) / (foot - top)) * w * 0.72;
-  const body = () => { x.beginPath(); x.moveTo(cx, top); x.lineTo(edge(foot, 1), foot); x.lineTo(w + 40, h); x.lineTo(-40, h); x.lineTo(edge(foot, -1), foot); x.closePath(); };
-  body(); x.fillStyle = '#dfe7ef'; x.fill();
-  x.save(); body(); x.clip();
-  let lastY = h, prevZone = null;
-  nodes.forEach((nd, i) => {
-    if (!nd.lv) return;
-    const z = zoneOf(nd.lv);
-    if (z !== prevZone) {
-      const y0 = nd.y + NODE_GAP * 0.5;
-      if (prevZone !== null) { x.fillStyle = ZONE_TINT[prevZone] || ZONE_TINT.mountain; x.globalAlpha = 0.34; x.fillRect(0, y0, w, lastY - y0); x.globalAlpha = 1; }
-      lastY = y0; prevZone = z;
-    }
-  });
-  if (prevZone !== null) { x.fillStyle = ZONE_TINT[prevZone] || ZONE_TINT.mountain; x.globalAlpha = 0.34; x.fillRect(0, 0, w, lastY); x.globalAlpha = 1; }
-  // shaded side and snow cap
-  x.fillStyle = 'rgba(60,84,120,.26)'; x.beginPath(); x.moveTo(cx, top); x.lineTo(cx + w * 0.1, h * 0.5); x.lineTo(cx - w * 0.04, h); x.lineTo(w + 40, h); x.lineTo(edge(foot, 1), foot); x.fill();
-  x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(cx, top);
-  const capY = top + Math.min(150, (foot - top) * 0.2);
-  x.lineTo(edge(capY, 1), capY); x.lineTo(cx + 26, capY - 16); x.lineTo(cx + 8, capY + 12); x.lineTo(cx - 14, capY - 12); x.lineTo(cx - 34, capY + 8); x.lineTo(edge(capY, -1), capY); x.fill();
-  // pines on the lower slopes
-  for (let i = 0; i < 46; i++) {
-    const py = foot - ((i * 71) % Math.max(60, (foot - top) * 0.55)), half = ((py - top) / (foot - top)) * w * 0.66;
-    const px = cx + (((i * 137) % 200) / 100 - 1) * half, s = 7 + (i % 4) * 2;
-    x.fillStyle = 'rgba(30,74,60,.75)'; x.beginPath(); x.moveTo(px, py - s * 2); x.lineTo(px + s * 0.7, py); x.lineTo(px - s * 0.7, py); x.fill();
-  }
-  x.restore();
+  x.fillStyle = '#07090d'; x.fillRect(0, 0, w, h);
+  const im = mapArt();
+  if (im.ok) { const k = Math.max(w / im.img.naturalWidth, h / im.img.naturalHeight), iw = im.img.naturalWidth * k, ih = im.img.naturalHeight * k; x.imageSmoothingQuality = 'high'; const dx = Math.max(w - iw, Math.min(0, w / 2 - 0.56 * iw)), dy = Math.max(h - ih, Math.min(h - ih + 44, h - 78 - 0.875 * ih)); x.drawImage(im.img, dx, dy, iw, ih); }   // (the camp in the picture, at 56% across and 87.5% down, under the camp's stop where the crop allows)
+  // darker at the top and the foot so the labels and the stops read
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(7,9,13,.55)'); g.addColorStop(0.14, 'rgba(7,9,13,0)'); g.addColorStop(0.9, 'rgba(7,9,13,0)'); g.addColorStop(1, 'rgba(7,9,13,.5)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
   // the path
   x.lineCap = 'round'; x.lineJoin = 'round';
-  for (const [col, wid, dash] of [['rgba(22,32,44,.55)', 7, []], ['#f4e3b4', 3.5, [2, 9]]]) {
+  for (const [col, wid, dash] of [['rgba(4,6,10,.6)', 7, []], ['rgba(244,227,180,.85)', 3, [2, 9]]]) {
     x.strokeStyle = col; x.lineWidth = wid; x.setLineDash(dash); x.beginPath();
     nodes.forEach((nd, i) => {
       if (!i) { x.moveTo(nd.x, nd.y); return; }

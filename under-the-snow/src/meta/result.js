@@ -71,7 +71,7 @@ export function showResult(levels, lv, ch, opts) {
   let d = 0.25;
   const photos = ppl.map((q, i) => { const s = stateOf(q); d += 0.16;
     return el('figure', { class: 'rPh ' + s, 'data-id': q.id, 'data-state': s, style: `--r:${((i * 37) % 7 - 3) * 0.8}deg;--d:${d.toFixed(2)}s`, 'aria-label': `${q.name}, ${q.typeName.toLowerCase()}: ${STAMP[s].toLowerCase()}` },
-      el('i', { class: 'rClip', 'aria-hidden': 'true' }), el('span', { class: 'rFace' }, el('span', { class: 'rPic' }, photo(q.type)), el('em', { class: 'rSt ' + s, 'aria-hidden': 'true', text: STAMP[s] })),
+      el('i', { class: 'rClip', 'aria-hidden': 'true' }), el('span', { class: 'rFace' }, el('span', { class: 'rPic' }, photo(q.type, q.id)), el('em', { class: 'rSt ' + s, 'aria-hidden': 'true', text: STAMP[s] })),
       el('figcaption', {}, el('b', { text: q.name }), el('small', { text: q.typeName }))); });
   const stampAt = d + 0.45;
   const typed = [
@@ -160,7 +160,7 @@ export function showReunions(pairs, done) {
     clear(modal);
     modal.append(el('div', { class: 'mCard' },
       el('p', { class: 'mKicker', text: 'At camp' }),
-      el('div', { class: 'mTogether' }, portrait(a.type, 84), portrait(b.type, b.relation === 'daughter' || b.relation === 'son' || b.relation === 'child' ? 64 : 84)),
+      el('div', { class: 'mTogether' }, portrait(a.type, 84, a.id), portrait(b.type, b.relation === 'daughter' || b.relation === 'son' || b.relation === 'child' ? 64 : 84, b.id)),
       el('h2', { text: 'Together again' }),
       el('p', { class: 'mLead', id: 'mReunionText', text: `${a.name} has ${b.relation ? 'their ' + b.relation + ' ' : ''}${b.name} back.` }),
       el('button', { class: 'mBtn', id: 'mReunionOk', text: 'OK', onclick: next })));

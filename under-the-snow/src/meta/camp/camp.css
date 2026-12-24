@@ -1,6 +1,6 @@
 /* The camp scene (meta/camp/scene.js): a canvas with real buttons laid over the buildings, the parts
    you hold along the top, and a bar with your belt and the way out along the bottom. */
-.camp { position: absolute; inset: 0; display: flex; flex-direction: column; background: #0a1322; color: #eef3fa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; }
+.camp { position: absolute; inset: 0; display: flex; flex-direction: column; background: #07090d; color: #eef3fa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; }
 .campView { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .camp .campBack, .camp .campLive { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .camp .campLive { touch-action: manipulation; }
@@ -37,3 +37,5 @@
 /* item icons (core/icons.js) in the bar and the parts chips */
 .campChip .ico { margin: -3px 0; }
 .campSlot .ico { margin: -1px 0 -2px; }
+/* behind the photograph on a screen wider than it: the same picture, blurred and dark, filling the sides */
+.campWide { position: absolute; inset: -40px; display: none; background: #07090d center 70% / cover no-repeat; filter: blur(22px) brightness(.42) saturate(.8); }

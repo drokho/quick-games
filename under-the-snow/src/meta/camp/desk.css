@@ -4,10 +4,10 @@
   position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; color: #f3ead6;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 196, 110, .28), rgba(255, 196, 110, 0) 70%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, .0) 0 46px, rgba(0, 0, 0, .10) 46px 47px, rgba(255, 255, 255, .02) 47px 49px),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, .05) 0 2px, rgba(0, 0, 0, 0) 2px 7px),
-    linear-gradient(180deg, #4a3320 0%, #35230f 55%, #1d130a 100%);
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 190, 110, .22), rgba(255, 196, 110, 0) 70%),
+    linear-gradient(180deg, rgba(20, 13, 7, .10) 0%, rgba(14, 9, 5, .45) 100%),
+    url(../../art/gen/desk.webp) center top / cover no-repeat,
+    #1d130a;
   -webkit-user-select: none; user-select: none;
 }
 .desk *, .desk *::before, .desk *::after { box-sizing: border-box; }
@@ -145,3 +145,7 @@
 .deskWhoCard .deskNote p { margin: 6px 0; font-size: clamp(14px, 3.9vw, 16px); line-height: 1.4; }
 .deskWhoNav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(42, 32, 22, .6); }
 .deskWhoNav .deskBtn { width: 56px; min-height: 44px; margin: 0; padding: 0; font-size: 26px; line-height: 1; color: #2a2016; border-color: rgba(42, 32, 22, .4); }
+/* a person's photograph (meta/photos.js) where the drawn figure used to be */
+.desk img.deskFace, img.deskFace { display: block; width: 100%; height: 100%; object-fit: cover; }
+.deskWhoPic:has(img.shot) { height: auto; aspect-ratio: 1; max-height: min(44vh, 320px); background: #0b0e13; }
+.desk img.deskBig, img.deskBig { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }

@@ -1,10 +1,10 @@
 /* THE FIELD REPORT (meta/result.js): the result of a mission as a typed report clipped to the desk. */
 .meta.rpt { color: #f3ead6; touch-action: pan-y;
   background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255, 196, 110, .28), rgba(255, 196, 110, 0) 70%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 46px, rgba(0, 0, 0, .10) 46px 47px, rgba(255, 255, 255, .02) 47px 49px),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, .05) 0 2px, rgba(0, 0, 0, 0) 2px 7px),
-    linear-gradient(180deg, #4a3320 0%, #35230f 55%, #1d130a 100%); }
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 190, 110, .22), rgba(255, 196, 110, 0) 70%),
+    linear-gradient(180deg, rgba(20, 13, 7, .10) 0%, rgba(14, 9, 5, .45) 100%),
+    url(../art/gen/desk.webp) center top / cover no-repeat,
+    #1d130a; }
 .rpt *, .rpt *::before, .rpt *::after { box-sizing: border-box; }
 .rWrap { width: 100%; max-width: 520px; margin: 0 auto; padding: 22px 14px 18px; display: flex; flex-direction: column; gap: 16px; overflow-x: clip; }
 .rpt .rPaper { position: relative; padding: 30px 16px 14px; color: #2a2016; transform: rotate(-.6deg); border-radius: 2px;
@@ -84,3 +84,7 @@
 .rpt:not(.rDone) .rStamp { animation: rThump .3s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: var(--d); }
 .rpt:not(.rDone) .rHand, .rpt:not(.rDone) .rTyped { animation: rFade .4s both; animation-delay: .9s; }
 @media (prefers-reduced-motion: reduce) { .rpt .rPh, .rpt .rStamp, .rpt .rHand, .rpt .rTyped { animation: none !important; } }
+/* photographs of the people (meta/photos.js) */
+.rpt .rPic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rPh.taken .rPic img { filter: grayscale(.8) brightness(.78) contrast(1.1); }
+.rPh.out .rPic img { filter: grayscale(1) brightness(.6); }
