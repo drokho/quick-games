@@ -42,3 +42,8 @@ export const STORY = {
     'Count your people at every door. Count them again when you leave.'
   ]
 };
+
+// What someone says when they come out of a cocoon (world/cocoons.js), and afterwards at camp (meta/workshop.js).
+// One line each, never explained: the story's seed (see "Story plan" in CLAUDE.md). A kind of person always says the same one.
+export const HEARD = ['I could still hear them.', 'It was never quiet in there.', 'They were all listening.', 'I can still hear them.'];
+export const heardLine = type => HEARD[[...String(type)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % HEARD.length];

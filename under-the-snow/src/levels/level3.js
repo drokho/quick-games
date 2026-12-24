@@ -13,6 +13,7 @@ export const LEVEL_3 = {
     { id: 'l3-mech', type: 'mech', name: 'Sal', kind: 'useful' },
     { id: 'l3-medic', type: 'medic', name: 'Dr. Brandt', kind: 'useful' }
   ],
+  cocooned: 'medic',              // Dr. Brandt is in a cocoon when you arrive
   escape: { type: 'garage' },
   grabHurt: 28,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 16, bumps: 46 },   // a wider map with more on it to find
@@ -26,6 +27,6 @@ export const LEVEL_3 = {
   },
   overworld: { order: 3, zone: 'pines', needs: 6 },
   briefing: {
-    text: 'The ski patrol kept its snowmobiles in a garage at the top of the run, and the door is locked. Wren can force it, given time and a lot of noise. Find all four, get them to the garage, and keep the leviathans away from the door until it gives.'
+    text: 'The ski patrol kept its snowmobiles in a garage at the top of the run, and the door is locked. Wren can force it, given time and a lot of noise. Find all four, get them to the garage, and keep the leviathans away from the door until it gives. The leviathans have already taken Dr. Brandt, who is alive in a cocoon out on the snow.'
   }
 };

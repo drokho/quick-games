@@ -16,7 +16,7 @@ export const START_BELT = ['noise', 'heat'];       // the kinds on your belt (me
 let data = null;
 const blank = () => ({
   v: SAVE_VERSION,
-  levels: {},                   // by level id: { saved: [person ids], taken: [person ids], tries, escapes, bestTime }
+  levels: {},                   // by level id: { saved: [person ids], taken: [person ids], heard: [person ids brought home out of a cocoon; may be missing], tries, escapes, bestTime }
   stock: { ...START_STOCK },    // speed boosts, noisemakers, sticks and health packs you own (no limit on owning)
   devices: { ...START_DEVICES },// the other devices you own, by id (world/devices.js DEVICES)
   known: [...START_KNOWN],      // device kinds that exist at camp (can be built and put on the belt)

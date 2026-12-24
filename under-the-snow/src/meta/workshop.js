@@ -9,11 +9,11 @@
 //   boardView(levels, o)             a photo of everyone: saved, TAKEN, or still out there
 //   campData(levels, seen)           the object the camp scene draws from (meta/camp/scene.js `set`)
 import { iconEl } from '../core/icons.js';
-import { LORE } from '../monsters/lore.js';
+import { LORE, heardLine } from '../monsters/lore.js';
 import { DEVICES, SUPPLIES } from '../world/devices.js';
 import { beltPicker, journal as deskJournal, partsTrays, photoBoard, workshopList } from './camp/desk.js';
 import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journal, kitCap, known, owned, parts, setBelt, slots, upLevel, upgradeCost } from './gear.js';
-import { everyone, isOpen, relativeOf, sorted, stateOf } from './progress.js';
+import { everyone, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
 import { allSaved, levelRec, save } from './save.js';
 import { el } from './ui.js';
 
@@ -109,7 +109,8 @@ function linesOf(levels, q, state) {
     !home && q.benefit ? `At camp, ${q.name} gives you: ${q.benefit}.` : '',
     q.harder ? `On a mission: ${q.harder}.` : '',
     r ? (got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : got.has(r.id) ? `${r.name} is waiting for ${q.name} here.` : `Family: ${r.name}.`) : '',
-    home ? `Saved on "${q.level.name}".` : ''
+    home ? `Saved on "${q.level.name}".` : '',
+    home && wasCocooned(q) ? `Came home out of a cocoon. "${heardLine(q.type)}"` : ''
   ].filter(Boolean);
 }
 const subOf = q => `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a rescue'} \u00b7 ${q.level.name}`;

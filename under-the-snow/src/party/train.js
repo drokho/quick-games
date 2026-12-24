@@ -49,9 +49,9 @@ export function join(h) {
   h.found = true;
   joinParty(h.role, h.x + 22, h.y - 8, `${h.role.name} found: ${h.role.joinText}`, h.role.name.toUpperCase() + ' FOUND');
 }
-export function joinParty(role, x, y, text, pop, from) {
+export function joinParty(role, x, y, text, pop, from, more) {
   G.party.push({ role, x, y, fx: 0 });
-  if (G.level && G.level.id) track('person_rescued', { level: G.level.id, from: from || 'hut' });
+  if (G.level && G.level.id) track('person_rescued', { level: G.level.id, from: from || 'hut', ...(more || {}) });
   const first = tutJoin(role);          // the first play explains the first rescue (core/tutorial.js)
   if (first) note(first.text, first.opts); else note(text);
   G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });

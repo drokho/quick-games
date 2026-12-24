@@ -15,7 +15,7 @@ import { capName } from '../monsters/names.js';
 import { DEVICES } from '../world/devices.js';
 import { photo } from './camp/desk.js';
 import { belt, kitCap, owned, partsText } from './gear.js';
-import { peopleOf, statusOf } from './progress.js';
+import { peopleOf, startsCocooned, statusOf } from './progress.js';
 import { portrait } from './sprites.js';
 import { clear, clockText, el, names, screen } from './ui.js';
 
@@ -61,7 +61,7 @@ export function showResult(levels, lv, ch, opts) {
   const safe = ch.lost.filter(q => ch.banked.includes(q.id)), gone = ch.lost.filter(q => !ch.banked.includes(q.id));
   const ppl = peopleOf(lv), savedNow = new Set(ch.saved.map(q => q.id)), takenNow = new Set(gone.map(q => q.id)), stillTaken = new Set((ch.stillTaken || []).map(q => q.id));
   const stateOf = q => (savedNow.has(q.id) ? 'saved' : ch.banked.includes(q.id) ? 'home' : takenNow.has(q.id) || stillTaken.has(q.id) ? 'taken' : 'out');
-  const waiting = ppl.filter(q => stateOf(q) === 'out');
+  const waiting = ppl.filter(q => stateOf(q) === 'out'), wrapped = waiting.filter(q => startsCocooned(lv, q)), huts = waiting.filter(q => !startsCocooned(lv, q));
   const v = verdict(ch), g = ch.gear, way = out ? (radio ? 'Radio pickup' : (ESCAPES[ch.method] || {}).name || 'On foot') : 'none';
   for (const t of timers) clearTimeout(t); timers = [];
   root.classList.remove('rDone');
@@ -77,7 +77,8 @@ export function showResult(levels, lv, ch, opts) {
   const typed = [
     gone.length ? `${names(gone.map(q => q.name))} ${gone.length > 1 ? 'were' : 'was'} dragged away. ${gone.length > 1 ? 'They are alive, in cocoons' : 'They are alive, in a cocoon'} out there. Play this level again to break them out.` : null,
     safe.length ? `${names(safe.map(q => q.name))} ${safe.length > 1 ? 'were' : 'was'} dragged off this time but saved on an earlier run, so they are still safe at camp.` : null,
-    waiting.length && !st.complete ? `${names(waiting.map(q => q.name))} ${waiting.length > 1 ? 'are' : 'is'} still waiting out there.` : null,
+    wrapped.length && !st.complete ? `${names(wrapped.map(q => q.name))} ${wrapped.length > 1 ? 'are' : 'is'} still in a cocoon out there, alive.` : null,
+    huts.length && !st.complete ? `${names(huts.map(q => q.name))} ${huts.length > 1 ? 'are' : 'is'} still waiting out there.` : null,
     out && radio && !st.complete ? 'You left by radio. The people still out there can be fetched on another try.' : null,
     out && !ch.saved.length ? 'Only you got out this time.' : null
   ].filter(Boolean);

@@ -56,6 +56,7 @@ const TEXT = {
   fix: (secs, who) => `The helicopter won't start, so ${who} is fixing it. That takes ${secs} seconds of work, and the work is LOUD: the leviathans come for the helicopter.\n\nWhile a leviathan is inside the dashed ring the work stops. Draw it away: walk off and make noise, or throw a noisemaker, then come back. The mechanic stays and keeps working while you are gone.\n\nWatch the repair bar at the top. When it is full, get back to the helicopter.`,
   radio: lead => `${lead}\n\nCall for a pickup and a rescue helicopter comes to a flare about 300m away, 60 seconds later. Every monster hears the call and hunts you the whole way, indoors too. Get to the flare with whoever is with you. Anyone who is not with you stays out here for another try.`,
   radioLead: { fight: "Can't keep the leviathans off the helicopter? There is another way out: the RADIO button.", grounded: who => `${who} has been taken, and nobody else can fly the helicopter. There is another way out: the RADIO button.`, again: 'The helicopter fight went badly last time. Remember there is another way out: the RADIO button.' },
+  cocoon: (name, the, secs) => `Someone is alive in there. The leviathans don't eat people. They wrap them up and keep them.\n\nThat is ${name}, ${the}. Stand on the cocoon and keep still, ${secs} seconds in all, to break it open. It is loud, cold work.`,
   heal: packs => `You're hurt.\n\nThe HEAL button uses a health pack: 40 health and some warmth back. You are carrying ${packs}.`,
   cold: "You're getting cold.\n\nStanding still is silent, but it freezes you, and it will not save you from a leviathan that has heard you. Walking warms you up. Creeping holds your warmth steady.\n\nIf the warmth bar runs out, you freeze.",
   indoors: "You're indoors. Nothing can hear you or grab you in a building, so it is a place to hide. You still get cold if you stand still.\n\nA chest opens when you walk up to it.",
@@ -106,7 +107,9 @@ export function resetTutorial() {
   };
   // who is nearest: their arrow is the only one until someone is found
   if (!t.seen.rescue) {
-    const list = [...G.huts.filter(h => h.role && !h.found), ...(G.cocoons || []).filter(c => !c.freed)];
+    // (someone in a hut: the cocoon has its own lesson, when you first come near it)
+    let list = G.huts.filter(h => h.role && !h.found);
+    if (!list.length) list = (G.cocoons || []).filter(c => !c.freed);
     list.sort((a, b) => dist(a, p) - dist(b, p));
     t.first = list[0] || null;
   }
@@ -140,6 +143,13 @@ export function tutJoin(role) {
   const last = allFound();
   mark('rescue'); t.first = null;
   return { text: (last ? TEXT.rescueLast : TEXT.rescue)(name, role.the, role.joinText), opts: { live: true, onOpen() { t.pulseAll = now() + 1e9; }, onClose() { if (G.tut) G.tut.pulseAll = now() + TUT.pulse; } } };
+}
+// the card the first time you come near a cocoon (world/cocoons.js): what a cocoon is, with the cocoon ringed
+export function tutCocoon(c) {
+  const t = G.tut; if (!t || t.seen.cocoon) return null;
+  mark('cocoon');
+  const q = (G.level.people || []).find(x => x.type === c.role.id), name = (q && q.name) || c.role.name;
+  return { text: TEXT.cocoon(name, c.role.the, 15), opts: { at: () => (onScreen(c.x, c.y)[1] > onScreen(G.player.x, G.player.y)[1] ? 'top' : 'bottom'), spot: c } };
 }
 // the card once everyone is found (party/train.js)
 export function tutEveryone() {

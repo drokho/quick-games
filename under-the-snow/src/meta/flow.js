@@ -65,7 +65,7 @@ function introDef(def, lv, tut) {
   return { ...def,
     tutorial: { seen: { ...tut.seen }, practice: !!tut.practice, mark(k) { tut.seen[k] = 1; persist(); } },
     monsters: lv.monsters.map(m => (m.wakeAtPeople ? { ...m, wakeAtPeople: lv.people.length } : m)),
-    attempt: tut.practice ? {} : def.attempt,
+    attempt: tut.practice ? (lv.cocooned ? { cocoons: [lv.cocooned], found: [lv.cocooned] } : {}) : def.attempt,
     loot: { ...def.loot, belt: ['noise'], page: tut.practice ? null : def.loot.page, stock: { ...st, dev: {}, lures: Math.max(3, st.lures | 0), boosts: Math.max(3, st.boosts | 0) } } };
 }
 function endIntro() { const t = save().tut; t.done = true; t.practice = false; persist(); }

@@ -3,7 +3,7 @@
 export const LEVEL_5 = {
   id: 'level-5', name: 'The far shore', zone: 'lake',
   overworld: { order: 5, zone: 'lake', needs: 13 },
-  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two monsters hunting: the leviathan by sound, the tracker by your footprints. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe." },
+  briefing: { text: "The ice-research camp on the far side of the lake has gone quiet. Five people are still out there, and one of them can barely walk: find the medic early and she can help him keep up. There is more thin ice here, and two monsters hunting: the leviathan by sound, the tracker by your footprints. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe. Walt was taken before you got here: he is alive in a cocoon out on the snow." },
   mapSize: [4800, 6600],
   terrain: 'lake',
   terrainOpts: { thin: 30, drifts: 44, holes: 12 },
@@ -20,6 +20,7 @@ export const LEVEL_5 = {
     { id: 'l5-medic', type: 'medic', name: 'Noor', kind: 'useful' },
     { id: 'l5-injured', type: 'injured', name: 'Walt', kind: 'rescue', family: 'l5-pilot', relation: 'father' }
   ],
+  cocooned: 'injured',            // Walt is in a cocoon when you arrive (never a scientist: the only scientist found in one is Ansel, on level 1)
   escape: { type: 'helicopter' },
   grabHurt: 32,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 14, bumps: 30 },
