@@ -11,7 +11,8 @@ import { G } from './state.js';
 import { clamp } from './util.js';
 import { H, K, S, W, cam, ctx, vis } from './view.js';
 import { MONSTERS } from '../registry.js';
-import { HUT_D } from '../world/buildings.js';
+import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
+import { genHas, genMeta } from '../world/gen.js';
 
 export const NIGHT = {
   on: true,
@@ -128,6 +129,15 @@ export function drawNight(shx, shy) {
 export function drawNightGlows() {
   if (!NIGHT.on || !warm) return;
   ctx.globalCompositeOperation = 'lighter';
-  for (const hh of G.huts) if (vis(hh.x, hh.y, 120)) { ctx.globalAlpha = 0.32; ctx.drawImage(warm, hh.x - 34, (hh.y + HUT_D / 2) * K - 44, 68, 60); }
+  for (const hh of G.huts) if (vis(hh.x, hh.y, 120)) {
+    const yf = (hh.y + HUT_D / 2) * K, n = 'hut-' + hh.kind;
+    ctx.globalAlpha = 0.32; ctx.drawImage(warm, hh.x - 34, yf - 44, 68, 60);
+    // a photographed building's two windows are where its picture has them: each one glows
+    if (genHas(n) && genMeta(n).m.win && hh.see < 0.5) {
+      const [a, b, down] = genMeta(n).m.win, wy = yf - HUT_H + HUT_H * down;
+      ctx.globalAlpha = 0.62 * (1 - hh.see * 2);
+      for (const f of [a, b]) ctx.drawImage(warm, hh.x - HUT_W / 2 + HUT_W * f - 13, wy - 11, 26, 22);
+    }
+  }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }

@@ -1,5 +1,6 @@
 // The helicopter: with everyone at the pad, the mechanic fixes it (a loud job), then you all fly out.
 import { buzz } from '../run.js';
+import { drawGen, genHas, genMeta } from '../world/gen.js';
 import { AC, sfx, startEngine } from '../core/audio.js';
 import { hud } from '../core/hud.js';
 import { inp } from '../core/input.js';
@@ -126,11 +127,15 @@ export function updateEnding(dt) {
 // (`empty`: just the pad, for an attempt after the helicopter has gone: escapes/gone.js)
 export function drawPadFlat(pd, empty) {
   ctx.fillStyle = 'rgba(52,74,108,.25)'; ctx.beginPath(); ctx.arc(pd.x + 6, pd.y + 8, PAD_R + 3, 0, 7); ctx.fill();
+  // (the photographed pad, a round one seen from straight above, lies flat like everything here)
+  const photo = genHas('pad') && drawGen('pad', pd.x, pd.y + PAD_R + 2, PAD_R * 2 + 4);
+  if (!photo) {
   ctx.fillStyle = '#8791a0'; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R, 0, 7); ctx.fill();
   ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R - 8, 0, 7); ctx.stroke();
   ctx.strokeStyle = '#f6f9fc'; ctx.lineWidth = 7; ctx.lineCap = 'butt';
   ctx.beginPath(); ctx.moveTo(pd.x - 15, pd.y + 8); ctx.lineTo(pd.x - 15, pd.y + 44); ctx.moveTo(pd.x + 15, pd.y + 8); ctx.lineTo(pd.x + 15, pd.y + 44);
   ctx.moveTo(pd.x - 15, pd.y + 26); ctx.lineTo(pd.x + 15, pd.y + 26); ctx.stroke();
+  }
   if (empty) return;
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) {
     // the ring a leviathan has to stay out of for the work to go on
@@ -151,6 +156,19 @@ export function drawHeli(pd, end) {
   const x = pd.x + (e ? e.dx : 0), gy = Y(pd.y - 18) - z;
   ctx.save();
   if (z > 0) { ctx.translate(x, gy - 20); ctx.rotate(-Math.min(0.16, z * 0.002)); ctx.translate(-x, -(gy - 20)); }   // nose down as it goes
+  if (genHas('heli')) {
+    // The photographed helicopter: side on, nose to the left, standing on its skids. It was made
+    // with no blades, so the rotor and the tail rotor are still drawn here and still wind up and turn.
+    const m = genMeta('heli'), w = 104, h = w * m.h / m.w, left = x - 2 - w * m.ax, top = gy + 1 - h;
+    const hx = left + w * m.m.mx, hy = top + 1.5, tx = left + w * m.m.tx, ty = top + h * m.m.ty;
+    drawGen('heli', x - 2, gy + 1, w);
+    if (spin > 0.45) { ctx.fillStyle = `rgba(20,26,36,${0.2 * spin})`; ctx.beginPath(); ctx.ellipse(hx, hy, 54, 6.5, 0, 0, 7); ctx.fill(); }
+    const sw = Math.cos(spin > 0 ? e.rot : 0.5) * 52;
+    ctx.strokeStyle = '#1c232e'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - sw, hy); ctx.lineTo(hx + sw, hy); ctx.stroke();
+    const tr = spin > 0 ? Math.cos(e.rot * 1.7) * 8 : 5.5;
+    ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(tx, ty - tr); ctx.lineTo(tx, ty + tr); ctx.stroke();
+    ctx.restore(); return;
+  }
   ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - 24, gy); ctx.lineTo(x + 20, gy); ctx.moveTo(x - 14, gy); ctx.lineTo(x - 12, gy - 8); ctx.moveTo(x + 10, gy); ctx.lineTo(x + 8, gy - 8); ctx.stroke();   // skids
   ctx.fillStyle = '#c8402f'; ctx.beginPath(); ctx.ellipse(x - 4, gy - 20, 25, 14, 0, 0, 7); ctx.fill();                   // body

@@ -67,9 +67,9 @@
   font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; pointer-events: none;
 }
 .mFig { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
-.mFig i { position: absolute; left: -7px; top: -58px; width: 14px; height: 18px; border-radius: 7px 7px 5px 5px; background: #1d2a3a; box-shadow: 0 0 0 1.5px #f4f8fb; }
-.mFig b { position: absolute; left: -6px; top: -70px; width: 12px; height: 12px; border-radius: 50%; background: #f0d3b8; border-top: 6px solid #d83a2e; box-sizing: border-box; box-shadow: 0 0 0 1.5px #f4f8fb; }
-.mFig.walking i { animation: mBob .22s ease-in-out infinite alternate; }
+/* the pool of flashlight on the snow at their feet, and the figure standing in it (drawn in overworld.js) */
+.mFig i { position: absolute; left: -30px; top: -52px; width: 60px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,246,222,.78), rgba(236,240,250,.4) 55%, rgba(236,240,250,0)); }
+.meta .mWorld .mFig canvas { position: absolute; left: -30px; top: -110px; width: 60px; height: 78px; filter: drop-shadow(0 0 1.2px rgba(255,255,255,.7)) drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
 @keyframes mBob { to { transform: translateY(-3px) rotate(4deg); } }
 .mPanel {
   display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom));

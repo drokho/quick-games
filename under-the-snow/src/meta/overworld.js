@@ -6,6 +6,7 @@ import { persist, save } from './save.js';
 import { menuButton } from './metamenu.js';
 import { clear, el, screen } from './ui.js';
 import mapUrl from '../art/gen/map.webp';
+import { LOOKS, PHASES, figureCanvasPose } from '../party/figure.js';
 
 export const NODE_GAP = 118;         // px of path between one level and the next
 export const WALK_TIME = 0.42;       // seconds the figure takes from one level to the next
@@ -92,19 +93,42 @@ function drawMountain(w, h) {
   x.setLineDash([]);
 }
 
-// the small figure, drawn over the map at its place on the path
-let figEl = null;
+// The figure that shows where you are: the same person you play on the mountain (party/figure.js: the
+// large drawing, reduced), standing in the pool of their own flashlight so they read on the dark
+// photograph. Standing, they face you; walking between stops they use the walk's twelve pictures,
+// seen from behind going up the mountain and from the front coming down.
+const FIG_H = 46, FIG_W = 60, FIG_BOX = 78;       // CSS px: how tall the figure stands, and its canvas
+let figEl = null, figCv = null, figShown = '', figT = 0;
+const figPics = new Map();
+function figPic(facing, frame, d) {
+  const key = facing + '|' + frame + '|' + d;
+  let p = figPics.get(key);
+  if (!p) figPics.set(key, p = figureCanvasPose(LOOKS.player, facing, frame, {}, FIG_H / 31 * d));
+  return p;
+}
+function drawFig() {
+  const walking = fig.k < 1, d = Math.min(2, window.devicePixelRatio || 1);
+  const facing = walking ? (fig.i > fig.from ? 4 : 0) : 0, frame = walking ? Math.floor(figT * 13) % PHASES : 's';
+  const key = facing + '|' + frame + '|' + d;
+  if (key === figShown) return;
+  figShown = key;
+  if (figCv.width !== FIG_W * d) { figCv.width = FIG_W * d; figCv.height = FIG_BOX * d; }
+  const x = figCv.getContext('2d'); x.clearRect(0, 0, figCv.width, figCv.height);
+  let pic; try { pic = figPic(facing, frame, d); } catch (e) { return; }
+  x.drawImage(pic.cv, Math.round(FIG_W * d / 2 - pic.ox), Math.round((FIG_BOX - 8) * d - pic.oy));
+}
 function placeFigure() {
-  if (!figEl) { figEl = el('div', { class: 'mFig', 'aria-hidden': 'true' }, el('i'), el('b')); }
+  if (!figEl) { figCv = el('canvas'); figEl = el('div', { class: 'mFig', 'aria-hidden': 'true' }, el('i'), figCv); }
   if (figEl.parentNode !== world) world.append(figEl);
   const a = nodes[fig.from] || nodes[0], b = nodes[fig.i] || nodes[0], k = fig.k, e = k * k * (3 - 2 * k);
   figEl.style.left = a.x + (b.x - a.x) * e + 'px';
-  figEl.style.top = a.y + (b.y - a.y) * e - Math.sin(k * Math.PI * (Math.abs(fig.i - fig.from) * 2 || 1)) * 4 + 'px';
+  figEl.style.top = a.y + (b.y - a.y) * e + 'px';
   figEl.classList.toggle('walking', k < 1);
+  drawFig();
 }
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (fig.k < 1) { fig.k = Math.min(1, fig.k + dt / (WALK_TIME * Math.max(1, Math.abs(fig.i - fig.from)))); placeFigure(); }
+  if (fig.k < 1) { figT += dt; fig.k = Math.min(1, fig.k + dt / (WALK_TIME * Math.max(1, Math.abs(fig.i - fig.from)))); placeFigure(); }
   raf = mapOpen() ? requestAnimationFrame(tick) : 0;
 }
 

@@ -92,7 +92,7 @@ export function drawWaves() {
     if (!w.on) continue;
     const k = w.r / w.max;
     // strongest as it leaves you, gone by the edge of where it can be heard
-    const a = w.a * clamp(w.r / 18, 0, 1) * (1 - k) * (1 - k * k * 0.5) * 0.17;
+    const a = w.a * clamp(w.r / 18, 0, 1) * (1 - k) * (1 - k * k * 0.5) * 0.085;   // (half as strong as first shipped: the owner asked for 50% more see-through)
     if (a < 0.012) continue;
     const wide = Math.min(w.r * 1.4, 16 + 38 * k);
     ctx.strokeStyle = w.hot ? `rgba(226,84,66,${a})` : `rgba(126,168,232,${a})`;

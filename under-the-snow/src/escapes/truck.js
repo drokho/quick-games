@@ -1,6 +1,7 @@
 // The buried truck: a big truck under a snow drift. With everyone there, the driver digs it out
 // and then gets it started (one loud job in two parts), and you all drive off down the slope.
 import { buzz } from '../run.js';
+import { drawGen, genHas } from '../world/gen.js';
 import { noiseHit, sfx, startEngine, tone } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
 import { G } from '../core/state.js';
@@ -115,6 +116,13 @@ function drawTruck() {
     ctx.fillStyle = `rgba(255,236,150,${0.3 * lights})`;
     ctx.beginPath(); ctx.moveTo(-56, -17); ctx.lineTo(-170, -44); ctx.lineTo(-170, 8); ctx.closePath(); ctx.fill();
   }
+  const photo = genHas('truck');
+  if (photo) {
+    // the photographed truck, side on with its nose to the left (its wheels do not turn: it is gone in a moment)
+    drawGen('truck', -1, 1.5, 121);
+    if (lights) { ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(-55, -19.5, 2.6, 0, 7); ctx.fill(); }
+    if (run || lights) { ctx.fillStyle = '#ff5a45'; ctx.fillRect(56, -17, 3, 4); }
+  } else {
   // wheels
   const roll = e ? e.roll : 0;
   for (const wx of [-36, 28, 44]) {
@@ -143,6 +151,7 @@ function drawTruck() {
   ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-44, -36); ctx.lineTo(-54, -42); ctx.stroke();
   ctx.fillStyle = '#2b3442'; ctx.fillRect(-58, -47, 5, 9);
   ctx.fillStyle = '#a8d4f2'; ctx.fillRect(-57, -46, 3, 7);
+  }
   // exhaust: a puff when it's turning over
   if (!e && G.fix.on && starting() && Math.sin(G.t * 14) > 0.6) { ctx.fillStyle = 'rgba(90,100,115,.35)'; ctx.beginPath(); ctx.arc(64, -12, 5, 0, 7); ctx.fill(); }
 
@@ -159,7 +168,7 @@ function drawTruck() {
     ctx.stroke();
   } else {
     // dug out: snow still on the roof and the load cover
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-40, -51, 26, 3.5); ctx.fillRect(-12, -49, 70, 3.5);
+    if (!photo) { ctx.fillStyle = '#ffffff'; ctx.fillRect(-40, -51, 26, 3.5); ctx.fillRect(-12, -49, 70, 3.5); }
   }
   ctx.restore();
   // the heap of snow he's thrown aside

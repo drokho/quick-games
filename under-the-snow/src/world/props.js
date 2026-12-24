@@ -1,6 +1,7 @@
 // Trees and rocks. They are solid: nobody walks through a trunk or a rock, you go round.
 // (The monsters travel under the snow, so they pass straight underneath.)
 import { G } from '../core/state.js';
+import { drawGenExact, genHas, genMeta } from './gen.js';
 import { Y, ctx, vis } from '../core/view.js';
 
 // What you bump into is the trunk at the foot of a tree, or the rock's base: never the branches,
@@ -31,8 +32,31 @@ export function clearOfScenery(q, r, vx, vy, step) {
 // (map making) would a tree or rock here leave GAP of clear snow to every other one?
 export const sceneryFits = o => G.scenery.every(s => Math.abs(s.x - o.x) > 80 || Math.abs(s.y - o.y) > 80 || Math.hypot(s.x - o.x, s.y - o.y) >= solidR(s) + solidR(o) + GAP);
 
+// The photographed trees and rocks (world/gen.js). Which one a tree or rock is comes from its own
+// `v` (set when the map is made, and saved with it), so it is the same one every frame and after a
+// reload. Three in four trees are snow-loaded spruce and pine; the rest are dead, bare ones.
+const PINES = ['tree1', 'tree2', 'tree3', 'tree4'], DEAD = ['tree5', 'tree6', 'tree7', 'tree8'];
+const ROCKS = ['rock1', 'rock2', 'rock3', 'rock4'];
+const ROCK_W = { rock1: 31, rock2: 21, rock3: 33, rock4: 30 };      // how wide each is drawn (x its size), to sit on its solid base
+function drawSceneryGen(o) {
+  const v = o.v == null ? (o.x * 0.618 + o.y * 0.382) % 1 : o.v, pick = Math.floor(v * 1000);
+  // (sizes go in steps of a twelfth, so a picture reduced for one tree serves every tree near its size)
+  const x = o.x, gy = Y(o.y), s = Math.round(o.s * 12) / 12, flip = pick % 2 === 1;
+  if (o.rock) { const n = ROCKS[(pick >> 1) % 4]; return drawGenExact(n, x, gy, ROCK_W[n] * s, flip, 3.5 * s); }
+  const dead = (pick >> 1) % 4 === 3, n = (dead ? DEAD : PINES)[(pick >> 3) % 4];
+  if (!genHas(n)) return false;
+  // someone standing just behind a tree: let them show through it
+  const p = G.player, behind = p && !p.gone && p.y < o.y && o.y - p.y < 64 * s && Math.abs(p.x - x) < 15 * s;
+  if (behind) ctx.globalAlpha = 0.5;
+  const m = genMeta(n);
+  drawGenExact(n, x, gy, (dead ? 62 : 72) * s * m.w / m.h, flip, 1.5 * s);
+  if (behind) ctx.globalAlpha = 1;
+  return true;
+}
+
 // A pine tree or a rock.
 export function drawScenery(o) {
+  if (drawSceneryGen(o)) return;
   const x = o.x, gy = Y(o.y), s = o.s;
   if (o.rock) {
     ctx.fillStyle = '#7b8898'; ctx.beginPath(); ctx.ellipse(x, gy - 6 * s, 13 * s, 9 * s, 0, 0, 7); ctx.fill();

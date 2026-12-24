@@ -7,6 +7,7 @@ import { Y, ctx } from '../core/view.js';
 import { HP_MAX } from '../party/player.js';
 import { figureOf, join } from '../party/train.js';
 import { DEVICES, chestPage, gainDevice, gainKit, gainParts, gained, hutParts, onBelt, takeGains } from './devices.js';
+import { drawGenBand, genHas, genMeta } from './gen.js';
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
@@ -98,6 +99,20 @@ export function drawHutBack(h) {
   ctx.fillStyle = '#9fc3e6'; ctx.fillRect(h.x - 9, yb - HUT_H + 9, 18, 12);            // a window in the far wall
   ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(h.x - 9, yb - HUT_H + 9, 18, 12);
 }
+// The photographed building (world/gen.js): its front wall, seen straight on with the door in the
+// middle, and the roof above it. The picture is fitted to the real building in two bands, so the
+// wall is exactly the footprint's width and height (the door stands on the real doorway) and the
+// roof reaches back over the whole footprint (it hides the far wall, as the drawn roof does).
+// It fades like the drawn one when you walk in; the floor and the far wall inside stay drawn.
+function drawHutGen(h, x0, yf, rt) {
+  const n = 'hut-' + h.kind;
+  if (!genHas(n)) return false;
+  const s = genMeta(n), m = s.m, k = HUT_W / (m.x1 - m.x0), dx = x0 - m.x0 * k, dw = s.w * k;
+  const wt = yf - HUT_H, ky = (wt - rt) / (m.eave - m.top);
+  drawGenBand(n, 0, m.eave + 1, dx, wt - m.eave * ky, dw, (m.eave + 1) * ky);
+  drawGenBand(n, m.eave, s.h, dx, wt, dw, HUT_H + 1.5);
+  return true;
+}
 // the front wall and the roof, which hide what's inside until you walk in
 export function drawHutFront(h) {
   const L = HUT_LOOK[h.kind], a = 1 - h.see * 0.88;
@@ -105,6 +120,8 @@ export function drawHutFront(h) {
   ctx.globalAlpha = a;
   // roof: the footprint, lifted to the top of the walls, with snow lying on it
   const rt = yb - HUT_H - 6, rb = yf - HUT_H + 3, ridge = (rt + rb) / 2 - (h.kind === 'shed' ? 0 : 5);
+  const photo = drawHutGen(h, x0, yf, rt);
+  if (!photo) {
   ctx.fillStyle = L.roof; ctx.fillRect(x0 - 5, rt, HUT_W + 10, rb - rt);
   ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 - 5, rt, HUT_W + 10, ridge - rt + 6);
   ctx.fillStyle = '#e1e9f1'; ctx.fillRect(x0 - 5, ridge + 4, HUT_W + 10, 3);
@@ -118,8 +135,10 @@ export function drawHutFront(h) {
   ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - DOOR_H + 3, DOOR * 2 - 6, DOOR_H - 3);
   ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 27, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 27, 15, 12);   // lit windows
   ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 27, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 27, 15, 12);
-  // what marks each kind out from a distance
-  if (h.kind === 'cabin') { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
+  }
+  // what marks each kind out from a distance (a photographed building keeps the radio's mast and
+  // lamp and the lab's beacon, which tell you things; its own chimney and walls are in the picture)
+  if (h.kind === 'cabin' && !photo) { ctx.fillStyle = '#4a3a30'; ctx.fillRect(x0 + HUT_W - 24, rt - 13, 11, 17); ctx.fillStyle = '#f3f7fa'; ctx.fillRect(x0 + HUT_W - 26, rt - 15, 15, 4); }
   if (h.kind === 'radio') {
     ctx.strokeStyle = '#3d4a5c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x0 + 16, rt + 6); ctx.lineTo(x0 + 16, rt - 46); ctx.stroke();
     ctx.lineWidth = 1.2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x0 + 9, rt - 14 - i * 11); ctx.lineTo(x0 + 23, rt - 14 - i * 11); ctx.stroke(); }
@@ -127,9 +146,11 @@ export function drawHutFront(h) {
   }
   if (h.kind === 'lab') {
     // a research hut: a dish, and a beacon in the colour of whoever is waiting inside
-    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + HUT_W - 18, rt + 4); ctx.lineTo(x0 + HUT_W - 18, rt - 10); ctx.stroke();
-    ctx.fillStyle = '#c9d2de'; ctx.beginPath(); ctx.ellipse(x0 + HUT_W - 18, rt - 12, 10, 5, -0.5, 0, 7); ctx.fill();
-    ctx.fillStyle = h.role.color; ctx.fillRect(x0, yf - HUT_H, HUT_W, 5);
+    if (!photo) {
+      ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + HUT_W - 18, rt + 4); ctx.lineTo(x0 + HUT_W - 18, rt - 10); ctx.stroke();
+      ctx.fillStyle = '#c9d2de'; ctx.beginPath(); ctx.ellipse(x0 + HUT_W - 18, rt - 12, 10, 5, -0.5, 0, 7); ctx.fill();
+      ctx.fillStyle = h.role.color; ctx.fillRect(x0, yf - HUT_H, HUT_W, 5);
+    }
     const on = !h.found && Math.floor(G.t * 2) % 2;
     ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 14, rt + 4); ctx.lineTo(x0 + 14, rt - 16); ctx.stroke();
     ctx.fillStyle = h.found ? '#8a96a8' : h.role.color; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, on ? 6 : 4.5, 0, 7); ctx.fill();

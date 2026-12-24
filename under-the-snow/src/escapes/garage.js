@@ -1,6 +1,7 @@
 // The snowmobile garage: a locked garage. With everyone there, the locksmith forces the door
 // (a loud job), and you all ride out on the snowmobiles inside.
 import { buzz } from '../run.js';
+import { drawGenRect, genHas, genMeta } from '../world/gen.js';
 import { noiseHit, sfx, startEngine, tone } from '../core/audio.js';
 import { crack } from '../core/fx.js';
 import { G } from '../core/state.js';
@@ -119,19 +120,30 @@ export function drawGarage(empty) {
   const pd = G.pad, e = G.end, x = pd.x, gy = Y(pd.y);
   const k = e || empty === true ? 1 : forced(), jolt = empty === true ? 0 : (G.fix.jolt || 0) * (G.fix.on ? 1 : 0);
   ctx.save(); ctx.translate(x, gy);
-  // walls and the snow on the roof
+  // The photographed garage: its front wall in three pieces (left of the door, the door's own
+  // width, right of it), so the wall is the real width and the doorway is exactly the real one.
+  // The roller door itself is still drawn below, since it bends, rattles and rolls up.
+  const photo = genHas('garage');
+  if (photo) {
+    const s = genMeta('garage'), m = s.m, side = (GW - DW) / 2, top = -GH - 16;
+    // across: [picture from, picture to, drawn from, drawn width]; down: the same, split at the top of the door
+    const cols = [[0, m.dx0, -GW / 2 - m.x0 * side / (m.dx0 - m.x0), m.dx0 * side / (m.dx0 - m.x0)], [m.dx0, m.dx1, -DW / 2, DW], [m.dx1, s.w, DW / 2, (s.w - m.dx1) * side / (m.x1 - m.dx1)]];
+    const rows = [[0, m.dy0, top, -DH - top], [m.dy0, s.h, -DH, DH + 1.5]];
+    for (const [sx0, sx1, dx, dw] of cols) for (const [sy0, sy1, dy, dh] of rows) drawGenRect('garage', sx0, sy0, sx1, sy1, dx - 0.2, dy - 0.2, dw + 0.4, dh + 0.4);
+  } else {
   ctx.fillStyle = '#7b6a58'; ctx.fillRect(-GW / 2, -GH, GW, GH);
   ctx.fillStyle = '#6a5a4a'; for (let i = 0; i < 6; i++) ctx.fillRect(-GW / 2, -GH + 12 + i * 11, GW, 1.4);
   ctx.fillStyle = '#4d4338'; ctx.fillRect(-GW / 2 - 6, -GH - 6, GW + 12, 9);
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-GW / 2 - 8, -GH - 5);
   for (let px = -GW / 2 - 8; px <= GW / 2 + 8; px += 12) ctx.lineTo(px, -GH - 13 - 3 * Math.sin(px * 0.07 + 1));
   ctx.lineTo(GW / 2 + 8, -GH - 5); ctx.closePath(); ctx.fill();
+  }
   // the sign over the door: a snowmobile
   ctx.fillStyle = '#f2c230'; ctx.fillRect(-26, -GH + 3, 52, 14);
   ctx.fillStyle = '#2b3442'; ctx.beginPath(); ctx.moveTo(-12, -GH + 13); ctx.lineTo(-12, -GH + 9); ctx.lineTo(0, -GH + 7); ctx.lineTo(9, -GH + 10); ctx.lineTo(11, -GH + 13); ctx.closePath(); ctx.fill();
   ctx.fillRect(-15, -GH + 14, 28, 1.6);
   // a small window with a light on once it's open
-  ctx.fillStyle = k >= 1 ? '#ffe08a' : '#3a4658'; ctx.fillRect(GW / 2 - 30, -GH + 26, 16, 14);
+  if (!photo) { ctx.fillStyle = k >= 1 ? '#ffe08a' : '#3a4658'; ctx.fillRect(GW / 2 - 30, -GH + 26, 16, 14); }
   // the doorway: dark inside, snowmobiles waiting in it
   ctx.fillStyle = '#161c26'; ctx.fillRect(-DW / 2, -DH, DW, DH);
   const lift = k * DH * 0.9;                                    // how far the bottom of the door has come up
@@ -145,13 +157,13 @@ export function drawGarage(empty) {
   }
   // the roller door: it bends up from the corner he's working on, then rattles up out of the way
   const left = -lift - jolt * 2.5, right = -lift * (k < 1 ? 0.55 + 0.45 * k : 1) + jolt * 1.5;
-  ctx.fillStyle = '#9aa7b5';
+  ctx.fillStyle = photo ? '#66757c' : '#9aa7b5';
   ctx.beginPath(); ctx.moveTo(-DW / 2, -DH); ctx.lineTo(DW / 2, -DH); ctx.lineTo(DW / 2, right); ctx.lineTo(-DW / 2, left); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#7b8898'; ctx.lineWidth = 1.2;
-  for (let i = 1; i < 7; i++) {
-    const f = i / 7; ctx.beginPath(); ctx.moveTo(-DW / 2, -DH + (left + DH) * f); ctx.lineTo(DW / 2, -DH + (right + DH) * f); ctx.stroke();
+  ctx.strokeStyle = photo ? '#4c595f' : '#7b8898'; ctx.lineWidth = 1.2;
+  for (let i = 1, n = photo ? 13 : 7; i < n; i++) {
+    const f = i / n; ctx.beginPath(); ctx.moveTo(-DW / 2, -DH + (left + DH) * f); ctx.lineTo(DW / 2, -DH + (right + DH) * f); ctx.stroke();
   }
-  ctx.strokeStyle = '#4d4338'; ctx.lineWidth = 3; ctx.strokeRect(-DW / 2 - 1.5, -DH - 1.5, DW + 3, DH + 1.5);
+  ctx.strokeStyle = photo ? '#23262a' : '#4d4338'; ctx.lineWidth = photo ? 2 : 3; ctx.strokeRect(-DW / 2 - 1.5, -DH - 1.5, DW + 3, DH + 1.5);
   if (k < 1) {
     // the padlock, until it gives
     ctx.fillStyle = '#f2c230'; ctx.fillRect(-4, Math.min(-4, (left + right) / 2 - 9), 8, 7);

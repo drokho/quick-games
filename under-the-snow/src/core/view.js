@@ -2,6 +2,7 @@
 import { G } from './state.js';
 import { $, clamp } from './util.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { genHas, genMeta, genWhen } from '../world/gen.js';
 
 export const cv = $('game');
 export const ctx = cv.getContext('2d');
@@ -56,8 +57,28 @@ export function makeSnowPattern() {
     x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(130,155,185,.18)';
     x.fillRect(Math.random() * TW, Math.random() * TH, 1.2, 1.8);
   }
-  snowPattern = ctx.createPattern(c, 'repeat');
-  snowBase = c; buildSnowTile();
+  snowPlain = c;
+  snowBase = withPhoto(c); snowPattern = ctx.createPattern(snowBase, 'repeat'); buildSnowTile();
+  // (the photograph may arrive after the first tile is made: make the tile again when it does)
+  genWhen('snow', () => { if (snowPlain) { snowBase = withPhoto(snowPlain); snowPattern = ctx.createPattern(snowBase, 'repeat'); buildSnowTile(); resized = true; } });
+}
+// The snow's grain: a photograph of real snow (art/gen/world/snow.webp: its lighting taken out, its
+// edges made to wrap, kept as light and dark around mid-grey) laid over the drawn tile, so the
+// ground has the same texture as the photographed trees and buildings standing on it. It is done
+// once, on the tile, so a frame costs exactly what it did.
+let snowPlain = null;
+function withPhoto(base) {
+  if (!genHas('snow')) return base;
+  const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+  const x = c.getContext('2d'), im = genMeta('snow').mips[0];
+  x.drawImage(base, 0, 0);
+  // the tile is taller than wide because the ground is drawn squashed: the photograph is stretched the
+  // same way, so its grain comes out even on the screen. Two across and two down, so it reads fine.
+  x.globalCompositeOperation = 'overlay'; x.globalAlpha = 1;
+  const w = base.width / 2, h = base.height / 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) x.drawImage(im, i * w, j * h, w, h);
+  x.drawImage(im, 0, 0, base.width, base.height);            // and once large, so the two-by-two repeat does not show
+  return c;
 }
 // The ground is the biggest thing drawn each frame, so the snow tile is scaled to the screen once
 // (here, and again when the screen changes size) and then copied to the canvas pixel for pixel by
