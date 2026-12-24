@@ -66,10 +66,6 @@
   position: absolute; padding: 2px 8px; border-radius: 4px; background: rgba(22, 32, 44, .7); color: #f4f8fb;
   font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; pointer-events: none;
 }
-.mFig { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
-/* the pool of flashlight on the snow at their feet, and the figure standing in it (drawn in overworld.js) */
-.mFig i { position: absolute; left: -30px; top: -52px; width: 60px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,246,222,.78), rgba(236,240,250,.4) 55%, rgba(236,240,250,0)); }
-.meta .mWorld .mFig canvas { position: absolute; left: -30px; top: -110px; width: 60px; height: 78px; filter: drop-shadow(0 0 1.2px rgba(255,255,255,.7)) drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
 @keyframes mBob { to { transform: translateY(-3px) rotate(4deg); } }
 .mPanel {
   display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
@@ -181,3 +177,13 @@ img.mShot { object-fit: cover; border-radius: 4px; border: 3px solid #f1ead8; bo
 .mPanel .mBtn { background: #f2a516; color: #16202c; }
 @media (min-width: 600px) { .mWorld::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 60px 0 50px -30px #07090d, inset -60px 0 50px -30px #07090d; } }
 .mZoneTag, .mNode { z-index: 1; }
+
+/* the level to do next: yellow, with rings going out from it and fading (like the ripples on the snow) */
+.mNode.next { background: #f2c230; color: #16202c; border-color: #0b0f15; box-shadow: 0 3px 0 rgba(4, 6, 10, .6), 0 0 16px rgba(242, 194, 48, .7); }
+.mNode.next.sel { box-shadow: 0 0 0 4px #f2a516, 0 3px 0 rgba(4, 6, 10, .6), 0 0 18px rgba(242, 194, 48, .7); }
+.mNode .mRing { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; margin: 0; box-sizing: border-box; border-radius: 50%; pointer-events: none; z-index: -1;
+  border: 3px solid #f2c230; box-shadow: 0 0 10px rgba(242, 194, 48, .55), inset 0 0 8px rgba(242, 194, 48, .35);
+  transform: translate(-50%, -50%) scale(1); opacity: 0; animation: mRing 2.4s cubic-bezier(.2, .6, .35, 1) infinite; }
+.mNode .mRing.b { animation-delay: 1.2s; }
+@keyframes mRing { 0% { transform: translate(-50%, -50%) scale(1); opacity: .85; } 100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mNode .mRing { animation: none; opacity: .7; transform: translate(-50%, -50%) scale(1.45); } .mNode .mRing.b { display: none; } }

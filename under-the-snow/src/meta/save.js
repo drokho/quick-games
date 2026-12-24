@@ -29,7 +29,7 @@ const blank = () => ({
   reunions: [],                 // family pairs already brought together ("idA|idB", ids sorted)
   seen: {},                     // messages already shown once, by key
   settings: {},                 // anything a settings screen wants kept
-  at: null,                     // the level the figure on the map is standing at
+  at: null,                     // the level last picked on the map, or played
   played: false,                // a mission has been started at least once
   tut: { done: false, seen: {} }   // the first play (core/tutorial.js): over or not, and which of its steps have been shown
 });

@@ -1,18 +1,16 @@
-// THE MAP: the mountain, with a path of levels winding up it from the camp at its foot. A small
-// figure stands at the level you last chose and walks to the one you tap (or use the arrow keys;
+// THE MAP: the mountain, with a path of levels winding up it from the camp at its foot. The level you
+// need to do next is yellow, with rings going out from it; tap a stop to pick it (or use the arrow keys;
 // Enter opens it). Locked levels show what they need; played ones show how many you've saved.
 import { lockOf, needsOf, sorted, statusOf, totalSaved, zoneName, zoneOf } from './progress.js';
 import { persist, save } from './save.js';
 import { menuButton } from './metamenu.js';
 import { clear, el, screen } from './ui.js';
 import mapUrl from '../art/gen/map.webp';
-import { LOOKS, PHASES, figureCanvasPose } from '../party/figure.js';
 
 export const NODE_GAP = 118;         // px of path between one level and the next
-export const WALK_TIME = 0.42;       // seconds the figure takes from one level to the next
 
 let root = null, world = null, cvs = null, panel = null, stat = null, scroller = null;
-let levels = [], nodes = [], sel = 0, fig = { i: 0, from: 0, k: 1 }, raf = 0, opts = null, last = 0;
+let levels = [], nodes = [], sel = 0, next = 0, opts = null;
 
 export function initOverworld() {
   root = screen('mMap', 'The mountain');
@@ -42,11 +40,12 @@ function layout() {
   nodes.forEach((nd, i) => {
     const st = nd.lv ? statusOf(levels, nd.lv) : null, lock = nd.lv ? lockOf(levels, nd.lv) : null;
     const b = el('button', {
-      class: 'mNode' + (nd.camp ? ' camp' : '') + (lock ? ' locked' : '') + (st && st.complete ? ' complete' : '') + (st && st.saved && !st.complete ? ' part' : ''),
+      class: 'mNode' + (nd.camp ? ' camp' : '') + ((next && i === next) ? ' next' : '') + (lock ? ' locked' : '') + (st && st.complete ? ' complete' : '') + (st && st.saved && !st.complete ? ' part' : ''),
       'data-i': i, style: `left:${nd.x}px;top:${nd.y}px`,
-      'aria-label': nd.camp ? 'Camp' : `${nd.lv.name}` + (lock ? ', locked' : st.saved ? `, ${st.saved} of ${st.of} saved` : ''),
+      'aria-label': nd.camp ? 'Camp' : `${nd.lv.name}` + ((next && i === next) ? ', your next mission' : '') + (lock ? ', locked' : st.saved ? `, ${st.saved} of ${st.of} saved` : ''),
       onclick: () => choose(i)
     },
+      (next && i === next) ? el('i', { class: 'mRing', 'aria-hidden': 'true' }) : null, (next && i === next) ? el('i', { class: 'mRing b', 'aria-hidden': 'true' }) : null,
       el('b', { text: nd.camp ? '⌂' : lock ? '' : st.complete ? '✓' : String(i) }),
       lock ? el('i', { class: 'mLock', 'aria-hidden': 'true' }) : null,
       el('span', { text: nd.camp ? 'Camp' : lock ? (lock.why === 'needs' ? `needs ${lock.needs}` : 'locked') : st.saved || st.escaped || st.taken ? `${st.saved}/${st.of}` : nd.lv.name }));
@@ -93,43 +92,13 @@ function drawMountain(w, h) {
   x.setLineDash([]);
 }
 
-// The figure that shows where you are: the same person you play on the mountain (party/figure.js: the
-// large drawing, reduced), standing in the pool of their own flashlight so they read on the dark
-// photograph. Standing, they face you; walking between stops they use the walk's twelve pictures,
-// seen from behind going up the mountain and from the front coming down.
-const FIG_H = 46, FIG_W = 60, FIG_BOX = 78;       // CSS px: how tall the figure stands, and its canvas
-let figEl = null, figCv = null, figShown = '', figT = 0;
-const figPics = new Map();
-function figPic(facing, frame, d) {
-  const key = facing + '|' + frame + '|' + d;
-  let p = figPics.get(key);
-  if (!p) figPics.set(key, p = figureCanvasPose(LOOKS.player, facing, frame, {}, FIG_H / 31 * d));
-  return p;
-}
-function drawFig() {
-  const walking = fig.k < 1, d = Math.min(2, window.devicePixelRatio || 1);
-  const facing = walking ? (fig.i > fig.from ? 4 : 0) : 0, frame = walking ? Math.floor(figT * 13) % PHASES : 's';
-  const key = facing + '|' + frame + '|' + d;
-  if (key === figShown) return;
-  figShown = key;
-  if (figCv.width !== FIG_W * d) { figCv.width = FIG_W * d; figCv.height = FIG_BOX * d; }
-  const x = figCv.getContext('2d'); x.clearRect(0, 0, figCv.width, figCv.height);
-  let pic; try { pic = figPic(facing, frame, d); } catch (e) { return; }
-  x.drawImage(pic.cv, Math.round(FIG_W * d / 2 - pic.ox), Math.round((FIG_BOX - 8) * d - pic.oy));
-}
-function placeFigure() {
-  if (!figEl) { figCv = el('canvas'); figEl = el('div', { class: 'mFig', 'aria-hidden': 'true' }, el('i'), figCv); }
-  if (figEl.parentNode !== world) world.append(figEl);
-  const a = nodes[fig.from] || nodes[0], b = nodes[fig.i] || nodes[0], k = fig.k, e = k * k * (3 - 2 * k);
-  figEl.style.left = a.x + (b.x - a.x) * e + 'px';
-  figEl.style.top = a.y + (b.y - a.y) * e + 'px';
-  figEl.classList.toggle('walking', k < 1);
-  drawFig();
-}
-function tick(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (fig.k < 1) { figT += dt; fig.k = Math.min(1, fig.k + dt / (WALK_TIME * Math.max(1, Math.abs(fig.i - fig.from)))); placeFigure(); }
-  raf = mapOpen() ? requestAnimationFrame(tick) : 0;
+// THE NEXT LEVEL: the one you need to do now. The lowest level that is open and that you have not got out
+// of yet; once you have got out of them all, the lowest one with people still to save; none when everyone
+// is saved. Its stop is yellow and rings go out from it (meta.css: .mNode.next). 0 = none.
+function nextStop() {
+  const open = levels.map((lv, i) => ({ i: i + 1, st: statusOf(levels, lv), lock: lockOf(levels, lv) })).filter(o => !o.lock);
+  const a = open.find(o => !o.st.escaped) || open.find(o => !o.st.complete);
+  return a ? a.i : 0;
 }
 
 function mark() {
@@ -153,8 +122,7 @@ function mark() {
 
 function choose(i) {
   if (i < 0 || i >= nodes.length) return;
-  if (i === sel && fig.k >= 1) { const go = panel.querySelector('#mMapGo'); if (go) go.click(); return; }   // a second tap opens it
-  fig.from = fig.k >= 1 ? fig.i : fig.from; fig.i = i; fig.k = fig.from === i ? 1 : 0;
+  if (i === sel) { const go = panel.querySelector('#mMapGo'); if (go) go.click(); return; }   // a second tap opens it
   sel = i;
   save().at = nodes[i].lv ? nodes[i].lv.id : null; persist();
   const b = world.querySelector(`.mNode[data-i="${i}"]`);
@@ -171,21 +139,19 @@ export function mapKey(k) {
   return true;
 }
 
-// o: { at: level id to stand at, onLevel(level), onCamp() }
+// o: { at: level id to have picked (a level you were just looking at or playing), onLevel(level), onCamp() }
+// With no `at`, the next level is picked, so its panel is the one showing.
 export function showMap(allLevels, o) {
   levels = sorted(allLevels); opts = o;
   root.classList.add('on');
-  const at = o.at !== undefined ? o.at : save().at;
-  sel = Math.max(0, levels.findIndex(l => l.id === at) + 1);
-  if (!at && !totalSaved() && levels.length) sel = 1;      // a new player starts at the first level, not the camp
-  fig = { i: sel, from: sel, k: 1 };
-  layout(); placeFigure();
+  next = nextStop();
+  const at = o.at;
+  sel = at ? Math.max(0, levels.findIndex(l => l.id === at) + 1) : next;
+  layout();
   const b = world.querySelector(`.mNode[data-i="${sel}"]`);
   if (b && b.scrollIntoView) b.scrollIntoView({ block: 'center' });
-  last = performance.now();
-  if (!raf) raf = requestAnimationFrame(tick);
 }
 export function hideMap() { root.classList.remove('on'); }
 export const mapOpen = () => root.classList.contains('on');
 // (tests) where things are and what they say
-export const mapState = () => ({ sel, nodes: nodes.map((nd, i) => ({ i, camp: !!nd.camp, id: nd.lv ? nd.lv.id : null, x: nd.x, y: nd.y })), walking: fig.k < 1, panel: panel.textContent, stat: stat.textContent, needs: levels.map(needsOf) });
+export const mapState = () => ({ sel, nodes: nodes.map((nd, i) => ({ i, camp: !!nd.camp, id: nd.lv ? nd.lv.id : null, x: nd.x, y: nd.y })), next, panel: panel.textContent, stat: stat.textContent, needs: levels.map(needsOf) });
