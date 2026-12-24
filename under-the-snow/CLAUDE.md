@@ -807,7 +807,13 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
   - **What forces the choice:** the company's team is standing by (the owner chose this).
   - **The sacrifice is a test of willingness, not a real death.** Owner's words: "the old device has to be restarted by someone willing to sacrifice, but not an actual sacrifice, kinda like when God told Abraham to sacrifice his son. He didn't want him to do it but to just know that Abraham was willing." This replaces the earlier note that the player gives their life.
   - **Owner's worry to solve:** a player may conclude the greedy company would simply kill them afterwards rather than pay, so the payout is not a believable temptation and sacrifice becomes the only rational choice.
-  - **The coordinator's suggestions, not yet agreed by the owner:** make the real temptation the company's promise that killing the queen frees everyone taken at no cost to you (the payout secondary); the queen herself believes the restart is fatal, so nobody can fake willingness.
+  - **The coordinator's suggestions:** make the real temptation the company's promise that killing the queen frees everyone taken at no cost to you (the payout secondary). **Not adopted** (see below). Still not agreed either way: the queen herself believes the restart is fatal, so nobody can fake willingness.
+- **Final choice kept simple (owner, 24 Dec 2026).**
+  - The owner rejected the coordinator's more complicated versions: "That seems too complicated. It really needs to be about greed and sacrifice." The ending is a plain choice of greed or sacrifice.
+  - **The army is part of the operation and knows everything that is going on.** So the company is accountable and cannot simply kill the player instead of paying: the payout is real.
+  - **Greed:** kill the queen, take the payout.
+  - **Sacrifice:** step into the old device willing to give your life. It is a test of willingness; the player survives.
+  - **Not adopted:** the company's main offer being "everyone taken is freed", and a later version (in chat only) with a table of what is certain and what is uncertain by the time you reach the queen (leviathans proven to be people mid-game, the only gamble being whether the company's machine holds).
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
