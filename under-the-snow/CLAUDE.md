@@ -742,6 +742,8 @@ The owner: "Each level, at least one of the people to be rescued has to already 
 - **Released:** F12 build `fd90255d07` and RUN 2.3.0 (public, in review) on 2026-12-24, main `921ece3`.
 - **On a 480-tall screen** the cocoon card covers the cocoon (its ring shows above the card); at 780 it sits clear.
 
+**Not changed, by the owner's decision (24 Dec 2026):** the starting cocoon on levels 4 and 5 was NOT shortened, although bots won 0 of 24 on level 4 with it. The owner wants to try the level themselves first.
+
 ## Story plan (owner's, 24 Dec 2026; not built)
 Notes only. Nothing here is in the game yet. In the owner's words:
 
@@ -792,6 +794,15 @@ Notes only, not built. Where this and the Backstory above disagree, the Backstor
 - **Rescued people stay faintly connected.** That is how the leviathans found the camp: the raid was caused by bringing people back.
 - **The ending:** you can never get everyone out, so the last decision is how many you will lose to end it.
 - The owner wants a dark tone, and the story is meant to be one of the things that keeps people playing.
+
+### Endings and the company (owner, 24 Dec 2026)
+Notes only, not built. This supersedes the earlier notes where they differ (the single inadvertent sad ending, and "the device cannot be repaired").
+- **The player works for the energy company that did the drilling.** Along the way you find out the company always knew what it was doing, how risky it was, and that they would have to eliminate the queen. When you find out, they offer an immense payout to finish the job.
+- **The company's claim:** archaeology shows safeguards to control the portal; they have built a new device that only goes online with the blood of the queen; killing the queen releases everyone cocooned and kills the leviathans.
+- **The queen's claim** (if you let her talk when she pleads for her life): the machine can only be turned back on by someone willing to give their life for it (not her: she has been changed); if you kill her, everyone in the cocoons dies, and the leviathans are people and die too; if the machine is turned back on she no longer needs the people and will turn them all back to normal.
+- **The company knows what it is doing is incredibly risky.** They think they have it under control, but they don't. They don't believe the warnings that the portal will grow out of control. They have built a machine they think will contain it, and they need the queen out of the way so the portal grows big enough for them to harvest the energy.
+- **The whole story is an allegory for what is happening now with AI** (the owner's words).
+- **Two endings, a final choice of greed or sacrifice.** The player has to decide who to trust. Kill her: everyone else dies and the portal swallows the world. Listen and help: the portal is closed at a personal sacrifice (the player's life, to restart the device).
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
