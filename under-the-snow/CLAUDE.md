@@ -213,7 +213,7 @@ The flow is warning → main menu → map → briefing → mission → result �
 **What it reads from a kind of person** (`PEOPLE`): `name`, `the`, `look`, `benefit: { text, apply(run, count) }`, and optionally `harder` (one line shown on the briefing; a kind with `speed < 1` gets "slows the whole group down").
 **Benefits.** `play()` hands the game a copy of the level with `bonuses: [{ type, count }]` (one per kind with a `benefit` that has someone saved), `attempt` (who is out there this time) and `loot.radio` (always true). `reset()` in `level.js` builds `G.bonus = { speed, fixTime, medicEvery, lures, boosts, shows }` and calls each `benefit.apply(G.bonus, count)`. Where they bite: `speed` in `walkSpeed` (`party/player.js`), `fixTime` on `G.fix.total` and `lures` / `boosts` in `reset()`, `medicEvery` in `medicBurst`, `shows` in `partyShows` (`party/train.js`). A new benefit that needs another lever: add a field to `G.bonus` (in `core/state.js` and `reset()`) and read it where it applies.
 **Rules** (`progress.js`): a level is open when you've got out of the one before it at least once and have saved `needs` people in all. A result is banked only when `outcome` is `'escaped'`: its `saved` ids (person ids, or kinds, which stand for everyone of that kind on the level) are added to the level's record, and a replay can only add people. Everyone on a level saved = complete. A result's `taken` ids are added to the level's `taken` list whatever the outcome and leave it only when that person is saved. `'quit'` goes back to the map (or straight into the level again with `restart: true`); `'died'` and `'froze'` bank nothing. A family whose two members are both saved gets a reunion card once.
-**Wiping the save:** Settings > Saved game > Wipe save (`wipeSave()` in `meta/save.js`; the button is in `core/settings.js`). Saving in the middle of a mission is not built: leave and that run is gone.
+**Wiping the save:** Settings > Saved game > Wipe save (`wipeSave()` in `meta/save.js`; the button is in `core/settings.js`). A mission in progress is kept too: see "Mid-mission saving".
 **Hooks in shared files:** `setFlowHooks({ start, again })` in `level.js` (what Start on the title and "go again" do), `setQuitHandler` (what the pause menu's Restart and Quit do), `G.bonus`, the `benefit` on the four kinds of people, and `LEVELS` now imports one file per level.
 **Family wording:** `relation` describes the person who carries it ("Tomas has their son Milo back"); the reunion card puts that person second whichever of the two names the other.
 
@@ -666,7 +666,6 @@ The owner: "Whenever the text refers to the leviathan, refer to it as that, unle
 - Generic words that are not a bare "it" are fine where any monster is meant: "a monster", "every monster", "the monsters".
 
 ## Not built yet
-- Saving in the middle of a mission (leave and that run is gone).
 - Skill upgrades for people (camp upgrades bought with parts exist: see "Devices, belt, parts, pages").
 - More zones, monsters and ways out: two zones (pines, lake), two monsters (leviathan, tracker), three ways out (helicopter, truck, garage) and the radio.
 - A third kind of monster (its page and device would plug into `monsters/lore.js`).
