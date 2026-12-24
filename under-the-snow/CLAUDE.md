@@ -345,6 +345,8 @@ The owner asked for analytics before the full game goes to RUN. Everything goes 
 | `intro_replayed` | `practice` | Replay the intro |
 | `mission_start` | `level`, `replay`, `intro`, `people_out`, `belt` (ids, comma-joined), `boosts`, `health` | `play()` in `meta/flow.js` (missions started by tests and bots without the flow send nothing) |
 | `mission_end` | `level`, `outcome` (`escaped`, `died`, `froze`, `quit`), `method` (`helicopter`, `truck`, `garage`, `radio`, `none`), `seconds`, `saved`, `taken`, `replay`, `intro`, `first_clear`, `page_found`, `boosts_used`, `heals_used`, `devices_used_<id>` | `play()` after the mission |
+| `mission_resumed` | `level`, `seconds` (mission time when it was left), `intro`, `decided` (it had already ended when the game was closed) | `play()` with a mission picked up again (mid-mission saving) |
+| `mission_abandoned` | `level`, `seconds`, `intro` | Abandon on the "Mission in progress" card (`titleStart()` in `meta/flow.js`) |
 | `person_rescued` | `level`, `from` (`hut`, `cocoon`) | `joinParty` |
 | `person_taken` | `level`, `monster`, `decoy` | `taken()` in `party/losses.js` |
 | `player_caught` | `level`, `monster`, `fatal` | each grab that costs you health (`grab` in `party/player.js`) |
@@ -747,3 +749,24 @@ Added the same day:
 - Premium currency and real-money purchases are RUN only. The F12 build never shows them.
 - On RUN, ads to speed up timers stay in alongside the premium currency (owner: "Ads alongside the premium currency"). F12 has neither.
 - One supplies pool (the owner's decision, 24 Dec 2026): the same supplies build devices and skip timers, on purpose, so players would rather keep them and use an ad or the premium currency on RUN.
+
+### The twist (owner chose 24 Dec 2026)
+Notes only, not built. The research leads to learning that killing the mother (the hive mind) kills all the leviathans. That is the owner's premise, like Edge of Tomorrow, and it needs a twist of its own. The twist chosen:
+- **The mother is made of the people who were taken.** Cocoons are not a larder: everyone taken is being joined into the hive mind.
+- **Killing the mother kills them all**, the pilot, the medic, the mechanic and the camp's families included. So the larger game is a race to get people out before striking.
+- **Rescued people stay faintly connected.** That is how the leviathans found the camp: the raid was caused by bringing people back.
+- **The ending:** you can never get everyone out, so the last decision is how many you will lose to end it.
+- The owner wants a dark tone, and the story is meant to be one of the things that keeps people playing.
+
+## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
+Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
+- **What the player sees.** On the next launch, Start / Continue on the main menu shows a card, "Mission in progress", with the level's name, the time played and how many people were found. **Continue mission** puts them back where they were: the game says "Mission resumed" and the monsters hold still for `RESUME_GRACE` (2 s, `level.js`). **Abandon mission** needs a second press and is the pause menu's Quit: nothing found on the mission is kept, and they go to the map (or back into the intro, if they have not finished it). Esc closes the card and leaves the mission waiting.
+- **What is kept: everything on `G`.** `encode()` writes the whole of `G` except `level` (rebuilt from the level as it was set up, kept as `def`), `flakes` and `mode`. The trees and rocks go in an item of their own, written once a mission. It keeps one object held in two places as ONE object (a seized follower in `G.party` and `G.seize`), stores the kinds from `registry.js` by name, and leaves out functions and pictures cached on an object. Numbers are kept to 2 decimal places.
+- **Where.** Two items beside the save, through `missionStore` in `run.js` (RUN appStorage `mission` and `missionMap`; the F12 shim; `localStorage` in the demo build). About 15 to 45 KB for the part that changes and 50 KB for the map. `SAVE_VERSION` did not change: the save blob is untouched.
+- **When.** Every `AUTOSAVE_EVERY` (5 s); within a second of anything in `keepSource().sig()` changing (health, who is with you, who is taken, a chest, a seizure, supplies, the radio, the job, indoors); and at once on `visibilitychange`, `pagehide` and RUN's `onPause`. Writing takes under 1 ms.
+- **When not** (`can()` in `level.js keepSource`): under the parachute, behind a message card, in a lesson of the first play, in the jaws. The picture from just before is the one kept, so a card or a lesson cut off by closing the game comes again.
+- **No second chances.** The step the mission is decided (the jaws, the cold, the take-off) is written with `end: { won }`. Coming back to that goes straight to the result, with no card. A seizure is written within a second, so reloading does not undo it. Every way a mission ends (`endMission()`) throws the picture away; so do Restart on the main menu and Wipe save.
+- **Not kept:** missions that are not started from the map (tests, bots), and the intro replayed for practice.
+- **`SNAP_VERSION` (in `midsave.js`) is the shape of a mission's state. Raise it in any release that changes what is on `G` or how it is read** (a new field a monster cannot do without, a renamed state). A picture of another version is thrown away on launch. A picture that cannot be read drops the player on the map with a console warning.
+- **Tests:** `__test.midsave` (`now()`, `waiting()`, `picture()`, `can()`, `stats`). The check script is `/tmp/claude-0/s/810712670409/scratchpad/save/midsave.cjs` (scratch; it may be gone).
+- **Not done:** a picture is not taken while a card is open, so up to 5 s before the card can be replayed. Sounds that were playing (the rumble aside) are not restarted, except the pickup helicopter's and the truck's engine.

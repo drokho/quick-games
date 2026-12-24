@@ -17,7 +17,7 @@
 import { missionStore, onPause } from '../run.js';
 import { ESCAPES, MONSTERS, PEOPLE } from '../registry.js';
 
-export const SNAP_VERSION = 1;
+export const SNAP_VERSION = 1;   // 1: the first (2026-12-24, with the night, solid trees and the exact-spot leviathan)
 export const AUTOSAVE_EVERY = 5;     // seconds between pictures while nothing in particular happens
 export const AUTOSAVE_MIN_GAP = 0.6; // seconds between two pictures at the very least (a burst of events is one write)
 const SKIP = new Set(['level', 'flakes', 'scenery', 'mode']);   // level: rebuilt from the level's definition; flakes: the snow in the air; scenery: in the `map` item
