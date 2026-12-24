@@ -137,8 +137,8 @@ export function createCamp(opts = {}) {
     wide.style.display = ox > 1 ? 'block' : 'none';
     stats.staticMs = performance.now() - t0; built = true;
     // buttons over the buildings: never smaller than 64 CSS pixels either way
-    const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes below its building instead
-    const box = (id, c, bw, bh, lf) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], under = oy + lf * IH < top / u + 14, ly = under ? c.y + H2 / u / 2 + 16 : oy + lf * IH; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
+    const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes on its building instead
+    const box = (id, c, bw, bh, lf) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], under = oy + lf * IH < top / u + 14, ly = under ? c.y + 10 : oy + lf * IH; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
     box('lab', L.P(0.19, 0.472), 100, 84, 0.405); box('workshop', L.P(0.78, 0.545), 150, 112, 0.445);
     box('board', L.P(0.33, 0.622), 58, 52, 0.578); box('helipad', L.P(0.785, 0.872), 150, 104, 0.782);
   }
