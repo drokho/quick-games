@@ -803,6 +803,11 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
 - **The whole story is an allegory for what is happening now with AI** (the owner's words).
 - **Two endings, a final choice of greed or sacrifice.** The player has to decide who to trust. Kill her: everyone else dies and the portal swallows the world. Listen and help: the portal is closed at a personal sacrifice (the player's life, to restart the device).
 - **No third ending (owner, 24 Dec 2026).** A walk-away / do-nothing ending was considered and the owner rejected it as an underwhelming conclusion: disappearing just means being hunted by the company, and going to the press becomes noise on the internet that nobody could act on anyway. The player must choose between the two endings, each with its own consequences. An idea for making the choice forced in the fiction (the coordinator's suggestion, not yet agreed by the owner): by the time you reach the queen the portal is close to breaking through, so waiting is itself the bad ending arriving, and the company's team is behind you.
+- **Changes (owner, 24 Dec 2026, later).**
+  - **What forces the choice:** the company's team is standing by (the owner chose this).
+  - **The sacrifice is a test of willingness, not a real death.** Owner's words: "the old device has to be restarted by someone willing to sacrifice, but not an actual sacrifice, kinda like when God told Abraham to sacrifice his son. He didn't want him to do it but to just know that Abraham was willing." This replaces the earlier note that the player gives their life.
+  - **Owner's worry to solve:** a player may conclude the greedy company would simply kill them afterwards rather than pay, so the payout is not a believable temptation and sacrifice becomes the only rational choice.
+  - **The coordinator's suggestions, not yet agreed by the owner:** make the real temptation the company's promise that killing the queen frees everyone taken at no cost to you (the payout secondary); the queen herself believes the restart is fatal, so nobody can fake willingness.
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
