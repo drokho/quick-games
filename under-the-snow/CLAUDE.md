@@ -827,6 +827,9 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
     - The company's containment machine is in the chamber, powered up and ready.
     - **Sacrifice ending:** as the old device restarts, the portal surges once and the company's machine fails in front of the soldiers, proving it would never have held. The leviathans and singers turn back into people in front of them (including the pilot, medic and mechanic), proving the company's plan would have killed them all. The officer in charge arrests the company's team, with the scientist's research as evidence.
     - **Greed ending:** the same machine fails the same way, but too late.
+- **The queen's fate (owner, 24 Dec 2026).**
+  - She slept while the device was working and only woke when the company broke it. She has NOT been holding the portal shut, or singing, for thousands of years: the song began with the drilling. Don't write her as having held on for millennia.
+  - **Sacrifice ending:** once the device is running again she goes back to sleep, the eternal caretaker of the portal.
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
