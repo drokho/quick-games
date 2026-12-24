@@ -39,3 +39,6 @@
 .campSlot .ico { margin: -1px 0 -2px; }
 /* behind the photograph on a screen wider than it: the same picture, blurred and dark, filling the sides */
 .campWide { position: absolute; inset: -40px; display: none; background: #07090d center 70% / cover no-repeat; filter: blur(22px) brightness(.42) saturate(.8); }
+
+/* two scenes share the camp screen (the camp, and the base after the raid): the one not in use is not there at all */
+.camp[hidden] { display: none !important; }

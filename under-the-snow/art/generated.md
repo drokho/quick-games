@@ -119,3 +119,12 @@ From `under-the-snow/`: `rundot generate image --prompt "<prompt>" --negative-pr
 then reduce it to the two WebP sizes (Pillow: `im.resize((208, 208), Image.LANCZOS).save(..., 'WEBP', quality=78)` and 512).
 A new person needs nothing else: `src/meta/photos.js` picks the files up by person id.
 Ask the owner before spending credits (count and estimate first).
+
+## The raid (2026-12-24, 4 calls, 480 credits, all first tries; 9:16, reference image: camp C)
+`src/art/gen/wreck.webp` (the camp destroyed, same framing as `camp.webp`), `base.webp` (the military base, laid out
+like the camp: lab upper left, workshop upper right, board in the middle, pad bottom right, so `BASE_SITE` in
+`meta/camp/scene.js` is the camp's fractions nudged), `arrival.webp` (from the helicopter door) and `world.webp`
+(the pinned world map). Prompts are in the session scratchpad `raid/art/gen.sh`; each ends with the style line
+"Near-monochrome cold blue-grey palette, drifting mist, light snowfall, film grain, moonless, very dark at the
+edges, photoreal. Same photographic style and colour grade as the reference image. No text ...".
+`world/heli-mil.webp` is not generated: it is `heli.webp` recoloured olive drab with a script (PIL colorize).

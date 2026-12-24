@@ -27,7 +27,7 @@
   position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; overflow-y: auto; box-sizing: border-box; margin: 0 auto; width: min(560px, 100%);
   padding: 18px 20px max(22px, calc(env(safe-area-inset-bottom) + 18px)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
 }
-.raidPlate.plain .raidPlatePanel { top: 0; justify-content: center; }
+.raidPlate.plain .raidPlatePanel { top: 0; justify-content: safe center; }
 .meta .raidKicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #e0806f; }
 .meta p.raidPlateText { margin: 0 0 6px; max-width: 36ch; font-size: clamp(16px, 4.4vw, 19px); font-weight: 650; line-height: 1.4; text-wrap: pretty; color: #f1f5fa; text-shadow: 0 1px 2px #000, 0 0 16px rgba(0,0,0,.9); }
 .raidPlatePanel .mBtn { min-width: 180px; }
@@ -50,4 +50,4 @@
 @media (prefers-reduced-motion: reduce) { .raidPlateArt.in { animation: raidIn .4s both; } }
 
 .meta p.raidSmall { max-width: 40ch; margin: 8px 0 0; font-size: 13px; font-weight: 600; line-height: 1.35; opacity: .72; }
-.raidPlate.plain .raidPlatePanel h2 { color: #f1f5fa; margin: 0; }
+.raidPlate.plain .raidPlatePanel > h2 { color: #f1f5fa; margin: 0; }
