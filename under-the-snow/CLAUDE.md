@@ -820,6 +820,13 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
   - **The sacrifice is not known until the player talks with the queen.** She supplies the final pieces. The player believes her because her story matches the research and the company's does not, and decides to do it to save everyone.
   - **The queen's words must be written carefully:** it has to sound like the player is giving their life, while really it is the willingness that restarts the device (owner: "the absolute opposite of greed"). Nothing she says may be an outright lie.
   - Sample wording direction (the coordinator's, to be refined): "The machine asks for a life, freely given. I have none left to give."
+- **After the choice (owner, 24 Dec 2026).**
+  - The owner wants the army to realize the company's solution would never have worked, and the company's people arrested.
+  - Because the military are involved, the company cannot kill the player.
+  - **How (the coordinator's proposal, not yet confirmed by the owner):**
+    - The company's containment machine is in the chamber, powered up and ready.
+    - **Sacrifice ending:** as the old device restarts, the portal surges once and the company's machine fails in front of the soldiers, proving it would never have held. The leviathans and singers turn back into people in front of them (including the pilot, medic and mechanic), proving the company's plan would have killed them all. The officer in charge arrests the company's team, with the scientist's research as evidence.
+    - **Greed ending:** the same machine fails the same way, but too late.
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
