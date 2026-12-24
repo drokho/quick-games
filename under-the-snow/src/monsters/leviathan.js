@@ -1,5 +1,6 @@
 // The leviathan: a long thing under the snow that hunts by sound.
 import { sfx } from '../core/audio.js';
+import { toast } from '../core/messages.js';
 import { TRAIL_BANDS, crack, drawSlab, puff, slab, slabPath, strokeTrail } from '../core/fx.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
@@ -45,9 +46,20 @@ export const CURVE = {
   speed:  [1.10, 1.13, 1.16, 1.20, 1.25],   // its hunting speed, as a multiple of your normal walking speed
   turn:   [1.35, 1.42, 1.50, 1.58, 1.66],   // how sharply it turns, radians a second
   react:  [0.70, 0.64, 0.58, 0.52, 0.46],   // the beat before it comes after you, seconds
-  guess:  [0.50, 0.46, 0.42, 0.38, 0.34],   // how badly it guesses once you stop (bigger = worse guess)
+  guess:  [0.50, 0.46, 0.42, 0.38, 0.34],   // (not used since it stopped guessing: see STRIKE. Kept so a level's tuning that names it still loads)
   listen: [1.6, 1.5, 1.4, 1.3, 1.2],        // how long it stops to listen, seconds
   rest:   [2.2, 2, 1.8, 1.6, 1.4]           // after it gives up listening it is deaf for this long: a short window to get moving
+};
+// When you go quiet it goes to the EXACT spot it last heard you (no guessing, no miss), comes up
+// there and takes anyone still within `strike` of the spot, then quarters the snow close round it.
+// So stopping dead does not save you: you have to drop to a creep and get clear of the spot
+// before it arrives (a creep covers about 30 units a second).
+export const STRIKE = {
+  r: 24,          // how near the spot you are caught when it comes up
+  time: 0.3,      // seconds the strike lasts
+  sweeps: 2,      // then it makes this many passes...
+  spread: 42,     // ...to points this near the spot
+  pace: 0.6       // ...at this share of its hunting speed
 };
 export const TUNE = { deaf: 18, wander: 66, grip: 2,
   grabDaze: 1.2,  // after a grab it is stunned this long on top of its usual listening
@@ -101,6 +113,7 @@ function update(b, dt, heard) {
   const hearsFix = fight && G.fix.on && !G.lure && b.rest <= 0 && dpad < G.fix.hear;
   const forPad = hearsFix && !(hearsYou && prefersPlayer(dp, dpad));
   b.hunting = hearsYou && !forPad;
+  if (b.hunting) { b.hx = p.x; b.hy = p.y; b.hAt = G.t; }      // the last place it heard you: exactly where you were
   // it won't chase you round the pad for ever: after a while it breaks off and goes back for the fixing
   b.chaseT = fight && b.hunting && G.fix.on ? (b.chaseT || 0) + dt : fight && b.hunting ? b.chaseT || 0 : 0;
   if (b.chaseT > FIGHT.chase && b.state === 'hunt') { b.chaseT = 0; b.rest = FIGHT.rest; b.hunting = false; b.camp = true; b.state = 'pad'; }
@@ -172,22 +185,35 @@ function update(b, dt, heard) {
   } else {
     if (b.state === 'pad') { b.state = 'wander'; b.wp = null; b.wt = 0; }
     if (b.state === 'hunt') {
-      // you went quiet: it charges at where it thinks you are. The farther off it was
-      // when you stopped, the worse its guess, always off to one side of you.
-      const d = dp || 1;
-      const miss = clamp((d - TUNE.deaf) * hearing(), 0, 75) * (Math.random() < 0.5 ? 1 : -1);
-      b.tx = clamp(p.x - (p.y - b.y) / d * miss, 10, MAP_W - 10);
-      b.ty = clamp(p.y + (p.x - b.x) / d * miss, 10, MAP_H - 10);
-      b.state = 'charge'; b.st = 0;
-      G.rings.push({ x: b.tx, y: b.ty, t: G.t });
+      // you went quiet: it charges at the exact spot it last heard you (see STRIKE)
+      const fresh = G.t - (b.hAt ?? -9) < 0.5;       // (after a decoy or the radio it has no sound of yours to go on: it goes for you)
+      b.tx = b.ox = clamp(fresh ? b.hx : p.x, 10, MAP_W - 10);
+      b.ty = b.oy = clamp(fresh ? b.hy : p.y, 10, MAP_H - 10);
+      b.state = 'charge'; b.st = 0; b.sweeps = 0; b.strikeT = 0;
+      G.rings.push({ x: b.tx, y: b.ty, t: G.t, hot: true });
+      // (said once a mission, without stopping the game)
+      if (playing && !G.spotTold && dp < 420) { G.spotTold = true; toast('The leviathan is coming to the spot where it heard you. Creep away from it!'); }
     }
     b.st += dt;
     if (b.state === 'charge') {
       const d = Math.hypot(b.tx - b.x, b.ty - b.y);
       const off = angDiff(b.a, Math.atan2(b.ty - b.y, b.tx - b.x));
       b.a += clamp(off, -ht * dt, ht * dt);
-      want = Math.abs(off) > 0.9 && d < 90 ? hs * 0.45 : hs;
-      if (d < 12 || b.st > 6) { b.state = 'listen'; b.st = 0; }
+      want = (Math.abs(off) > 0.9 && d < 90 ? hs * 0.45 : hs) * (b.sweeps ? STRIKE.pace : 1);
+      b.strikeT = Math.max(0, (b.strikeT || 0) - dt);
+      if (d < 12 || b.st > 6) {
+        if (!b.sweeps) {
+          // it comes up through the snow right where the sound was
+          b.strikeT = STRIKE.time; b.sx = b.tx; b.sy = b.ty;
+          crack(b.x, b.y, 12, 150); puff(b.x, b.y, 16, 130, 0.6); G.shake = Math.max(G.shake, dp < 200 ? 5 : 0); if (dp < 420) sfx.lunge();
+        }
+        if (b.sweeps < STRIKE.sweeps) {
+          // ...then quarters the snow close round the spot
+          const a = rand(0, 6.283), r = rand(STRIKE.spread * 0.5, STRIKE.spread);
+          b.tx = clamp(b.ox + Math.cos(a) * r, 10, MAP_W - 10); b.ty = clamp(b.oy + Math.sin(a) * r, 10, MAP_H - 10);
+          b.sweeps++; b.st = 0;
+        } else { b.state = 'listen'; b.st = 0; }
+      }
     } else if (b.state === 'listen') {
       // stops dead and listens
       want = 0; grip = 9;
@@ -253,7 +279,9 @@ function update(b, dt, heard) {
   // charging, lunging): one that's wandering or listening can pass right under you.
   if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
     // (you, a decoy it was after, or the last person in the line: see catchWho in party/losses.js)
-    const who = catchWho(b, CATCH_R);
+    let who = catchWho(b, CATCH_R);
+    // coming up at the spot it heard: anyone still standing near it is taken
+    if (!who && b.state === 'charge' && b.strikeT > 0 && !G.inside && Math.hypot(p.x - b.sx, p.y - b.sy) < STRIKE.r) who = p;
     if (who) { grab(b, who); return; }
   }
   if (dp < NEAR_R && b.sp > 60 && b.closeCd <= 0 && !G.inside) b.close = true;
@@ -454,12 +482,21 @@ export function drawJaws(j) {
 
 // flat on the snow under it: its shadow, and the ring it can grab inside
 function drawFlat(b, shape) {
-  const p = G.player;
   beastShadows(b, shape);
+}
+// (drawn over the night's dark, so it shows)
+function drawReach(b) {
+  const p = G.player;
+  // the spot it is coming up at: a red ring as wide as its strike, so you can see what to get clear of
+  if (G.mode === 'play' && b.state === 'charge' && !b.sweeps) {
+    const k = 0.5 + 0.5 * Math.sin(G.t * 9);
+    ctx.fillStyle = `rgba(236,76,60,${0.1 + 0.08 * k})`; ctx.beginPath(); ctx.arc(b.tx, b.ty, STRIKE.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(240,84,66,${0.6 + 0.3 * k})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.tx, b.ty, STRIKE.r, 0, 7); ctx.stroke();
+  }
   // the ring it can grab inside, shown when it's close: up-and-down distances are hard to judge at this angle
   const d = dist(b, p);
   if (G.mode === 'play' && d < 170 && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
-    ctx.strokeStyle = `rgba(200,50,40,${0.55 * (1 - d / 170)})`; ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(236,76,60,${0.75 * (1 - d / 170)})`; ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, CATCH_R + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
 }
@@ -507,7 +544,7 @@ export const leviathan = {
   calm(b) { b.fed = false; b.state = 'wander'; b.close = false; },     // the run is over
   marker,
   shape: beastParts,                // (monster) => what drawFlat and drawUpright need
-  drawTrail, drawFlat,
+  drawTrail, drawFlat, drawReach,
   drawUpright(b, shape, put) { for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s)); },
   drawTag,
   drawCatch: drawJaws               // the catch that ends a run

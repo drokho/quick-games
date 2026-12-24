@@ -52,6 +52,7 @@ export function pickOk(x, y, ice) {
   if (G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + PICK_R + 30 && y > h.y - HUT_D / 2 - PICK_R - 70 && y < h.y + HUT_D / 2 + PICK_R + 30)) return false;
   if (G.pad && Math.hypot(G.pad.x - x, G.pad.y - y) < 260) return false;
   if ((G.cocoons || []).some(c => Math.hypot(c.x - x, c.y - y) < 110)) return false;
+  if (G.scenery.some(s => Math.abs(s.x - x) < 46 && Math.abs(s.y - y) < 46)) return false;   // not on a tree or a rock (they are solid)
   for (const [dx, dy] of [[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]]) { if (thinAt(x + dx, y + dy)) return false; if (!ice && bareIce(x + dx, y + dy)) return false; }
   return true;
 }

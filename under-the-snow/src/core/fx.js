@@ -101,7 +101,7 @@ export function updateBits(dt) {
 export function drawRings() {
   for (const r of G.rings) {
     const k = (G.t - r.t) / 0.9;
-    ctx.strokeStyle = `rgba(52,74,108,${0.5 * (1 - k)})`; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = r.hot ? `rgba(236,84,66,${0.7 * (1 - k)})` : `rgba(120,160,226,${0.6 * (1 - k)})`; ctx.lineWidth = 2.5;   // (colours that read in the dark; red = where a leviathan is striking)
     ctx.beginPath(); ctx.arc(r.x, r.y, 8 + k * 30, 0, 7); ctx.stroke();
   }
 }
@@ -168,7 +168,8 @@ export function drawFlakes() {
 // when the cold changes, and stretched over the screen as one picture.
 const DUSK_DOWN = 6;
 let duskCv = null, duskKey = '';
-export function drawDusk() {
+// (`into`: another canvas context to lay it on, stretched to iw x ih, in place of the screen: the night's own small canvas, so the two go to the screen in one copy)
+export function drawDusk(into, iw, ih) {
   const cold = Math.round(Math.pow(1 - clamp(G.warm / 100, 0, 1), 1.25) * 200) / 200;
   const w = Math.ceil(W / DUSK_DOWN), h = Math.ceil(H / DUSK_DOWN), key = w + 'x' + h + ':' + cold;
   if (key !== duskKey) {
@@ -188,5 +189,5 @@ export function drawDusk() {
       x.fillStyle = g; x.fillRect(0, 0, W, H);
     }
   }
-  ctx.drawImage(duskCv, 0, 0, W, H);
+  if (into) into.drawImage(duskCv, 0, 0, iw, ih); else ctx.drawImage(duskCv, 0, 0, W, H);
 }

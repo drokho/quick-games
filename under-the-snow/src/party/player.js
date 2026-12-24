@@ -15,6 +15,7 @@ import { PS, SHOULDER, drawYou } from './figure.js';
 import { drawCharge, figureOf, grabHurt, partyShows, partySpeed, walkOf } from './train.js';
 import { MONSTERS } from '../registry.js';
 import { canStep, hutAt } from '../world/buildings.js';
+import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 
@@ -99,6 +100,8 @@ export function movePlayer(dt) {
     if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
     else if (canStep(ox, oy, nx, oy)) p.x = nx;      // slide along the wall
     else if (canStep(ox, oy, ox, ny)) p.y = ny;
+    // trees and rocks are solid: you slide round them (and are never pushed through a wall doing it)
+    if (!G.inside) { const sx = p.x, sy = p.y; if (clearOfScenery(p, BODY_R, dir[0], dir[1], sp * dt) && !canStep(sx, sy, p.x, p.y)) { p.x = ox; p.y = oy; } }
     moved = p.x !== ox || p.y !== oy;
     p.moving = true;   // pushing against a wall still counts as walking: it keeps you warm and makes noise
   }

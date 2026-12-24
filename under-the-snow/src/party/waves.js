@@ -70,37 +70,39 @@ function drawHearRings() {
     b.hearShown = b.hearShown ? b.hearShown + (want - b.hearShown) * 0.12 : want;
     const inside = loud && Math.hypot(b.x - p.x, b.y - p.y) < b.hearShown;
     ctx.lineWidth = inside ? 3 : 2;
-    ctx.strokeStyle = inside ? 'rgba(196,62,48,.6)' : loud ? 'rgba(18,130,122,.5)' : 'rgba(18,130,122,.28)';
+    ctx.strokeStyle = inside ? 'rgba(232,84,66,.75)' : loud ? 'rgba(70,200,186,.6)' : 'rgba(70,200,186,.36)';   // (bright enough to read in the dark)
     ctx.setLineDash(loud ? [14, 7] : [5, 11]);
     ctx.beginPath(); ctx.arc(b.x, b.y, b.hearShown, 0, 6.2832); ctx.stroke();
   }
   ctx.setLineDash([]);
 }
 
-// flat on the snow (the squashed ground pass), under everything that stands up
+// Flat on the snow (the squashed ground pass), drawn over the night's dark so they show in it.
+// Each ripple is a soft swell, not a line: a wide band that is strongest along its middle and
+// fades to nothing either side (four strokes of the same circle, each narrower than the last),
+// widening as it travels and fading out where the sound stops carrying. A mid blue reads on lit
+// snow and in the dark alike; red means a leviathan is inside this noise.
+const BAND = [1, 0.74, 0.5, 0.27];
 export function drawWaves() {
   drawHearRings();
   if (WAVES.style === 'off') return;
   const arcs = WAVES.style === 'arcs';
+  ctx.lineCap = 'butt';
   for (const w of pool) {
     if (!w.on) continue;
     const k = w.r / w.max;
-    // bright as it leaves you, fading to nothing as it reaches the edge of where it can be heard
-    const a = w.a * clamp(w.r / 14, 0, 1) * (1 - k) * (1 - k * k * 0.5) * 1.35;
-    if (a < 0.03) continue;
-    ctx.lineWidth = 2.6 - 1.2 * k;
-    ctx.strokeStyle = w.hot ? `rgba(196,62,48,${a})` : `rgba(44,84,150,${a})`;
-    ctx.beginPath();
-    if (arcs) { for (let i = 0; i < 3; i++) { const s = w.rot + i * 2.094; ctx.moveTo(w.x + Math.cos(s) * w.r, w.y + Math.sin(s) * w.r); ctx.arc(w.x, w.y, w.r, s, s + 1.45); } }
-    else ctx.arc(w.x, w.y, w.r, 0, 6.2832);
-    ctx.stroke();
-    // a thin pale crest just inside it, so it reads as a ripple on the snow and not a drawn line
-    // (only on the near ones: far out it can't be seen, and a big circle is the dear part of this)
-    if (k > 0.35) continue;
-    ctx.lineWidth = 1.2; ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, a * 1.5)})`;
-    ctx.beginPath();
-    if (arcs) { for (let i = 0; i < 3; i++) { const s = w.rot + i * 2.094; ctx.moveTo(w.x + Math.cos(s) * (w.r - 2.6), w.y + Math.sin(s) * (w.r - 2.6)); ctx.arc(w.x, w.y, Math.max(1, w.r - 2.6), s, s + 1.45); } }
-    else ctx.arc(w.x, w.y, Math.max(1, w.r - 2.6), 0, 6.2832);
-    ctx.stroke();
+    // strongest as it leaves you, gone by the edge of where it can be heard
+    const a = w.a * clamp(w.r / 18, 0, 1) * (1 - k) * (1 - k * k * 0.5) * 0.17;
+    if (a < 0.012) continue;
+    const wide = Math.min(w.r * 1.4, 16 + 38 * k);
+    ctx.strokeStyle = w.hot ? `rgba(226,84,66,${a})` : `rgba(126,168,232,${a})`;
+    for (const b of BAND) {
+      if (b < 0.3 && k > 0.7) continue;             // (far out the swell is too faint for its core to matter)
+      ctx.lineWidth = wide * b;
+      ctx.beginPath();
+      if (arcs) { for (let i = 0; i < 3; i++) { const s = w.rot + i * 2.094; ctx.moveTo(w.x + Math.cos(s) * w.r, w.y + Math.sin(s) * w.r); ctx.arc(w.x, w.y, w.r, s, s + 1.45); } }
+      else ctx.arc(w.x, w.y, w.r, 0, 6.2832);
+      ctx.stroke();
+    }
   }
 }

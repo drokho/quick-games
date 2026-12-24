@@ -72,7 +72,7 @@ export const allAliveFound = () => G.party.length === G.roles.length - G.lost.le
 
 // Who a monster with its head at m catches this frame, if anyone: you first; then a decoy it was
 // after; then the last person in the line, but only while it's chasing (not when it's charging at
-// a guess after you've gone quiet: stopping keeps everyone safe).
+// the spot it last heard you: only you can be caught there, see STRIKE in monsters/leviathan.js).
 export function catchWho(m, R) {
   const p = G.player, kind = MONSTERS[m.type];
   if (!G.inside && dist(m, p) < R) return p;
