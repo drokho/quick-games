@@ -4,14 +4,16 @@
 //   opts.attempt on the level ({ away, cocoons, noVehicle, forFun }) says who is out there this time: see applyLevel.
 //   A level definition is described in levels/index.js.
 import { store } from './run.js';
-import { audioInit, setRumble, sfx, stopEngine } from './core/audio.js';
+import { audioInit, setRumble, sfx, startEngine, stopEngine } from './core/audio.js';
 import { updateBits } from './core/fx.js';
 import { clearWaves, updateWaves } from './party/waves.js';
 import { buildSlots, hud } from './core/hud.js';
+import { msgs, toast } from './core/messages.js';
+import { decode, dropMission, keepAgain, keepEnding, keepMission, keepTick, stopKeeping } from './core/midsave.js';
 import { F, G } from './core/state.js';
 import { $, clock, show } from './core/util.js';
 import { aimCamera } from './core/view.js';
-import { resetTutorial, updateTutorial } from './core/tutorial.js';
+import { resetTutorial, tutHold, tutResumed, updateTutorial } from './core/tutorial.js';
 import { makeJob } from './escapes/job.js';
 import { RADIO_WIN, resetRadio, updateRadio, updateRadioEnding } from './escapes/radio.js';
 import { resetLosses, updateLosses } from './party/losses.js';
@@ -70,7 +72,7 @@ export function reset() {
   G.atPad = false; G.drop = null; G.boost = 0; G.boostOf = 1;
   // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
   G.fix = makeJob(G.escape.job, G.pad);
-  G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.lurkerTold = false; G.end = null; G.coldT = 0; stopEngine();
+  G.grace = 0; G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.lurkerTold = false; G.end = null; G.coldT = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.bonks = 0; G.grabs = 0;
   // what you carry comes from the save (meta/flow.js puts it on the level as loot.stock); a mission started without the map gets the new-game amounts
@@ -101,7 +103,45 @@ function launch(opts = {}) {
   showResult = opts.showResult !== false;
   G.mode = 'play'; show('title', false); show('over', false);
   if (opts.drop !== false) startDrop();
+  // a mission started from the map is kept as it goes (core/midsave.js): opts.keep is what the map wants back with it
+  kept = !!opts.keep; lastMode = 'play';
+  if (!kept) stopKeeping(); else if (opts.resumed) keepAgain(keepSource(opts.keep), opts.resumed); else keepMission(keepSource(opts.keep));
   return new Promise(r => { resolveResult = r; });
+}
+
+// ----- a mission in progress, kept and picked up again (core/midsave.js) -----
+export const RESUME_GRACE = 2;      // seconds after picking a mission up again before the monsters move
+let kept = false, lastMode = 'play';
+// What core/midsave.js needs to keep this mission: when a picture may be taken, the picture, what never changes, what matters.
+function keepSource(meta) {
+  const def = JSON.parse(JSON.stringify(current)); delete def.tutorial;   // the level as it was set up for this attempt (its functions are put back by whoever resumes it)
+  return {
+    head: { levelId: current.id, def, meta },
+    // not under the parachute, not behind a card or a lesson of the first play (the picture from just before is the one kept), not in the jaws
+    can: () => G.mode === 'play' && !dropping() && !msgs.open && !msgs.queue.length && !tutHold() && !(G.tut && G.tut.intro) && !G.jaws,
+    take: () => ({ state: G }),
+    scenery: () => G.scenery,
+    sig: () => [G.hp | 0, G.party.length, G.lost.length, G.huts.reduce((n, h) => n + (h.open ? 1 : 0) + (h.found ? 1 : 0), 0), G.seize ? 1 : 0, G.haul ? 1 : 0, G.dug, G.kits, G.boosts, G.lures, G.sticks,
+      (G.cocoons || []).filter(c => c.freed).length, G.radio ? 1 : 0, G.fix && G.fix.started ? 1 : 0, G.fix && G.fix.ready ? 1 : 0, G.inside ? 1 : 0, Object.values(G.dev).join('.'), G.page && G.page.found ? 1 : 0].join('|')
+  };
+}
+// Picks up a mission from its picture (`snap`, from waitingMission() in core/midsave.js; `def` is its level as it
+// was set up, with anything that can't be kept as data put back). Resolves like startMission().
+// A picture taken as the mission was being decided (snap.end) goes straight to that ending.
+export function resumeMission(def, snap, opts = {}) {
+  const state = decode(snap.state), scenery = decode({ s: snap.scenery }).s;   // (throws if it can't be read: nothing has been touched yet)
+  prepareMission(def);
+  for (const k in state) G[k] = state[k];
+  G.scenery = scenery; G.level = def;
+  G.shake = 0; G.slow = 0; G.grace = RESUME_GRACE;
+  tutResumed();
+  clearWaves(); stopEngine();
+  lastRun = launch({ ...opts, drop: false, resumed: snap });
+  if ((G.radio && G.radio.heli) || (G.escape.id === 'truck' && G.fix && G.fix.ready)) startEngine();   // an engine that was running
+  aimCamera(1); hud();
+  if (snap.end) { G.grace = 0; finish(!!snap.end.won); }
+  else toast('Mission resumed');
+  return lastRun;
 }
 // (tests) starts the level that's laid out, with no parachute
 export function quietStart() { lastRun = launch({ drop: false }); }
@@ -131,6 +171,7 @@ function endMission(outcome, extra) {
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
+  if (kept) { kept = false; dropMission(); }         // over: there is nothing to pick up again
   if (r) r(result);
   return result;
 }
@@ -142,7 +183,7 @@ function endMission(outcome, extra) {
 export function setQuitHandler(f) { quitHandler = f; }
 export function quitMission(restart) {
   if (G.mode === 'title') return null;
-  const def = current, opts = lastOpts;
+  const def = current, opts = { ...lastOpts, resumed: null };
   stopEngine();
   const result = endMission('quit', restart ? { restart: true } : null);
   if (quitHandler) { quitHandler(result, def); return result; }
@@ -182,8 +223,19 @@ export function finish(won) {
   endMission(won ? 'escaped' : G.cause === 'caught' ? 'died' : 'froze');
 }
 
-// One step of the game. The order matters: each piece reads what the ones before it set (see F in core/state.js).
+// One step of the game, then the mission in progress is kept if it's time (core/midsave.js). The moment a
+// mission is decided (the jaws or the cold, the take-off) is kept as that ending.
 export function update(dt) {
+  step(dt);
+  if (!kept) return;
+  if (G.mode !== lastMode) {
+    const was = lastMode; lastMode = G.mode;
+    if (was === 'play' && (G.mode === 'dying' || G.mode === 'ending')) { keepEnding({ won: G.mode === 'ending' }); return; }
+  }
+  keepTick();
+}
+// The order matters: each piece reads what the ones before it set (see F in core/state.js).
+function step(dt) {
   if (G.slow > 0) { G.slow -= dt; dt *= 0.4; }
   G.t += dt;
   const playing = G.mode === 'play';
@@ -208,7 +260,8 @@ export function update(dt) {
   updateLosses(dt);               // who it has hold of, decoys, the mark on the last in line
   updateRadio(dt);                // a pickup called on the radio
   if (G.mode === 'ending' && G.rend) return;
-  updateMonsters(dt);
+  if (G.grace > 0) G.grace -= dt;      // a mission just picked up again: a moment before the monsters move
+  else updateMonsters(dt);
   updateTutorial(dt);             // the first play: what to explain now
   setRumble();
   if (playing && F.nearHunting && F.near < 70) G.shake = Math.max(G.shake, (1 - F.near / 70) * 3);

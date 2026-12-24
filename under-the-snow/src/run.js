@@ -4,10 +4,16 @@ import RundotGameAPI from '@series-inc/rundot-game-sdk/api';
 import { HapticFeedbackStyle } from '@series-inc/rundot-game-sdk';
 
 const SAVE_KEY = 'save';
+// A mission in progress (core/midsave.js) is kept apart from the save, in two items of its own: the
+// part that changes ('mission', written every few seconds while you play) and the part that doesn't
+// (`missionMap`: the trees and rocks, written once a mission).
+const MISSION_KEYS = { live: 'mission', map: 'missionMap' };
 let save = {};
+const mission = { live: null, map: null };
 try {
-  const raw = await RundotGameAPI.appStorage.getItem(SAVE_KEY);
+  const [raw, live, map] = await Promise.all([SAVE_KEY, MISSION_KEYS.live, MISSION_KEYS.map].map(k => RundotGameAPI.appStorage.getItem(k).catch(() => null)));
   if (raw) save = JSON.parse(raw) || {};
+  try { mission.live = live ? JSON.parse(live) : null; mission.map = map ? JSON.parse(map) : null; } catch (e) { mission.live = mission.map = null; }
 } catch (e) { console.warn('[under-the-snow] load failed', e); }
 
 // Writes are coalesced so a burst of set() calls costs one storage request.
@@ -21,6 +27,24 @@ function flush() {
 export const store = {
   get(k, d) { return save[k] === undefined ? d : save[k]; },
   set(k, v) { save[k] = v; if (!flushT) flushT = setTimeout(flush, 250); }
+};
+
+// The mission in progress. set() takes the text already made (the caller has measured it); writes to one
+// item never overlap: while one is on its way only the newest waiting text is kept, and sent when it lands.
+const sending = {}, waitingText = {};
+function put(part, text) {
+  if (sending[part]) { waitingText[part] = text; return; }
+  sending[part] = true;
+  const done = () => { sending[part] = false; if (part in waitingText) { const t = waitingText[part]; delete waitingText[part]; put(part, t); } };
+  try {
+    const p = text === null ? RundotGameAPI.appStorage.removeItem(MISSION_KEYS[part]) : RundotGameAPI.appStorage.setItem(MISSION_KEYS[part], text);
+    p.then(done, e => { console.warn('[under-the-snow] mission save failed', e); done(); });
+  } catch (e) { done(); }
+}
+export const missionStore = {
+  get(part) { return mission[part]; },
+  set(part, obj, text) { mission[part] = obj; put(part, text); },
+  clear() { for (const part in MISSION_KEYS) { if (mission[part] !== null || sending[part]) put(part, null); mission[part] = null; } }
 };
 
 const STYLES = { light: HapticFeedbackStyle.Light, medium: HapticFeedbackStyle.Medium, heavy: HapticFeedbackStyle.Heavy };

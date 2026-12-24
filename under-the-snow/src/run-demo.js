@@ -7,6 +7,15 @@ export const store = {
   get(k, d) { return save[k] === undefined ? d : save[k]; },
   set(k, v) { save[k] = v; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 };
+// the mission in progress (core/midsave.js): two items of its own, beside the save
+const MISSION_KEYS = { live: KEY + '-mission', map: KEY + '-mission-map' };
+const mission = { live: null, map: null };
+for (const part in MISSION_KEYS) { try { mission[part] = JSON.parse(localStorage.getItem(MISSION_KEYS[part])) || null; } catch (e) { mission[part] = null; } }
+export const missionStore = {
+  get(part) { return mission[part]; },
+  set(part, obj, text) { mission[part] = obj; try { localStorage.setItem(MISSION_KEYS[part], text); } catch (e) {} },
+  clear() { for (const part in MISSION_KEYS) { mission[part] = null; try { localStorage.removeItem(MISSION_KEYS[part]); } catch (e) {} } }
+};
 export function buzz(kind) { try { if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(kind === 'heavy' ? 30 : kind === 'medium' ? 18 : 8); } catch (e) {} }
 export function onPause() {}
 export function onResume() {}

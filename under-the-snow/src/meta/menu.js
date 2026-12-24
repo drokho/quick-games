@@ -13,7 +13,8 @@ import { save, wipeSave } from './save.js';
 import { warningOpen } from './warning.js';
 import { replayIntro } from '../core/tutorial.js';
 
-let panel = null;              // 'how' | 'startOver' while one of the menu's own cards is up
+let panel = null;              // 'how' | 'startOver' | 'introAsk' | 'resumeAsk' while one of the menu's own cards is up
+let resume = null;             // the mission in progress being asked about: { go(), abandon(), armed }
 let startFresh = null;         // what Restart does once the save is wiped (flow.js: the guided first play, or the map)
 let skipIntro = null;          // marks the intro as had (flow.js), for "Skip the intro" after a Restart
 export const menuPanelOpen = () => !!panel;
@@ -28,7 +29,7 @@ export function paintMenu() {
 
 function openPanel(p) {
   panel = p; show(p, true);
-  (p === 'how' ? $('howClose') : p === 'introAsk' ? $('introPlay') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer; Play the intro is)
+  (p === 'how' ? $('howClose') : p === 'introAsk' ? $('introPlay') : p === 'resumeAsk' ? $('resumeYes') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer; Play the intro is)
   if (p === 'how') $('howText').scrollTop = 0;
 }
 function closePanel() {
@@ -54,12 +55,32 @@ function afterRestart(skip) {
   if (startFresh) startFresh();
 }
 
+// "Mission in progress" (flow.js, when a mission was left half way): Continue goes back into it; Abandon asks
+// once more (a second press), since it can't be undone. Closing the card (Esc) leaves the menu up and the mission waiting.
+const ABANDON = 'Abandon mission', ABANDON_SURE = 'Press again to abandon';
+export function askResume(line, go, abandon) {
+  if (panel) closePanel();
+  resume = { go, abandon, armed: false };
+  $('resumeAskText').textContent = line;
+  $('resumeNote').textContent = 'Abandoning ends the mission. Nothing you found on it is kept.';
+  $('resumeNo').textContent = ABANDON;
+  openPanel('resumeAsk');
+}
+function answerResume(yes) {
+  if (panel !== 'resumeAsk' || !resume) return;
+  if (!yes && !resume.armed) { resume.armed = true; $('resumeNo').textContent = ABANDON_SURE; return; }
+  const r = resume; resume = null;
+  closePanel();
+  if (yes) r.go(); else r.abandon();
+}
+
 // The menu's keys. Enter / Space press the main button (or the one that has the focus), the
 // arrows move between buttons, Esc closes a card. Nothing gets through to the game underneath.
 function buttons() {
   if (panel === 'how') return [$('howClose'), $('howReplay')];
   if (panel === 'startOver') return [$('startOverNo'), $('startOverYes')];
   if (panel === 'introAsk') return [$('introPlay'), $('introSkip')];
+  if (panel === 'resumeAsk') return [$('resumeYes'), $('resumeNo')];
   return [$('start'), $('restartGame'), $('howLink'), $('settingsLink')].filter(b => !b.hidden);
 }
 function onKey(e) {
@@ -99,6 +120,8 @@ export function initMenu(hooks) {
   $('startOverYes').addEventListener('click', startOver);
   $('introPlay').addEventListener('click', () => afterRestart(false));
   $('introSkip').addEventListener('click', () => afterRestart(true));
+  $('resumeYes').addEventListener('click', () => answerResume(true));
+  $('resumeNo').addEventListener('click', () => answerResume(false));
   $('howLink').addEventListener('click', () => { if (titleUp() && !panel) openPanel('how'); });
   $('howClose').addEventListener('click', closePanel);
   $('howReplay').addEventListener('click', () => { if (panel !== 'how') return; closePanel(); replayIntro(); });

@@ -8,7 +8,9 @@ import { msgs } from '../core/messages.js';
 import { setTutorialHooks } from '../core/tutorial.js';
 import { G } from '../core/state.js';
 import { show } from '../core/util.js';
-import { setFlowHooks, setQuitHandler, startMission } from '../level.js';
+import { resumeMission, setFlowHooks, setQuitHandler, startMission } from '../level.js';
+import { dropMission, initMidsave, waitingMission } from '../core/midsave.js';
+import { clock } from '../core/util.js';
 import { LEVELS } from '../levels/index.js';
 import { uiOpen } from '../core/settings.js';
 import { baseOpen, basePanelOpen, hideBase, initBase, pauseBase, showBase } from './base.js';
@@ -16,7 +18,7 @@ import { closeMetaMenu, initMetaMenu, metaMenuKey, metaMenuOpen } from './metame
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
 import { cardText, cardsOpen, initCards, showCards } from './cards.js';
 import { belt, build, buyUpgrade, inventAfter, inventBefore, journal, kitCap, loadoutFor, markMet, owned, pageFor, parts, slots, syncOldSave, toggleBelt } from './gear.js';
-import { initMenu } from './menu.js';
+import { askResume, initMenu } from './menu.js';
 import { hideMap, initOverworld, mapKey, mapOpen, mapState, showMap } from './overworld.js';
 import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
@@ -78,21 +80,40 @@ function replayIntro() {
   play(firstLevel());
 }
 
-export async function play(lv) {
+// `resume` is a mission in progress picked up again (waitingMission() in core/midsave.js): the level is played as
+// it was set up then, from where its picture was taken.
+export async function play(lv, resume) {
   hideAll();
   const s = save(); s.played = true; s.at = lv.id; persist();
-  const tut = introFor(lv);
+  const tut = resume && !(resume.meta && resume.meta.intro) ? null : introFor(lv);
   // what you take: everything you own of the kinds on your belt, your boosts, as many health packs as you can carry;
   // and the page this level's chests can hold (meta/gear.js)
-  const gear = loadoutFor(levels, lv);
-  let def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
-  if (tut) def = introDef(def, lv, tut);
-  markMet(lv); persist();
+  let def, gear;
+  if (resume) {
+    gear = (resume.meta && resume.meta.gear) || {};
+    def = { ...resume.def }; delete def.tutorial;
+    if (tut) def.tutorial = introDef(def, lv, tut).tutorial;
+  } else {
+    gear = loadoutFor(levels, lv);
+    def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+    if (tut) def = introDef(def, lv, tut);
+    markMet(lv); persist();
+  }
   const before = levelRec(lv.id), replay = before.tries > 0, firstClear = !(before.escapes > 0), at0 = def.attempt || {};
-  track('mission_start', { level: lv.id, replay, intro: !!tut, people_out: lv.people.length - (at0.away || []).length, belt: def.loot.belt || [], boosts: (def.loot.stock || {}).boosts || 0, health: (def.loot.stock || {}).kits || 0 });
+  if (resume) track('mission_resumed', { level: lv.id, seconds: Math.round((resume.state && resume.state.time) || 0), intro: !!tut, decided: !!resume.end });
+  else track('mission_start', { level: lv.id, replay, intro: !!tut, people_out: lv.people.length - (at0.away || []).length, belt: def.loot.belt || [], boosts: (def.loot.stock || {}).boosts || 0, health: (def.loot.stock || {}).kits || 0 });
   const mine = ++runNo;
   inRun = true;
-  const res = await (fake ? fake(def) : startMission(def, { showResult: false }));
+  // a mission from the map is kept as it goes, so it can be picked up again (not the intro replayed for practice: nothing of that is saved)
+  const keep = tut && tut.practice ? null : { intro: !!tut, gear: { page: gear.page || null, kitCap: gear.kitCap || 0 } };
+  let run;
+  try { run = fake ? fake(def) : resume ? resumeMission(def, resume, { showResult: false, keep }) : startMission(def, { showResult: false, keep }); }
+  catch (e) {
+    // a picture that can't be read (it should not happen: an older shape is thrown away on launch): the mission is gone, the game is not
+    console.warn('[under-the-snow] mission not resumed', e);
+    inRun = false; dropMission(); openMap(lv.id); return;
+  }
+  const res = await run;
   inRun = false;
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
@@ -128,9 +149,23 @@ export async function play(lv) {
 
 // Start on the title screen: a first-time player goes straight to the first level's briefing.
 // A new player is dropped straight onto level 1 (the guided first play); so is one who left before getting out of it.
+// A mission in progress from last time comes first: Continue goes back into it, Abandon is the pause menu's
+// Quit (nothing found on it is kept). One that had already been decided when the game was closed goes straight to its result.
 function titleStart() {
   const t = save().tut;
   track(save().played ? 'menu_continue' : 'menu_start', {});
+  const snap = fake ? null : waitingMission(), lv = snap && levels.find(l => l.id === snap.levelId);
+  if (snap && !lv) dropMission();
+  if (snap && lv) {
+    if (snap.end) { play(lv, snap); return; }
+    const st = snap.state || {}, found = (st.party || []).length + (st.lost || []).length, out = (st.roles || []).length;
+    askResume(`${lv.name}. ${clock(st.time || 0)} in` + (out ? `, ${found} of ${out} found.` : '.'), () => play(lv, snap), () => {
+      track('mission_abandoned', { level: lv.id, seconds: Math.round(st.time || 0), intro: !!(snap.meta && snap.meta.intro) });
+      dropMission();
+      if (levels.length && t && !t.done && !escapedAny()) play(firstLevel()); else openMap(lv.id);
+    });
+    return;
+  }
   if (levels.length && t && !t.done && !escapedAny()) play(firstLevel());
   else openMap();
 }
@@ -155,7 +190,7 @@ function onKey(e) {
 
 export function initMeta() {
   levels = LEVELS;
-  initSave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
+  initSave(); initMidsave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
   track('game_open', { has_save: !!save().played });
   syncOldSave(levels);     // a save from before devices: which monsters it has met
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)

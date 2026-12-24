@@ -2,8 +2,9 @@
 // reunions, which hints you've had, and settings. One versioned blob under one key of run.js's
 // `store` (RUN appStorage; the F12 shim; the browser in the demo build). The flag game's old
 // keys (best, money, shop, seen...) are left alone and ignored.
-//   A mission in progress is NOT saved: leave mid-mission and that run is gone.
+//   A mission in progress is kept apart from this, in items of its own: core/midsave.js.
 import { onPause, store } from '../run.js';
+import { dropMission } from '../core/midsave.js';
 
 export const SAVE_KEY = 'saga';
 export const SAVE_VERSION = 3;       // 2: no radio batteries, `taken` per level. 3: devices, the belt, parts, health packs, pages (meta/gear.js)
@@ -64,7 +65,7 @@ function migrate(d) {
 export function save() { if (!data) data = migrate(store.get(SAVE_KEY, null)); return data; }
 export function persist() { store.set(SAVE_KEY, save()); }
 // (tests, and a future "start over") wipes the save
-export function wipeSave() { data = blank(); persist(); }
+export function wipeSave() { data = blank(); persist(); dropMission(); }   // (a mission in progress goes with it)
 
 export function levelRec(id) {
   const s = save();

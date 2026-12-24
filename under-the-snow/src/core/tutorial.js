@@ -312,6 +312,15 @@ function endHold(used) {
   clearHold(); resetClock();
 }
 export const tutHold = () => !!(G.tut && G.tut.hold);
+// A mission picked up again from its picture (level.js resumeMission): the first play carries on from where the
+// picture was taken. Nothing in a picture is ever mid-lesson; clock times in it are from another session.
+export function tutResumed() {
+  const t = G.tut; if (!t) return;
+  if (!G.level.tutorial) { G.tut = null; return; }
+  t.hold = null; t.intro = null; t.pulseAll = 0; t.cardAt = now();
+  const text = t.hint; t.hint = null;
+  if (text) hint(text, t.hintUntil);
+}
 // a tutorial card that keeps the picture moving behind it (a pulsing arrow), or a hold
 export const tutLive = () => !!(G.tut && (G.tut.hold || (msgs.open && msgs.open.live)));
 
