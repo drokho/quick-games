@@ -814,6 +814,12 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
   - **Greed:** kill the queen, take the payout.
   - **Sacrifice:** step into the old device willing to give your life. It is a test of willingness; the player survives.
   - **Not adopted:** the company's main offer being "everyone taken is freed", and a later version (in chat only) with a table of what is certain and what is uncertain by the time you reach the queen (leviathans proven to be people mid-game, the only gamble being whether the company's machine holds).
+- **How the player gets to the choice (owner, 24 Dec 2026).**
+  - The company's story and the evidence the player and the scientist find diverge as the game goes on, so the player knows the company is lying.
+  - The player goes in believing the machine can somehow be turned back on.
+  - **The sacrifice is not known until the player talks with the queen.** She supplies the final pieces. The player believes her because her story matches the research and the company's does not, and decides to do it to save everyone.
+  - **The queen's words must be written carefully:** it has to sound like the player is giving their life, while really it is the willingness that restarts the device (owner: "the absolute opposite of greed"). Nothing she says may be an outright lie.
+  - Sample wording direction (the coordinator's, to be refined): "The machine asks for a life, freely given. I have none left to give."
 
 ## Mid-mission saving (`src/core/midsave.js`; 2026-12-24, the owner's ask)
 Closing the game, a phone call or a reload in the middle of a mission no longer costs the level.
