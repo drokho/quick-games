@@ -104,6 +104,7 @@ export const sfx = {
   lunge: () => { tone(70, 240, 0.4, 0.3, 'sawtooth'); noiseHit(700, 0.6, 0.4, 0.35, 'lowpass'); },
   close: () => { noiseHit(2600, 1, 0.16, 0.22); tone(880, 1320, 0.14, 0.22, 'triangle'); },
   snap: () => { noiseHit(1800, 3, 0.5, 0.07); tone(200, 60, 0.5, 0.12, 'square'); },
+  lamp: () => { noiseHit(3800, 9, 0.16, 0.03); tone(2100, 1500, 0.05, 0.03, 'square'); },   // a flashlight's switch
   wake: () => { tone(70, 40, 0.5, 0.9, 'sawtooth'); noiseHit(300, 0.7, 0.3, 0.8, 'lowpass'); }
 };
 

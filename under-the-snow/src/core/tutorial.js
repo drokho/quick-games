@@ -20,7 +20,7 @@ import { F, G } from './state.js';
 import { $, clamp, dist } from './util.js';
 import { H, W, onScreen } from './view.js';
 import { spawnMonster, wakeIfDue } from '../monsters/index.js';
-import { HP_MAX, dropping } from '../party/player.js';
+import { HP_MAX, dropping, lampLevel } from '../party/player.js';
 import { allFound } from '../party/train.js';
 import { hutAt } from '../world/buildings.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -193,7 +193,7 @@ export function updateTutorial(dt) {
   // (not until the jolt of touching down has died away, and a beat after: the card stops the game)
   if (!t.seen.land) {
     t.settle = G.shake > 0 ? 0 : (t.settle || 0) + dt; t.waited = (t.waited || 0) + dt;
-    if (t.settle < LAND_BEAT && t.waited < 1.5) return;
+    if ((t.settle < LAND_BEAT || lampLevel() < 1) && t.waited < 1.5) return;   // and not until your flashlight is on
     mark('land');
     note(TEXT.land(G.roles.length), { live: true, at: t.first ? awayFrom(t.first) : 'bottom' });
     hint(fixedStick() ? TEXT.hintWalk : TEXT.hintWalkFloat, 1e9);

@@ -67,6 +67,19 @@ export function startDrop() {
   G.drop = { t: 0, landed: false, since: 0 };
   sfx.whoosh();
 }
+// Your flashlight: off in the air, so you come down in the gloom. A beat after you touch down it
+// clicks on with a flicker. 0 = off, 1 = fully on. (A mission picked up again has no drop: on.)
+export const LAMP = { beat: 0.5, flick: 0.28 };
+export function lampLevel() {
+  const dr = G.drop;
+  if (!dr) return 1;
+  if (!dr.landed) return 0;
+  const u = dr.since - LAMP.beat;
+  if (u < 0) return 0;
+  if (u >= LAMP.flick) return 1;
+  const k = u / LAMP.flick;                 // on, a blink off, on again
+  return k < 0.3 ? 0.85 : k < 0.55 ? 0.12 : k < 0.8 ? 0.7 : 1;
+}
 export function land() {
   const p = G.player;
   G.drop.landed = true; G.drop.since = 0;
@@ -79,7 +92,11 @@ export function updateDrop(dt) {
   if (playing && G.drop) {
     const dr = G.drop;
     if (!dr.landed) { dr.t += dt; if (dr.t >= DROP_TIME) land(); }
-    else { dr.since += dt; if (dr.since > 1) G.drop = null; }
+    else {
+      const was = dr.since; dr.since += dt;
+      if (was < LAMP.beat && dr.since >= LAMP.beat) sfx.lamp();
+      if (dr.since > 1) G.drop = null;
+    }
   }
   if (playing) G.boost = Math.max(0, G.boost - dt);
 }

@@ -4,13 +4,14 @@
 // How it is drawn: one small off-screen canvas is filled with the dark and the lights are rubbed
 // out of it (soft-edged pictures made once, large, and shrunk), then it is laid over the frame.
 // A few things show in the dark on their own, so the game stays fair: lit windows, the way out,
-// a flare, a noisemaker, a cocoon, and the snow a monster is heaving up.
+// a flare, a noisemaker and a cocoon. No monster has a light of its own:
+// you see them where a flashlight falls, and by the red ring, the ripples and the sound.
 // Light is only for you to see by: the leviathan is blind, and nothing else reacts to it either.
 import { drawDusk } from './fx.js';
 import { G } from './state.js';
 import { clamp } from './util.js';
 import { H, K, S, W, cam, ctx, vis } from './view.js';
-import { MONSTERS } from '../registry.js';
+import { lampLevel } from '../party/player.js';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { genHas, genMeta } from '../world/gen.js';
 
@@ -61,13 +62,13 @@ function pool(gx, gy, r, a) {
   x.globalAlpha = a; x.drawImage(spot, gx - r, gy - r, r * 2, r * 2);
 }
 // a flashlight at (gx, gy) pointing along `ang`
-function beam(gx, gy, ang, o) {
-  if (!vis(gx, gy, o.reach)) return;
+function beam(gx, gy, ang, o, lv = 1) {
+  if (lv <= 0 || !vis(gx, gy, o.reach)) return;
   const wide = Math.tan(o.half) / Math.tan(0.8) * o.reach;     // squeeze the picture's cone to the angle wanted
   x.save(); x.translate(gx, gy); x.rotate(ang);
-  x.globalAlpha = 1; x.drawImage(cone, -4, -wide, o.reach, wide * 2);
+  x.globalAlpha = lv; x.drawImage(cone, -4, -wide, o.reach, wide * 2);
   x.restore();
-  pool(gx, gy, o.pool, 0.9);
+  pool(gx, gy, o.pool, 0.9 * lv);
 }
 // which way someone's light points: it swings round to their heading
 function aim(q, hx, hy, dt) {
@@ -95,7 +96,7 @@ export function drawNight(shx, shy) {
   const p = G.player;
   if (p && !p.gone) {
     if (G.inside) pool(G.inside.x, G.inside.y, 120, 1);            // indoors: the room is lit
-    else beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you);
+    else beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel());   // off under the parachute; it clicks on a beat after you land
   }
   for (const f of G.party) {
     if (f.gone) continue;
@@ -111,16 +112,8 @@ export function drawNight(shx, shy) {
   if (G.rend) pool(G.rend.x, G.rend.y, 170, 0.9);                 // the pickup helicopter's lamp
   if (G.end && G.end.x != null) pool(G.end.x, G.end.y, 170, 0.9);
   for (const c of G.cocoons || []) if (!c.freed) pool(c.x, c.y, 46, 0.42);
-  // the snow a monster heaves up catches what light there is: brighter when it is after something
-  for (const b of G.beasts) {
-    if (b.gone || !vis(b.x, b.y, 160)) continue;
-    const kind = MONSTERS[b.type], hot = kind.isAttacking && kind.isAttacking(b);
-    if (b.type === 'lurker' && !hot) continue;                      // the lurker hides: you find its bump with your light
-    pool(b.x, b.y, hot ? 95 : 70, hot ? 0.8 : 0.4);
-    const hs = b.hist;
-    if (hs && hs.length > 12) { const q = hs[Math.max(0, hs.length - 22)]; pool(q.x, q.y, hot ? 70 : 50, hot ? 0.55 : 0.3); }
-  }
-  if (G.jaws) pool(G.jaws.x, G.jaws.y, 110, 0.95);
+  // No monster has a light of its own (the owner's rule): a leviathan, a tracker or a lurker, even as
+  // it strikes, shows only where a flashlight falls on it.
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   drawDusk(x, w, h);              // the dim edges and the frost of the cold go on the same small canvas: one copy to the screen, not two
   ctx.drawImage(cv, 0, 0, W, H);
