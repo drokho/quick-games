@@ -1,4 +1,5 @@
 // The helicopter: with everyone at the pad, the mechanic fixes it (a loud job), then you all fly out.
+import { GEN, genOn } from '../world/gen-sprites.js';
 import { buzz } from '../run.js';
 import { AC, sfx, startEngine } from '../core/audio.js';
 import { hud } from '../core/hud.js';
@@ -151,6 +152,12 @@ export function drawHeli(pd, end) {
   const x = pd.x + (e ? e.dx : 0), gy = Y(pd.y - 18) - z;
   ctx.save();
   if (z > 0) { ctx.translate(x, gy - 20); ctx.rotate(-Math.min(0.16, z * 0.002)); ctx.translate(-x, -(gy - 20)); }   // nose down as it goes
+  if (genOn('heli')) {
+    const im = GEN.heli, w = 118, hh = w * im.naturalHeight / im.naturalWidth;
+    ctx.drawImage(im, x + 14 - w / 2, gy + 4 - hh, w, hh);
+    if (spin > 0) { ctx.fillStyle = `rgba(43,52,66,${0.2 * spin})`; ctx.beginPath(); ctx.ellipse(x + 10, gy - 44, 56, 8, 0, 0, 7); ctx.fill(); }
+    ctx.restore(); return;
+  }
   ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - 24, gy); ctx.lineTo(x + 20, gy); ctx.moveTo(x - 14, gy); ctx.lineTo(x - 12, gy - 8); ctx.moveTo(x + 10, gy); ctx.lineTo(x + 8, gy - 8); ctx.stroke();   // skids
   ctx.fillStyle = '#c8402f'; ctx.beginPath(); ctx.ellipse(x - 4, gy - 20, 25, 14, 0, 0, 7); ctx.fill();                   // body

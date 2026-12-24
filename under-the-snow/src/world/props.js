@@ -1,4 +1,5 @@
 // Trees and rocks. They are solid: nobody walks through a trunk or a rock, you go round.
+import { GEN, genOn } from './gen-sprites.js';
 // (The monsters travel under the snow, so they pass straight underneath.)
 import { G } from '../core/state.js';
 import { Y, ctx, vis } from '../core/view.js';
@@ -34,6 +35,10 @@ export const sceneryFits = o => G.scenery.every(s => Math.abs(s.x - o.x) > 80 ||
 // A pine tree or a rock.
 export function drawScenery(o) {
   const x = o.x, gy = Y(o.y), s = o.s;
+  if (genOn(o.rock ? 'rock' : 'tree')) {
+    const im = GEN[o.rock ? 'rock' : 'tree'], w = (o.rock ? 30 : 30) * s, h = w * im.naturalHeight / im.naturalWidth;
+    ctx.drawImage(im, x - w / 2, gy - h + (o.rock ? 3 * s : 1), w, h); return;
+  }
   if (o.rock) {
     ctx.fillStyle = '#7b8898'; ctx.beginPath(); ctx.ellipse(x, gy - 6 * s, 13 * s, 9 * s, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#5f6c7d'; ctx.beginPath(); ctx.ellipse(x + 4 * s, gy - 4 * s, 9 * s, 6 * s, 0, 0, 7); ctx.fill();

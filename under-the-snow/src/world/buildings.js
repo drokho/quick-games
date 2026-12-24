@@ -1,5 +1,6 @@
 // Buildings: walls and doors, who's waiting inside, and the chest.
 import { buzz } from '../run.js';
+import { GEN, genOn } from './gen-sprites.js';
 import { sfx } from '../core/audio.js';
 import { hud } from '../core/hud.js';
 import { F, G } from '../core/state.js';
@@ -103,6 +104,10 @@ export function drawHutFront(h) {
   const L = HUT_LOOK[h.kind], a = 1 - h.see * 0.88;
   const x0 = h.x - HUT_W / 2, yf = Y(h.y + HUT_D / 2), yb = Y(h.y - HUT_D / 2);
   ctx.globalAlpha = a;
+  if (genOn('hut')) {
+    const im = GEN.hut, w = HUT_W * 1.3, hh = w * im.naturalHeight / im.naturalWidth;
+    ctx.drawImage(im, h.x - w * 0.56, yf + 4 - hh, w, hh); ctx.globalAlpha = 1; return;
+  }
   // roof: the footprint, lifted to the top of the walls, with snow lying on it
   const rt = yb - HUT_H - 6, rb = yf - HUT_H + 3, ridge = (rt + rb) / 2 - (h.kind === 'shed' ? 0 : 5);
   ctx.fillStyle = L.roof; ctx.fillRect(x0 - 5, rt, HUT_W + 10, rb - rt);
