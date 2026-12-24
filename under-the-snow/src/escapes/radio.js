@@ -27,6 +27,7 @@ import { MONSTERS } from '../registry.js';
 import { HUT_D, HUT_W } from '../world/buildings.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { bareIce, thinAt } from '../world/terrain/lake.js';
+import { raidPick } from '../raid/descent.js';
 
 export const RADIO_TIME = 60;        // seconds from the call to the helicopter being over the point (always: any party, indoors or out)
 export const PICK_MIN = 2500;        // the extraction point is at least this far from where you call it in (250 m on the tracker)...
@@ -83,7 +84,7 @@ export function askRadio() {
 }
 export function startRadio() {
   if (!canCall()) return false;
-  const at = pickPoint(G.player);
+  const at = G.raid ? raidPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
   track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
   G.radio = { t: 0, total: RADIO_TIME, tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
   toast('Pickup called. Get to the flare!');

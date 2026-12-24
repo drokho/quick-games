@@ -1,4 +1,5 @@
 // Buildings: walls and doors, who's waiting inside, and the chest.
+import { raidBlocks } from '../raid/descent.js';
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
 import { hud } from '../core/hud.js';
@@ -20,6 +21,7 @@ export const insideHut = (h, x, y) => Math.abs(x - h.x) < HUT_W / 2 && Math.abs(
 export const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
 // You can only cross a building's walls at the door, in the middle of its front (the side facing down the screen).
 export function canStep(ox, oy, nx, ny) {
+  if (G.raid && raidBlocks(ox, oy, nx, ny)) return false;       // the descent's snow fence: only through its gate, once it is open
   for (const h of G.huts) {
     if (Math.abs(nx - h.x) > HUT_W && Math.abs(ox - h.x) > HUT_W) continue;
     const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);

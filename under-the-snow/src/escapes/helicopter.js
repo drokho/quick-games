@@ -156,12 +156,13 @@ export function drawHeli(pd, end) {
   const x = pd.x + (e ? e.dx : 0), gy = Y(pd.y - 18) - z;
   ctx.save();
   if (z > 0) { ctx.translate(x, gy - 20); ctx.rotate(-Math.min(0.16, z * 0.002)); ctx.translate(-x, -(gy - 20)); }   // nose down as it goes
-  if (genHas('heli')) {
+  const pic = G.raid && genHas('heli-mil') ? 'heli-mil' : 'heli';    // (the descent's pickup is the base's helicopter: the same machine in olive drab)
+  if (genHas(pic)) {
     // The photographed helicopter: side on, nose to the left, standing on its skids. It was made
     // with no blades, so the rotor and the tail rotor are still drawn here and still wind up and turn.
-    const m = genMeta('heli'), w = 104, h = w * m.h / m.w, left = x - 2 - w * m.ax, top = gy + 1 - h;
+    const m = genMeta(pic), w = 104, h = w * m.h / m.w, left = x - 2 - w * m.ax, top = gy + 1 - h;
     const hx = left + w * m.m.mx, hy = top + 1.5, tx = left + w * m.m.tx, ty = top + h * m.m.ty;
-    drawGen('heli', x - 2, gy + 1, w);
+    drawGen(pic, x - 2, gy + 1, w);
     if (spin > 0.45) { ctx.fillStyle = `rgba(20,26,36,${0.2 * spin})`; ctx.beginPath(); ctx.ellipse(hx, hy, 54, 6.5, 0, 0, 7); ctx.fill(); }
     const sw = Math.cos(spin > 0 ? e.rot : 0.5) * 52;
     ctx.strokeStyle = '#1c232e'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - sw, hy); ctx.lineTo(hx + sw, hy); ctx.stroke();

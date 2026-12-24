@@ -29,6 +29,8 @@ import { openChest } from '../world/buildings.js';
 import { DEVICES, HEAT_TIME, KIT_CARRY, PACK_HEAL, PAGE_BY, SWEEP_BLIND, SWEEP_R, SWEEP_TIME, chestPage, devCount, gainDevice, gainKit, useDevice, useKit } from '../world/devices.js';
 import { BOOST_SPEED, BOOST_TIME, throwLure, useBoost } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { RAID, laneX } from '../raid/descent.js';
+import { RAID_LEVEL } from '../levels/raid.js';
 
 export function initTest() {
   window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__P = PACE; window.__PULL = PULL; window.__L = LURK; window.__F = FIGHT; window.__S = STRIKE;   // handy for poking at the game from the console
@@ -38,6 +40,8 @@ export function initTest() {
     // buildings are solid to monsters (monsters/walls.js): every footprint, and each monster head or body point under one (should be none)
     solids: () => solids(), bonkConsts: BONK,
     under: () => G.mode !== 'play' ? [] : G.beasts.flatMap((m, i) => [{ x: m.x, y: m.y }, ...(m.hist || [])].filter(q => underBuilding(q.x, q.y)).map(q => ({ i, type: m.type, x: q.x, y: q.y }))),
+    // the descent after the raid (raid/descent.js): its numbers, and jumping to a stage of it in the mission that is running
+    raid: { RAID, laneX, level: RAID_LEVEL, state: () => G.raid, at: y => { G.player.y = y; G.player.x = laneX(y); G.path = [{ x: G.player.x, y: y + 60 }, { x: G.player.x, y }]; G.party.forEach((f, i) => { if (!f.solo && !f.atJob && !f.seized) { f.x = G.player.x; f.y = y + 16 * (i + 1); } }); aimCamera(1); } },
     speed: 1,   // tests can run the game several steps a frame
     quality: () => quality(),   // how sharp the canvas is being drawn (core/loop.js)
     autoDismiss: false,   // tests: true lets message cards through without stopping (they still go in messages())

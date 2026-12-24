@@ -77,7 +77,7 @@ export function updateTrain(dt) {
   let place = 0;
   if (G.mode !== 'ending') G.party.forEach(f => {
     // (once the repair has started the mechanic leaves the train and stays at the helicopter)
-    if (f.seized || f.decoy) return;   // held by a monster, or out as a decoy (party/losses.js moves them)
+    if (f.seized || f.decoy || f.solo) return;   // held by a monster, out as a decoy, or running on their own on the descent (raid/descent.js)
     const want = f.atJob ? G.escape.workSpot() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, 150 * dt);

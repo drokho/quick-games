@@ -23,15 +23,20 @@ import { hideMap, initOverworld, mapKey, mapOpen, mapState, showMap } from './ov
 import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progress.js';
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
 import { initSave, levelRec, persist, save, wipeSave } from './save.js';
+import { CHAPTER_2, goPreview, hideRaid, initRaid, raidOpen, raidPreview, runRaid, startRaid } from './raid/index.js';
+import { mountainClosed, raidActive, raidDue, raidWaitsForAnsel } from './raid/state.js';
 
 let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 
 function enterMeta() { G.mode = 'meta'; msgs.queue.length = 0; show('title', false); show('over', false); }
-function hideAll() { closeMetaMenu(); hideMap(); hideBriefing(); hideBase(); hideResult(); }
+function hideAll() { closeMetaMenu(); hideMap(); hideBriefing(); hideBase(); hideResult(); hideRaid(); }
 // Quit to main menu (the camp's and the map's menu)
 function toTitle() { hideAll(); G.mode = 'title'; show('title', true); }
 
 export function openMap(at, more) {
+  // the raid has begun and is not over: it goes on from where it was. After it, with the mountain lost, home is the base.
+  if (raidActive()) { runRaid(waitingMission()); return; }
+  if (mountainClosed()) { openBase(); return; }
   enterMeta(); hideAll();
   showMap(levels, { at, onLevel: lv => openBriefing(lv), onCamp: () => openBase() });
   // a device a scientist owes you (you have met its monster: a mission left from the pause menu, or an older save)
@@ -39,8 +44,13 @@ export function openMap(at, more) {
   showCards([...built, ...(more || [])]);
 }
 export function openBase() {
+  // THE RAID (meta/raid/): the first time you are back at camp with the mountain behind you and Ansel home
+  if (!fake && raidDue(levels)) { startRaid(); return; }
+  if (raidActive()) { runRaid(waitingMission()); return; }
   enterMeta(); hideAll();
-  showBase(levels, { onBack: () => openMap(null) });
+  // (after the raid the airstrip is where the map was; with the mountain lost it has nowhere to fly yet)
+  showBase(levels, { onBack: () => { if (mountainClosed()) showCards([CHAPTER_2]); else openMap(null); } });
+  if (raidWaitsForAnsel(levels) && !save().seen.anselNudge) { save().seen.anselNudge = 1; persist(); showCards([{ kicker: 'At camp', title: 'One of the first four is missing', text: 'Ansel, the scientist from the research team, is still in a cocoon on the pine slopes. The camp is not whole without him. Go back to "The research team" and cut him out.' }]); }
 }
 export function openBriefing(lv) {
   enterMeta(); hideAll();
@@ -142,7 +152,7 @@ export async function play(lv, resume) {
     onAgain: () => play(lv),
     mapLabel: toCamp ? 'To camp' : null,
     // (a family brought back together gets its card over the map)
-    onMap: () => { if (toCamp) openBase(); else openMap(lv.id); if (ch.reunions.length) showReunions(ch.reunions, () => {}); }
+    onMap: () => { if (toCamp || raidDue(levels)) openBase(); else openMap(lv.id); if (ch.reunions.length) showReunions(ch.reunions, () => {}); }
   });
   showCards(ch.built);     // a device a scientist built because of this mission
 }
@@ -154,6 +164,8 @@ export async function play(lv, resume) {
 function titleStart() {
   const t = save().tut;
   track(save().played ? 'menu_continue' : 'menu_start', {});
+  if (raidPreview()) { goPreview(raidPreview() === 'pick' ? null : raidPreview()); return; }                      // (a way in for trying the raid: meta/raid/index.js)
+  if (raidActive()) { runRaid(fake ? null : waitingMission()); return; }   // the raid, from wherever it had got to (the descent half way included)
   const snap = fake ? null : waitingMission(), lv = snap && levels.find(l => l.id === snap.levelId);
   if (snap && !lv) dropMission();
   if (snap && lv) {
@@ -172,6 +184,7 @@ function titleStart() {
 
 const anyOpen = () => mapOpen() || briefingOpen() || baseOpen() || resultOpen() || reunionOpen() || cardsOpen();
 function onKey(e) {
+  if (raidOpen() && !cardsOpen()) return;          // the raid's own screen has the keys (meta/raid/index.js)
   if (!anyOpen()) return;
   if (uiOpen()) return;                            // Settings or the layout editor, opened from the camp's or the map's menu, has the keys
   if (metaMenuOpen()) { e.stopPropagation(); if (!e.repeat && metaMenuKey(e.key)) e.preventDefault(); return; }
@@ -196,6 +209,7 @@ export function initMeta() {
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
   setTutorialHooks({ skip: endIntro, replay: replayIntro });
   initMetaMenu({ pause: on => pauseBase(on), toTitle });
+  initRaid({ enter: enterMeta, hideAll, toBase: () => openBase(), toTitle, running: on => { inRun = on; }, levels: () => levels });
   setFlowHooks({ start: titleStart, again() {} });
   initMenu({ startFresh: titleStart, skipIntro: endIntro });   // the main menu: Start, or Continue / Restart (Restart wipes the save, then starts like a first launch)
   // Restart mission / Quit to map in the pause menu: a mission started from the map resolves 'quit' and

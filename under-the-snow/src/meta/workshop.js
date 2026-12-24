@@ -16,6 +16,7 @@ import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journ
 import { everyone, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
 import { allSaved, levelRec, save } from './save.js';
 import { el } from './ui.js';
+import { ANSEL, mountainClosed, raid, raidDone } from './raid/state.js';
 
 const BOOST_COLOR = '#c98a00', KIT_COLOR = '#b3261e';
 // the desk names parts in full; the save keeps them short
@@ -78,7 +79,7 @@ export function workshopView(onChange) {
 // on a level you can reach.
 export function journalPages(levels, newFrom = Infinity) {
   const found = journal(levels), out = found.map((p, i) => ({ id: 'page' + i, title: p.title, text: p.text, from: p.where ? `Found on "${p.where}"` : '', found: true, isNew: i >= newFrom }));
-  for (const lv of sorted(levels)) if (!levelRec(lv.id).page && isOpen(levels, lv)) out.push({ id: 'lost-' + lv.id, found: false, hint: lv.name });
+  if (!mountainClosed()) for (const lv of sorted(levels)) if (!levelRec(lv.id).page && isOpen(levels, lv)) out.push({ id: 'lost-' + lv.id, found: false, hint: lv.name });
   return out;
 }
 export function journalView(levels, o = {}) {
@@ -116,7 +117,25 @@ function linesOf(levels, q, state) {
 const subOf = q => `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a rescue'} \u00b7 ${q.level.name}`;
 // Everyone on the mountain, in the order of the levels, as the scene and the board want them.
 // Someone on a level you can't reach yet is a stranger: a "?" with no name.
+// AFTER THE RAID (meta/raid/): the camp is gone and everyone who was at it has been taken, the three who came
+// down the mountain with you among them. Only Ansel is left. (The save's own records are not touched: this is
+// how the board and the base show them.)
+const LAST = {
+  mech: q => `Taken at the gate on the way down. "When it opens, go. Do not wait for me."`,
+  pilot: (q, c) => `Taken on the way down, leading the leviathans away from you. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
+  medic: (q, c) => `Went back up the slope for ${c.kid || 'someone screaming in the dark'}. ${q.name} did not come out again.`
+};
+function peopleAfterRaid(levels) {
+  const got = allSaved(), cast = (raid() && raid().cast) || { ids: {}, names: {} };
+  return everyone(levels).map(q => {
+    const home = got.has(q.id), part = Object.keys(LAST).find(k => cast.ids[k] === q.id);
+    if (q.id === ANSEL) return { id: q.id, kind: q.type, name: q.name, state: 'saved', with: null, known: false, far: false, sub: subOf(q), lines: ['With you at the base. He has not slept since the camp.', '"I can still hear them."', 'The leviathans went straight past him on the way down. Nobody has said why.'] };
+    return { id: q.id, kind: q.type, name: q.name, state: 'taken', with: null, known: true, far: false, sub: subOf(q),
+      lines: [part ? LAST[part](q, cast) : home ? 'Taken in the raid on the camp.' : 'Still on the mountain when the camp fell. Nobody has gone back.', relativeOf(levels, q) ? `Family: ${relativeOf(levels, q).name}, taken too.` : ''].filter(Boolean) };
+  });
+}
 export function peopleNow(levels) {
+  if (raidDone()) return peopleAfterRaid(levels);
   return everyone(levels).map(q => {
     const state = stateOf(q.level, q), r = relativeOf(levels, q), reach = state !== 'waiting' || isOpen(levels, q.level);
     return { id: q.id, kind: q.type, name: reach ? q.name : '', state, with: r ? r.id : null, known: false, far: !reach, sub: reach ? subOf(q) : '', lines: reach ? linesOf(levels, q, state) : ['Somewhere further up the mountain. Nobody knows who yet.'] };
@@ -146,11 +165,11 @@ export function campData(levels, seen = {}) {
       lab: { built: anySci || s.pages.length > 0 || known().length > 2, hasNew: newDevice || newPage },
       workshop: { built: true, hasNew: wantBuild },
       board: { hasNew: peopleMark(people) !== (seen.people || '0/0') },
-      helipad: { label: 'Map' }
+      helipad: { label: raidDone() ? 'Airstrip' : 'Map' }
     },
     upgrades: ups,
     parts: deskParts(parts()),
     belt: Array.from({ length: slots() }, (_, i) => (b[i] ? { id: b[i], name: SHORT[b[i]] || DEVICES[b[i]].name, count: owned(b[i]), color: DEVICES[b[i]].color } : null)),
-    boosts: owned('boost'), health: kitsCarried(), canFly: true, flyLabel: 'Map'
+    boosts: owned('boost'), health: kitsCarried(), canFly: true, flyLabel: mountainClosed() ? 'Airstrip' : 'Map'
   };
 }

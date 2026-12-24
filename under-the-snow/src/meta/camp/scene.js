@@ -9,6 +9,7 @@ import './camp.css';
 import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
 import { el } from '../ui.js';
 import campArt from '../../art/gen/camp.webp';
+import baseArt from '../../art/gen/base.webp';
 
 const K = 0.62;                       // the game's tilt: a circle on the ground is this tall
 const UW = 390;                       // the scene is laid out 390 units wide
@@ -17,6 +18,30 @@ const MIN_UH = 510;                   // ...and at least this much of its lower 
 const FPS = 30;
 export const STAGE_AT = [1, 4, 8];    // people saved at which the camp steps up a stage (0..3)
 export const stageOf = n => STAGE_AT.filter(v => n >= v).length;
+
+// A SITE is what differs between the two places this scene shows: the camp, and the military base that
+// takes over from it after the raid (meta/raid/). The picture, where things stand on it (fractions of the
+// picture), the buttons over the buildings ([across, down, width, height, label's height]), and the words.
+export const CAMP_SITE = {
+  id: 'camp', art: campArt, names: { lab: 'Lab', workshop: 'Workshop', board: 'Board', helipad: 'Helipad' },
+  lab: [0.19, 0.515], workshop: [0.77, 0.615], board: [0.33, 0.652], fire: [0.368, 0.712], pad: [0.785, 0.882], mast: [0.564, 0.381],
+  labWin: [0.232, 0.478], shopWin: [0.70, 0.558], bench: [0.715, 0.598], pipe: [0.716, 0.476],
+  at: { sci: [0.275, 0.528], mech: [0.665, 0.628], pilot: [0.60, 0.895] },
+  tents: [[0.205, 0.69], [0.21, 0.775], [0.40, 0.80]],
+  boxes: { lab: [0.19, 0.472, 100, 84, 0.405], workshop: [0.78, 0.545, 150, 112, 0.445], board: [0.33, 0.622, 58, 52, 0.578], helipad: [0.785, 0.872, 150, 104, 0.782] },
+  hasFire: true, rowTitle: 'STILL OUT THERE', more: n => `+${n} FURTHER UP`, moreOnly: n => `: ${n} FURTHER UP`,
+  count: (n, all) => (n ? `${n} of ${all} people home` : 'Nobody here yet')
+};
+export const BASE_SITE = {
+  id: 'base', art: baseArt, names: { lab: 'Field lab', workshop: 'Workshop', board: 'The missing', helipad: 'Airstrip' },
+  lab: [0.22, 0.47], workshop: [0.82, 0.47], board: [0.33, 0.65], fire: [0.56, 0.69], pad: [0.80, 0.885], mast: [0.566, 0.381],
+  labWin: [0.20, 0.432], shopWin: [0.80, 0.445], bench: [0.775, 0.462], pipe: null,
+  at: { sci: [0.315, 0.492], mech: [0.70, 0.49], pilot: [0.62, 0.90] },
+  tents: [[0.19, 0.675], [0.19, 0.765], [0.42, 0.775]],
+  boxes: { lab: [0.21, 0.43, 150, 84, 0.352], workshop: [0.82, 0.44, 140, 96, 0.352], board: [0.33, 0.622, 58, 52, 0.578], helipad: [0.80, 0.872, 150, 104, 0.782] },
+  hasFire: false, stationsAlways: true, rowTitle: 'TAKEN', more: n => `+${n} MORE`, moreOnly: n => `: ${n}`,
+  count: (n, all) => `${all - n} taken. ${n} left.`
+};
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -29,18 +54,19 @@ function glow(r, col) { const c = cv(r * 2, r * 2), x = c.getContext('2d'), g = 
 // createCamp({ onTap }) -> { el, set(data), start(), stop(), destroy(), spots(), people(), info() }
 export function createCamp(opts = {}) {
   const tap = (id, detail) => { if (opts.onTap) opts.onTap(id, detail); };
+  const SITE = opts.site || CAMP_SITE;
   let data = null, L = null, raf = 0, running = false, last = 0, t = 0, built = false, ro = null;
   const back = el('canvas', { class: 'campBack', 'aria-hidden': 'true' }), live = el('canvas', { class: 'campLive', 'aria-hidden': 'true' });
   const spotBtn = {}, label = {};
-  const NAMES = { lab: 'Lab', workshop: 'Workshop', board: 'Board', helipad: 'Helipad' };
+  const NAMES = SITE.names;
   const spots = el('div', { class: 'campSpots' }, Object.keys(NAMES).map(id => (spotBtn[id] = el('button', { class: 'campSpot', 'data-spot': id, type: 'button', onclick: e => { const who = e.clientX || e.clientY ? nearest(e, 15) : null; if (who) tap('person', who); else tap(id); } },
     (label[id] = el('span', { class: 'campLabel' }, el('b', { text: NAMES[id] }), el('i', { class: 'campBang', 'aria-hidden': 'true', text: '!' })))))));
   const chips = el('button', { class: 'campParts', type: 'button', 'aria-label': 'Parts', onclick: () => tap('parts') });
   const count = el('p', { class: 'campCount', 'aria-live': 'polite' });
-  const wide = el('div', { class: 'campWide', 'aria-hidden': 'true', style: `background-image:url(${campArt})` });
+  const wide = el('div', { class: 'campWide', 'aria-hidden': 'true', style: `background-image:url(${SITE.art})` });
   const view = el('div', { class: 'campView' }, wide, back, live, spots, chips, count);
   // the photograph: the scene is redrawn when it arrives
-  const art = { img: new Image(), ok: false }; art.img.decoding = 'async'; art.img.onload = () => { art.ok = true; if (L && data) { built = false; drawBack(); } }; art.img.src = campArt;
+  const art = { img: new Image(), ok: false }; art.img.decoding = 'async'; art.img.onload = () => { art.ok = true; if (L && data) { built = false; drawBack(); } }; art.img.src = SITE.art;
   const belt = el('div', { class: 'campBelt' }), fly = el('button', { class: 'campFly', type: 'button', onclick: () => tap('fly') });
   const bar = el('div', { class: 'campBar' }, belt, fly);
   const root = el('div', { class: 'camp' }, view, bar);
@@ -66,11 +92,12 @@ export function createCamp(opts = {}) {
     const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return null;
     const dpr = Math.min(2, window.devicePixelRatio || 1), u = Math.min(Math.max(w / UW, h / IH), h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2, oy = UH - IH;
     const P = (fx, fy) => ({ x: fx * UW, y: oy + fy * IH });
+    const Q = a => (a ? P(a[0], a[1]) : null);
     return { w, h, dpr, u, UH, ox, oy, P, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
-      lab: P(0.19, 0.515), workshop: P(0.77, 0.615), board: P(0.33, 0.652), fire: P(0.368, 0.712), pad: P(0.785, 0.882), mast: P(0.564, 0.381),
-      labWin: P(0.232, 0.478), shopWin: P(0.70, 0.558), bench: P(0.715, 0.598), pipe: P(0.716, 0.476),
-      at: { sci: P(0.275, 0.528), mech: P(0.665, 0.628), pilot: P(0.60, 0.895) },
-      tents: [[0.205, 0.69], [0.21, 0.775], [0.40, 0.80]].map(([fx, fy]) => P(fx, fy)) };
+      lab: Q(SITE.lab), workshop: Q(SITE.workshop), board: Q(SITE.board), fire: Q(SITE.fire), pad: Q(SITE.pad), mast: Q(SITE.mast),
+      labWin: Q(SITE.labWin), shopWin: Q(SITE.shopWin), bench: Q(SITE.bench), pipe: Q(SITE.pipe),
+      at: { sci: Q(SITE.at.sci), mech: Q(SITE.at.mech), pilot: Q(SITE.at.pilot) },
+      tents: SITE.tents.map(Q) };
   }
   const saved = () => (data ? data.people.filter(p => p.state === 'saved') : []);
   const has = up => !!(data && data.upgrades && data.upgrades.includes(up));
@@ -86,7 +113,7 @@ export function createCamp(opts = {}) {
     stations.push({ kinds: ['pilot'], x: L.at.pilot.x, y: L.at.pilot.y, facing: 2, pose: 'stand' });
     const ring = [], used = new Set();
     // people go to their own place of work only once the fire has company without them
-    const grown = q => !(LOOKS[q.kind] || {}).child; let spare = here.filter(grown).length - 3;
+    const grown = q => !(LOOKS[q.kind] || {}).child; let spare = SITE.stationsAlways ? 99 : here.filter(grown).length - 3;
     for (const s of stations) { const p = spare > 0 && here.find(q => s.kinds.includes(q.kind) && !used.has(q.id)); if (p) { spare--; used.add(p.id); actors.push({ p, x: s.x, y: s.y, facing: s.facing, pose: s.pose, home: s }); } }
     // families stand together: a child goes beside its relative, not in the ring's order
     const kids = here.filter(p => !used.has(p.id) && p.with && byId.get(p.with) && byId.get(p.with).state === 'saved' && (LOOKS[p.kind] || {}).child);
@@ -131,7 +158,7 @@ export function createCamp(opts = {}) {
     L.tentAt = L.tents; L.lit = L.tents.slice(0, Math.min(L.tents.length, Math.ceil(n / 2)));
     L.lamps = st >= 3 ? [0.4, 0.75].map(f => [lerp(F.x, L.pad.x - 50, f) + 26, lerp(F.y, L.pad.y - 20, f)]) : [];
     // the row of people still out there gets its heading
-    if (L.rowN || L.rowMore) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.7)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText('STILL OUT THERE' + (L.rowMore ? (L.rowN ? `  +${L.rowMore} FURTHER UP` : `: ${L.rowMore} FURTHER UP`) : ''), 14, L.rowN ? L.rowY - 52 : L.rowY - 14); }
+    if (L.rowN || L.rowMore) { x.font = '800 8px system-ui, sans-serif'; x.fillStyle = 'rgba(214,226,244,.7)'; x.textAlign = 'left'; if ('letterSpacing' in x) x.letterSpacing = '1.4px'; x.fillText(SITE.rowTitle + (L.rowMore ? (L.rowN ? '  ' + SITE.more(L.rowMore) : SITE.moreOnly(L.rowMore)) : ''), 14, L.rowN ? L.rowY - 52 : L.rowY - 14); }
     // on a screen wider than the picture its sides fade out into the blurred copy behind (camp.css .campWide)
     if (ox > 1) { x.globalCompositeOperation = 'destination-out'; const fw = UW * 0.16; for (const [a, b2] of [[0, fw], [UW, UW - fw]]) { const g = x.createLinearGradient(a, 0, b2, 0); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(Math.min(a, b2), 0, fw, UH); } x.globalCompositeOperation = 'source-over'; }
     wide.style.display = ox > 1 ? 'block' : 'none';
@@ -139,8 +166,7 @@ export function createCamp(opts = {}) {
     // buttons over the buildings: never smaller than 64 CSS pixels either way
     const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes on its building instead
     const box = (id, c, bw, bh, lf) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], under = oy + lf * IH < top / u + 14, ly = under ? c.y + 10 : oy + lf * IH; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
-    box('lab', L.P(0.19, 0.472), 100, 84, 0.405); box('workshop', L.P(0.78, 0.545), 150, 112, 0.445);
-    box('board', L.P(0.33, 0.622), 58, 52, 0.578); box('helipad', L.P(0.785, 0.872), 150, 104, 0.782);
+    for (const id of Object.keys(SITE.boxes)) { const [fx, fy, bw, bh, lf] = SITE.boxes[id]; box(id, L.P(fx, fy), bw, bh, lf); }
   }
 
   // ---- the moving layer ---------------------------------------------------------------------------
@@ -183,7 +209,7 @@ export function createCamp(opts = {}) {
     gFire = gFire || glow(64, 'rgba(255,168,72,A)'); gTeal = gTeal || glow(40, 'rgba(90,240,222,A)'); gLamp = gLamp || glow(32, 'rgba(255,200,110,A)'); gRed = gRed || glow(16, 'rgba(255,80,60,A)');
     const big = Math.min(1, n / 9), fl = 0.82 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23.7) * 0.06 + Math.sin(t * 3.1) * 0.05;
     // light on the snow: the fire's pool, the lamps, the lab's window when something new is waiting
-    if (n > 0) { const R = (110 + big * 60) * (0.96 + fl * 0.05); x.globalAlpha = 0.72 * fl; x.drawImage(gFire, F.x - R, F.y - R * K, R * 2, R * 2 * K); x.globalAlpha = 1; }
+    if (n > 0 && SITE.hasFire) { const R = (110 + big * 60) * (0.96 + fl * 0.05); x.globalAlpha = 0.72 * fl; x.drawImage(gFire, F.x - R, F.y - R * K, R * 2, R * 2 * K); x.globalAlpha = 1; }
     for (const tn of L.lit || []) { const f = 0.78 + Math.sin(t * 5 + tn.x) * 0.08 + Math.sin(t * 13 + tn.y) * 0.05; x.globalAlpha = 0.5 * f; x.drawImage(gLamp, tn.x - 30, tn.y - 26, 60, 44); x.globalAlpha = 1; }
     for (const [lx, ly] of L.lamps || []) { const f = 0.8 + Math.sin(t * 8 + lx) * 0.1; x.globalAlpha = 0.3 * f; x.drawImage(gLamp, lx - 34, ly - 10, 68, 68 * K * 0.6); x.globalAlpha = 0.8 * f; x.drawImage(gLamp, lx - 9, ly - 14, 18, 18); x.fillStyle = '#ffe2a0'; x.fillRect(lx - 0.8, ly - 5.8, 1.6, 1.6); x.globalAlpha = 1; }
     { const blink = (t % 2.4) < 0.25 ? 1 : 0.25; x.globalAlpha = blink; x.drawImage(gRed, L.mast.x - 9, L.mast.y - 9, 18, 18); x.fillStyle = '#ff5a48'; x.fillRect(L.mast.x - 0.9, L.mast.y - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
@@ -197,7 +223,7 @@ export function createCamp(opts = {}) {
       // sparks off the bench while the mechanic works
       if (actors.some(a => a.pose === 'work') && Math.sin(t * 2.3) > 0.2 && sparks.length < 26) for (let i = 0; i < 2; i++) sparks.push({ x: L.bench.x, y: L.bench.y - 4, vx: -8 + Math.random() * 34, vy: -34 - Math.random() * 30, l: 0.5 + Math.random() * 0.4 });
       // smoke from the stove pipe
-      if (Math.random() < dt * 1.6) puffs.push({ x: L.pipe.x, y: L.pipe.y, r: 3, l: 4, v: 9, c: 190 });
+      if (L.pipe && Math.random() < dt * 1.6) puffs.push({ x: L.pipe.x, y: L.pipe.y, r: 3, l: 4, v: 9, c: 190 });
     }
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy += 150 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.l <= 0 || s.y > L.bench.y + 14) { sparks.splice(i, 1); continue; } x.fillStyle = `rgba(255,${190 + (s.l * 80 | 0)},110,${Math.min(1, s.l * 2.4)})`; x.fillRect(s.x, s.y, 1.3, 1.3); }
     // someone gets up and walks somewhere now and then, then comes back
@@ -219,7 +245,7 @@ export function createCamp(opts = {}) {
     for (const it of list) {
       if (it.a) { x.fillStyle = 'rgba(10,18,32,.34)'; x.beginPath(); x.ellipse(it.a.x, it.a.y, 6.5, 2.6, 0, 0, 7); x.fill(); person(x, it.a, t); }
       else if (it.g) ghost(it.g, t);
-      else if (n > 0) {
+      else if (n > 0 && SITE.hasFire) {
         const hgt = 24 + big * 16, tongue = (off, wd, h2, col, ph) => { const sway = Math.sin(t * 7 + ph) * 2.2, top = F.y - 3 - h2 * (0.86 + Math.sin(t * 11 + ph) * 0.14); x.fillStyle = col; x.beginPath(); x.moveTo(F.x + off - wd, F.y - 1); x.quadraticCurveTo(F.x + off - wd * 1.1 + sway * 0.3, F.y - h2 * 0.5, F.x + off + sway, top); x.quadraticCurveTo(F.x + off + wd * 1.1 + sway * 0.3, F.y - h2 * 0.45, F.x + off + wd, F.y - 1); x.fill(); };
         x.globalAlpha = 0.95; x.drawImage(gFire, F.x - 24, F.y - hgt * 0.7 - 22, 48, 48); x.globalAlpha = 1;
         tongue(-6, 6, hgt * 0.72, '#e0661a', 1); tongue(6, 6, hgt * 0.8, '#e87a1c', 2.3); tongue(0, 8, hgt, '#f2a516', 0); tongue(0, 4.6, hgt * 0.62, '#ffe08a', 4); tongue(-1, 2.2, hgt * 0.34, '#fff6d0', 5);
@@ -260,7 +286,7 @@ export function createCamp(opts = {}) {
     const P = data.parts || {};
     for (const [k, name, col] of [['electronics', 'Electronics', '#3fd0c0'], ['engine', 'Engine', '#e58a3a'], ['scrap', 'Scrap', '#aab4c2']]) chips.append(el('span', { class: 'campChip', 'data-part': k }, iconEl(k, 20, ''), el('span', { text: name }), el('b', { text: String(P[k] || 0) })));
     const n = saved().length, all = data.people.length;
-    count.textContent = n ? `${n} of ${all} people home` : 'Nobody here yet';
+    count.textContent = SITE.count(n, all);
     for (const id of Object.keys(NAMES)) { const b = (data.buildings || {})[id] || {}; spotBtn[id].classList.toggle('new', !!b.hasNew); spotBtn[id].classList.toggle('unbuilt', b.built === false); label[id].firstChild.textContent = b.label || NAMES[id]; spotBtn[id].setAttribute('aria-label', (b.label || NAMES[id]) + (b.hasNew ? ': something new' : '') + (b.built === false ? ': not built yet' : '')); }
   }
   function rebuild() { L = layout(); if (!L || !data) return; pics.clear(); place(); built = false; drawBack(); }

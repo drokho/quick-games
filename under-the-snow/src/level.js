@@ -23,6 +23,7 @@ import { PULL } from './monsters/noise.js';
 import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
 import { prewarmMission } from './party/figure.js';
+import { raidSetup, updateRaid } from './raid/descent.js';
 import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
@@ -89,6 +90,8 @@ export function reset() {
   const bonusLures = G.bonus.lures;
   resetDevices(G.level.loot);
   if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
+  G.raid = null;
+  if (G.level.raid) raidSetup();   // the descent: everyone is with you already, and a retry starts from its checkpoint (raid/descent.js)
   spawnMonsters();
   resetTutorial();               // the first play (a level carrying `tutorial`): holds the monster back, picks the one arrow to show
   aimCamera(1);
@@ -170,6 +173,7 @@ function endMission(outcome, extra) {
     used: { ...G.used },
     by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
+    raid: G.raid ? { stage: G.raid.stage } : undefined,   // the descent: the checkpoint reached (meta/raid/index.js starts a retry from it)
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
@@ -260,6 +264,7 @@ function step(dt) {
   updateDevices(dt);              // the trail sweeper and the heat pack running down
   updatePeople(dt);               // skills recharging
   updateLosses(dt);               // who it has hold of, decoys, the mark on the last in line
+  updateRaid(dt);                 // the descent: the gate, and who is taken where (raid/descent.js)
   updateRadio(dt);                // a pickup called on the radio
   if (G.mode === 'ending' && G.rend) return;
   if (G.grace > 0) G.grace -= dt;      // a mission just picked up again: a moment before the monsters move

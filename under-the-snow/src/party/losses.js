@@ -64,7 +64,7 @@ export function resetLosses() {
 }
 
 // the people walking in the line right now (not at the job, not held, not out as a decoy)
-export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy);
+export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy && !f.solo);
 export const tail = () => { const l = inLine(); return l.length ? l[l.length - 1] : null; };
 export const lost = id => !!G.lost && G.lost.includes(id);
 // everyone who hasn't been taken has been found
@@ -79,6 +79,7 @@ export function catchWho(m, R) {
   if (G.seize) return null;                                  // one at a time
   if (m.prey && m.prey !== p && m.prey.decoy && dist(m, m.prey) < R) return m.prey;
   if (G.inside) return null;                                 // the line is indoors with you
+  if (G.raid) return null;                                   // on the descent the line is only ever taken where the story says (raid/descent.js)
   const t = tail();
   if (t && G.time - G.seizeAt > SEIZE_GAP && kind.isChasing(m) && dist(m, t) < Math.min(R, TAIL_R)) return t;
   return null;
@@ -124,7 +125,7 @@ function taken() {
   for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), r = rand(22, 44); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(1.5, 4) }); }
   G.blood.push({ x: f.x, y: f.y, t: G.t, blobs });
   const d = dist(b, p) || 1, a = Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.35, 0.35);
-  G.haul = { f, b, t: 0, ux: Math.cos(a), uy: Math.sin(a), turn: rand(-0.5, 0.5), pts: [{ x: f.x, y: f.y }] };
+  G.haul = { f, b, t: 0, script: !!s.script, ux: Math.cos(a), uy: Math.sin(a), turn: rand(-0.5, 0.5), pts: [{ x: f.x, y: f.y }] };
   G.furrows.push({ pts: G.haul.pts, t: G.t });
   b.fed = true; f.seized = false; f.taken = true;
   G.safe = SAFE_TIME;
@@ -161,6 +162,7 @@ function goUnder(quiet) {
   puff(f.x, f.y, 26, 150, 0.8); crack(f.x, f.y, 10, 130); G.shake = Math.max(G.shake, 8);
   G.holes.push({ x: f.x, y: f.y });
   tone(220, 60, 0.3, 0.5, 'sawtooth'); buzz('heavy');
+  if (h.script) { hud(); return; }                           // the descent says its own words (raid/descent.js)
   const job = f.role.id === (G.fix && G.fix.performer) && G.escape.id !== 'gone' ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
   note(`${capName(b)} dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} ${capName(b)} has gone with them: it will be back in about a minute.`);
   hud();
@@ -280,7 +282,7 @@ export function updateLosses(dt) {
       // saved? a noisemaker, a stick or a squirrel within its hearing; or a boost run right into it
       const lure = G.lure && dist(G.lure, b) < (G.lure.r || lureRange());
       const rammed = G.boost > 0 && dist(p, b) < SAVE_R;
-      if (lure || rammed) release(lure ? 'noise' : 'boost');
+      if (!s.script && (lure || rammed)) release(lure ? 'noise' : 'boost');   // (`script`: the descent's three, who cannot be saved)
       else if (s.t >= SEIZE_TIME) taken();
     }
   }
@@ -291,7 +293,7 @@ export function updateLosses(dt) {
   // the cue: it's closing on the last person in the line
   G.mark = null;
   if (playing && !G.seize && G.safe <= 0) {
-    const t = G.inside || G.time - G.seizeAt <= SEIZE_GAP ? null : tail();
+    const t = G.raid || G.inside || G.time - G.seizeAt <= SEIZE_GAP ? null : tail();
     if (t) for (const b of G.beasts) {
       const kind = MONSTERS[b.type];
       if (b.fed || !kind.isChasing(b)) continue;

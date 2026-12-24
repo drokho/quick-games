@@ -19,11 +19,12 @@ import { headR, keepOut, pushOut, seeingStars, solids } from './walls.js';
 import './leviathan.js';
 import './tracker.js';
 import './lurker.js';
+import './giant.js';
 
 export function spawnMonster(type, far, props) {
   const m = MONSTERS[type].spawn(far);
   m.type = type; Object.assign(m, props);
-  pushOut(m, headR(m) + 2);      // never under a building (walls.js)
+  if (!MONSTERS[type].noWalls) pushOut(m, headR(m) + 2);      // never under a building (walls.js)
   G.beasts.push(m);
   return m;
 }
@@ -51,12 +52,13 @@ export function updateMonsters(dt) {
   const heard = { hearR: hearRange(G.loud), lureR: lureRange() };
   F.near = 9999; F.nearHunting = false;
   for (const m of G.beasts) {
+    if (MONSTERS[m.type].noWalls) { MONSTERS[m.type].update(m, dt, heard); continue; }   // (the giant: buildings do not stop it, it flattens them)
     if (seeingStars(m, dt)) continue;            // it ran into a building (walls.js)
     const ox = m.x, oy = m.y;
     MONSTERS[m.type].update(m, dt, heard);
     keepOut(m, ox, oy, dt);                      // buildings are solid to it
   }
   // a grab knocks every monster nearby back, dazed ones too: none of them may land under a building
-  if (G.mode === 'play') { const list = solids(); for (const m of G.beasts) pushOut(m, headR(m), list); }
+  if (G.mode === 'play') { const list = solids(); for (const m of G.beasts) if (!MONSTERS[m.type].noWalls) pushOut(m, headR(m), list); }
 }
 export const kindOf = m => MONSTERS[m.type];

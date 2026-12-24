@@ -6,7 +6,8 @@ import { LORE } from './lore.js';
 
 const typeOf = m => (m && typeof m === 'object' ? m.type : m) || '';
 // "the leviathan", "the tracker", "the lurker" (m: a monster object or a type id; anything else: "the monster")
-export const theName = m => (LORE[typeOf(m)] || {}).name || 'the monster';
+const OTHERS = { giant: 'the giant leviathan' };     // kinds with no page of their own
+export const theName = m => (LORE[typeOf(m)] || {}).name || OTHERS[typeOf(m)] || 'the monster';
 export const capName = m => { const s = theName(m); return s.charAt(0).toUpperCase() + s.slice(1); };
 // the same without "the", for "a second leviathan"
 export const bareName = m => theName(m).replace(/^the /, '');

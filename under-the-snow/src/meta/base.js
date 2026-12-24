@@ -9,7 +9,8 @@
 //   the helipad   and the big button in the bar: back to the map, in one tap
 // No timers, and nothing here blocks leaving. The scene only animates while the camp is the screen
 // you are looking at: it stops when the camp is hidden, behind a panel, or when the tab is.
-import { createCamp } from './camp/scene.js';
+import { BASE_SITE, createCamp } from './camp/scene.js';
+import { raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
 import { menuButton } from './metamenu.js';
@@ -17,7 +18,15 @@ import { persist, save } from './save.js';
 import { screen } from './ui.js';
 import { beltView, boardView, campData, journalView, labView, peopleMark, peopleNow, workshopView } from './workshop.js';
 
-let root = null, camp = null, open = null, levels = [], opts = {};
+let root = null, camp = null, campA = null, campB = null, open = null, levels = [], opts = {};
+// after the raid the camp is gone: the same screen shows the military base (the scene's second site), with the same panels
+function pickScene() {
+  const atBase = raidDone(), next = atBase ? campB : campA, other = atBase ? campA : campB;
+  other.stop(); other.el.hidden = true; next.el.hidden = false;
+  const was = other.el.querySelector('.campFly'), fly = next.el.querySelector('.campFly'); if (was) was.removeAttribute('id'); if (fly) fly.id = 'mBaseBack';
+  camp = next; root.setAttribute('aria-label', atBase ? 'The base' : 'Camp');
+  if (window.__test && window.__test.camp) window.__test.camp.scene = camp;
+}
 // what each building held when you last opened it, so a "!" shows only for something new
 function seenNow() {
   const s = save();
@@ -44,13 +53,13 @@ function onTap(id, detail) {
   if (id === 'fly' || id === 'helipad') { if (opts.onBack) opts.onBack(); return; }
   if (id === 'lab') {
     const newFrom = seen.pages, newDevices = known().filter(d => !seen.known.includes(d));
-    show('lab', panel('The lab', [section('Pages found', journalView(levels, { newFrom })), section('What the lab has made', labView(levels, { newDevices }))], closePanel,
+    show('lab', panel(raidDone() ? 'The field lab' : 'The lab', [section('Pages found', journalView(levels, { newFrom })), section('What the lab has made', labView(levels, { newDevices }))], closePanel,
       { lead: 'Every page you bring back tells the lab what is out there. The lab builds something to match.' }));
     seen.pages = save().pages.length; seen.known = [...known()]; persist();
   } else if (id === 'workshop' || id === 'parts') {
     show('workshop', panel('The workshop', workshopView(), closePanel));
   } else if (id === 'board' || id === 'person') {
-    show('board', panel('Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: 'Tap a photo to see who they are.' }));
+    show('board', panel(raidDone() ? 'The missing' : 'Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: raidDone() ? 'Everyone the leviathans took. Tap a photo to see who they are.' : 'Tap a photo to see who they are.' }));
     seen.people = peopleMark(peopleNow(levels)); persist();
   } else if (id === 'belt') {
     show('belt', panel('Your belt', beltView(levels, null), closePanel, { lead: 'These go with you on every level until you change them.', foot: [deskButton('Done', closePanel)] }));
@@ -62,8 +71,9 @@ export function pauseBase(on) { if (!camp || !baseOpen()) return; if (on) camp.s
 
 export function initBase() {
   root = screen('mBase', 'Camp');
-  camp = createCamp({ onTap });
-  root.append(camp.el);
+  campA = createCamp({ onTap }); campB = createCamp({ onTap, site: BASE_SITE });
+  root.append(campA.el, campB.el);
+  camp = campA; campB.el.hidden = true;
   const fly = camp.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
   root.append(menuButton());                     // top corner: Settings, How to play, Quit to main menu (meta/metamenu.js)
   // tests: the scene, the panel that is open, and a tap by name
@@ -75,9 +85,10 @@ export function showBase(lv, o) {
   levels = lv; opts = o || {};
   if (open) { open.remove(); open = null; }
   root.classList.add('on');
+  pickScene();
   camp.set(campData(levels, seenNow()));
   camp.start();
 }
-export function hideBase() { if (open) { open.remove(); open = null; } camp.stop(); root.classList.remove('on'); }
+export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); root.classList.remove('on'); }
 export const baseOpen = () => root.classList.contains('on');
 export const basePanelOpen = () => !!open;

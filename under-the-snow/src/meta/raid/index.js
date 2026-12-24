@@ -1,0 +1,167 @@
+// THE RAID: the end of the first mountain, and the way to the base. In order:
+//   1  the cutscene at the camp (scenes.js playCutscene): a squadron of leviathans takes everyone, a giant
+//      one comes up under the camp. It can be skipped only once it has been watched to the end.
+//   2  the descent (levels/raid.js, raid/descent.js): played like a mission, but run from here, not from
+//      the map. Being caught starts it again from its last checkpoint. Closing the game half way is picked
+//      up again like any mission (core/midsave.js).
+//   3  the arrival (scenes.js playArrival): the field report, the flight out, the base, the briefing.
+//   4  the base is home (meta/base.js shows the scene's second site; meta/workshop.js marks everyone taken).
+// Where it stands is in the save (meta/raid/state.js). meta/flow.js starts it (`raidDue`) and comes back here
+// on every launch until it is over (`raidActive`). The owner's story notes are in CLAUDE.md, "Story plan".
+import './raid.css';
+import { track } from '../../core/analytics.js';
+import { dropMission, waitingMission } from '../../core/midsave.js';
+import { resumeMission, startMission } from '../../level.js';
+import { RAID_LEVEL } from '../../levels/raid.js';
+import { showCards } from '../cards.js';
+import { bankGear, belt, kitCap, known, owned } from '../gear.js';
+import { bonusesNow, everyone } from '../progress.js';
+import { allSaved, persist, save } from '../save.js';
+import { el, screen } from '../ui.js';
+import { playArrival, playCutscene } from './scenes.js';
+import { castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
+
+let root = null, hooks = {}, runNo = 0;
+const levels = () => hooks.levels();
+export const raidOpen = () => !!root && root.classList.contains('on');
+function showScreen() { hooks.enter(); hooks.hideAll(); root.classList.add('on'); }
+export function hideRaid() { if (root) { root.classList.remove('on'); root.replaceChildren(); } }
+
+// It begins: called by meta/flow.js the first time you are at camp with the mountain behind you.
+export function startRaid() {
+  const s = save(), cast = castFor(levels());
+  s.raid = { stage: 'cutscene', cp: 0, tries: 0, cut: false, cast };
+  persist();
+  track('raid_started', { people_home: allSaved().size });
+  runRaid();
+}
+// Wherever it had got to (a launch, or coming back from the pause menu's Quit).
+export function runRaid(snap) {
+  const r = raid(); if (!r) return;
+  if (r.stage === 'cutscene') cutscene();
+  else if (r.stage === 'descent') descent(snap && snap.levelId === RAID_LEVEL.id ? snap : null);
+  else if (r.stage === 'arrival') arrival();
+  else hooks.toBase();
+}
+function cutscene() {
+  const r = raid(), cast = r.cast || castFor(levels()), ids = Object.values(cast.ids), got = allSaved();
+  showScreen();
+  playCutscene(root, {
+    cast, skippable: !!r.cut,
+    crowd: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).map(q => q.type),
+    onDone(skipped) {
+      if (skipped) track('raid_cutscene_skipped', {});
+      r.cut = true; r.stage = 'descent'; persist();
+      descent(null);
+    }
+  });
+}
+// the checkpoint in words, for the card after you are caught
+const CP = ['the wreck of the camp', 'the far side of the gate', 'where the leviathans were led away', 'the last stretch'];
+async function descent(snap) {
+  const r = raid(), cast = r.cast || castFor(levels());
+  hideRaid(); hooks.hideAll();
+  let def, kit = kitCap();
+  if (snap) def = { ...snap.def };
+  else {
+    const s = save(), b = belt(), dev = {};
+    for (const id of b) if (id !== 'noise') dev[id] = owned(id);
+    // who is with you from this checkpoint: the scientist always; the others until the stage each is taken at
+    const away = ['mech', 'pilot', 'medic'].filter((k, i) => !cast.ids[k] || r.cp > i);
+    def = { ...RAID_LEVEL, attempt: { stage: r.cp, away }, raidInfo: { names: cast.names, kid: cast.kid },
+      loot: { ...RAID_LEVEL.loot, stock: { boosts: s.stock.boosts, lures: s.stock.lures, sticks: s.stock.sticks, kits: s.stock.kits || 0, dev }, belt: b, kitCap: kit, known: known(), page: null },
+      bonuses: bonusesNow(levels()).map(q => ({ type: q.type, count: q.count })) };
+  }
+  const mine = ++runNo;
+  hooks.running(true);
+  let run;
+  try { run = snap ? resumeMission(def, snap, { showResult: false, keep: { raid: true } }) : startMission(def, { showResult: false, drop: false, keep: { raid: true } }); }
+  catch (e) { console.warn('[under-the-snow] the descent was not resumed', e); hooks.running(false); dropMission(); descent(null); return; }
+  const res = await run;
+  hooks.running(false);
+  if (mine !== runNo) return;
+  const cp = Math.max(r.cp, (res.raid && res.raid.stage) || 0);
+  r.cp = cp; persist();
+  track('raid_descent_end', { outcome: res.outcome, checkpoint: cp, seconds: Math.round(res.time || 0), tries: r.tries });
+  if (res.outcome === 'escaped') {
+    bankGear(levels(), RAID_LEVEL, res, { escaped: true, firstEscape: false, wasComplete: false, fresh: [], page: null, kitCap: kit });
+    r.lost = ['mech', 'pilot', 'medic'].filter(k => cast.ids[k]);
+    r.stage = 'arrival'; persist();
+    track('raid_escape_complete', { tries: r.tries, seconds: Math.round(res.time || 0) });
+    arrival();
+    return;
+  }
+  if (res.outcome === 'quit') { if (res.restart) { r.tries++; persist(); descent(null); } else hooks.toTitle(); return; }
+  // caught, or frozen: again from the last checkpoint
+  r.tries++; persist();
+  track('raid_retry', { checkpoint: cp, cause: res.outcome, by: res.by || 'none' });
+  showScreen();
+  showCards([{ kicker: 'The descent', icon: null,
+    title: res.outcome === 'froze' ? 'You froze' : res.by === 'giant' ? 'The giant leviathan got you' : 'The leviathan got you',
+    text: `You go again from ${CP[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began.' }], () => descent(null));
+}
+function arrival() {
+  const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), ids = Object.values(cast.ids);
+  showScreen();
+  playArrival(root, {
+    cast, lost: r.lost || ['mech', 'pilot', 'medic'].filter(k => cast.ids[k]),
+    others: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).length,
+    onDone() {
+      r.stage = 'done'; persist();
+      track('base_arrived', { tries: r.tries });
+      hideRaid();
+      hooks.toBase();
+      showCards([CHAPTER_2]);
+    }
+  });
+}
+export const CHAPTER_2 = { kicker: 'The airstrip', title: 'Chapter 2 is coming', text: 'The mountain is lost: nothing flies up there now. From this airstrip you will fly to the other places the leviathans have reached. That part of the game is still being built.' };
+
+// keys while the cutscene or a plate is up: Enter / Space press its button (a card over it is the flow's)
+function onKey(e) {
+  if (!raidOpen() || root.childElementCount === 0) return;
+  if (document.getElementById('mCards') && document.getElementById('mCards').classList.contains('on')) return;
+  if (e.key === 'Tab') return;
+  e.stopPropagation();
+  if (e.repeat) return;
+  const b = e.key === 'Escape' ? document.getElementById('mRaidSkip') : (e.key === 'Enter' || e.key === ' ') ? document.getElementById('mRaidNext') : null;
+  if (b && !b.hidden && e.target !== b) { e.preventDefault(); b.click(); }
+}
+
+// h: { enter(), hideAll(), toBase(), toTitle(), running(on), levels() } from meta/flow.js
+export function initRaid(h) {
+  hooks = h;
+  root = screen('mRaid', 'The raid');
+  window.addEventListener('keydown', onKey, true);
+  // A WAY IN FOR TRYING IT: `?raid` in the address (or a build made with VITE_RAID_PREVIEW=1) makes Start on
+  // the main menu begin the raid on a save that has finished the mountain with everyone home. `?raid=descent`,
+  // `?raid=arrival` and `?raid=base` start further on. It overwrites the save of the page it is opened on.
+  const q = /[?&]raid(?:=([a-z0-9]+))?\b/.exec(location.search), env = import.meta.env && import.meta.env.VITE_RAID_PREVIEW;
+  if (q || env) preview = (q && q[1]) || 'pick';
+  if (window.__test) window.__test.raid = { ...(window.__test.raid || {}), meta: { start: startRaid, run: runRaid, due: () => raidDue(levels()), cast: () => castFor(levels()), fakeFinished: () => { fakeFinished(levels()); persist(); }, open: raidOpen, preview: goPreview } };
+}
+let preview = null;
+export const raidPreview = () => preview;
+// (Start, with the way in above switched on)
+export function goPreview(at) {
+  // (no place named: a card to choose from, every time Start is pressed)
+  if (!at) {
+    showScreen();
+    const pick = to => () => { hideRaid(); goPreview(to); };
+    const b = (text, to, id) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: pick(to) });
+    root.replaceChildren(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
+      el('p', { class: 'raidKicker', text: 'Preview: not released' }), el('h2', { text: 'The raid' }),
+      el('p', { class: 'raidPlateText', text: 'The end of the first mountain, on a made-up save with all five levels beaten and everyone home. Pick where to start.' }),
+      b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('Go to the base', 'arrival'),
+      raidActive() || raidDone() ? b('Carry on where I was', 'resume') : null,
+      el('p', { class: 'raidSmall', text: 'Unfinished: the difficulty of the escape has not been tuned by hand, nothing has been tried on a real phone, and the base has nothing new to do yet (the airstrip says Chapter 2 is coming). Each choice above starts over with a fresh made-up save.' }))));
+    return;
+  }
+  if (at !== 'resume') {
+    fakeFinished(levels());
+    const m = /^descent(\d)?$/.exec(at || '');
+    if (at && at !== 'start') save().raid = { stage: m ? 'descent' : at === 'base' ? 'done' : at, cp: m && m[1] ? +m[1] : 0, tries: 0, cut: true, cast: castFor(levels()) };
+    persist(); dropMission();
+  }
+  if (!raid()) startRaid(); else runRaid(waitingMission());
+}

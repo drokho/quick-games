@@ -1,0 +1,53 @@
+/* THE RAID: the cutscene over the camp, and the plates of the arrival at the base (meta/raid/scenes.js). */
+#mRaid { background: #05070b; color: #e8eef6; padding: 0; overflow: hidden; }
+.raidCut, .raidPlate { position: absolute; inset: 0; }
+.meta .raidCut canvas.raidCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.raidShade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(5,7,11,.5), rgba(5,7,11,0) 16%, rgba(5,7,11,0) 62%, rgba(5,7,11,.88) 100%); }
+.meta p.raidCap {
+  position: absolute; left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); margin: 0 auto; padding: 0 22px; max-width: 34ch; box-sizing: content-box;
+  text-align: center; font-size: clamp(16px, 4.5vw, 20px); font-weight: 700; line-height: 1.32; text-wrap: balance; color: #f1f5fa;
+  text-shadow: 0 1px 2px #000, 0 0 14px rgba(0,0,0,.9); opacity: 0; transition: opacity .5s; pointer-events: none;
+}
+.meta p.raidCap.on { opacity: 1; }
+.raidGo { position: absolute; left: 50%; bottom: max(96px, calc(env(safe-area-inset-bottom) + 96px)); transform: translateX(-50%); min-width: 180px; animation: raidIn .6s both; }
+.raidGo:active { transform: translateX(-50%) translateY(1px); }
+.raidSkip {
+  position: absolute; right: 10px; top: max(10px, env(safe-area-inset-top)); min-width: 64px; min-height: 44px; padding: 6px 14px; border-radius: 12px; border: 1.5px solid rgba(232,238,246,.45);
+  background: rgba(10,19,34,.62); color: #e8eef6; font: 800 13px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+}
+.raidSkip:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+@keyframes raidIn { from { opacity: 0; } to { opacity: 1; } }
+
+.raidPlateArt { position: absolute; inset: 0; background: #05070b center / cover no-repeat; }
+.raidPlateArt.in { animation: raidZoom 14s ease-out both, raidIn .9s both; }
+@keyframes raidZoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+.raidPlateShade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5,7,11,.35), rgba(5,7,11,.05) 30%, rgba(5,7,11,.6) 58%, rgba(5,7,11,.94) 100%); }
+.raidPlate.plain .raidPlateShade { background: radial-gradient(ellipse at 50% 20%, #1a2230, #05070b 75%); }
+.raidPlatePanel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; overflow-y: auto; box-sizing: border-box; margin: 0 auto; width: min(560px, 100%);
+  padding: 18px 20px max(22px, calc(env(safe-area-inset-bottom) + 18px)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+}
+.raidPlate.plain .raidPlatePanel { top: 0; justify-content: center; }
+.meta .raidKicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #e0806f; }
+.meta p.raidPlateText { margin: 0 0 6px; max-width: 36ch; font-size: clamp(16px, 4.4vw, 19px); font-weight: 650; line-height: 1.4; text-wrap: pretty; color: #f1f5fa; text-shadow: 0 1px 2px #000, 0 0 16px rgba(0,0,0,.9); }
+.raidPlatePanel .mBtn { min-width: 180px; }
+.raidPlateBody { width: 100%; }
+/* the field report: a sheet of paper on the dark */
+.raidPaper { position: relative; margin: 0 auto 6px; width: min(380px, 100%); box-sizing: border-box; padding: 18px 16px 16px; border-radius: 4px; background: #e9e3d3; color: #1c2430; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.6); transform: rotate(-.6deg); }
+.raidPaper .raidKicker { color: #8f1d17; }
+.meta .raidPaper h2 { margin: 2px 0 10px; font-size: clamp(22px, 6.4vw, 30px); color: #1c2430; }
+.raidList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.raidRow { display: flex; gap: 10px; align-items: center; padding-top: 8px; border-top: 1px dashed rgba(28,36,48,.3); }
+.raidRow > div { display: flex; flex-direction: column; min-width: 0; }
+.raidRow b { font-size: 16px; font-weight: 900; letter-spacing: .02em; }
+.raidRow span { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.raidFace { flex: none; width: 46px; height: 46px; border-radius: 3px; object-fit: cover; background: #2a3340; box-shadow: 0 0 0 2px #fff, 0 2px 5px rgba(0,0,0,.4); display: grid; place-items: center; color: #e8eef6; font: 900 14px system-ui, sans-serif; font-style: normal; }
+.raidRow.taken .raidFace { filter: grayscale(.9) contrast(1.05); }
+.raidRow.taken b::after { content: 'TAKEN'; margin-left: 8px; padding: 1px 5px; border: 1.5px solid #8f1d17; border-radius: 3px; color: #8f1d17; font-size: 10px; letter-spacing: .14em; vertical-align: 2px; }
+.raidRow.out b::after { content: 'OUT'; margin-left: 8px; padding: 1px 5px; border: 1.5px solid #1f6b45; border-radius: 3px; color: #1f6b45; font-size: 10px; letter-spacing: .14em; vertical-align: 2px; }
+.meta p.raidStamp { position: absolute; right: 10px; top: 12px; margin: 0; padding: 2px 8px; border: 2.5px solid rgba(143,29,23,.8); border-radius: 4px; color: rgba(143,29,23,.85); font-size: 13px; font-weight: 900; letter-spacing: .16em; transform: rotate(7deg); }
+@media (max-height: 520px) { .raidRow span { font-size: 13px; } .raidFace { width: 38px; height: 38px; } .raidPaper { padding: 12px 12px 10px; } }
+@media (prefers-reduced-motion: reduce) { .raidPlateArt.in { animation: raidIn .4s both; } }
+
+.meta p.raidSmall { max-width: 40ch; margin: 8px 0 0; font-size: 13px; font-weight: 600; line-height: 1.35; opacity: .72; }
+.raidPlate.plain .raidPlatePanel h2 { color: #f1f5fa; margin: 0; }
