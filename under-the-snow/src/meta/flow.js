@@ -1,4 +1,4 @@
-// EVERYTHING OUTSIDE A MISSION, tied together: title -> map -> briefing -> mission -> result -> map
+// EVERYTHING OUTSIDE A MISSION, tied together: title -> map -> briefing -> mission -> result -> camp (got out) or map
 // (a first-time player goes title -> the first level's briefing, to be playing fast).
 // It talks to the game only through startMission() and the result it resolves with, plus two
 // hooks in level.js (what Start and "go again" do). While one of these screens is up, G.mode is 'meta'.
@@ -138,9 +138,10 @@ export async function play(lv, resume) {
     return;
   }
   if (res.outcome === 'quit') { if (res.restart) play(lv); else openMap(lv.id); return; }   // left from the pause menu
-  // the first play ends when you get out of level 1: from the result you go to camp, and the game carries on from there
-  const toCamp = !!tut && res.outcome === 'escaped';
-  if (toCamp) { endIntro(); introStep('intro_level1_escaped'); }
+  // getting out of a level takes you from the result to camp (the map is a tap away from there, with the next
+  // level lit); anything else goes back to the map at this level. The first play ends when you get out of level 1.
+  const toCamp = res.outcome === 'escaped';
+  if (toCamp && tut) { endIntro(); introStep('intro_level1_escaped'); }
   const doneBefore = levels.every(l => statusOf(levels, l).complete);
   const ch = lastChange = bank(levels, lv, res, { page: gear.page, kitCap: gear.kitCap });
   if (ch.gear && ch.gear.page) track('page_found', { level: lv.id, about: ch.gear.page.about });
