@@ -10,7 +10,7 @@ import { FIX_TIME, PAD_GUARD, PAD_R, startEnding } from '../escapes/helicopter.j
 import { missionResult, quietStart, reset, startMission } from '../level.js';
 import { LEVELS, LEVEL_1 } from '../levels/index.js';
 import { wakeIfDue } from '../monsters/index.js';
-import { CURVE, DRIFT_AFTER, FIGHT, LURK, TUNE, curvePos, hearing, huntSpeed, huntTurn, listenTime, lungeFrom, reactTime, restTime } from '../monsters/leviathan.js';
+import { CURVE, DRIFT_AFTER, FIGHT, LURK, STRIKE, TUNE, curvePos, hearing, huntSpeed, huntTurn, listenTime, lungeFrom, reactTime, restTime } from '../monsters/leviathan.js';
 import { PULL, hearRange } from '../monsters/noise.js';
 import { MECH_EVERY } from '../party/people/mechanic.js';
 import { MEDIC_BURST, MEDIC_EVERY, MEDIC_RANGE } from '../party/people/medic.js';
@@ -31,7 +31,7 @@ import { BOOST_SPEED, BOOST_TIME, throwLure, useBoost } from '../world/items.js'
 import { MAP_H, MAP_W } from '../world/map.js';
 
 export function initTest() {
-  window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__P = PACE; window.__PULL = PULL; window.__L = LURK; window.__F = FIGHT;   // handy for poking at the game from the console
+  window.__G = G; window.__T = TUNE; window.__C = CURVE; window.__P = PACE; window.__PULL = PULL; window.__L = LURK; window.__F = FIGHT; window.__S = STRIKE;   // handy for poking at the game from the console
   window.__test = {
     reset: () => reset(), setMove: f => setBotMove(f), boost: () => useBoost(), throwLure: () => throwLure(),
     grab: () => grab(G.beasts[0], G.player), cam, onScreen, trackerArrows: () => lastArrows,

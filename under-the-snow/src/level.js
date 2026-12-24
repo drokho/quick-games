@@ -18,7 +18,7 @@ import { makeJob } from './escapes/job.js';
 import { RADIO_WIN, resetRadio, updateRadio, updateRadioEnding } from './escapes/radio.js';
 import { resetLosses, updateLosses } from './party/losses.js';
 import { spawnMonsters, updateMonsters } from './monsters/index.js';
-import { CURVE, FIGHT, LURK, TUNE } from './monsters/leviathan.js';
+import { CURVE, FIGHT, LURK, STRIKE, TUNE } from './monsters/leviathan.js';
 import { PULL } from './monsters/noise.js';
 import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
@@ -34,7 +34,7 @@ import { makeMap, setMapSize } from './world/map.js';
 import { terrainUpdate } from './world/terrain/index.js';
 
 // the tables a level's `tuning` can override, and their values as shipped
-const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL });
+const tunables = () => ({ CURVE, TUNE, PACE, LURK, FIGHT, PULL, STRIKE });
 let shipped = null;
 let current = null, next = null, resolveResult = null, showResult = true, applied = null;
 // What Start on the title screen and "go again" do, when something outside a mission (src/meta/) runs the game:
@@ -72,7 +72,7 @@ export function reset() {
   G.atPad = false; G.drop = null; G.boost = 0; G.boostOf = 1;
   // the repair: started = the mechanic has gone to the helicopter; on = he's working right now; paused = one is too close; ready = fixed
   G.fix = makeJob(G.escape.job, G.pad);
-  G.grace = 0; G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.lurkerTold = false; G.end = null; G.coldT = 0; stopEngine();
+  G.grace = 0; G.pace = 0; G.loud = 0; G.noiseBoost = 0; G.trackerTold = false; G.spotTold = false; G.lurkerTold = false; G.end = null; G.coldT = 0; stopEngine();
   G.beasts = []; G.prints = []; G.parts = []; G.rings = []; G.zaps = [];
   G.slabs = []; G.pops = []; G.jaws = null; G.slow = 0; G.closeCalls = 0; G.bonks = 0; G.grabs = 0;
   // what you carry comes from the save (meta/flow.js puts it on the level as loot.stock); a mission started without the map gets the new-game amounts

@@ -4,6 +4,7 @@ import { figuresFrame } from '../party/figure.js';
 import { drawDusk, drawFlakes, drawParts, drawPops, drawRings, drawSlabs, drawZap } from './fx.js';
 import { drawTracker, trackerTop } from './hud.js';
 import { drawStickUI, inp } from './input.js';
+import { NIGHT, drawNight, drawNightGlows } from './night.js';
 import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
 import { drawAwayCue, drawLossesFlat, drawLossesUp } from '../party/losses.js';
 import { drawCocoons, drawCocoonsFlat } from '../world/cocoons.js';
@@ -53,9 +54,7 @@ export function draw(quiet) {
   drawSceneryShadows();
   drawBumpsFlat();
   drawCocoonsFlat();
-  drawWaves();                    // the noise you are making, as ripples on the snow
   for (const b of beasts) MONSTERS[b.type].drawTrail(b);
-  drawRings();
   // shadows under the things that stand up
   drawThrownShadows();
   for (const [b, shape] of shapes) MONSTERS[b.type].drawFlat(b, shape);
@@ -83,8 +82,6 @@ export function draw(quiet) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.fn();
 
-  // which noise each monster is after while the escape's job is going on
-  if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
   drawBonks();
   for (const z of G.zaps) drawZap(z);
   for (const q of G.finds) drawFind(q);
@@ -93,7 +90,24 @@ export function draw(quiet) {
   ctx.restore();
 
   drawFlakes();
-  drawDusk();
+  // ----- night: the dark with everyone's flashlight cut out of it, then what has to show in the dark -----
+  drawNight(shx, shy);
+  ctx.save();
+  if (sh > 0) ctx.translate(shx, shy);
+  ctx.save();
+  ctx.scale(S, S * K); ctx.translate(-cam.x, -cam.y);
+  drawWaves();                    // the noise you are making, as ripples on the snow (and the scientist's rings)
+  drawRings();                    // where a leviathan is charging
+  drawTrackedPrints();
+  drawRadioFlat();
+  for (const [b, shape] of shapes) if (MONSTERS[b.type].drawReach) MONSTERS[b.type].drawReach(b, shape);
+  ctx.restore();
+  ctx.scale(S, S); ctx.translate(-cam.x, -cam.y * K);
+  drawNightGlows();
+  // which noise each monster is after while the escape's job is going on
+  if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
+  ctx.restore();
+  if (!NIGHT.on) drawDusk();
   drawTracker();
   drawAwayCue(trackerTop);
   if (inp.active && G.mode === 'play') drawStickUI();

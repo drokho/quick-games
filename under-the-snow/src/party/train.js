@@ -10,6 +10,8 @@ import { TOP, drawPlain, drawRole } from './figure.js';
 import { wakeIfDue } from '../monsters/index.js';
 import { bareName, capName } from '../monsters/names.js';
 import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
+import { hutAt } from '../world/buildings.js';
+import { BODY_R, clearOfScenery } from '../world/props.js';
 
 export const FOLLOW_GAP = 16;        // space between people in the train (kept tight so the tail stays near you; 22 before people were drawn 30% smaller)
 
@@ -85,7 +87,13 @@ export function updateTrain(dt) {
     if (v > MOVE_SPEED) f.moveT = MOVE_HOLD; else f.moveT = Math.max(0, (f.moveT || 0) - dt);
     f.moving = f.moveT > 0;
     if (f.moving) { f.walk = (f.walk == null ? place * 1.7 : f.walk) + dt * 11 * Math.max(0.5, Math.min(1.4, v / PLAYER_PACE)); f.walkAt = G.t; }
-    if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx); }
+    if (d > 0.01) {
+      f.x += dx / d * step; f.y += dy / d * step; if (Math.abs(dx) > 0.3) f.fx = Math.sign(dx);
+      // which way they are heading (their flashlight points there: core/night.js)
+      if (step > 0.2) { f.hx = dx / d; f.hy = dy / d; }
+      // trees and rocks are solid for them too: they slide round, like you
+      if (!f.atJob && !hutAt(f.x, f.y)) clearOfScenery(f, BODY_R - 1, dx / d, dy / d, step);
+    }
   });
 }
 

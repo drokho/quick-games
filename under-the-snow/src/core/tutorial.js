@@ -57,14 +57,14 @@ const TEXT = {
   radio: lead => `${lead}\n\nCall for a pickup and a rescue helicopter comes to a flare about 300m away, 60 seconds later. Every monster hears the call and hunts you the whole way, indoors too. Get to the flare with whoever is with you. Anyone who is not with you stays out here for another try.`,
   radioLead: { fight: "Can't keep the leviathans off the helicopter? There is another way out: the RADIO button.", grounded: who => `${who} has been taken, and nobody else can fly the helicopter. There is another way out: the RADIO button.`, again: 'The helicopter fight went badly last time. Remember there is another way out: the RADIO button.' },
   heal: packs => `You're hurt.\n\nThe HEAL button uses a health pack: 40 health and some warmth back. You are carrying ${packs}.`,
-  cold: "You're getting cold.\n\nStanding still is silent, but it freezes you. Walking warms you up. Creeping holds your warmth steady.\n\nIf the warmth bar runs out, you freeze.",
+  cold: "You're getting cold.\n\nStanding still is silent, but it freezes you, and it will not save you from a leviathan that has heard you. Walking warms you up. Creeping holds your warmth steady.\n\nIf the warmth bar runs out, you freeze.",
   indoors: "You're indoors. Nothing can hear you or grab you in a building, so it is a place to hide. You still get cold if you stand still.\n\nA chest opens when you walk up to it.",
   controls: 'You can change the size and position of the joystick and buttons at any time.\n\nPress the pause button at the top of the screen, then Settings, then Edit layout.',
   controlsFloat: 'You can change the size and position of the buttons at any time, and swap to a joystick that stays in one place.\n\nPress the pause button at the top of the screen, then Settings.',
   hintWalk: 'Drag the joystick to walk. Follow the flashing arrow.',
   hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing arrow.',
-  hintCreep: 'Keep the joystick inside its inner ring to creep. Creeping is silent. The ripples on the snow show how far your noise carries.',
-  hintCreepFloat: 'Keep your thumb inside the inner ring to creep. Creeping is silent. The ripples on the snow show how far your noise carries.'
+  hintCreep: 'Keep the joystick inside its inner ring to creep. Creeping is silent. A leviathan that hears you comes to the exact spot: creep away from it, do not just stop.',
+  hintCreepFloat: 'Keep your thumb inside the inner ring to creep. Creeping is silent. A leviathan that hears you comes to the exact spot: creep away from it, do not just stop.'
 };
 
 let hooks = null;                 // { skip(), replay() } from meta/flow.js

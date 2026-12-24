@@ -1,0 +1,133 @@
+// NIGHT: every mission is in the dark. You and each person with you carry a flashlight: a cone of
+// light the way they are heading and a small pool at their feet. Outside the light the snow is
+// very dark, not black (there is a little moon), so you can still find your way.
+// How it is drawn: one small off-screen canvas is filled with the dark and the lights are rubbed
+// out of it (soft-edged pictures made once, large, and shrunk), then it is laid over the frame.
+// A few things show in the dark on their own, so the game stays fair: lit windows, the way out,
+// a flare, a noisemaker, a cocoon, and the snow a monster is heaving up.
+// Light is only for you to see by: the leviathan is blind, and nothing else reacts to it either.
+import { drawDusk } from './fx.js';
+import { G } from './state.js';
+import { clamp } from './util.js';
+import { H, K, S, W, cam, ctx, vis } from './view.js';
+import { MONSTERS } from '../registry.js';
+import { HUT_D } from '../world/buildings.js';
+
+export const NIGHT = {
+  on: true,
+  dark: 0.86,                 // how dark it is outside every light (1 = black)
+  tint: '5,9,22',             // the colour of the dark
+  down: 3,                    // the dark is drawn at 1/3 of the screen's size and stretched
+  you: { reach: 285, half: 0.62, pool: 52 },      // your flashlight: how far, half its angle, the pool at your feet
+  them: { reach: 185, half: 0.55, pool: 36 },     // the people with you
+  turn: 7                     // how quickly a beam swings round to a new heading
+};
+let cv = null, x = null, cone = null, spot = null, warm = null;
+
+// The beam, made once: a master 512 wide, shrunk to 192. The lamp is at the middle of the left edge,
+// shining right. Bright near the lamp, fading with distance and toward the edges of the cone.
+function build() {
+  const M = 512, m = document.createElement('canvas'); m.width = m.height = M;
+  const mx = m.getContext('2d'), img = mx.createImageData(M, M), d = img.data;
+  for (let py = 0; py < M; py++) for (let px = 0; px < M; px++) {
+    const dx = px / M, dy = (py - M / 2) / M, r = Math.hypot(dx, dy), an = Math.abs(Math.atan2(dy, dx));
+    // (the picture holds a cone 0.8 radians either side; drawBeam squeezes it to the angle wanted)
+    const along = clamp(1 - r, 0, 1), across = clamp(1 - an / 0.8, 0, 1);
+    const a = Math.pow(along, 0.75) * Math.min(1, along * 4) * (across * across * (3 - 2 * across));
+    const i = (py * M + px) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * clamp(a * 1.25, 0, 1));
+  }
+  mx.putImageData(img, 0, 0);
+  cone = shrink(m, 192);
+  spot = shrink(glow(M, '255,255,255'), 96);
+  warm = shrink(glow(M, '255,196,120'), 96);
+}
+function glow(M, rgb) {
+  const m = document.createElement('canvas'); m.width = m.height = M;
+  const g = m.getContext('2d'), gr = g.createRadialGradient(M / 2, M / 2, 0, M / 2, M / 2, M / 2);
+  gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.35, `rgba(${rgb},.7)`); gr.addColorStop(0.7, `rgba(${rgb},.22)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, M, M);
+  return m;
+}
+function shrink(m, n) {
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, n, n);
+  return c;
+}
+
+// a round light on the ground at (gx, gy), r ground units across its radius, a = how much dark it lifts
+function pool(gx, gy, r, a) {
+  if (!vis(gx, gy, r)) return;
+  x.globalAlpha = a; x.drawImage(spot, gx - r, gy - r, r * 2, r * 2);
+}
+// a flashlight at (gx, gy) pointing along `ang`
+function beam(gx, gy, ang, o) {
+  if (!vis(gx, gy, o.reach)) return;
+  const wide = Math.tan(o.half) / Math.tan(0.8) * o.reach;     // squeeze the picture's cone to the angle wanted
+  x.save(); x.translate(gx, gy); x.rotate(ang);
+  x.globalAlpha = 1; x.drawImage(cone, -4, -wide, o.reach, wide * 2);
+  x.restore();
+  pool(gx, gy, o.pool, 0.9);
+}
+// which way someone's light points: it swings round to their heading
+function aim(q, hx, hy, dt) {
+  const want = Math.atan2(hy, hx);
+  if (q.la == null || !Number.isFinite(q.la)) q.la = want;
+  let d = want - q.la; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  q.la += d * Math.min(1, dt * NIGHT.turn);
+  return q.la;
+}
+
+let lastT = 0;
+// laid over the finished frame (before the HUD's arrows); (shx, shy) is this frame's shake
+export function drawNight(shx, shy) {
+  if (!NIGHT.on) return;
+  if (!cone) build();
+  const w = Math.ceil(W / NIGHT.down), h = Math.ceil(H / NIGHT.down);
+  if (!cv) { cv = document.createElement('canvas'); x = cv.getContext('2d'); }
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const dt = clamp(G.t - lastT, 0, 0.1); lastT = G.t;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  x.clearRect(0, 0, w, h); x.fillStyle = `rgba(${NIGHT.tint},${NIGHT.dark})`; x.fillRect(0, 0, w, h);
+  // the lights, in ground units (squashed like everything that lies on the snow)
+  x.globalCompositeOperation = 'destination-out';
+  x.setTransform(w / W * S, 0, 0, h / H * S * K, (shx - cam.x * S) * w / W, (shy - cam.y * K * S) * h / H);
+  const p = G.player;
+  if (p && !p.gone) {
+    if (G.inside) pool(G.inside.x, G.inside.y, 120, 1);            // indoors: the room is lit
+    else beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you);
+  }
+  for (const f of G.party) {
+    if (f.gone) continue;
+    if (f.seized || f.atJob) { pool(f.x, f.y, 60, 0.85); continue; }
+    if (G.inside) continue;
+    beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them);
+  }
+  // what shows in the dark without your light
+  for (const hh of G.huts) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
+  if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
+  if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
+  if (G.lure) pool(G.lure.x, G.lure.y, 70, 0.7);
+  if (G.rend) pool(G.rend.x, G.rend.y, 170, 0.9);                 // the pickup helicopter's lamp
+  if (G.end && G.end.x != null) pool(G.end.x, G.end.y, 170, 0.9);
+  for (const c of G.cocoons || []) if (!c.freed) pool(c.x, c.y, 46, 0.42);
+  // the snow a monster heaves up catches what light there is: brighter when it is after something
+  for (const b of G.beasts) {
+    if (b.gone || !vis(b.x, b.y, 160)) continue;
+    const kind = MONSTERS[b.type], hot = kind.isAttacking && kind.isAttacking(b);
+    if (b.type === 'lurker' && !hot) continue;                      // the lurker hides: you find its bump with your light
+    pool(b.x, b.y, hot ? 95 : 70, hot ? 0.8 : 0.4);
+    const hs = b.hist;
+    if (hs && hs.length > 12) { const q = hs[Math.max(0, hs.length - 22)]; pool(q.x, q.y, hot ? 70 : 50, hot ? 0.55 : 0.3); }
+  }
+  if (G.jaws) pool(G.jaws.x, G.jaws.y, 110, 0.95);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  drawDusk(x, w, h);              // the dim edges and the frost of the cold go on the same small canvas: one copy to the screen, not two
+  ctx.drawImage(cv, 0, 0, W, H);
+}
+// warm light at the buildings' windows and the flare, drawn over the dark (upright space, world units)
+export function drawNightGlows() {
+  if (!NIGHT.on || !warm) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const hh of G.huts) if (vis(hh.x, hh.y, 120)) { ctx.globalAlpha = 0.32; ctx.drawImage(warm, hh.x - 34, (hh.y + HUT_D / 2) * K - 44, 68, 60); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}

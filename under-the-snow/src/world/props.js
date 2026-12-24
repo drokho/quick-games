@@ -1,8 +1,37 @@
-// Trees and rocks: landmarks, nothing more.
+// Trees and rocks. They are solid: nobody walks through a trunk or a rock, you go round.
+// (The monsters travel under the snow, so they pass straight underneath.)
 import { G } from '../core/state.js';
 import { Y, ctx, vis } from '../core/view.js';
 
-// A pine tree or a rock: something to walk past, so you can tell you're moving.
+// What you bump into is the trunk at the foot of a tree, or the rock's base: never the branches,
+// so there is always room to pass between two trees (world/map.js keeps GAP between any two).
+export const BODY_R = 5;             // half the width of a person, for bumping into things
+export const GAP = 30;               // the least clear snow between any two trees or rocks
+export const solidR = o => (o.rock ? 10.5 : 5.5) * o.s;
+// Keeps `q` ({x, y}) out of every tree and rock. (vx, vy) is the way it was heading (a unit
+// vector, or 0, 0) and `step` how far it meant to go: walked into head-on, it slips round the side
+// it is leaning toward, so nobody stands pushing against a trunk. Returns true if anything was hit.
+export function clearOfScenery(q, r, vx, vy, step) {
+  let hit = false;
+  for (const o of G.scenery) {
+    const R = solidR(o) + r, dx = q.x - o.x, dy = q.y - o.y;
+    if (dx >= R || dx <= -R || dy >= R || dy <= -R) continue;
+    const d = Math.hypot(dx, dy);
+    if (d >= R) continue;
+    hit = true;
+    const nx = d > 0.01 ? dx / d : -(vx || 0) || 1, ny = d > 0.01 ? dy / d : -(vy || 0);
+    q.x = o.x + nx * R; q.y = o.y + ny * R;
+    if ((vx || vy) && vx * nx + vy * ny < -0.6) {
+      const tx = -ny, ty = nx, s = vx * tx + vy * ty >= 0 ? 1 : -1;
+      q.x += tx * s * step * 0.7; q.y += ty * s * step * 0.7;
+    }
+  }
+  return hit;
+}
+// (map making) would a tree or rock here leave GAP of clear snow to every other one?
+export const sceneryFits = o => G.scenery.every(s => Math.abs(s.x - o.x) > 80 || Math.abs(s.y - o.y) > 80 || Math.hypot(s.x - o.x, s.y - o.y) >= solidR(s) + solidR(o) + GAP);
+
+// A pine tree or a rock.
 export function drawScenery(o) {
   const x = o.x, gy = Y(o.y), s = o.s;
   if (o.rock) {

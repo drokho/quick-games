@@ -293,3 +293,10 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 .throw i.ico::before, .throw i.ico::after, .kit i.ico::before, .kit i.ico::after, .boost i.ico::before, .boost i.ico::after { display: none !important; }
 .msgIcon { align-self: center; margin-bottom: -6px; }
 .msgIcon[hidden] { display: none; }
+
+/* Night (core/night.js): the top row sits on a dark picture now, so its bare labels and buttons are light */
+.hud .meter small { color: #eef3f9; opacity: .82; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.hud .bar { background: rgba(255, 255, 255, .22); }
+.hud #pauseBtn, .hud .hudBtns button { background: rgba(255, 255, 255, .16); color: #eef3f9; }
+.hud #pauseBtn span { border-left-color: #eef3f9; border-right-color: #eef3f9; }
+.hud #pauseBtn:active:not(:disabled) { background: rgba(255, 255, 255, .32); }

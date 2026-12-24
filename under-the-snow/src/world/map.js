@@ -2,7 +2,9 @@
 import { G } from '../core/state.js';
 import { clamp, rand } from '../core/util.js';
 import { PAD_GUARD, PAD_R } from '../escapes/helicopter.js';
+import { HUT_D } from './buildings.js';
 import { placeCocoons } from './cocoons.js';
+import { sceneryFits } from './props.js';
 import { terrainLayout } from './terrain/index.js';
 
 export let MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
@@ -46,12 +48,22 @@ export function makeMap() {
     const x = rand(90, MAP_W - 90), y = rand(360, MAP_H - 200);
     if (far(x, y, 125) && clearOf(x, y, i < 2500 ? 380 : 200) && Math.hypot(x - G.pad.x, y - G.pad.y) > PAD_GUARD + 60 && Math.hypot(x - start.x, y - start.y) > 150) G.bumps.push({ x, y, v: Math.random() });
   }
-  // trees and rocks: landmarks, nothing more (you walk straight through them)
+  // Trees and rocks. They are solid (world/props.js), so they are laid out never to shut anything in:
+  // any two have GAP of clear snow between them (two discs that far apart can't close a gap, so no
+  // ring of them can either), and they keep clear of every building and the path to its door, the
+  // way out, the bumps and where you land. About a quarter stand in loose groves you thread through.
   G.scenery = [];
-  for (let i = 0; i < 1150; i++) {
-    const x = rand(20, MAP_W - 20), y = rand(40, MAP_H - 20);
-    if (!far(x, y, 95) || Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70 || !clearOf(x, y, 30)) continue;
-    G.scenery.push(i % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() });
+  const tree = (x, y) => {
+    if (x < 20 || x > MAP_W - 20 || y < 40 || y > MAP_H - 20) return;
+    if (!far(x, y, 95) || G.huts.some(h => Math.abs(x - h.x) < 34 && y > h.y && y < h.y + HUT_D / 2 + 80)) return;
+    if (Math.hypot(x - G.pad.x, y - G.pad.y) < PAD_R + 50 || Math.hypot(x - start.x, y - start.y) < 70 || !clearOf(x, y, 34)) return;
+    const o = G.scenery.length % 5 === 0 ? { x, y, rock: true, s: rand(0.7, 1.5), v: Math.random() } : { x, y, s: rand(0.8, 1.35), v: Math.random() };
+    if (sceneryFits(o)) G.scenery.push(o);
+  };
+  for (let i = 0; i < 1050; i++) tree(rand(20, MAP_W - 20), rand(40, MAP_H - 20));
+  for (let g = 0, n = Math.round(MAP_W * MAP_H / 900000); g < n; g++) {
+    const gx = rand(120, MAP_W - 120), gy = rand(200, MAP_H - 120), gr = rand(90, 170);
+    for (let i = 0; i < 26; i++) { const a = rand(0, 6.283), r = gr * Math.sqrt(Math.random()); tree(gx + Math.cos(a) * r, gy + Math.sin(a) * r); }
   }
   terrainLayout(start);   // the level's ground, if it's more than plain snow (a frozen lake...)
   placeCocoons(start);    // people taken on an earlier attempt (after the ground: never on bare or thin ice)
