@@ -823,8 +823,9 @@ Notes only, not built. This supersedes the earlier notes where they differ (the 
 - **After the choice (owner, 24 Dec 2026).**
   - The owner wants the army to realize the company's solution would never have worked, and the company's people arrested.
   - Because the military are involved, the company cannot kill the player.
-  - **How (the coordinator's proposal, not yet confirmed by the owner):**
-    - The company's containment machine is in the chamber, powered up and ready.
+  - **How (the coordinator's proposal, confirmed by the owner 24 Dec 2026):**
+    - The company's machine is in the chamber, powered up and ready. It is harvesting energy and is supposed to control the portal (owner, 24 Dec 2026).
+    - When the player steps into the old device, the energy surge looks good for the company's machine at first (it is drawing the power it was built for), then it overloads and breaks (owner, 24 Dec 2026).
     - **Sacrifice ending:** as the old device restarts, the portal surges once and the company's machine fails in front of the soldiers, proving it would never have held. The leviathans and singers turn back into people in front of them (including the pilot, medic and mechanic), proving the company's plan would have killed them all. The officer in charge arrests the company's team, with the scientist's research as evidence.
     - **Greed ending:** the same machine fails the same way, but too late.
 - **The queen's fate (owner, 24 Dec 2026).**
