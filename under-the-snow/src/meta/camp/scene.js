@@ -106,7 +106,7 @@ export function createCamp(opts = {}) {
       // the engine's view: `u` CSS pixels a world unit, the middle of the plan in the middle of the view
       const PL = SITE.baseDrawn ? BASE_PLAN : PLAN, u = campScale(w, h), UH = h / u, UWd = w / u, cx = UWd / 2, cy = UH * 0.5 + 8;
       const Wp = (a, lift) => (a ? { x: cx + a[0] - PL.look[0], y: cy + (a[1] - PL.look[1]) * K - (lift || 0) } : null);
-      return { w, h, dpr, u, UH, UW: UWd, ox: 0, oy: 0, cx, cy, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
+      return { w, h, dpr, u, UH, UW: UWd, ox: 0, oy: 0, cx, cy, rowY: UH - 50 - (SITE.baseDrawn ? 16 / u : 0), figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
         lab: Wp(PL.lab, 12), workshop: Wp(PL.shop, 12), board: Wp(PL.board, 4), fire: Wp(PL.fire), pad: Wp(PL.pad), mast: Wp(PL.mast, 78),
         labWin: Wp([PL.lab[0], PL.lab[1] + 38], 18), shopWin: Wp([PL.shop[0], PL.shop[1] + 38], 18), bench: Wp(PL.bench), pipe: Wp(PL.pipe, 46),
         at: { sci: Wp(PL.sci), mech: Wp(PL.mech), pilot: Wp(PL.pilot) }, tentAll: PL.tents.map(a => Wp(a, 6)), tents: PL.tents.map(a => Wp(a, 6)), guards: (PL.guards || []).map(g => ({ ...Wp(g), facing: g[2] })) };
