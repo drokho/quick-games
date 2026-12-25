@@ -2,7 +2,7 @@
 // the LAST person in the line when it reaches them first: it seizes them and drags them off, and
 // you have SEIZE_TIME seconds to make it let go (a noisemaker or a stick thrown near it, or a
 // speed boost run right into it). If you don't, they're TAKEN: it drags them off along the snow
-// and under (a furrow, a smear and a pool of blood), their slot shows "taken", their skill is gone,
+// and under (a furrow, churned snow and their dropped flashlight; never blood: people are taken, not hurt), their slot shows "taken", their skill is gone,
 // and that monster stays away for GONE_TIME seconds before it comes back in from an edge of the map.
 // Nobody is eaten: someone taken waits in a cocoon on the next attempt (world/cocoons.js).
 // (`G.lost` and `lost(id)` keep their old names: they mean "taken this mission".) This file also has DECOYS: while you are doing the escape's
@@ -53,7 +53,7 @@ export function resetLosses() {
   G.haul = null;        // someone being dragged off for good right now: { f, b, t, ux, uy, pts }
   G.furrows = [];       // the grooves that leaves on the snow: { pts: [{ x, y }], t }
   G.away = [];          // monsters that have gone under with someone: { m, left, told }
-  G.blood = [];         // pools of blood on the snow: { x, y, t, blobs }
+  G.scuffs = [];        // where someone was pulled off their feet: { x, y, t, a, clods }: churned snow, and their flashlight, still lit
   G.seize = null;       // someone it has hold of right now: { f, b, t, told }
   G.mark = null;        // the person it's about to reach: { f, b }
   G.markT = 0;
@@ -119,15 +119,16 @@ function taken() {
   G.party.splice(G.party.indexOf(f), 1);
   G.lost.push(f.role.id);
   track('person_taken', { level: G.level.id, monster: b.type, decoy: !!f.decoy });
-  // a pool of blood where it happened: it stays for the rest of the mission
-  const blobs = [];
-  for (let i = 0; i < 7; i++) { const a = rand(0, 6.283), r = rand(0, 15); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(7, 15) }); }
-  for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), r = rand(22, 44); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(1.5, 4) }); }
-  G.blood.push({ x: f.x, y: f.y, t: G.t, blobs });
   const d = dist(b, p) || 1, a = Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.35, 0.35);
   if (G.haul && G.raid && G.raid.cine) (G.hauls = G.hauls || []).push(G.haul);      // (the raid's scene: several are dragged off at once, raid/camp.js)
   G.haul = { f, b, t: 0, script: !!s.script, ux: Math.cos(a), uy: Math.sin(a), turn: rand(-0.5, 0.5), pts: [{ x: f.x, y: f.y }] };
   G.furrows.push({ pts: G.haul.pts, t: G.t });
+  // the struggle: snow churned up where it happened, and the flashlight they dropped, pointing after them.
+  // It stays for the rest of the mission, so you can find the place again.
+  const clods = [];
+  for (let i = 0; i < 9; i++) { const q = rand(0, 6.283), r = rand(5, 19); clods.push({ dx: Math.cos(q) * r, dy: Math.sin(q) * r, r: rand(6, 11) }); }
+  for (let i = 0; i < 12; i++) { const q = rand(0, 6.283), r = rand(24, 46); clods.push({ dx: Math.cos(q) * r, dy: Math.sin(q) * r, r: rand(2, 4.5) }); }
+  G.scuffs.push({ x: f.x, y: f.y, t: G.t, a, clods });
   b.fed = true; f.seized = false; f.taken = true;
   G.safe = SAFE_TIME;
   G.shake = 13; puff(f.x, f.y, 30, 170, 0.8); crack(f.x, f.y, 12, 140);
@@ -331,29 +332,36 @@ function syncSlots() {
 }
 
 // ---------- drawing ----------
-// flat on the snow: blood, the mark under the person it's after, a decoy's loop
+// flat on the snow: the marks a struggle leaves, the mark under the person it's after, a decoy's loop
 export function drawLossesFlat() {
-  // the groove someone dragged away leaves, with a smear of blood along the start of it
+  // the groove someone dragged away leaves
   for (const q of G.furrows || []) {
     const P = q.pts; if (P.length < 2) continue;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.beginPath(); P.forEach((o, i) => i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)); ctx.stroke();
     ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke();
     ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
-    const n = Math.min(P.length, 9);
-    for (let i = 1; i < n; i++) {
-      ctx.strokeStyle = `rgba(158,18,26,${0.75 * (1 - i / n)})`; ctx.lineWidth = 7 * (1 - i / n) + 1.5;
-      ctx.beginPath(); ctx.moveTo(P[i - 1].x, P[i - 1].y); ctx.lineTo(P[i].x, P[i].y); ctx.stroke();
-    }
   }
-  for (const q of G.blood || []) {
-    const k = clamp((G.t - q.t) / 1.4, 0.15, 1);
-    ctx.fillStyle = 'rgba(96,8,14,.55)';
-    for (const o of q.blobs) { ctx.beginPath(); ctx.arc(q.x + o.dx * k + 1.5, q.y + o.dy * k + 2, o.r * k + 1.5, 0, 7); ctx.fill(); }
-    ctx.fillStyle = 'rgba(158,18,26,.92)';
-    for (const o of q.blobs) { ctx.beginPath(); ctx.arc(q.x + o.dx * k, q.y + o.dy * k, o.r * k, 0, 7); ctx.fill(); }
-    ctx.fillStyle = 'rgba(205,48,52,.5)';
-    for (const o of q.blobs) if (o.r > 6) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.25, q.y + o.dy * k - o.r * 0.25, o.r * 0.4 * k, 0, 7); ctx.fill(); }
+  for (const q of G.scuffs || []) {
+    // a trampled hollow with broken clods of snow thrown up round it
+    const k = clamp((G.t - q.t) / 0.5, 0.3, 1);
+    ctx.fillStyle = 'rgba(250,253,255,.85)'; ctx.beginPath(); ctx.arc(q.x, q.y, 30 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(92,120,158,.5)'; ctx.beginPath(); ctx.arc(q.x + 1, q.y + 1, 24 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(52,74,108,.45)'; ctx.beginPath(); ctx.arc(q.x + 2, q.y + 2, 15 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(52,74,108,.55)';
+    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k + 2, q.y + o.dy * k + 2.5, o.r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#e9f0f8';
+    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k, q.y + o.dy * k, o.r * 0.86, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffffff';
+    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.2, q.y + o.dy * k - o.r * 0.25, o.r * 0.5, 0, 7); ctx.fill(); }
+    // their flashlight, lying where it fell (its beam is in core/night.js)
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a);
+    ctx.fillStyle = 'rgba(30,44,72,.5)'; ctx.beginPath(); ctx.roundRect(-7, -1, 16, 7, 2); ctx.fill();
+    ctx.fillStyle = '#20262f'; ctx.beginPath(); ctx.roundRect(-9, -2.5, 13, 5, 1.5); ctx.fill();
+    ctx.fillStyle = '#f2a516'; ctx.fillRect(-2, -2.5, 2, 5);
+    ctx.fillStyle = '#3a4350'; ctx.beginPath(); ctx.moveTo(4, -2.5); ctx.lineTo(8, -4); ctx.lineTo(8, 4); ctx.lineTo(4, 2.5); ctx.fill();
+    ctx.fillStyle = '#fff6d8'; ctx.fillRect(8, -3.6, 1.6, 7.2);
+    ctx.restore();
   }
   if (G.mode !== 'play' || (G.raid && G.raid.cine)) return;
   const mk = G.seize ? G.seize.f : G.mark ? G.mark.f : null;

@@ -351,27 +351,8 @@ function build() {
 }
 // flat on the snow: the fence's shadow, and the worn snow through the gateway
 // the marker where the radio is in range: a ring on the snow and a lit beacon pole (it shows in the dark: core/night.js)
-// NOBODY BLEEDS IN THE RAID (the owner, 2026-12-25: "people getting hurt doesn't match the story where everyone is
-// actually OK"). Someone taken leaves the groove they were dragged along and churned snow, nothing red. Called before
-// party/losses.js draws: it takes the pool away and draws the grooves itself, without the smear that file puts on them.
-// (Once blood is gone from party/losses.js for the whole game this function and `drags` can go: the grooves are the same.)
-export function raidNoBlood() {
-  const R = G.raid; if (!R) return;
-  G.blood = [];
-  const D = R.drags || (R.drags = []);
-  if (G.furrows.length) D.push(...G.furrows.splice(0));
-}
-function drawDrags() {
-  for (const q of (G.raid && G.raid.drags) || []) {
-    const P = q.pts; if (P.length < 2) continue;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); P.forEach((o, i) => (i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)));
-    ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.stroke(); ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
-    // where they were taken: the snow thrown about
-    for (let i = 0; i < 14; i++) { const a = i * 2.4 + P[0].x, r = 9 + (i * 7) % 24, z = 2 + (i % 4); ctx.fillStyle = i % 3 ? 'rgba(250,253,255,.9)' : 'rgba(92,120,158,.4)'; ctx.beginPath(); ctx.ellipse(P[0].x + Math.cos(a) * r, P[0].y + Math.sin(a) * r, z * 1.4, z, a, 0, 7); ctx.fill(); }
-  }
-}
 export function drawRaidGoalFlat() {
-  drawCampFlat(); drawDrags();
+  drawCampFlat();
   const R = G.raid; if (!R || R.cine || G.radio || G.rend) return;
   const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
   ctx.fillStyle = 'rgba(255,170,90,.14)'; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.fill();

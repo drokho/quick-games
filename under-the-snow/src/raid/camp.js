@@ -215,7 +215,7 @@ function destroy(R) {
   R.wreck = true; R.fireK = 0; R.mastOn = false; R.fly.length = 0;
   for (const h of G.huts) R.wrecks.push({ n: h.kind === 'lab' ? 'wreck-lab' : 'wreck-cabin', x: h.x + (h.x - c.x) * 0.12, y: h.y + 10, w: 118 });
   for (const q of R.props) if (q.tent) R.wrecks.push({ n: 'wreck-tent', x: q.x + (q.x - c.x) * 0.2, y: q.y + (q.y - c.y) * 0.15, w: 84 });
-  G.huts = []; R.props = []; R.paths = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.furrows = []; R.drags = []; G.prints = [];
+  G.huts = []; R.props = []; R.paths = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.scuffs = []; G.furrows = []; G.prints = [];
   G.scenery = G.scenery.filter(o => Math.hypot(o.x - c.x, (o.y - c.y) * 0.8) > 290);
   G.party = []; G.player.gone = true;                     // the five of you have gone: down the mountain
 }
@@ -267,7 +267,7 @@ export function updateCamp(dt) {
     if (!f && !G.seize && R.t > T.first + R.order.length * R.gap + 0.6) { R.phase = 'gather'; R.tG = R.t; }
   }
   // (whoever has just been taken is dragged straight out of the camp, away from the fire)
-  if (G.haul && !G.haul.set) { const h = G.haul, a = h.b.lane ? Math.atan2(h.b.lane.y - h.f.y, h.b.lane.x - h.f.x) : Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; /* back the way it came */ h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; }
+  if (G.haul && !G.haul.set) { const h = G.haul, a = h.b.lane ? Math.atan2(h.b.lane.y - h.f.y, h.b.lane.x - h.f.x) : Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; /* back the way it came */ h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; const q = G.scuffs[G.scuffs.length - 1]; if (q) q.a = a; }
   if (R.tG != null && !R.wreck) {
     const g = R.t - R.tG;
     G.shake = Math.max(G.shake, 1.5 + g * 2.6);

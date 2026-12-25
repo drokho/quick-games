@@ -26,7 +26,7 @@ export const LOOKS = {
   neighbor: { coat: '#7d7f96', trousers: '#4a4458', boots: '#3a2a22', gloves: '#5a3048', scarf: '#b0435a', skin: '#e8c4a8', hair: '#d8d8de', hat: ['headscarf', '#b0435a', '#e6b0bc'], long: true, stoop: 1.1, build: 1.02, tall: 0.92 },
   child:    { coat: '#f0b429', trousers: '#3b5578', boots: '#c4372f', gloves: '#c4372f', scarf: '#2f7f86', skin: '#f2cfae', hair: '#7a5230', hat: ['knit', '#2f7f86', '#ffffff'], child: true, quilt: true, pack: 'backpack', packColor: '#3f6fd0', tall: 0.64 },
   panicker: { coat: '#e2552f', trousers: '#3b4a5c', boots: '#2a1d14', gloves: '#f2efe6', scarf: '#3b4a5c', skin: '#f0cfae', hair: '#c8923a', hat: ['earmuffs', '#3b4a5c', '#3b4a5c'], quilt: true, build: 0.9, tall: 1.01 },
-  injured:  { coat: '#6c7f93', trousers: '#4a4f58', boots: '#2a1d14', gloves: '#3a3f48', scarf: '#8a6a3a', skin: '#8d5a3b', hair: '#b8b8be', hat: ['bandage', '#f4f6f8', '#d2262b'], stoop: 0.8, legBandage: true, build: 1.04 }
+  injured:  { coat: '#6c7f93', trousers: '#4a4f58', boots: '#2a1d14', gloves: '#3a3f48', scarf: '#8a6a3a', skin: '#8d5a3b', hair: '#b8b8be', hat: ['bandage', '#f4f6f8', '#b9c6d6'], stoop: 0.8, legBandage: true, build: 1.04 }
 };
 const plain = {};
 // the look of a kind of person: its entry above, or a plain parka in the kind's colour

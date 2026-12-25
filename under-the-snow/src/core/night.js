@@ -24,6 +24,7 @@ export const NIGHT = {
   down: 3,                    // the dark is drawn at 1/3 of the screen's size and stretched
   you: { reach: 285, half: 0.62, pool: 52 },      // your flashlight: how far, half its angle, the pool at your feet
   them: { reach: 185, half: 0.55, pool: 36 },     // the people with you
+  dropped: { reach: 130, half: 0.5, pool: 48 },   // a flashlight lying in the snow where someone was taken
   turn: 7                     // how quickly a beam swings round to a new heading
 };
 let cv = null, x = null, cone = null, spot = null, warm = null;
@@ -106,6 +107,10 @@ export function drawNight(shx, shy) {
     if (G.inside) continue;
     beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them, G.raid && G.raid.cine ? 0.34 : 1);      // (dimmer in the raid's scene: a dozen lamps would wash the snow white)
   }
+  // the flashlight someone dropped when they were dragged away: still lit, pointing after them, failing now and then
+  // (in the raid's scene ten are dropped: the first three shine, dimly, and the rest are out, or the camp would never go dark)
+  const scene = !!(G.raid && G.raid.cine);
+  for (const q of scene ? G.scuffs.slice(0, 3) : G.scuffs || []) beam(q.x, q.y, q.a, NIGHT.dropped, Math.sin(G.t * 23 + q.x) * Math.sin(G.t * 1.9 + q.y) > 0.82 ? 0.25 : scene ? 0.42 : 0.8);
   // what shows in the dark without your light
   for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
