@@ -353,7 +353,7 @@ export function drawLossesFlat() {
     ctx.fillStyle = 'rgba(205,48,52,.5)';
     for (const o of q.blobs) if (o.r > 6) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.25, q.y + o.dy * k - o.r * 0.25, o.r * 0.4 * k, 0, 7); ctx.fill(); }
   }
-  if (G.mode !== 'play') return;
+  if (G.mode !== 'play' || (G.raid && G.raid.cine)) return;
   const mk = G.seize ? G.seize.f : G.mark ? G.mark.f : null;
   if (mk) {
     ctx.strokeStyle = `rgba(200,40,34,${0.6 + 0.4 * Math.sin(G.t * 14)})`; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);
@@ -378,7 +378,7 @@ export function drawLossesUp(put) {
     // (the figure's picture is placed in canvas pixels, so the lean is its own `tilt`, not a rotated canvas)
     drawFigure(f.role, { x: f.x, y: f.y, fx: -side, pose: 'seized', key: f.role.id, scale: 0.35 + 0.65 * k, tilt: side * (1.25 + 0.12 * Math.sin(G.t * 21)) });
   });
-  if (G.mode !== 'play') return;
+  if (G.mode !== 'play' || (G.raid && G.raid.cine)) return;
   const s = G.seize;
   if (s) put(s.f.y + 3, () => {
     const x = s.f.x, y = Y(s.f.y) - 58, k = clamp(1 - s.t / SEIZE_TIME, 0, 1);

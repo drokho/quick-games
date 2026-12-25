@@ -19,18 +19,21 @@ export const cam = { x: 0, y: 0 };     // the world point at the top-left of the
 // picture that is quicker to fill. core/loop.js lowers it on a device that can't keep up.
 let quality = 1;
 export function setQuality(q) { if (q !== quality) { quality = q; resize(); } }
+// (the raid's scene in the game's view is shot closer than the game is played: raid/descent.js)
+let zoom = 1;
+export function setZoom(z) { if (z !== zoom) { zoom = z; resize(); } }
 export function resize() {
   dpr = Math.max(Math.min(1, window.devicePixelRatio || 1), Math.min(window.devicePixelRatio || 1, 2) * quality);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470));
+  S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470)) * zoom;
   VW = W / S; VH = H / S / K;
   resized = true; buildSnowTile();
   if (G.player) aimCamera(1);
 }
 // The camera keeps you a little below the middle of the screen (the HUD is at the top).
 export function aimCamera(k) {
-  const p = G.player;
+  const p = G.raid && G.raid.cine ? G.raid.cam : G.player;       // (the raid's scene in the game's view has a scripted camera: raid/descent.js)
   const tx = clamp(p.x - VW / 2, 0, Math.max(0, MAP_W - VW)), ty = clamp(p.y - VH * 0.56, 0, Math.max(0, MAP_H - VH));
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }

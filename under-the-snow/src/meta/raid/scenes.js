@@ -19,7 +19,8 @@ import baseArt from '../../art/gen/base.webp';
 import worldArt from '../../art/gen/world.webp';
 
 const K = 0.62, UW = 390, IH = UW * 1376 / 768, MIN_UH = 510;
-export const CUT_LEN = 36;            // seconds
+export const CUT_LEN = 36;            // seconds on its own clock (the part from CINE_AT to CINE_BACK is not on the photograph: the game plays it)
+const CINE_AT = 14.4, CINE_BACK = 24.2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
@@ -47,38 +48,60 @@ const SHOTS = [
 // Painted once, large, lying on its side with the head at the right, and reduced (the house rule). The lower jaw is a
 // piece of its own so the mouth can open. Returns { body, jaw: { c, ox, oy, hx, hy } } (hx, hy: the hinge, in body pixels).
 function paintGiant(W) {
-  const U = 1000, H = 380, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
+  const U = 1000, H = 660, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
   const half = c => { const o = document.createElement('canvas'); o.width = Math.ceil(c.width / 2); o.height = Math.ceil(c.height / 2); const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; };
-  const R = rnd(5), cy = 190;
-  const top = xx => cy - (xx < 700 ? 18 + 104 * Math.pow(Math.sin(Math.min(1, xx / 700) * Math.PI / 2), 0.8) : 122 - 30 * Math.pow((xx - 700) / 300, 2.4));
-  const bot = xx => cy + (xx < 720 ? 14 + 86 * Math.pow(Math.sin(Math.min(1, xx / 720) * Math.PI / 2), 0.9) : 100 - 64 * Math.pow((xx - 720) / 280, 0.7));
+  const R = rnd(5), cy = 350;                                  // (the spine is 20 below the middle of the picture: room above for the fins)
+  // The shape of the monster on the title card: a deep body, a long head that narrows to a point, the upper jaw
+  // over the lower, a dark back and a pale underside, snow lying thick along the back, three raked fins.
+  const top = xx => cy - (xx < 600 ? 20 + 130 * Math.pow(Math.sin(Math.min(1, xx / 600) * Math.PI / 2), 0.8) : 150 - 146 * Math.pow((xx - 600) / 400, 1.7));
+  const bot = xx => cy + (xx < 720 ? 16 + 104 * Math.pow(Math.sin(Math.min(1, xx / 720) * Math.PI / 2), 0.9) : 120 - 84 * Math.pow((xx - 720) / 280, 0.7));
+  const under = xx => (xx > 720 ? Math.min(bot(xx), cy + 30 - (xx - 720) * 0.085) : bot(xx));      // (forward of the hinge the underside is the upper lip)
   const [bc, g] = mk(W, H * k);
-  // fins first (behind the back's edge): three great blades, raked back, and the tail
-  const fin = (fx, fh, fw) => { const gr = g.createLinearGradient(fx, top(fx), fx - fw * 0.9, top(fx) - fh); gr.addColorStop(0, '#0d131c'); gr.addColorStop(1, '#27364a'); g.fillStyle = gr; g.beginPath(); g.moveTo(fx + fw * 0.5, top(fx + fw * 0.5) + 6); g.quadraticCurveTo(fx - fw * 0.1, top(fx) - fh * 0.7, fx - fw * 0.95, top(fx) - fh); g.quadraticCurveTo(fx - fw * 0.55, top(fx) - fh * 0.35, fx - fw * 0.7, top(fx - fw * 0.7) + 6); g.closePath(); g.fill(); g.strokeStyle = 'rgba(150,180,215,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(fx + fw * 0.5, top(fx + fw * 0.5)); g.quadraticCurveTo(fx - fw * 0.1, top(fx) - fh * 0.7, fx - fw * 0.95, top(fx) - fh); g.stroke(); };
-  fin(620, 150, 170); fin(440, 120, 150); fin(270, 84, 110);
-  g.fillStyle = '#0d131c'; g.beginPath(); g.moveTo(40, cy - 10); g.lineTo(-6, cy - 62); g.lineTo(14, cy); g.lineTo(-6, cy + 58); g.lineTo(40, cy + 10); g.closePath(); g.fill();
-  // the body: near black along the back, a little paler underneath
-  const body = g.createLinearGradient(0, cy - 120, 0, cy + 100); body.addColorStop(0, '#1b2636'); body.addColorStop(0.35, '#0b1018'); body.addColorStop(0.75, '#111924'); body.addColorStop(1, '#33404f');
-  g.fillStyle = body; g.beginPath(); g.moveTo(0, cy); for (let xx = 0; xx <= 1000; xx += 10) g.lineTo(xx, top(xx)); g.quadraticCurveTo(1008, cy - 30, 996, cy + 8); for (let xx = 990; xx >= 0; xx -= 10) g.lineTo(xx, xx > 720 ? Math.min(bot(xx), cy + 26 + (990 - xx) * 0.02) : bot(xx)); g.closePath(); g.fill();
-  // hide: long scars and scratches
-  g.strokeStyle = 'rgba(120,150,190,.13)'; g.lineWidth = 1.2; for (let i = 0; i < 70; i++) { const xx = 60 + R() * 880, yy = top(xx) + 14 + R() * (bot(xx) - top(xx) - 30), ln = 20 + R() * 70; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + ln, yy + (R() - 0.5) * 10); g.stroke(); }
-  // the upper lip, the teeth along it, the eye
-  g.strokeStyle = '#05080c'; g.lineWidth = 5; g.beginPath(); g.moveTo(735, cy + 30); g.quadraticCurveTo(860, cy + 40, 992, cy + 10); g.stroke();
-  g.fillStyle = '#e9e4d0'; for (let i = 0; i < 17; i++) { const xx = 760 + i * 13.6, yy = cy + 31 + Math.sin((xx - 735) / 257 * Math.PI) * 6 - (xx - 735) * 0.07, th = 9 + (i % 3) * 3; g.beginPath(); g.moveTo(xx - 4, yy); g.lineTo(xx, yy + th); g.lineTo(xx + 4, yy); g.closePath(); g.fill(); }
-  g.fillStyle = '#c9d6e6'; g.beginPath(); g.arc(790, cy - 22, 3.4, 0, 7); g.fill(); g.fillStyle = '#05080c'; g.beginPath(); g.arc(791, cy - 22, 1.6, 0, 7); g.fill();
-  // moonlight along the back
-  g.strokeStyle = 'rgba(160,190,225,.55)'; g.lineWidth = 3; g.beginPath(); for (let xx = 30; xx <= 996; xx += 10) (xx === 30 ? g.moveTo(xx, top(xx) + 1.5) : g.lineTo(xx, top(xx) + 1.5)); g.stroke();
-  // snow and ice caked along the back and the head, cracked
-  for (let i = 0; i < 46; i++) { const xx = 120 + R() * 860, w2 = 18 + R() * 44, yy = top(xx) + 4 + R() * 26; g.fillStyle = `rgba(${214 + R() * 30 | 0},${228 + R() * 20 | 0},246,${0.22 + R() * 0.3})`; g.beginPath(); g.ellipse(xx, yy, w2, 5 + R() * 9, (R() - 0.5) * 0.3, 0, 7); g.fill(); }
-  g.strokeStyle = 'rgba(40,60,90,.6)'; g.lineWidth = 1.4; for (let i = 0; i < 30; i++) { const xx = 140 + R() * 830, yy = top(xx) + 6 + R() * 22; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + (R() - 0.5) * 30, yy + 8 + R() * 14); g.stroke(); }
-  for (let i = 0; i < 10; i++) { const xx = 200 + R() * 760, yy = top(xx) - 2 + R() * 16, sz = 8 + R() * 14; g.save(); g.translate(xx, yy); g.rotate(R() * 3); g.fillStyle = 'rgba(190,208,230,.7)'; g.fillRect(-sz, -sz * 0.5, sz * 2, sz); g.fillStyle = 'rgba(120,150,190,.5)'; g.fillRect(-sz, sz * 0.2, sz * 2, sz * 0.3); g.restore(); }
+  const outline = () => { g.beginPath(); g.moveTo(0, cy); for (let xx = 0; xx <= 1000; xx += 8) g.lineTo(xx, top(xx)); g.lineTo(1000, cy + 5); for (let xx = 992; xx >= 0; xx -= 8) g.lineTo(xx, under(xx)); g.closePath(); };
+  // fins first (behind the back's edge): raked back, the leading edge full, the trailing edge hollow, snow on the leading edge
+  const fin = (fx, fh, fw) => {
+    const bx = fx + fw * 0.5, rx = fx - fw * 0.45, tx = fx - fw * 0.95, ty = top(fx) - fh;
+    const gr = g.createLinearGradient(bx, top(bx), tx, ty + fh * 0.5); gr.addColorStop(0, '#3d5170'); gr.addColorStop(0.5, '#243246'); gr.addColorStop(1, '#141c29');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(bx, top(bx) + 8); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty);
+    g.bezierCurveTo(fx - fw * 0.62, ty + fh * 0.42, fx - fw * 0.5, top(rx) - fh * 0.2, rx, top(rx) + 8); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(176,196,222,.6)'; g.lineWidth = 6; g.beginPath(); g.moveTo(bx - 4, top(bx) - 2); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty); g.stroke();
+    g.strokeStyle = 'rgba(8,12,18,.45)'; g.lineWidth = 1.4; for (let i = 1; i < 5; i++) { const q = i / 5; g.beginPath(); g.moveTo(bx - (bx - rx) * q, top(fx) + 2); g.quadraticCurveTo(fx - fw * (0.2 + 0.4 * q), top(fx) - fh * 0.5, tx + fw * 0.12 * (1 - q), ty + fh * (0.12 + 0.3 * q)); g.stroke(); }
+  };
+  fin(540, 190, 200); fin(360, 150, 170); fin(210, 100, 130);
+  g.fillStyle = '#18212e'; g.beginPath(); g.moveTo(46, cy - 14); g.quadraticCurveTo(10, cy - 40, -6, cy - 78); g.quadraticCurveTo(8, cy - 10, 16, cy); g.quadraticCurveTo(8, cy + 14, -6, cy + 70); g.quadraticCurveTo(14, cy + 36, 46, cy + 14); g.closePath(); g.fill();
+  // the body: slate blue along the back going dark down the flank, then the pale underside below a clean line
+  const body = g.createLinearGradient(0, cy - 150, 0, cy + 120); body.addColorStop(0, '#42577a'); body.addColorStop(0.3, '#26344a'); body.addColorStop(0.62, '#141c29'); body.addColorStop(1, '#0f151f');
+  g.fillStyle = body; outline(); g.fill();
+  g.save(); outline(); g.clip();
+  const belly = g.createLinearGradient(0, cy + 20, 0, cy + 124); belly.addColorStop(0, '#727d7b'); belly.addColorStop(0.5, '#566162'); belly.addColorStop(1, '#3a444c');
+  g.fillStyle = belly; g.beginPath(); g.moveTo(30, cy + 22); g.bezierCurveTo(260, cy + 62, 520, cy + 56, 736, cy + 30); g.lineTo(736, cy + 200); g.lineTo(30, cy + 200); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(8,12,18,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(30, cy + 22); g.bezierCurveTo(260, cy + 62, 520, cy + 56, 736, cy + 30); g.stroke();
+  // (folds along the throat, and the hide: long scars)
+  g.strokeStyle = 'rgba(30,38,44,.4)'; g.lineWidth = 1.6; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(430 + i * 6, cy + 64 + i * 7); g.quadraticCurveTo(600, cy + 70 + i * 6, 730, cy + 40 + i * 5); g.stroke(); }
+  g.strokeStyle = 'rgba(150,176,210,.12)'; g.lineWidth = 1.2; for (let i = 0; i < 60; i++) { const xx = 60 + R() * 860, yy = top(xx) + 30 + R() * Math.max(4, cy + 10 - top(xx) - 30), ln = 20 + R() * 70; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + ln, yy + (R() - 0.5) * 10); g.stroke(); }
+  // the round of the head: light off the top of the snout, shadow under the brow
+  const hl = g.createLinearGradient(700, 0, 1000, 0); hl.addColorStop(0, 'rgba(110,140,180,0)'); hl.addColorStop(1, 'rgba(110,140,180,.28)'); g.fillStyle = hl; g.fillRect(700, cy - 160, 300, 150);
+  g.restore();
+  // the lip, the gum under it, the teeth: small and even, like a saw
+  g.fillStyle = '#3a0f14'; g.beginPath(); g.moveTo(736, cy + 22); g.quadraticCurveTo(870, cy + 26, 990, cy + 4); g.lineTo(992, cy + 8); g.quadraticCurveTo(870, cy + 36, 736, cy + 32); g.closePath(); g.fill();
+  g.strokeStyle = '#06090d'; g.lineWidth = 4; g.beginPath(); g.moveTo(732, cy + 22); g.quadraticCurveTo(870, cy + 26, 992, cy + 3); g.stroke();
+  g.fillStyle = '#efe9d6'; for (let i = 0; i < 25; i++) { const q = i / 24, xx = 748 + q * 232, yy = cy + 25 + Math.sin(q * Math.PI) * 5 - q * 20, th = 9 + (i % 2) * 2.5 - q * 3; g.beginPath(); g.moveTo(xx - 4.2, yy); g.lineTo(xx + 0.6, yy + th); g.lineTo(xx + 4.2, yy); g.closePath(); g.fill(); }
+  // the eye: small, set well back, a hard glint
+  g.fillStyle = '#05080c'; g.beginPath(); g.ellipse(792, cy - 22, 7, 5.5, -0.2, 0, 7); g.fill(); g.fillStyle = '#d7e4f4'; g.beginPath(); g.arc(794, cy - 24, 1.9, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(8,12,18,.6)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(772, cy - 34); g.quadraticCurveTo(796, cy - 40, 818, cy - 30); g.stroke();
+  // snow lying thick along the back and the top of the head: one cap with a lumpy lower edge, in shadow underneath, cracked
+  const lump = []; for (let xx = 130; xx <= 968; xx += 14) lump.push([xx, top(xx) + 12 + 36 * Math.sin((xx - 130) / 838 * Math.PI) * (0.45 + R() * 0.75)]);
+  const cap = (dy, style) => { g.fillStyle = style; g.beginPath(); g.moveTo(130, top(130)); for (let xx = 130; xx <= 968; xx += 14) g.lineTo(xx, top(xx) - 5 - (xx % 28 ? 2 : 0)); g.lineTo(968, top(968) + 4); for (let i = lump.length - 1; i >= 0; i--) g.lineTo(lump[i][0], lump[i][1] + dy); g.closePath(); g.fill(); };
+  cap(5, 'rgba(8,13,22,.5)');
+  const sn = g.createLinearGradient(0, cy - 160, 0, cy - 40); sn.addColorStop(0, '#cbd8ea'); sn.addColorStop(0.5, '#9fb2cc'); sn.addColorStop(1, '#6f86a6'); cap(0, sn);
+  g.strokeStyle = 'rgba(60,84,118,.55)'; g.lineWidth = 1.5; for (let i = 0; i < 26; i++) { const xx = 160 + R() * 780, yy = top(xx) - 2; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + (R() - 0.5) * 22, yy + 10 + R() * 16); g.stroke(); }
   // the lower jaw: pale, long, its hinge well back
   const JW = 290, JH = 110, [jc, j] = mk(JW * k, JH * k);
-  const jg = j.createLinearGradient(0, 0, 0, JH); jg.addColorStop(0, '#3b4646'); jg.addColorStop(0.4, '#6c7972'); jg.addColorStop(1, '#2c3640');
-  j.fillStyle = jg; j.beginPath(); j.moveTo(6, 14); j.quadraticCurveTo(150, 22, 270, 10); j.quadraticCurveTo(286, 16, 276, 30); j.quadraticCurveTo(170, 92, 20, 84); j.quadraticCurveTo(-2, 50, 6, 14); j.closePath(); j.fill();
-  j.fillStyle = '#3a0f14'; j.beginPath(); j.moveTo(14, 15); j.quadraticCurveTo(150, 24, 262, 12); j.quadraticCurveTo(150, 40, 14, 30); j.closePath(); j.fill();
-  j.fillStyle = '#e9e4d0'; for (let i = 0; i < 15; i++) { const xx = 40 + i * 15, yy = 17 + Math.sin(i / 14 * Math.PI) * 4, th = 7 + (i % 3) * 2.4; j.beginPath(); j.moveTo(xx - 3.6, yy); j.lineTo(xx, yy - th); j.lineTo(xx + 3.6, yy); j.closePath(); j.fill(); }
-  j.strokeStyle = 'rgba(20,28,36,.5)'; j.lineWidth = 1.2; for (let i = 0; i < 9; i++) { j.beginPath(); j.moveTo(30 + i * 26, 40 + (i % 2) * 6); j.lineTo(56 + i * 26, 66 - i * 3); j.stroke(); }
+  const jg = j.createLinearGradient(0, 0, 0, JH); jg.addColorStop(0, '#6c7774'); jg.addColorStop(0.45, '#8d9489'); jg.addColorStop(1, '#4f5a5e');
+  j.fillStyle = jg; j.beginPath(); j.moveTo(6, 14); j.quadraticCurveTo(150, 22, 286, 6); j.quadraticCurveTo(200, 66, 20, 84); j.quadraticCurveTo(-2, 50, 6, 14); j.closePath(); j.fill();
+  j.fillStyle = '#3a0f14'; j.beginPath(); j.moveTo(14, 15); j.quadraticCurveTo(150, 24, 270, 10); j.quadraticCurveTo(150, 38, 14, 30); j.closePath(); j.fill();
+  j.fillStyle = '#efe9d6'; for (let i = 0; i < 22; i++) { const q = i / 21, xx = 34 + q * 226, yy = 17 + Math.sin(q * Math.PI) * 4.5 - q * 5, th = 7.5 + (i % 2) * 2 - q * 2.5; j.beginPath(); j.moveTo(xx - 3.8, yy); j.lineTo(xx + 0.5, yy - th); j.lineTo(xx + 3.8, yy); j.closePath(); j.fill(); }
+  j.strokeStyle = 'rgba(40,50,56,.45)'; j.lineWidth = 1.4; for (let i = 0; i < 5; i++) { j.beginPath(); j.moveTo(24, 44 + i * 8); j.quadraticCurveTo(140, 50 + i * 7, 250 - i * 22, 26 + i * 6); j.stroke(); }
   return { body: half(bc), jaw: { c: half(jc), ox: 8 * k, oy: 16 * k, hx: 728 * k, hy: (cy + 24) * k } };
 }
 
@@ -92,7 +115,7 @@ export function playCutscene(root, o) {
   const box = el('div', { class: 'raidCut' }, cvs, el('div', { class: 'raidShade' }), cap, go, skip);
   root.replaceChildren(box);
   const camp = load(campArt), wreck = load(wreckArt);
-  let L = null, raf = 0, last = 0, t = 0, over = false, speed = 1, cued = new Set(), giantPic = null, puffPic = null, glowPic = null;
+  let inCine = false, cineDone = false, L = null, raf = 0, last = 0, t = 0, over = false, speed = 1, cued = new Set(), giantPic = null, puffPic = null, glowPic = null;
   const x = cvs.getContext('2d');
 
   function layout() {
@@ -149,7 +172,7 @@ export function playCutscene(root, o) {
   // head coming up and the jaws dragging someone away are exactly what a level shows. They live in the game's units
   // (a scene point is SC times a ground point, squashed by the tilt).
   // Every way in keeps to open snow: between the lab and the mast, along the left under the lab, in from the right
-  // below the workshop. Anything that still crosses a building, a tent or the mast is hidden behind it (MASK).
+  // below the workshop. (Only what they do is drawn on the photograph: see plumes().)
   const WAYS = [
     [[0.44, 0.385], [0.43, 0.452], [0.425, 0.56], [0.41, 0.64]],
     [[0.03, 0.47], [0.035, 0.545], [0.14, 0.585], [0.27, 0.655]],
@@ -158,12 +181,11 @@ export function playCutscene(root, o) {
     [[0.50, 0.385], [0.495, 0.452], [0.48, 0.57], [0.455, 0.66]]
   ];
   const GRAB_AT = [16.6, 17.5, 19.3, 20.0, 20.8];      // two, then three: each one can be watched
-  const MASK = [[0.10, 0.395, 0.30, 0.525], [0.60, 0.44, 1.02, 0.645], [0.095, 0.625, 0.265, 0.71], [0.085, 0.705, 0.275, 0.80], [0.31, 0.725, 0.47, 0.825], [0.285, 0.585, 0.375, 0.655], [0.553, 0.36, 0.577, 0.575], [0.62, 0.80, 0.96, 0.96]];
   const toW = q => ({ x: q.x / SC, y: q.y / (SC * K) }), toS = b => ({ x: b.x * SC, y: b.y * SC * K });
   function newBeast(way, i) {
     const pts = way.map(([fx, fy]) => toW(L.P(fx, fy)));
     return { type: 'leviathan', i, pts, x: pts[0].x, y: pts[0].y, a: Math.PI / 2, sp: 0, state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: i * 1.3, trail: [], hunting: false, fed: false, hist: [], rise: 0.3, spine: 0, ear: 0, close: false, closeCd: 0, lungeCd: 3, leapt: false,
-      s0: 6.5 + i * 0.45, t0: GRAB_AT[i] - 2.2 - i * 0.05, grab: GRAB_AT[i], victim: null, gone: false };
+      s0: 6.5 + i * 0.45, t0: 11.5 + i * 0.3, grab: 14.3 + i * 0.3, victim: null, gone: false };
   }
   // where along its way a leviathan should be at time `tt`: down through the trees to their edge (waits there), in to its victim, and back out dragging them
   function wantAt(b, tt) {
@@ -200,28 +222,22 @@ export function playCutscene(root, o) {
     let n = 0; while (simT < tt - 0.0005 && n++ < 1400) simStep(Math.min(1 / 30, tt - simT));
     G.t = simT;
   }
-  // The leviathans' layer: drawn by the game's own code onto the game's canvas (out of sight behind this screen), put
-  // into the night, cut away where a building or the mast stands in front, and laid over the photograph.
-  function drawBeasts() {
-    const kind = MONSTERS.leviathan, m = x.getTransform(), r = gcv.width / cvs.width, g = gctx;
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, gcv.width, gcv.height);
-    const live = beasts.filter(b => !b.hide && !b.gone), shapes = live.map(b => [b, kind.shape(b)]);
-    g.setTransform(m.a * r * SC, 0, 0, m.d * r * SC * K, m.e * r, m.f * r);
-    for (const b of live) kind.drawTrail(b);
-    for (const [b, sh] of shapes) if (!b.drag) kind.drawFlat(b, sh);
-    g.setTransform(m.a * r * SC, 0, 0, m.d * r * SC, m.e * r, m.f * r);
-    const items = [], put = (y, fn) => items.push({ y, fn });
-    for (const [b, sh] of shapes) {
-      if (b.drag && b.victim) { const v = toW({ x: b.victim.x, y: b.victim.y }), f = toW(fire); put(v.y, () => kind.drawDrag(b, v, simT - b.grab, f, b.drag.out)); }
-      else kind.drawUpright(b, sh, put);
+  // ON THE PHOTOGRAPH NOTHING OF THEM IS SEEN: only what they do. Snow shaken down out of the trees where each one
+  // passes, then a plume of thrown snow running across the open ground toward the camp, and the mark it leaves.
+  function plumes() {
+    for (const b of beasts) {
+      if (b.hide) continue;
+      const h = toS(b), inTrees = t < b.t0, tr = b.trail.map(toS);
+      if (tr.length > 1 && !inTrees) { x.lineCap = 'round'; x.lineJoin = 'round'; const path = () => { x.beginPath(); tr.forEach((q, i) => { if (q.y > toS(b.pts[1]).y - 2) (i && x.lineTo(q.x, q.y)) || x.moveTo(q.x, q.y); }); }; x.strokeStyle = 'rgba(214,228,244,.13)'; x.lineWidth = 7; path(); x.stroke(); x.strokeStyle = 'rgba(8,14,28,.32)'; x.lineWidth = 2.6; path(); x.stroke(); }
+      if (inTrees) {
+        // snow coming down out of the branches as it goes under them
+        for (let i = 0; i < 9; i++) { const k = ((t * 1.3 + i * 0.111 + b.i * 0.37) % 1), px = h.x + ((i * 41 + b.i * 17) % 44) - 22, py = h.y - 46 + ((i * 23) % 26); puff(px, py + k * k * 44, 16 + k * 16, 20 + k * 22, 0.34 * (1 - k)); }
+        continue;
+      }
+      if (b.state === 'lunge' || t >= b.grab) continue;
+      for (let i = 0; i < 12; i++) { const k = ((t * 2.1 + i / 12 + b.i * 0.3) % 1), an = b.a + Math.PI + (((i * 37) % 100) - 50) / 50 * 1.1, px = h.x + Math.cos(an) * k * 22, py = h.y + Math.sin(an) * k * 9 - Math.sin(k * Math.PI) * (10 + (i % 4) * 5); puff(px, py, 12 + k * 20, 9 + k * 15, 0.5 * (1 - k)); }
+      x.fillStyle = 'rgba(236,244,252,.75)'; for (let i = 0; i < 10; i++) { const k = ((t * 2.6 + i / 10) % 1), an = i * 2.4 + b.i; x.fillRect(h.x + Math.cos(an) * k * 20, h.y - 2 - Math.sin(k * Math.PI) * 15 + Math.sin(an) * k * 6, 1.4, 1.4); }
     }
-    items.sort((p, q) => p.y - q.y); for (const it of items) it.fn();
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(30,42,62,.8)'; g.fillRect(0, 0, gcv.width, gcv.height);   // the photograph's own night snow is this dark: so is the snow they heave up
-    g.globalCompositeOperation = 'destination-out'; g.setTransform(m.a * r, 0, 0, m.d * r, m.e * r, m.f * r); g.fillStyle = '#000';
-    for (const [x0, y0, x1, y1] of MASK) { const p0 = L.P(x0, y0), p1 = L.P(x1, y1); g.beginPath(); g.roundRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y, 6); g.fill(); }
-    g.restore();
-    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(gcv, 0, 0, cvs.width, cvs.height); x.restore();
   }
   function stage() {
     const R = rnd(11), P = L.P; fire = P(0.368, 0.712);
@@ -232,18 +248,10 @@ export function playCutscene(root, o) {
       const an = Math.PI * 2 * (0.11 + 0.78 * (i + 0.5) / Math.max(1, n)), px = fire.x + Math.sin(an) * rx * (i % 2 ? 1.08 : 0.94), py = fire.y + Math.cos(an) * rx * K * (i % 2 ? 1.08 : 0.94) + 3;
       return { kind, x: px, y: py, hx: px, hy: py, face0: ((Math.round(Math.atan2(fire.x - px, (fire.y - py) / K) / (Math.PI / 4)) % 8) + 8) % 8, ph: R() * 6, crowd: true };
     });
-    const crowd = actors.slice();
-    for (const b of beasts) {
-      const end = toS(b.pts[3]), a = crowd.filter(c => !c.take).sort((p, q) => Math.hypot(p.hx - end.x, p.hy - end.y) - Math.hypot(q.hx - end.x, q.hy - end.y))[0];
-      if (!a) continue;
-      // they run a few steps from the fire toward open snow, and that is where it comes up under them
-      a.take = b; a.gx = a.hx + (end.x - a.hx) * 0.55; a.gy = a.hy + (end.y - a.hy) * 0.55; a.dir = b.pts[1].x * SC < a.gx ? -1 : 1; b.victim = a;
-    }
-    for (const a of crowd) if (!a.take) { const side = a.hx < fire.x ? -1 : 1; a.flee = { at: 17.2 + R() * 2.4, x: a.hx + side * (60 + R() * 60), y: a.hy + 70 + R() * 90 }; }
     // when a leviathan passes a light, the light dies
     const lights = [P(0.205, 0.69), P(0.21, 0.775), P(0.40, 0.80), P(0.232, 0.478), P(0.70, 0.558), P(0.564, 0.381)];
-    lamps = lights.map((q, i) => { let at = 21 + i * 0.25, best = 90; for (const b of beasts) for (let tt = b.t0; tt < b.grab + 3.2; tt += 0.1) { const h = toS(wantAt(b, tt)), d = Math.hypot(h.x - q.x, h.y - q.y); if (d < best) { best = d; at = tt; } } return { q, at, mast: i === 5 }; });
-    fireOut = 22.2;
+    lamps = lights.map((q, i) => { let at = 21 + i * 0.25, best = 90; for (const b of beasts) for (let tt = b.t0; tt < b.grab; tt += 0.1) { const h = toS(wantAt(b, tt)), d = Math.hypot(h.x - q.x, h.y - q.y); if (d < best) { best = d; at = tt; } } return { q, at, mast: i === 5 }; });
+    fireOut = 24.0;
     // the ones who get out: you and the four, a little apart; the scientist nearest the trees, his back to the fire
     for (const [kind, fx, fy, facing] of [['sci', 0.30, 0.605, 4], ['player', 0.50, 0.75, 7], ['mech', 0.565, 0.715, 6], ['pilot', 0.61, 0.752, 6], ['medic', 0.545, 0.785, 7]]) {
       if (kind !== 'player' && kind !== 'sci' && !cast.ids[kind]) continue;
@@ -261,7 +269,6 @@ export function playCutscene(root, o) {
     cue(11.1, () => tone(1900, 1900, 0.025, 2.4, 'sine'));                                        // a thin ringing: what he hears
     cue(14.6, () => { tone(64, 40, 0.4, 5, 'sawtooth'); noiseHit(220, 0.6, 0.25, 5, 'lowpass'); sfx.wake(); });
     for (const l of lamps) cue(l.at, () => { noiseHit(3200, 8, 0.2, 0.05); tone(1400, 300, 0.07, 0.18, 'square'); });
-    for (const b of beasts) if (b.victim) { cue(b.grab - 0.4, () => sfx.lunge()); cue(b.grab, () => { sfx.grab(); tone(980, 380, 0.2, 0.55, 'sawtooth'); }); cue(b.grab + 1.2, () => sfx.scrape()); cue(b.grab + 2, () => sfx.scrape()); }
     cue(fireOut, () => { noiseHit(900, 0.8, 0.4, 0.4, 'lowpass'); sfx.thump(); });
     cue(25.7, () => { tone(46, 24, 0.75, 4.2, 'sawtooth'); noiseHit(150, 0.5, 0.6, 4, 'lowpass'); });
     cue(26.6, () => { sfx.caught(); noiseHit(500, 0.5, 0.7, 1.8, 'lowpass'); });
@@ -291,12 +298,13 @@ export function playCutscene(root, o) {
       for (const l of lamps) { const d = t - l.at; if (d < -0.5) continue; const k = d < 0 ? (Math.sin(t * 70) > 0.2 ? 0.55 : 0) : 1, q = l.q, r = l.mast ? 20 : 50; const g = x.createRadialGradient(q.x, q.y - (l.mast ? 0 : 8), 2, q.x, q.y - (l.mast ? 0 : 8), r); g.addColorStop(0, `rgba(5,8,13,${0.86 * k})`); g.addColorStop(0.6, `rgba(5,8,13,${0.5 * k})`); g.addColorStop(1, 'rgba(5,8,13,0)'); x.fillStyle = g; x.fillRect(q.x - r - 4, q.y - r - 12, r * 2 + 8, r * 2 + 8); }
       // the fire's light on the snow
       x.globalCompositeOperation = 'lighter'; glow(fire.x, fire.y, 150 * (0.9 + fk * 0.12), 0.5 * fk, '255,150,60'); x.globalCompositeOperation = 'source-over';
-      simTo(t); drawBeasts();
+      simTo(t); plumes();
     }
     // everything that stands up, back to front
     const list = [];
     if (!after) for (const a of actors) {
       a.facing = a.face0;
+      if (a.crowd) { if (t < CINE_AT) list.push({ y: a.y, fn: () => person(a, t > 12.2 ? 'cold' : 'stand') }); continue; }
       if (a.take) {
         const bst = a.take, g0 = bst.grab;
         if (t >= g0 + 3.2) continue;
@@ -415,7 +423,14 @@ export function playCutscene(root, o) {
     raf = over ? 0 : requestAnimationFrame(frame);
     if (!L) layout(); if (!L) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
-    if (!document.hidden) t = Math.min(CUT_LEN, t + dt * speed);
+    if (!document.hidden && !inCine) t = Math.min(CUT_LEN, t + dt * speed);
+    // the grabs are played by the game itself, in its own view (meta/raid/index.js playCine): the clock stops here until it is back
+    if (!inCine && !cineDone && speed > 0 && t >= CINE_AT && o.cine) {
+      inCine = true;
+      o.cine(actors.filter(a => a.crowd).map(a => a.kind)).then(how => { inCine = false; cineDone = true; if (how === 'gone') { over = true; return; } if (how === 'skipped') { done(true); return; } t = CINE_BACK; last = performance.now(); });
+    }
+    if (inCine) return;
+    if (!cineDone && t >= CINE_AT && t < CINE_BACK && speed > 0) t = CINE_BACK;
     const t0 = performance.now(); sounds(); draw(); words(); const ms = performance.now() - t0; stats.frames++; stats.ms += ms; if (ms > stats.worst) stats.worst = ms;
   }
   function done(skipped) {
@@ -426,7 +441,7 @@ export function playCutscene(root, o) {
     if (o.onDone) o.onDone(!!skipped);
   }
   window.addEventListener('resize', layout);
-  if (window.__test) window.__test.raidCut = { t: () => t, seek: v => { t = v; for (const c of [...cued]) if (c > v) cued.delete(c); }, speed: v => { speed = v; }, end: () => done(false), len: CUT_LEN, stats, redraw: () => { if (!L) layout(); if (L) { draw(); words(); } } };
+  if (window.__test) window.__test.raidCut = { t: () => t, seek: v => { t = v; if (v >= CINE_BACK) cineDone = true; for (const c of [...cued]) if (c > v) cued.delete(c); }, speed: v => { speed = v; }, end: () => done(false), len: CUT_LEN, stats, redraw: () => { if (!L) layout(); if (L) { draw(); words(); } } };
   last = performance.now(); raf = requestAnimationFrame(frame);
   return { done };
 }

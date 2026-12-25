@@ -123,6 +123,7 @@ export const grabHurt = base => G.party.reduce((h, f) => f.role.onGrabModifier ?
 export function drawFigure(x, y, fx, step, coat, hat, sc) { drawPlain(x, y, fx, step, coat, hat, sc); }
 // The little bar over the medic and the mechanic: how far their speed burst or noisemaker has recharged.
 export function drawCharge(f) {
+  if (G.raid && G.raid.cine) return;
   const k = charge(f.role.id), w = 20, x = f.x - w / 2, y = Y(f.y) - (TOP + 9);
   const ready = k >= 1, col = f.role.recharge.color;
   ctx.fillStyle = 'rgba(22,32,44,.7)'; ctx.fillRect(x - 2, y - 2, w + 4, 9);

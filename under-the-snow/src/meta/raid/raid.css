@@ -51,3 +51,13 @@
 
 .meta p.raidSmall { max-width: 40ch; margin: 8px 0 0; font-size: 13px; font-weight: 600; line-height: 1.35; opacity: .72; }
 .raidPlate.plain .raidPlatePanel > h2 { color: #f1f5fa; margin: 0; }
+
+/* the raid's scene in the game's own view: no HUD, letterbox bars */
+body.cine #hudBars, body.cine #hudBtns, body.cine #party, body.cine #radio, body.cine #fixbar, body.cine #radiobar, body.cine #stick, body.cine #mini, body.cine #boost, body.cine #throw, body.cine #dev2, body.cine #dev3, body.cine #kit, body.cine #note, body.cine #chill, body.cine #freeze { display: none !important; }
+body.cine::before, body.cine::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 30; pointer-events: none; }
+body.cine::before { top: 0; } body.cine::after { bottom: 0; }
+.cineSkip { position: fixed; z-index: 31; }
+
+/* the cut from the photograph into the game's own view: up out of the dark, quickly */
+.cineVeil { position: fixed; inset: 0; z-index: 29; background: #070b12; pointer-events: none; animation: cineVeil .7s ease-out forwards; }
+@keyframes cineVeil { from { opacity: 1; } to { opacity: 0; } }

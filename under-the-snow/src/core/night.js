@@ -109,6 +109,7 @@ export function drawNight(shx, shy) {
   for (const hh of G.huts) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
+  else if (G.raid && G.raid.cine) pool(G.raid.fire.x, G.raid.fire.y, 230, 0.9 + Math.sin(G.t * 9) * 0.05);      // the camp's fire
   else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range
   if (G.lure) pool(G.lure.x, G.lure.y, 70, 0.7);
   if (G.rend) pool(G.rend.x, G.rend.y, 170, 0.9);                 // the pickup helicopter's lamp

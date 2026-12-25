@@ -11,7 +11,9 @@
 import './raid.css';
 import { track } from '../../core/analytics.js';
 import { dropMission, waitingMission } from '../../core/midsave.js';
-import { resumeMission, startMission } from '../../level.js';
+import { quitMission, resumeMission, startMission } from '../../level.js';
+import { G } from '../../core/state.js';
+import { setZoom } from '../../core/view.js';
 import { RAID_LEVEL } from '../../levels/raid.js';
 import { showCards } from '../cards.js';
 import { bankGear, belt, kitCap, known, owned } from '../gear.js';
@@ -43,11 +45,29 @@ export function runRaid(snap) {
   else if (r.stage === 'arrival') arrival();
   else hooks.toBase();
 }
+// THE MIDDLE OF THE CUTSCENE, in the game's own view (raid/descent.js `updateCine`): the engine plays it with no HUD
+// (body.cine), behind letterbox bars; when it ends (or is skipped) the mission is over and nothing of it is left.
+let cineSkip = null;
+async function playCine(crowd, skippable) {
+  const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, cineCrowd: crowd, loot: { ...RAID_LEVEL.loot, stock: { boosts: 0, lures: 0, sticks: 0, kits: 0, dev: {} }, belt: [] }, bonuses: [], tuning: {} };
+  root.classList.remove('on'); document.body.classList.add('cine');
+  let skipped = false;
+  const veil = el('div', { class: 'cineVeil' }); document.body.append(veil); setTimeout(() => veil.remove(), 900);      // (the cut from the photograph: up out of the dark)
+  if (skippable) { cineSkip = el('button', { class: 'raidSkip cineSkip', type: 'button', text: 'Skip', onclick: () => { skipped = true; quitMission(false); } }); document.body.append(cineSkip); }
+  const mine = ++runNo; hooks.running(true);
+  try { await startMission(def, { showResult: false, drop: false }); } catch (e) { console.warn('[under-the-snow] raid scene', e); }
+  hooks.running(false);
+  document.body.classList.remove('cine'); if (cineSkip) { cineSkip.remove(); cineSkip = null; }
+  setZoom(1); G.raid = null; G.beasts = []; G.party = []; G.seize = null; G.haul = null; G.away = [];      // nothing of the scene is left behind
+  if (mine !== runNo) return 'gone';
+  hooks.enter(); root.classList.add('on');
+  return skipped ? 'skipped' : 'done';
+}
 function cutscene() {
   const r = raid(), cast = r.cast || castFor(levels()), ids = Object.values(cast.ids), got = allSaved();
   showScreen();
   playCutscene(root, {
-    cast, skippable: !!r.cut,
+    cast, skippable: !!r.cut, cine: crowd => playCine(crowd, !!r.cut),
     crowd: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).map(q => q.type),
     onDone(skipped) {
       if (skipped) track('raid_cutscene_skipped', {});

@@ -98,11 +98,11 @@ export function draw(quiet) {
   if (sh > 0) ctx.translate(shx, shy);
   ctx.save();
   ctx.scale(S, S * K); ctx.translate(-cam.x, -cam.y);
-  drawWaves();                    // the noise you are making, as ripples on the snow (and the scientist's rings)
-  drawRings();                    // where a leviathan is charging
+  if (!(G.raid && G.raid.cine)) drawWaves();                    // the noise you are making, as ripples on the snow (and the scientist's rings)
+  if (!(G.raid && G.raid.cine)) drawRings();                    // where a leviathan is charging
   drawTrackedPrints();
   drawRadioFlat();
-  for (const [b, shape] of shapes) if (MONSTERS[b.type].drawReach) MONSTERS[b.type].drawReach(b, shape);
+  for (const [b, shape] of shapes) if (MONSTERS[b.type].drawReach && !(G.raid && G.raid.cine)) MONSTERS[b.type].drawReach(b, shape);
   ctx.restore();
   ctx.scale(S, S); ctx.translate(-cam.x, -cam.y * K);
   drawNightGlows();
@@ -110,6 +110,7 @@ export function draw(quiet) {
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
   ctx.restore();
   if (!NIGHT.on) drawDusk();
+  if (G.raid && G.raid.cine) return;          // the raid's scene: no arrows, no plates
   drawTracker();
   drawAwayCue(trackerTop);
   drawRaidHud(trackerTop - 34);   // the descent: how far to radio range
