@@ -15,7 +15,7 @@ import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/play
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawWaves } from '../party/waves.js';
-import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
+import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud, raidNoBlood } from '../raid/descent.js';
 import { drawCampFar, drawCampGlow, drawCampOver } from '../raid/camp.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
@@ -48,6 +48,7 @@ export function draw(quiet) {
 
   terrainDrawFlat();              // the level's ground, under the footprints
   drawPrints();
+  raidNoBlood();
   drawLossesFlat();               // blood on the snow, the mark under whoever it's after
   drawRadioFlat();
   drawRaidGoalFlat();             // the descent: where the radio is in range
@@ -88,7 +89,7 @@ export function draw(quiet) {
   for (const z of G.zaps) drawZap(z);
   for (const q of G.finds) drawFind(q);
   drawParts();
-  drawPops();
+  if (!(G.raid && G.raid.cine)) drawPops();      // (no words over the raid's scene)
   ctx.restore();
 
   drawFlakes();

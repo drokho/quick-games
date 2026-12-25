@@ -453,7 +453,7 @@ export function playArrival(root, o) {
   const HOW = {
     mech: 'held the gate open, and was taken at the wheel',
     pilot: 'drew the leviathans away, and was taken',
-    medic: cast.kid ? `went back for ${cast.kid}, and was taken` : 'went back for someone screaming, and was taken'
+    medic: cast.kid ? `went back for ${cast.kid}, and was taken` : 'went back for someone calling for help, and was taken'
   };
   const face = id => { const im = id && photoImg(id, false, 'raidFace'); return im || el('i', { class: 'raidFace none' }); };
   const row = (id, name, text, cls) => el('li', { class: 'raidRow ' + (cls || '') }, face(id), el('div', {}, el('b', { text: name }), el('span', { text })));
@@ -463,12 +463,12 @@ export function playArrival(root, o) {
     el('ul', { class: 'raidList' },
       ...(o.lost || []).filter(k => N[k]).map(k => row(cast.ids[k], N[k], HOW[k], 'taken')),
       o.others > 0 ? el('li', { class: 'raidRow taken' }, el('i', { class: 'raidFace none', text: '+' + o.others }), el('div', {}, el('b', { text: `${o.others} more` }), el('span', { text: 'everyone else who was at the camp, taken in the raid' }))) : null,
-      row(cast.ids.sci, sci, 'got out with you. Not a mark on him', 'out')),
+      row(cast.ids.sci, sci, 'got out with you. They never touched him', 'out')),
     el('p', { class: 'raidStamp', text: 'CAMP LOST' }));
   const plates = [
     { kicker: 'The mountain', body: report, button: 'Continue' },
     { art: arrivalArt, kicker: 'The flight out', text: `A military helicopter lifts the two of you off the mountain. Below, at its foot, there is a base: walls, floodlights, an airstrip. Out across the dark plain, fires are burning.` },
-    { art: baseArt, kicker: 'The commanding officer', text: `"You are the rescue lead the energy company sent up there. I am told you are all that is left of it. Your employers hold the drilling rights to that whole mountain. Their people are on their way here, and they want to talk to you."` },
+    { art: baseArt, kicker: 'The commanding officer', text: `"You are the rescue lead the energy company sent up there. I am told the two of you are the only ones they did not take. Your employers hold the drilling rights to that whole mountain. Their people are on their way here, and they want to talk to you."` },
     { art: worldArt, kicker: 'The commanding officer', text: `"This is not only your mountain. Every pin is a place where the leviathans have come up through the snow in the last nine days. They take people, and they do not stop. We are losing ground everywhere."` },
     { art: worldArt, kicker: sci, text: `${sci} looks at the map for a long time. "I can still hear them," he says. Nobody asks him what he means.` },
     { art: baseArt, kicker: 'The base', text: `This is home now. The field lab, the workshop and the board are here, as they were at camp. The airstrip will take you to the other places the leviathans have reached.`, button: 'To the base' }

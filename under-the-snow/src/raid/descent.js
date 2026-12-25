@@ -6,7 +6,7 @@
 //       1  the gate is iced shut. The mechanic frees it (a loud job) and holds it open. Once you are
 //          through, the leviathan takes her at the wheel.
 //       2  the pilot runs off making noise, the leviathans go for her, and one takes her.
-//       3  someone screams behind you; the medic goes back, and is taken.
+//       3  someone calls for help behind you; the medic goes back, and is taken.
 //     Each one is a checkpoint (G.raid.stage 1, 2, 3): if you are caught afterwards, meta/raid/index.js
 //     starts you again from there. Nobody else in the line can be seized on this level.
 //   - The scientist is never touched. The first time a leviathan passes right under him, the game says so
@@ -158,8 +158,8 @@ function startBack() {
   f.solo = { tx: p.x, ty: Math.min(MAP_H - 80, p.y + 640) };
   R.beat = { kind: 'back', t: 0 };
   tone(1250, 820, 0.22, 0.7, 'triangle'); tone(1400, 900, 0.16, 0.5, 'triangle', 0.5);
-  note(R.kid ? `Behind you, back toward the camp, a child is screaming. ${N('medic')} stops. "That is ${R.kid}." ${N('medic')} is already running.`
-    : `Behind you, back toward the camp, someone is screaming for help. ${N('medic')} stops. "I cannot leave them." ${N('medic')} is already running.`);
+  note(R.kid ? `Behind you, back toward the camp, a child is calling for help. ${N('medic')} stops. "That is ${R.kid}." ${N('medic')} is already running.`
+    : `Behind you, back toward the camp, someone is calling for help. ${N('medic')} stops. "I cannot leave them." ${N('medic')} is already running.`);
 }
 function lastTwo() {
   note(`It is only you and ${N('sci')} now. Keep going down to the marker. From there the radio will reach the base.`);
@@ -250,7 +250,7 @@ export function updateRaid(dt) {
         note(`${N('pilot')} led the leviathans away from you. One of them took ${N('pilot')}.`);
         checkpoint(2);
       } else {
-        note(`${N('medic')} ran back into the dark. The screaming stopped. "Keep moving," says ${N('sci')}. He does not look back.`);
+        note(`${N('medic')} ran back into the dark, and a leviathan took ${N('medic')} too. "Keep moving," says ${N('sci')}. He does not look back.`);
         lastTwo();
       }
     }
@@ -351,8 +351,27 @@ function build() {
 }
 // flat on the snow: the fence's shadow, and the worn snow through the gateway
 // the marker where the radio is in range: a ring on the snow and a lit beacon pole (it shows in the dark: core/night.js)
+// NOBODY BLEEDS IN THE RAID (the owner, 2026-12-25: "people getting hurt doesn't match the story where everyone is
+// actually OK"). Someone taken leaves the groove they were dragged along and churned snow, nothing red. Called before
+// party/losses.js draws: it takes the pool away and draws the grooves itself, without the smear that file puts on them.
+// (Once blood is gone from party/losses.js for the whole game this function and `drags` can go: the grooves are the same.)
+export function raidNoBlood() {
+  const R = G.raid; if (!R) return;
+  G.blood = [];
+  const D = R.drags || (R.drags = []);
+  if (G.furrows.length) D.push(...G.furrows.splice(0));
+}
+function drawDrags() {
+  for (const q of (G.raid && G.raid.drags) || []) {
+    const P = q.pts; if (P.length < 2) continue;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); P.forEach((o, i) => (i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)));
+    ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.stroke(); ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
+    // where they were taken: the snow thrown about
+    for (let i = 0; i < 14; i++) { const a = i * 2.4 + P[0].x, r = 9 + (i * 7) % 24, z = 2 + (i % 4); ctx.fillStyle = i % 3 ? 'rgba(250,253,255,.9)' : 'rgba(92,120,158,.4)'; ctx.beginPath(); ctx.ellipse(P[0].x + Math.cos(a) * r, P[0].y + Math.sin(a) * r, z * 1.4, z, a, 0, 7); ctx.fill(); }
+  }
+}
 export function drawRaidGoalFlat() {
-  drawCampFlat();
+  drawCampFlat(); drawDrags();
   const R = G.raid; if (!R || R.cine || G.radio || G.rend) return;
   const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
   ctx.fillStyle = 'rgba(255,170,90,.14)'; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.fill();

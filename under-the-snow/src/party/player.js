@@ -256,7 +256,7 @@ export function dropAt() {
 export function drawPlayer(p) {
   const sc = playerScale();
   if (sc <= 0.02) return;
-  if (G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
+  if (G.safe > 0 && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
   let frozen = 0;
   if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
   const d = dropAt();
@@ -304,7 +304,7 @@ export function drawPartyFlat(psc) {
 
 export function drawParty(put, psc) {
   const p = G.player;
-  const flash = G.safe > 0 && G.mode === 'play' && Math.floor(G.t * 12) % 2;
+  const flash = G.safe > 0 && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2;      // (not in the raid's scene: every take in it would set everybody blinking)
   G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? walkOf(f, i) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
   if (!p.gone) put(p.y, () => drawPlayer(p));
 }

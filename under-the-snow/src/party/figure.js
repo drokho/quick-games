@@ -583,20 +583,22 @@ export function drawPerson(sp, x, y, o) {
   const t = ctx.getTransform(), px = Math.max(0.5, Math.round(t.a * FIG_SCALE * PS * 8) / 8);
   const pic = picture(o.key || sp.coat, sp, o.facing || 0, o.frame == null ? 's' : o.frame, o.pose || {}, px);
   const under = o.under ? picture(o.key || sp.coat, sp, o.facing || 0, o.under.frame, o.under.pose, px) : null;
-  const sc = (o.sc == null ? 1 : o.sc) * (t.a * FIG_SCALE * PS / px);
+  // Scaled from the size each picture was MADE at (`pic.px`), never from the size asked for: the store hands out a
+  // picture left from another size (a camera zoom, a turned phone, a lower `setQuality`) until its replacement is
+  // made, and half a walk of each, drawn as they come, is a person flickering between big and small.
+  const life = (o.sc == null ? 1 : o.sc) * t.a * FIG_SCALE * PS, moved = o.tilt || o.breathe;
   const dx = t.a * (x + (o.shake || 0)) + t.e, dy = t.d * Y(y) + t.f;
   const alpha = ctx.globalAlpha;
   if (o.key) { const q = stats.at[o.key] || (stats.at[o.key] = [0, 0, 0]); q[0] = dx; q[1] = dy; q[2] = G.t; }      // canvas pixels
+  const put = (pc, al) => {
+    const sc = life / pc.px; ctx.globalAlpha = al;
+    if (moved || Math.abs(sc - 1) > 0.02) { ctx.setTransform(sc, 0, 0, sc * (1 + (o.breathe || 0)), dx, dy); if (o.tilt) ctx.rotate(o.tilt); ctx.drawImage(pc.cv, -pc.ox, -pc.oy); }
+    else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pc.cv, Math.round(dx) - pc.ox, Math.round(dy) - pc.oy); }      // the right size already: copied pixel for pixel
+  };
   ctx.save();
-  if (o.tilt || Math.abs(sc - 1) > 0.02 || o.breathe) {
-    const by = 1 + (o.breathe || 0);
-    ctx.setTransform(sc, 0, 0, sc * by, dx, dy); if (o.tilt) ctx.rotate(o.tilt);
-    ctx.globalAlpha = alpha; ctx.drawImage(pic.cv, -pic.ox, -pic.oy);
-  } else {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha;
-    if (under && under !== pic && under.px === pic.px) { ctx.drawImage(under.cv, Math.round(dx) - under.ox, Math.round(dy) - under.oy); ctx.globalAlpha = alpha * Math.min(1, o.mix * 1.25); }   // one gait fading into the next
-    ctx.drawImage(pic.cv, Math.round(dx) - pic.ox, Math.round(dy) - pic.oy);
-  }
+  const fade = under && under !== pic && !moved;                    // one gait fading into the next
+  if (fade) put(under, alpha);
+  put(pic, fade ? alpha * Math.min(1, o.mix * 1.25) : alpha);
   ctx.restore();
 }
 
