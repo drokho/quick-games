@@ -14,7 +14,7 @@ import { CURVE, DRIFT_AFTER, FIGHT, LURK, STRIKE, TUNE, curvePos, hearing, huntS
 import { PULL, hearRange } from '../monsters/noise.js';
 import { MECH_EVERY } from '../party/people/mechanic.js';
 import { MEDIC_BURST, MEDIC_EVERY, MEDIC_RANGE } from '../party/people/medic.js';
-import { DROP_TIME, FREEZE_AT, INSIDE_LOSS, PACE, PLAYER_SPEED, WARM_LOSS, grab, loudness, walkSpeed, warmRate } from '../party/player.js';
+import { DROP_TIME, FREEZE_AT, INSIDE_GAIN, INSIDE_LOSS, PACE, PLAYER_SPEED, WARM_LOSS, grab, loudness, walkSpeed, warmRate } from '../party/player.js';
 import { FOLLOW_GAP } from '../party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from '../registry.js';
 import { hitMini } from '../escapes/minigame.js';
@@ -113,7 +113,7 @@ export function initTest() {
       });
       aimCamera(1); hud();
     },
-    get consts() { return { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME, DIG_TIME, DIG_R, DIG_HEAR, STICK_TIME, STICK_RANGE, STICK_HEAR, SQ_TIME, BUMPS: G.level.loot.bumps, WARM_LOSS, INSIDE_LOSS }; },
+    get consts() { return { MAP_W, MAP_H, HUT_W, HUT_D, DOOR, PAD_R, PAD_GUARD, K, FIX_TIME, MEDIC_EVERY, MEDIC_BURST, MEDIC_RANGE, BOOST_TIME, BOOST_SPEED, MECH_EVERY, PLAYER_SPEED, FREEZE_AT, DROP_TIME, DIG_TIME, DIG_R, DIG_HEAR, STICK_TIME, STICK_RANGE, STICK_HEAR, SQ_TIME, BUMPS: G.level.loot.bumps, WARM_LOSS, INSIDE_LOSS, INSIDE_GAIN }; },
     // play a level: resolves with its result (see level.js)
     startMission: (def, opts) => startMission(def || LEVEL_1, opts), LEVEL_1, LEVELS, PEOPLE, MONSTERS, ESCAPES,
     // start the level that's laid out with everyone found, standing at the way out, the monsters `far` away

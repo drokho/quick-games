@@ -97,6 +97,7 @@ export const sfx = {
   clank: v => { v = v === undefined ? 1 : v; tone(rand(820, 1150), rand(500, 700), 0.2 * v, 0.07, 'square'); noiseHit(rand(2400, 4200), 8, 0.3 * v, 0.09); },
   ready: () => tone(1320, 0, 0.1, 0.12, 'triangle'),
   scrape: () => noiseHit(rand(700, 1300), 1.4, 0.07, 0.13),
+  thud: () => { tone(70, 34, 0.5, 0.32); noiseHit(160, 0.7, 0.34, 0.26, 'lowpass'); noiseHit(900, 1.5, 0.08, 0.12, 'bandpass'); },   // a monster's head into a wall: dull, heavy, a crack of timber
   clack: () => { tone(rand(380, 460), 0, 0.12, 0.05, 'square'); noiseHit(rand(1500, 2100), 4, 0.1, 0.05); },
   squeak: () => { tone(rand(2300, 2900), rand(3200, 3800), 0.07, 0.06, 'square'); tone(rand(2600, 3100), 0, 0.05, 0.05, 'square', 0.08); },
   rattle: () => { noiseHit(rand(2600, 3400), 6, 0.2, 0.06); tone(rand(1500, 1900), 0, 0.05, 0.05, 'square'); },

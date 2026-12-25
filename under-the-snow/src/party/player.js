@@ -24,7 +24,8 @@ export const WARM_LOSS = 9;          // warmth lost a second while standing stil
 export const WARM_GAIN = 13;         // warmth gained a second at a normal walk (pace 1); see PACE for the rest
 export const WARM_MAX_GAIN = 18;     // warmth a second while a speed boost is on
 export const FREEZE_AT = 15;         // below this much warmth the screen warns you that you're freezing
-export const INSIDE_LOSS = 0.5;      // inside a building, standing still (or creeping slower than the quiet pace) costs this share of the usual warmth
+export const INSIDE_GAIN = 8;        // warmth gained a second inside a building, whatever you are doing (empty to full in 12.5 s); walking indoors still gives its own, higher rate
+export const INSIDE_LOSS = 0;        // (was 0.5: indoors, standing still used to cost half the usual warmth. Now nothing is lost indoors: see INSIDE_GAIN)
 export const PRINT_LIFE = 9;         // seconds a footprint stays visible
 export const DROP_TIME = 2.6;        // seconds the parachute drop at the start of a run takes
 // Pace: how hard you push the stick, from a creep to a walk, as a multiple of PLAYER_SPEED. One number
@@ -159,10 +160,9 @@ export function updateWarmth(dt) {
   const p = G.player, playing = F.playing, pace = F.pace;
   if (playing && G.started) {
     // warmth follows your pace (see PACE): still is coldest, a walk is warm, a boosted dash warmest
-    // Inside a building the same rules hold (creeping keeps you level, walking warms you), and
-    // whatever you'd lose by standing still, or by barely moving, is halved.
+    // Inside a building you warm up whatever you do: at least INSIDE_GAIN a second, standing still included.
     let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
-    if (G.inside && rate < 0) rate *= INSIDE_LOSS;
+    if (G.inside) rate = Math.max(rate, INSIDE_GAIN);
     if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
     G.warm = clamp(G.warm + rate * dt, 0, 100);
     // freezing: a shiver every second or so while the warning is up
