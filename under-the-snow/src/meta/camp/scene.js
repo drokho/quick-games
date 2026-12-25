@@ -10,7 +10,7 @@ import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
 import { el } from '../ui.js';
 import campArt from '../../art/gen/camp.webp';
 import baseArt from '../../art/gen/base.webp';
-import { PLAN, campScale, campStill } from '../../raid/camp.js';
+import { BASE_PLAN, PLAN, campScale, campStill } from '../../raid/camp.js';
 
 const K = 0.62;                       // the game's tilt: a circle on the ground is this tall
 const UW = 390;                       // the scene is laid out 390 units wide
@@ -48,6 +48,9 @@ export const BASE_SITE = {
   hasFire: false, stationsAlways: true, rowTitle: 'TAKEN', more: n => `+${n} MORE`, moreOnly: n => `: ${n}`,
   count: (n, all) => `${all - n} taken. ${n} left.`
 };
+
+// The base drawn the same way (the photograph base is BASE_SITE, `?basephoto`).
+export const BASE_DRAWN = { ...BASE_SITE, drawn: true, art: null, baseDrawn: true };
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -100,12 +103,12 @@ export function createCamp(opts = {}) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (SITE.drawn) {
       // the engine's view: `u` CSS pixels a world unit, the middle of the plan in the middle of the view
-      const u = campScale(w, h), UH = h / u, UWd = w / u, cx = UWd / 2, cy = UH * 0.5 + 8;
-      const Wp = (a, lift) => ({ x: cx + a[0] - PLAN.look[0], y: cy + (a[1] - PLAN.look[1]) * K - (lift || 0) });
+      const PL = SITE.baseDrawn ? BASE_PLAN : PLAN, u = campScale(w, h), UH = h / u, UWd = w / u, cx = UWd / 2, cy = UH * 0.5 + 8;
+      const Wp = (a, lift) => (a ? { x: cx + a[0] - PL.look[0], y: cy + (a[1] - PL.look[1]) * K - (lift || 0) } : null);
       return { w, h, dpr, u, UH, UW: UWd, ox: 0, oy: 0, cx, cy, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
-        lab: Wp(PLAN.lab, 12), workshop: Wp(PLAN.shop, 12), board: Wp(PLAN.board, 4), fire: Wp(PLAN.fire), pad: Wp(PLAN.pad), mast: Wp(PLAN.mast, 78),
-        labWin: Wp([PLAN.lab[0], PLAN.lab[1] + 38], 18), shopWin: Wp([PLAN.shop[0], PLAN.shop[1] + 38], 18), bench: Wp(PLAN.bench), pipe: Wp([PLAN.pipe[0], PLAN.pipe[1]], 46),
-        at: { sci: Wp(PLAN.sci), mech: Wp(PLAN.mech), pilot: Wp(PLAN.pilot) }, tentAll: PLAN.tents.map(a => Wp(a, 6)), tents: PLAN.tents.map(a => Wp(a, 6)) };
+        lab: Wp(PL.lab, 12), workshop: Wp(PL.shop, 12), board: Wp(PL.board, 4), fire: Wp(PL.fire), pad: Wp(PL.pad), mast: Wp(PL.mast, 78),
+        labWin: Wp([PL.lab[0], PL.lab[1] + 38], 18), shopWin: Wp([PL.shop[0], PL.shop[1] + 38], 18), bench: Wp(PL.bench), pipe: Wp(PL.pipe, 46),
+        at: { sci: Wp(PL.sci), mech: Wp(PL.mech), pilot: Wp(PL.pilot) }, tentAll: PL.tents.map(a => Wp(a, 6)), tents: PL.tents.map(a => Wp(a, 6)), guards: (PL.guards || []).map(g => ({ ...Wp(g), facing: g[2] })) };
     }
     const u = Math.min(Math.max(w / UW, h / IH), h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2, oy = UH - IH;
     const P = (fx, fy) => ({ x: fx * UW, y: oy + fy * IH });
@@ -158,6 +161,8 @@ export function createCamp(opts = {}) {
       if (rel) ghosts.push({ p, x: rel.x + (rel.x < F.x ? -14 : 14), y: rel.y + 4, small: !!(LOOKS[p.kind] || {}).child });
       else if (shown.has(p.id)) { ghosts.push({ p, x: 26 + row * gap, y: L.rowY - (row % 2) * 3, small: !!(LOOKS[p.kind] || {}).child }); row++; }
     }
+    // the base's guards: soldiers at their posts (they are not people you can open)
+    for (const [i, g] of (L.guards || []).entries()) actors.push({ p: { id: 'guard' + i, kind: 'soldier', state: 'saved' }, x: g.x, y: g.y, facing: g.facing, pose: 'stand', guard: true });
     L.rowN = row; walker = null; nextWalk = t + 4;
   }
 
@@ -169,10 +174,10 @@ export function createCamp(opts = {}) {
     x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
     if (SITE.drawn) {
       // the engine draws the camp as it stands now (how many tents, which lamps) and this layer keeps the picture
-      const r = view.getBoundingClientRect(), nT = Math.min(3, 1 + st);
+      const r = view.getBoundingClientRect(), nT = Math.min(L.tentAll.length, 1 + st);
       L.tents = L.tentAll.slice(0, nT);
       x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0f16'; x.fillRect(0, 0, back.width, back.height);
-      const ok = campStill({ s: u, cx: r.left + L.cx * u, cy: r.top + L.cy * u, camp: { tents: nT, lit: Math.min(nT, Math.ceil(n / 2)), crates: st >= 2, fire: n > 0, labDark: !!(B.lab && B.lab.built === false) } },
+      const ok = campStill({ s: u, cx: r.left + L.cx * u, cy: r.top + L.cy * u, camp: { site: SITE.baseDrawn ? 'base' : 'camp', tents: nT, lit: Math.min(nT, Math.ceil(n / 2)), crates: st >= 2 || !!SITE.baseDrawn, fire: n > 0, labDark: !!(B.lab && B.lab.built === false) } },
         (gcv, gd) => x.drawImage(gcv, r.left * gd, r.top * gd, w * gd, h * gd, 0, 0, back.width, back.height));
       if (!ok && stillTries++ < 20) setTimeout(() => { built = false; if (!running && L && data) drawBack(); }, 350);      // (the pictures were not all in: again shortly)
       x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
@@ -240,7 +245,7 @@ export function createCamp(opts = {}) {
     if (n > 0 && SITE.hasFire) { const R = (110 + big * 60) * (0.96 + fl * 0.05); x.globalAlpha = 0.72 * fl; x.drawImage(gFire, F.x - R, F.y - R * K, R * 2, R * 2 * K); x.globalAlpha = 1; }
     for (const tn of L.lit || []) { const f = 0.78 + Math.sin(t * 5 + tn.x) * 0.08 + Math.sin(t * 13 + tn.y) * 0.05; x.globalAlpha = 0.5 * f; x.drawImage(gLamp, tn.x - 30, tn.y - 26, 60, 44); x.globalAlpha = 1; }
     for (const [lx, ly] of L.lamps || []) { const f = 0.8 + Math.sin(t * 8 + lx) * 0.1; x.globalAlpha = 0.3 * f; x.drawImage(gLamp, lx - 34, ly - 10, 68, 68 * K * 0.6); x.globalAlpha = 0.8 * f; x.drawImage(gLamp, lx - 9, ly - 14, 18, 18); x.fillStyle = '#ffe2a0'; x.fillRect(lx - 0.8, ly - 5.8, 1.6, 1.6); x.globalAlpha = 1; }
-    { const blink = (t % 2.4) < 0.25 ? 1 : 0.25; x.globalAlpha = blink; x.drawImage(gRed, L.mast.x - 9, L.mast.y - 9, 18, 18); x.fillStyle = '#ff5a48'; x.fillRect(L.mast.x - 0.9, L.mast.y - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
+    if (L.mast) { const blink = (t % 2.4) < 0.25 ? 1 : 0.25; x.globalAlpha = blink; x.drawImage(gRed, L.mast.x - 9, L.mast.y - 9, 18, 18); x.fillStyle = '#ff5a48'; x.fillRect(L.mast.x - 0.9, L.mast.y - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
     if (B.lab && B.lab.built !== false) {
       const pulse = B.lab.hasNew ? 0.55 + Math.sin(t * 3.2) * 0.4 : 0.22 + Math.sin(t * 0.9) * 0.05;
       x.globalAlpha = Math.max(0, pulse); x.drawImage(gTeal, L.labWin.x - 40, L.labWin.y - 30, 80, 60); x.globalAlpha = 1;
@@ -298,7 +303,7 @@ export function createCamp(opts = {}) {
   function nearest(e, reach) {
     if (!L) return null; const r = live.getBoundingClientRect(), px = (e.clientX - r.left - L.ox) / L.u, py = (e.clientY - r.top) / L.u;
     let best = null, bd = reach / Math.min(1, L.u);
-    for (const a of [...actors.map(a => ({ p: a.p, x: a.x, y: a.y - 20 })), ...ghosts.map(g => ({ p: g.p, x: g.x, y: g.y - 18 }))]) { const d = Math.hypot(a.x - px, (a.y - py) * 0.7); if (d < bd) { bd = d; best = a.p; } }
+    for (const a of [...actors.filter(a => !a.guard).map(a => ({ p: a.p, x: a.x, y: a.y - 20 })), ...ghosts.map(g => ({ p: g.p, x: g.x, y: g.y - 18 }))]) { const d = Math.hypot(a.x - px, (a.y - py) * 0.7); if (d < bd) { bd = d; best = a.p; } }
     return best;
   }
   live.addEventListener('click', e => { const best = nearest(e, 26); if (best) tap('person', best); });
@@ -329,7 +334,7 @@ export function createCamp(opts = {}) {
     destroy() { api.stop(); if (ro) ro.disconnect(); ro = null; root.remove(); pics.clear(); },
     // for tests: where the buttons and people are (CSS pixels within the scene), and what stage it's at
     spots: () => Object.fromEntries(Object.keys(NAMES).map(id => { const r = spotBtn[id].getBoundingClientRect(); return [id, { x: r.left, y: r.top, w: r.width, h: r.height }]; })),
-    people: () => L ? [...actors.map(a => ({ id: a.p.id, state: 'saved', x: L.ox + a.x * L.u, y: (a.y - 20) * L.u })), ...ghosts.map(g => ({ id: g.p.id, state: g.p.state, x: L.ox + g.x * L.u, y: (g.y - 18) * L.u }))] : [],
+    people: () => L ? [...actors.filter(a => !a.guard).map(a => ({ id: a.p.id, state: 'saved', x: L.ox + a.x * L.u, y: (a.y - 20) * L.u })), ...ghosts.map(g => ({ id: g.p.id, state: g.p.state, x: L.ox + g.x * L.u, y: (g.y - 18) * L.u }))] : [],
     info: () => ({ stage: stageOf(saved().length), tents: L && L.lit ? L.lit.length : 0, running, units: L ? { u: L.u, UH: L.UH } : null })
   };
   return api;

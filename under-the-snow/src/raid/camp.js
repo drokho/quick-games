@@ -17,7 +17,7 @@ import { borrowLevel } from '../level.js';
 import { RAID_LEVEL } from '../levels/raid.js';
 import { paintGiant } from '../meta/raid/scenes.js';
 import { spawnMonster } from '../monsters/index.js';
-import { SEIZE_TIME } from '../party/losses.js';
+import { SEIZE_TIME, seize } from '../party/losses.js';
 import { PACE } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { placeCocoons } from '../world/cocoons.js';
@@ -33,6 +33,17 @@ export const PLAN = {
   tents: [[-128, 112], [-106, 204], [152, 80]], pad: [112, 200],
   sci: [-82, -98], mech: [82, -52], pilot: [50, 152], bench: [70, -62], pipe: [142, -150]
 };
+// THE MILITARY BASE, after the raid: the same kind of place, laid out the same way (the lab and the workshop stand where
+// the camp's did, so the screen's buttons do too), inside a wall with a gate, under floodlights, beside the airstrip.
+export const BASE_PLAN = {
+  wide: 400, deep: 640, look: [0, 4], base: true,
+  fire: [0, 40], lab: [-104, -150], shop: [108, -104], mast: null, board: [-138, 24], crates: [168, -24],
+  tents: [[152, 80]], pad: [112, 206], hangar: [-106, 176], towers: [[-178, -212], [178, -212], [190, 254]], wallY: -262, strip: 304,
+  sci: [-30, 22], mech: [82, -52], pilot: [50, 160], bench: [70, -62], pipe: null,
+  guards: [[-34, -238, 4], [36, -238, 4], [160, 150, 6], [-168, -60, 2], [-40, 200, 3]]
+};
+const plan = () => (G.level && G.level.camp && G.level.camp.site === 'base' ? BASE_PLAN : PLAN);
+const TOWER_W = 34, TOWER_H = TOWER_W * 453 / 90;
 const MAST_H = 78;
 const HORIZON = -384;                 // behind the trees the ground ends, and the mountain stands (drawCampFar)
 const C = () => ({ x: MAP_W / 2, y: MAP_H / 2 });
@@ -49,15 +60,16 @@ function aim(R, wx, wy, sx, sy) { R.cam.x = wx - sx / S + VW / 2; R.cam.y = wy -
 
 // ---------- the map ----------
 export function makeCampMap() {
-  const c = C(), R = rng(77), r = (a, b) => a + R() * (b - a), o = G.level.camp || {}, start = at(PLAN.fire);
-  G.pad = at(PLAN.pad);
-  G.huts = [{ ...at(PLAN.lab), kind: 'lab', role: PEOPLE.sci, found: true, see: 0, dark: !!o.labDark }, { ...at(PLAN.shop), kind: 'cabin', see: 0 }];
+  const PL = plan(), c = C(), R = rng(PL.base ? 31 : 77), r = (a, b) => a + R() * (b - a), o = G.level.camp || {}, start = at(PL.fire);
+  G.pad = at(PL.pad);
+  G.huts = [{ ...at(PL.lab), kind: 'lab', role: PEOPLE.sci, found: true, see: 0, dark: !!o.labDark }, { ...at(PL.shop), kind: PL.base ? 'shed' : 'cabin', see: 0 }];
   G.bumps = []; G.scenery = [];
   // the trees stand round the camp, thick behind it and thin in front
   for (let i = 0; i < 3200 && G.scenery.length < 300; i++) {
     const x = r(c.x - 820, c.x + 820), y = i < 1500 ? r(c.y + HORIZON + 8, c.y - 246) : r(c.y + HORIZON + 8, c.y + 800), e = Math.hypot((x - c.x) / 204, (y - c.y - 10) / 356);
     if (e < 1 || (y > c.y + 180 && R() < 0.72) || (y > c.y - 240 && y <= c.y + 180 && R() < 0.4)) continue;
     if (Math.abs(x - c.x + 30) < 26 && y < c.y) continue;                 // the way up into the trees
+    if (PL.base && y > c.y + PL.wallY - 10 && (Math.abs(x - c.x) < 330 || y > c.y + PL.strip - 70)) continue;      // the base: nothing grows inside the wall or on the strip
     const q = G.scenery.length % 7 === 0 ? { x, y, rock: true, s: r(0.7, 1.4), v: R() } : { x, y, s: r(0.8, 1.35), v: R() };
     if (sceneryFits(q)) G.scenery.push(q);
   }
@@ -65,15 +77,20 @@ export function makeCampMap() {
   return start;
 }
 function propsFor(o) {
-  const n = o.tents == null ? 3 : o.tents, list = [{ n: 'board', ...at(PLAN.board), w: 34 }];
-  [['tent1', 86], ['tent2', 68], ['tent1', 78, true]].slice(0, n).forEach(([name, w, flip], i) => list.push({ n: name, ...at(PLAN.tents[i]), w, flip: !!flip, tent: true, lit: i < (o.lit == null ? 3 : o.lit) }));
-  if (o.crates !== false) list.push({ n: 'crates', ...at(PLAN.crates), w: 52 });
+  const PL = plan(), n = Math.min(PL.tents.length, o.tents == null ? 3 : o.tents), list = [{ n: 'board', ...at(PL.board), w: 34 }];
+  if (PL.base) {
+    for (let wx = -505; wx <= 505; wx += 101) list.push(wx === 0 ? { n: 'gate', ...at([4, PL.wallY + 6]), w: 104, flat: true } : { n: 'wall', ...at([wx, PL.wallY]), w: 104, flat: true });
+    list.push({ n: 'hangar', ...at(PL.hangar), w: 150 });
+    for (const q of PL.towers) list.push({ n: 'tower', ...at(q), w: TOWER_W, tower: true });
+  }
+  [['tent1', 86], ['tent2', 68], ['tent1', 78, true]].slice(0, n).forEach(([name, w, flip], i) => list.push({ n: name, ...at(PL.tents[i]), w, flip: !!flip, tent: true, lit: i < (o.lit == null ? 3 : o.lit) }));
+  if (o.crates !== false) list.push({ n: 'crates', ...at(PL.crates), w: 52 });
   return list;
 }
 // (from raidSetup in descent.js, for a level with `cine`)
 export function campSetup() {
-  const c = C(), lv = G.level, o = lv.camp || {}, p = G.player, fire = at(PLAN.fire);
-  const R = G.raid = { cine: true, still: !!lv.still, t: 0, n: 0, wait: 0, phase: 'idle', cam: { x: c.x, y: c.y }, camP: null, s: 0, fire, fireK: o.fire === false ? 0 : 1, mastOn: true,
+  const PL = plan(), c = C(), lv = G.level, o = lv.camp || {}, p = G.player, fire = at(PL.fire);
+  const R = G.raid = { cine: true, still: !!lv.still, t: 0, n: 0, wait: 0, phase: 'idle', cam: { x: c.x, y: c.y }, camP: null, s: 0, fire, base: !!PL.base, fireK: o.fire === false || PL.base ? 0 : 1, mastOn: !PL.base,
     props: propsFor(o), fly: [], wrecks: [], told: {}, gate: { x: -999, y: -999, open: true, k: 1 }, names: {}, stage: 0, white: 0, tG: null, tB: null, wreck: false, dir: null };
   G.seizeTold = true; G.started = false;
   if (R.still) { p.gone = true; return; }
@@ -90,7 +107,7 @@ export function campSetup() {
   const mob = G.party.filter(f => f.crowd), half = Math.ceil(mob.length / 2);
   R.order = mob.map((_, i) => mob[i % 2 ? half + (i >> 1) : i >> 1]).filter(Boolean);
   R.gap = Math.min(T.gap, T.span / Math.max(1, R.order.length));
-  R.left = 1 + cast.length; R.rnd = rng(5); G.hauls = [];
+  R.left = 1 + cast.length; R.rnd = rng(5); G.hauls = []; R.hunt = []; R.paths = [];
   frame(R, 0, 0, 1);
 }
 
@@ -115,8 +132,11 @@ export function campStill(o, use) {
 // ---------- the script ----------
 // Seconds on the scene's clock. The attack is timed, not hunted: every take happens on its beat, so every run shows
 // the same thing. The breach and what follows are timed from when it starts (tB).
-const T = { signs: 2.2, sci: 4.4, come: 6.4, first: 8.2, gap: 1.15, span: 9, gather: 1.7, flee: 1.5, w0: 5.2, w1: 5.9, w2: 6.6, w3: 7.8, run: 8.1 };
+const T = { signs: 2.2, sci: 4.4, come: 6.0, first: 9.5, lead: 3.1, gap: 1.15, span: 9, gather: 1.7, flee: 1.5, w0: 5.2, w1: 5.9, w2: 6.6, w3: 7.8, run: 8.1 };
 const SPAWN = [[-110, -292], [132, -300], [-236, 300]], FROM = [[-420, -330], [430, -332], [-700, 380]];
+// THE WAYS IN: they come under the snow the way they do in a level (the moving mound, the furrow behind it), down
+// the trodden way out of the trees and in from the open sides, clear of the buildings, the tents and the mast.
+const LANES = [[-28, -344], [-344, -72], [344, 28], [-20, 424]];
 const WORD = ['None', 'One', 'Two', 'Three', 'Four', 'Five'];
 export const CINE_LEN = 34;                                   // about how long it runs to the Run button with a full camp
 function say(text) { const R = G.raid; if (R.cap === text) return; R.cap = text; const h = G.level.cineOn; if (h && h.cap) h.cap(text); }
@@ -155,6 +175,7 @@ function people(R, dt) {
     }
     if (R.phase === 'idle') { if (R.t > T.sci + 1.2 && f.cast) { f.hx = (c.x - 58 - f.x) / 80; f.hy = -0.8; } continue; }
     if (R.phase === 'panic') {
+      if (R.order[R.n] === f && R.t > T.first + R.n * R.gap - 0.55) { f.moving = false; continue; }      // the one it has come for: rooted to the spot
       f.tw -= dt;
       if (f.tw <= 0 || dist(f, { x: f.solo.tx, y: f.solo.ty }) < 6) { const q = bolt(R, f, c); f.solo = { tx: q.x, ty: q.y }; f.tw = 0.6 + R.rnd() * 0.9; }
       runSolo(f, dt); continue;
@@ -194,7 +215,7 @@ function destroy(R) {
   R.wreck = true; R.fireK = 0; R.mastOn = false; R.fly.length = 0;
   for (const h of G.huts) R.wrecks.push({ n: h.kind === 'lab' ? 'wreck-lab' : 'wreck-cabin', x: h.x + (h.x - c.x) * 0.12, y: h.y + 10, w: 118 });
   for (const q of R.props) if (q.tent) R.wrecks.push({ n: 'wreck-tent', x: q.x + (q.x - c.x) * 0.2, y: q.y + (q.y - c.y) * 0.15, w: 84 });
-  G.huts = []; R.props = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.blood = []; G.furrows = []; G.prints = [];
+  G.huts = []; R.props = []; R.paths = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.blood = []; G.furrows = []; G.prints = [];
   G.scenery = G.scenery.filter(o => Math.hypot(o.x - c.x, (o.y - c.y) * 0.8) > 290);
   G.party = []; G.player.gone = true;                     // the five of you have gone: down the mountain
 }
@@ -206,7 +227,7 @@ export function updateCamp(dt) {
   G.pops.length = 0; G.warm = 100; G.hp = Math.max(G.hp, 80); G.boost = 0; G.medicCd = 99; G.mechCd = 99; G.away = [];      // (no words, no skills going off: it is a scene)
   // ---- what is said
   if (R.t > 0.8 && R.t < 4.0) say('The camp. Everyone you brought home.');
-  else if (R.t > T.sci && R.t < T.first - 0.4) say(`${G.level.cineNames && G.level.cineNames.sci || 'Ansel'} is listening to something.`);
+  else if (R.t > T.sci && R.t < T.come + 1.4) say(`${G.level.cineNames && G.level.cineNames.sci || 'Ansel'} is listening to something.`);
   else if (!R.wreck) say('');
   // ---- the camera
   if (R.phase === 'idle') { const up = ease(span(R.t, T.signs, T.signs + 2)) * (1 - ease(span(R.t, T.come, T.first - 0.3))); frame(R, 0, -150 * up, 1); }
@@ -216,19 +237,37 @@ export function updateCamp(dt) {
   else if (R.phase === 'flee') frame(R, (p.x - c.x) * 0.5, (p.y - c.y) * 0.86 - 96, 1.08);
   else frame(R, 0, 0, 1);
   // ---- the attack: one after another they come up out of the snow beside someone, take hold, and drag them straight off
-  if (R.phase === 'idle' && R.t > T.first - 0.5) R.phase = 'panic';
+  // each of them has someone it is coming for; it is sent in so as to arrive on its beat
+  R.order.forEach((f, i) => {
+    const due = T.first + i * R.gap, t0 = Math.min(due - T.lead, T.come + i * 0.35 + (i > 3 ? 99 : 0));
+    if (R.hunt[i] || R.t < (i > 3 ? due - T.lead : t0) || R.phase === 'gather' || R.tB != null) return;
+    const q = at(LANES[i % 4]), m = spawnMonster('leviathan', 500);
+    m.x = q.x + (R.rnd() - 0.5) * 36; m.y = q.y + (R.rnd() - 0.5) * 36; m.a = Math.atan2(f.y - m.y, f.x - m.x); m.hist = []; m.trail = []; m.state = 'hunt'; m.rest = 0; m.lane = q; m.mine = f;
+    R.hunt[i] = m; R.paths.push({ m, pts: [{ x: m.x, y: m.y }] });
+  });
+  for (const m of G.beasts) if (m.mine && !m.fed && !m.mine.seized && G.party.includes(m.mine)) { m.prey = m.mine; m.preyBy = 'raid'; m.preyEdge = 2.3; m.preyTurn = 2.5; }
+  for (const q of R.paths) if (G.beasts.includes(q.m)) { const l = q.pts[q.pts.length - 1]; if (Math.hypot(q.m.x - l.x, q.m.y - l.y) > 8) q.pts.push({ x: q.m.x, y: q.m.y }); }
+  if (R.phase === 'idle' && R.t > T.first - 1.1) R.phase = 'panic';
   if (R.phase === 'panic') {
     const due = T.first + R.n * R.gap, f = R.order[R.n];
     if (f && R.t >= due && !G.seize) {
       R.n++;
-      if (!f.seized && !f.gone && G.party.includes(f)) { scriptTake(f); if (G.seize) { G.seize.t = SEIZE_TIME - 0.32; const b = G.seize.b, a = Math.atan2(f.y - c.y, f.x - c.x); b.x = f.x + Math.cos(a) * 22; b.y = f.y + Math.sin(a) * 22; b.a = a + Math.PI; } }
+      if (!f.seized && !f.gone && G.party.includes(f)) {
+        const b = R.hunt[R.n - 1];
+        if (b && G.beasts.includes(b) && !b.fed) {
+          // the one that came for them: up out of the snow right beside them (brought the last of the way if it is not there yet)
+          if (dist(b, f) > 30) { const a = Math.atan2(b.y - f.y, b.x - f.x); b.x = f.x + Math.cos(a) * 24; b.y = f.y + Math.sin(a) * 24; b.a = a + Math.PI; }
+          b.prey = null; b.preyBy = null; b.rise = 1; f.solo = null; seize(b, f); if (G.seize && G.seize.f === f) G.seize.script = true;
+        } else scriptTake(f);
+        if (G.seize) G.seize.t = SEIZE_TIME - 0.32;
+      }
       // each one that goes puts a light out
       if (R.n === 2 && G.huts[0]) G.huts[0].dark = true; else if (R.n === 4 && G.huts[1]) G.huts[1].dark = true; else if (R.n === 5) R.mastOn = false; else if (R.n >= 3) { const q = R.props.find(k => k.tent && k.lit); if (q) q.lit = false; }
     }
     if (!f && !G.seize && R.t > T.first + R.order.length * R.gap + 0.6) { R.phase = 'gather'; R.tG = R.t; }
   }
   // (whoever has just been taken is dragged straight out of the camp, away from the fire)
-  if (G.haul && !G.haul.set) { const h = G.haul, a = Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; const bl = G.blood[G.blood.length - 1]; if (bl && !bl.small) { bl.small = true; for (const o of bl.blobs) { o.r *= 0.42; o.dx *= 0.5; o.dy *= 0.5; } } }      // (a mark on the snow, not a pool: there are many of them)
+  if (G.haul && !G.haul.set) { const h = G.haul, a = h.b.lane ? Math.atan2(h.b.lane.y - h.f.y, h.b.lane.x - h.f.x) : Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; /* back the way it came */ h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; const bl = G.blood[G.blood.length - 1]; if (bl && !bl.small) { bl.small = true; for (const o of bl.blobs) { o.r *= 0.42; o.dx *= 0.5; o.dy *= 0.5; } } }      // (a mark on the snow, not a pool: there are many of them)
   if (R.tG != null && !R.wreck) {
     const g = R.t - R.tG;
     G.shake = Math.max(G.shake, 1.5 + g * 2.6);
@@ -344,10 +383,22 @@ export function drawCampFlat() {
   // the way up into the trees: a trodden groove
   x.lineCap = 'round'; x.lineJoin = 'round';
   const way = () => { x.beginPath(); x.moveTo(c.x - 12, c.y - 60); x.bezierCurveTo(c.x - 60, c.y - 170, c.x + 2, c.y - 270, c.x - 34, c.y - 40 + HORIZON); };
-  x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke();
+  if (R.base) {
+    // the airstrip: cleared tarmac with snow blown across it, a broken centre line
+    const sy = c.y - 40 + BASE_PLAN.strip, g = x.createLinearGradient(0, sy - 40, 0, sy + 40); g.addColorStop(0, 'rgba(60,72,90,0)'); g.addColorStop(0.14, 'rgba(44,54,70,.94)'); g.addColorStop(0.86, 'rgba(38,48,62,.94)'); g.addColorStop(1, 'rgba(60,72,90,0)');
+    x.fillStyle = g; x.fillRect(c.x - 1100, sy - 40, 2200, 80);
+    x.fillStyle = 'rgba(226,234,244,.22)'; for (let i = 0; i < 60; i++) x.fillRect(c.x - 1080 + ((i * 197) % 2160), sy - 30 + ((i * 53) % 60), 30 + (i % 5) * 16, 2.4);
+    x.fillStyle = 'rgba(232,238,246,.7)'; for (let i = -18; i <= 18; i++) x.fillRect(c.x + i * 60 - 14, sy - 1.6, 28, 3.2);
+  }
+  else { x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke(); }
+  for (const q of R.paths || []) {
+    const P = q.pts; if (P.length < 2) continue;
+    const line = () => { x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); };
+    x.strokeStyle = 'rgba(250,253,255,.7)'; x.lineWidth = 19; line(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.42)'; x.lineWidth = 12; line(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.3)'; x.lineWidth = 4.5; line(); x.stroke();
+  }
   if (R.tB != null) drawBreak(R, R.wreck ? 99 : R.t - R.tB);
   x.fillStyle = 'rgba(40,60,96,.3)';
-  for (const q of R.props) if (!q.gone) { x.beginPath(); x.ellipse(q.x + 4, q.y + 2, q.w * 0.5, q.w * 0.2, 0, 0, 7); x.fill(); }
+  for (const q of R.props) if (!q.gone && !q.flat) { const sw = q.tower ? 12 : q.w * 0.5; x.beginPath(); x.ellipse(q.x + 4, q.y + 2, sw, sw * 0.4, 0, 0, 7); x.fill(); }
   for (const q of R.wrecks) { if (q.n === 'wreck-mast') continue; x.globalAlpha = q.t0 ? ease(span(R.t, q.t0, q.t0 + 0.5)) : 1; flatGen(q.n, q.x, q.y, q.w); x.globalAlpha = 1; }
 }
 function drawMast(R) {
@@ -410,7 +461,7 @@ export function drawCampUp(put) {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast);
   for (const q of R.props) if (!q.gone) put(q.y, () => drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
-  put(m.y, () => drawMast(R));
+  if (!R.base) put(m.y, () => drawMast(R));
   // window panes: the lab's are teal, and a building whose light has died has dark ones
   for (const h of G.huts) if (h.dark || h.kind === 'lab') put(h.y + HUT_D / 2 + 0.6, () => {
     const s = genMeta('hut-' + h.kind); if (!s || !s.m.win) return;
@@ -421,7 +472,7 @@ export function drawCampUp(put) {
   for (let i = 0; i < 2; i++) put(c.y - 40 + HORIZON + 30 + i * 70, () => { const drift = R.still ? 0 : G.t * (5 + i * 3); for (let j = 0; j < 7; j++) { const px = c.x - 660 + ((j * 230 + i * 110 + drift) % 1380); puff(px, Y(c.y - 40 + HORIZON + 30 + i * 70) - 26, 320, 64 - i * 14, 0.2 - i * 0.06); } });
   // snow thrown up where each crack is opening
   if (R.tips && R.tB != null && !R.wreck) for (const q of R.tips) put(q.y + 2, () => { for (let j = 0; j < 3; j++) puff(q.x + Math.sin(G.t * 23 + j * 2) * 8, Y(q.y) - 6 - j * 9, 44 - j * 8, 30 - j * 5, 0.5 - j * 0.12); });
-  if (!R.wreck) put(c.y + 1, () => drawFire(R));
+  if (!R.wreck && !R.base) put(c.y + 1, () => drawFire(R));
   for (const f of R.fly) put(f.y + 40, () => { ctx.save(); ctx.translate(f.x, Y(f.y) - f.z); ctx.rotate(f.rot); drawGen(f.n, 0, f.w * 0.2, f.w, f.flip); ctx.restore(); });
   if (R.tG != null && R.tB == null) put(c.y + 2, () => {
     // the ground lifting before it comes
@@ -437,11 +488,17 @@ export function campLights(pool) {
   const c = R.fire, m = at(PLAN.mast);
   pool(c.x, c.y + HORIZON - 500, 700, 0.6);                    // the mountain and the mist behind the trees
   if (R.wreck) { pool(c.x, c.y + 40, 560, 0.62); return; }
+  if (R.base) {
+    // floodlights: a hard pool under each tower thrown in toward the yard, and the lamp over the hangar's door
+    for (const q of R.props) if (q.tower) { const dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy) || 1; pool(q.x + dx / d * 70, q.y + dy / d * 70, 190, 0.72); pool(q.x, q.y, 60, 0.5); }
+    const hg = at(BASE_PLAN.hangar); pool(hg.x + 40, hg.y + 14, 70, 0.5); pool(c.x, c.y - 40 + BASE_PLAN.strip, 420, 0.3);
+  }
   if (R.phase === 'flee') pool(G.player.x, G.player.y + 10, 150, 0.5);
   pool(c.x, c.y - 30, 470, 0.3);                              // the night is never black over the camp: snow light
   for (const h of G.huts) if (!h.dark) pool(h.x, h.y + 30, 96, 0.5);
   if (R.fireK > 0.02) pool(c.x, c.y, 130 + 80 * R.fireK, Math.min(1, R.fireK + 0.15) * (0.9 + (R.still ? 0 : Math.sin(G.t * 9) * 0.05)));
   if (R.mastOn) pool(m.x, m.y, 46, 0.4);
+  for (const b of G.beasts) pool(b.x, b.y, 110, 0.34);            // (the snow lifted a little where each of them is, so their coming can be followed; they give no light)
   for (const q of R.props) if (q.tent && q.lit && !q.gone) pool(q.x, q.y + 10, 50, 0.5);
   if (R.tB != null) { const k = ease(span(R.t - R.tB, 0, 0.8)); pool(c.x, c.y - 300, 560, 0.72 * k); pool(c.x, c.y, 330, 0.8 * k); }
   else if (R.t > T.signs && R.t < T.come + 3) { const k = ease(span(R.t, T.signs, T.signs + 1.5)) * (1 - ease(span(R.t, T.come + 1, T.come + 3))); SPAWN.forEach(([dx, dy]) => pool(c.x + dx, c.y - 40 + dy - 90, 230, 0.42 * k)); }
@@ -459,6 +516,11 @@ export function drawCampGlow() {
     const yf = Y(h.y + HUT_D / 2), s = genMeta('hut-lab'), win = s && s.m.win ? s.m.win : [0.31, 0.69, 0.42], wy = yf - HUT_H + HUT_H * win[2];
     for (const f of [win[0], win[1]]) { const wx = h.x - HUT_W / 2 + HUT_W * f, g = x.createRadialGradient(wx, wy, 1, wx, wy, 19); g.addColorStop(0, 'rgba(80,240,222,.6)'); g.addColorStop(1, 'rgba(80,240,222,0)'); x.fillStyle = g; x.fillRect(wx - 20, wy - 20, 40, 40); }
     x.save(); x.translate(h.x, yf + 16); x.scale(1, K); const g = x.createRadialGradient(0, 0, 4, 0, 0, 84); g.addColorStop(0, 'rgba(70,225,208,.26)'); g.addColorStop(1, 'rgba(70,225,208,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 84, 0, 7); x.fill(); x.restore();
+  }
+  if (R.base) {
+    // the floodlights themselves, and the strip's lights running away either side
+    for (const q of R.props) if (q.tower) { const ly = Y(q.y) - TOWER_H + 6, g = x.createRadialGradient(q.x, ly, 1, q.x, ly, 30); g.addColorStop(0, 'rgba(236,244,255,.85)'); g.addColorStop(0.3, 'rgba(200,220,250,.3)'); g.addColorStop(1, 'rgba(200,220,250,0)'); x.fillStyle = g; x.fillRect(q.x - 30, ly - 30, 60, 60); }
+    const sy = c.y - 40 + BASE_PLAN.strip; for (let i = -18; i <= 18; i++) for (const e of [-34, 34]) { const lx = c.x + i * 60, ly = Y(sy + e), on = R.still ? 1 : 0.55 + 0.45 * Math.sin(G.t * 3 - i * 0.6); x.fillStyle = `rgba(255,196,96,${0.75 * on})`; x.beginPath(); x.arc(lx, ly, 1.6, 0, 7); x.fill(); x.fillStyle = `rgba(255,180,80,${0.16 * on})`; x.beginPath(); x.arc(lx, ly, 6, 0, 7); x.fill(); }
   }
   x.globalCompositeOperation = 'source-over';
   if (!R.still && R.t > T.signs && R.t < T.come + 2.5) {

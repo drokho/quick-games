@@ -15,6 +15,7 @@ import { S, Y, ctx, dpr } from '../core/view.js';
 // pack: backpack | satchel | medbag.  extras: belt, stripes, cross, furCollar, glasses, beard,
 // moustache, longHair, stoop, child (a child's proportions), crutch (set by the pose, not here).
 export const LOOKS = {
+  soldier:  { coat: '#55603f', trousers: '#3d4431', boots: '#1c1a14', gloves: '#23271c', scarf: '#3d4431', skin: '#d9b08c', hair: '#2a1a12', hat: ['hardhat', '#4c563a', '#6d7853'], belt: true, pack: 'backpack', packColor: '#3e4630', build: 1.06 },      // (the base's guards: meta/camp/scene.js)
   player:   { coat: '#1d2a3a', trousers: '#566273', boots: '#2a1d14', gloves: '#101820', scarf: '#d83a2e', skin: '#e9c3a0', hair: '#4a3323', hat: ['knit', '#d83a2e', '#ffffff'], pack: 'backpack', packColor: '#8a6a3a', quilt: true },
   sci:      { coat: '#8e5bd0', trousers: '#39324a', boots: '#3a2a22', gloves: '#2c2440', scarf: '#f0e4c8', skin: '#c68a5e', hair: '#2a1a12', hat: ['beanie', '#f0e4c8', '#cdbf9c'], long: true, glasses: true, longHair: true, pack: 'satchel', packColor: '#5a4630', build: 0.92, tall: 0.97 },
   mech:     { coat: '#e08a1e', trousers: '#2f3a48', boots: '#221a14', gloves: '#3a3a3a', scarf: '#2f3a48', skin: '#f0cfae', hair: '#5b3a22', hat: ['hardhat', '#f6d21f', '#fff3a0'], stripes: true, belt: true, beard: true, build: 1.14 },

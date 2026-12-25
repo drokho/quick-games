@@ -156,7 +156,7 @@ export function drawHeli(pd, end) {
   const x = pd.x + (e ? e.dx : 0), gy = Y(pd.y - 18) - z;
   ctx.save();
   if (z > 0) { ctx.translate(x, gy - 20); ctx.rotate(-Math.min(0.16, z * 0.002)); ctx.translate(-x, -(gy - 20)); }   // nose down as it goes
-  const pic = G.raid && genHas('heli-mil') ? 'heli-mil' : 'heli';    // (the descent's pickup is the base's helicopter: the same machine in olive drab)
+  const pic = G.raid && (!G.raid.cine || G.raid.base) && genHas('heli-mil') ? 'heli-mil' : 'heli';    // (the descent's pickup is the base's helicopter: the same machine in olive drab)
   if (genHas(pic)) {
     // The photographed helicopter: side on, nose to the left, standing on its skids. It was made
     // with no blades, so the rotor and the tail rotor are still drawn here and still wind up and turn.

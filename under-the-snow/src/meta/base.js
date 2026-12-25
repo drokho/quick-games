@@ -9,7 +9,7 @@
 //   the helipad   and the big button in the bar: back to the map, in one tap
 // No timers, and nothing here blocks leaving. The scene only animates while the camp is the screen
 // you are looking at: it stops when the camp is hidden, behind a panel, or when the tab is.
-import { BASE_SITE, CAMP_DRAWN, CAMP_SITE, createCamp } from './camp/scene.js';
+import { BASE_DRAWN, BASE_SITE, CAMP_DRAWN, CAMP_SITE, createCamp } from './camp/scene.js';
 import { raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
@@ -73,7 +73,7 @@ export function pauseBase(on) { if (!camp || !baseOpen()) return; if (on) camp.s
 
 export function initBase() {
   root = screen('mBase', 'Camp');
-  campA = createCamp({ onTap, site: CAMP_DRAWN }); campB = createCamp({ onTap, site: BASE_SITE }); campP = createCamp({ onTap, site: CAMP_SITE });
+  campA = createCamp({ onTap, site: CAMP_DRAWN }); campB = createCamp({ onTap, site: /[?&]basephoto\b/.test(location.search) ? BASE_SITE : BASE_DRAWN }); /* the base is drawn by the game too; its photograph is behind ?basephoto */ campP = createCamp({ onTap, site: CAMP_SITE });
   root.append(campA.el, campB.el, campP.el);
   camp = campA; campB.el.hidden = true; campP.el.hidden = true;
   const fly = camp.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
