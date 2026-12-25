@@ -9,6 +9,7 @@ import artUrl from './menu-art.jpg';
 import { uiOpen } from '../core/settings.js';
 import { G } from '../core/state.js';
 import { $, show } from '../core/util.js';
+import { mountainClosed } from './raid/state.js';
 import { save, wipeSave } from './save.js';
 import { warningOpen } from './warning.js';
 import { replayIntro } from '../core/tutorial.js';
@@ -30,7 +31,7 @@ export function paintMenu() {
 function openPanel(p) {
   panel = p; show(p, true);
   (p === 'how' ? $('howClose') : p === 'introAsk' ? $('introPlay') : p === 'resumeAsk' ? $('resumeYes') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer; Play the intro is)
-  if (p === 'how') $('howText').scrollTop = 0;
+  if (p === 'how') { $('howLost').hidden = !mountainClosed(); $('howText').scrollTop = 0; }
 }
 function closePanel() {
   if (!panel) return;

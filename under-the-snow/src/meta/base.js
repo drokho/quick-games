@@ -10,7 +10,7 @@
 // No timers, and nothing here blocks leaving. The scene only animates while the camp is the screen
 // you are looking at: it stops when the camp is hidden, behind a panel, or when the tab is.
 import { BASE_DRAWN, BASE_SITE, CAMP_DRAWN, CAMP_SITE, createCamp } from './camp/scene.js';
-import { raidDone } from './raid/state.js';
+import { RAID_DEV, raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
 import { menuButton } from './metamenu.js';
@@ -22,8 +22,8 @@ let root = null, camp = null, campA = null, campB = null, campP = null, open = n
 // after the raid the camp is gone: the same screen shows the military base (the scene's second site), with the same panels
 function pickScene() {
   // the camp is the game's own drawn view; the photograph is kept behind `?campphoto` (or window.__campPhoto) to compare
-  const atBase = raidDone(), photo = /[?&]campphoto\b/.test(location.search) || !!window.__campPhoto, next = atBase ? campB : photo ? campP : campA;
-  for (const q of [campA, campB, campP]) if (q !== next) { q.stop(); q.el.hidden = true; const was = q.el.querySelector('.campFly'); if (was) was.removeAttribute('id'); }
+  const atBase = raidDone(), photo = RAID_DEV && (/[?&]campphoto\b/.test(location.search) || !!window.__campPhoto), next = atBase ? campB : photo ? campP : campA;
+  for (const q of [campA, campB, campP]) if (q && q !== next) { q.stop(); q.el.hidden = true; const was = q.el.querySelector('.campFly'); if (was) was.removeAttribute('id'); }
   next.el.hidden = false;
   const fly = next.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
   camp = next; root.setAttribute('aria-label', atBase ? 'The base' : 'Camp');
@@ -56,12 +56,12 @@ function onTap(id, detail) {
   if (id === 'lab') {
     const newFrom = seen.pages, newDevices = known().filter(d => !seen.known.includes(d));
     show('lab', panel(raidDone() ? 'The field lab' : 'The lab', [section('Pages found', journalView(levels, { newFrom })), section('What the lab has made', labView(levels, { newDevices }))], closePanel,
-      { lead: 'Every page you bring back tells the lab what is out there. The lab builds something to match.' }));
+      { lead: raidDone() ? 'The pages you brought down from the mountain, and what the lab made of them.' : 'Every page you bring back tells the lab what is out there. The lab builds something to match.' }));
     seen.pages = save().pages.length; seen.known = [...known()]; persist();
   } else if (id === 'workshop' || id === 'parts') {
     show('workshop', panel('The workshop', workshopView(), closePanel));
   } else if (id === 'board' || id === 'person') {
-    show('board', panel(raidDone() ? 'The missing' : 'Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: raidDone() ? 'Everyone the leviathans took. Tap a photo to see who they are.' : 'Tap a photo to see who they are.' }));
+    show('board', panel(raidDone() ? 'The missing' : 'Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: raidDone() ? 'Everyone who is not here. Tap a photo to see who they are.' : 'Tap a photo to see who they are.' }));
     seen.people = peopleMark(peopleNow(levels)); persist();
   } else if (id === 'belt') {
     show('belt', panel('Your belt', beltView(levels, null), closePanel, { lead: 'These go with you on every level until you change them.', foot: [deskButton('Done', closePanel)] }));
@@ -73,9 +73,10 @@ export function pauseBase(on) { if (!camp || !baseOpen()) return; if (on) camp.s
 
 export function initBase() {
   root = screen('mBase', 'Camp');
-  campA = createCamp({ onTap, site: CAMP_DRAWN }); campB = createCamp({ onTap, site: /[?&]basephoto\b/.test(location.search) ? BASE_SITE : BASE_DRAWN }); /* the base is drawn by the game too; its photograph is behind ?basephoto */ campP = createCamp({ onTap, site: CAMP_SITE });
-  root.append(campA.el, campB.el, campP.el);
-  camp = campA; campB.el.hidden = true; campP.el.hidden = true;
+  campA = createCamp({ onTap, site: CAMP_DRAWN }); campB = createCamp({ onTap, site: RAID_DEV && /[?&]basephoto\b/.test(location.search) ? BASE_SITE : BASE_DRAWN });      // (the photographs, to compare, are in the test build only: ?basephoto, ?campphoto)
+  if (RAID_DEV) campP = createCamp({ onTap, site: CAMP_SITE });
+  root.append(campA.el, campB.el); if (campP) { root.append(campP.el); campP.el.hidden = true; }
+  camp = campA; campB.el.hidden = true;
   const fly = camp.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
   root.append(menuButton());                     // top corner: Settings, How to play, Quit to main menu (meta/metamenu.js)
   // tests: the scene, the panel that is open, and a tap by name
@@ -91,6 +92,6 @@ export function showBase(lv, o) {
   camp.set(campData(levels, seenNow()));
   camp.start();
 }
-export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); campP.stop(); root.classList.remove('on'); }
+export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); if (campP) campP.stop(); root.classList.remove('on'); }
 export const baseOpen = () => root.classList.contains('on');
 export const basePanelOpen = () => !!open;

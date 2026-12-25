@@ -64,10 +64,10 @@ export function workshopView(onChange) {
     const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
     box.replaceChildren(...[
       partsTrays(have),
-      el('p', { class: 'deskSmall', text: 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
+      el('p', { class: 'deskSmall', text: mountainClosed() ? 'What you have is what you brought down from the mountain. It is kept for the next chapter.' : 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
       el('h3', { class: 'deskH', text: 'Build' }),
       workshopList(items, it => { if (build(it.id)) { paint(); if (onChange) onChange(); } }, have),
-      locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: 'A monster out there has no answer yet. Find the field notes about that monster in a chest and a scientist will build a device against it.' }) : null,
+      locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: mountainClosed() ? NO_ANSWER : 'A monster out there has no answer yet. Find the field notes about that monster in a chest and a scientist will build a device against it.' }) : null,
       el('h3', { class: 'deskH', text: 'Camp upgrades' }),
       workshopList(ups, it => { if (buyUpgrade(it.up)) { paint(); if (onChange) onChange(); } }, have)].filter(Boolean));
   };
@@ -85,7 +85,7 @@ export function journalPages(levels, newFrom = Infinity) {
 export function journalView(levels, o = {}) {
   const pages = journalPages(levels, o.newFrom);
   return el('div', { class: 'deskJournalView', id: 'mJournal' },
-    pages.some(p => p.found) ? null : el('p', { class: 'deskSmall', text: 'No pages yet. Each level has one, somewhere in its chests: the more chests you open, the likelier the next one holds it.' }),
+    pages.some(p => p.found) ? null : el('p', { class: 'deskSmall', text: mountainClosed() ? 'No pages came down from the mountain.' : 'No pages yet. Each level has one, somewhere in its chests: the more chests you open, the likelier the next one holds it.' }),
     deskJournal(pages));
 }
 // What the lab has made so far, and whether something out there still has no answer.
@@ -97,7 +97,7 @@ export function labView(levels, o = {}) {
     isNew(id) ? el('em', { class: 'deskNew', text: 'New' }) : null); });
   const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
   return el('div', { class: 'deskLab', id: 'mLab' }, el('ul', { class: 'deskList' }, made),
-    locked.length ? el('p', { class: 'deskSmall', id: 'mLabLocked', text: 'A monster out there has no answer yet. Bring back the field notes about that monster and the lab will build a device against it. If you meet the monster first, the lab works the device out afterwards.' })
+    locked.length ? el('p', { class: 'deskSmall', id: 'mLabLocked', text: mountainClosed() ? NO_ANSWER : 'A monster out there has no answer yet. Bring back the field notes about that monster and the lab will build a device against it. If you meet the monster first, the lab works the device out afterwards.' })
       : el('p', { class: 'deskSmall', text: 'The lab has an answer for everything you have met so far.' }));
 }
 
@@ -120,18 +120,21 @@ const subOf = q => `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a r
 // AFTER THE RAID (meta/raid/): the camp is gone and everyone who was at it has been taken, the three who came
 // down the mountain with you among them. Only Ansel is left. (The save's own records are not touched: this is
 // how the board and the base show them.)
+const NO_ANSWER = 'One of the monsters on the mountain never got its answer. The notes about that monster are still up there.';
 const LAST = {
   mech: q => `Taken at the gate on the way down. "When it opens, go. Do not wait for me."`,
   pilot: (q, c) => `Taken on the way down, leading the leviathans away from you. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
-  medic: (q, c) => `Went back up the slope for ${c.kid || 'someone screaming in the dark'}. ${q.name} did not come out again.`
+  medic: (q, c) => `Went back up the slope for ${c.kid || 'someone calling in the dark'}, and was taken too.`
 };
 function peopleAfterRaid(levels) {
   const got = allSaved(), cast = (raid() && raid().cast) || { ids: {}, names: {} };
   return everyone(levels).map(q => {
     const home = got.has(q.id), part = Object.keys(LAST).find(k => cast.ids[k] === q.id);
     if (q.id === ANSEL) return { id: q.id, kind: q.type, name: q.name, state: 'saved', with: null, known: false, far: false, sub: subOf(q), lines: ['With you at the base. He has not slept since the camp.', '"I can still hear them."', 'The leviathans went straight past him on the way down. Nobody has said why.'] };
-    return { id: q.id, kind: q.type, name: q.name, state: 'taken', with: null, known: true, far: false, sub: subOf(q),
-      lines: [part ? LAST[part](q, cast) : home ? 'Taken in the raid on the camp.' : 'Still on the mountain when the camp fell. Nobody has gone back.', relativeOf(levels, q) ? `Family: ${relativeOf(levels, q).name}, taken too.` : ''].filter(Boolean) };
+    // (someone never brought home was not at the camp: they are still up there, and it is over: nobody can fly back)
+    const r = relativeOf(levels, q), rel = !r ? '' : got.has(r.id) ? `Family: ${r.name}, ${r.id === ANSEL ? 'here at the base' : home ? 'taken too' : 'taken in the raid'}.` : `Family: ${r.name}, still on the mountain${home ? '' : ' too'}.`;
+    return { id: q.id, kind: q.type, name: q.name, state: home ? 'taken' : 'waiting', with: null, known: true, far: false, sub: subOf(q),
+      lines: [part ? LAST[part](q, cast) : home ? 'Taken in the raid on the camp.' : `Still on the mountain. It was lost before anyone could reach ${q.name}, and nothing flies up there now.`, rel].filter(Boolean) };
   });
 }
 export function peopleNow(levels) {
@@ -142,7 +145,7 @@ export function peopleNow(levels) {
   });
 }
 export function boardView(levels, o = {}) {
-  const b = photoBoard(peopleNow(levels));
+  const b = photoBoard(peopleNow(levels), null, raidDone() ? { saved: 'here', out: 'still on the mountain', big: { saved: 'With you', waiting: 'On the mountain' } } : undefined);
   b.id = 'mBoard';
   if (o.pick) setTimeout(() => { if (b.isConnected) b.open(o.pick); }, 0);   // (once the board is on its panel: the card goes over the panel)
   return b;

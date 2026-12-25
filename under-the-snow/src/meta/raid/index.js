@@ -1,5 +1,5 @@
 // THE RAID: the end of the first mountain, and the way to the base. In order:
-//   1  the cutscene at the camp (scenes.js playCutscene): a squadron of leviathans takes everyone, a giant
+//   1  the cutscene at the camp (raid/camp.js, played by the engine): a squadron of leviathans takes everyone, a giant
 //      one comes up under the camp. It can be skipped only once it has been watched to the end.
 //   2  the descent (levels/raid.js, raid/descent.js): played like a mission, but run from here, not from
 //      the map. Being caught starts it again from its last checkpoint. Closing the game half way is picked
@@ -22,7 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump } from '../../raid/camp.js';
-import { RAID_CAN, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
+import { RAID_DEV, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
 const levels = () => hooks.levels();
@@ -32,7 +32,7 @@ export function hideRaid() { if (root) { root.classList.remove('on'); root.repla
 
 // It begins: called by meta/flow.js the first time you are at camp with the mountain behind you.
 export function startRaid() {
-  if (!RAID_CAN) return;
+  dropMission();                 // (a mission left over from the mountain could never be gone back to)
   const s = save(), cast = castFor(levels());
   s.raid = { stage: 'cutscene', cp: 0, tries: 0, cut: false, cast };
   persist();
@@ -158,9 +158,9 @@ export function initRaid(h) {
   // A WAY IN FOR TRYING IT: `?raid` in the address (or a build made with VITE_RAID_PREVIEW=1) makes Start on
   // the main menu begin the raid on a save that has finished the mountain with everyone home. `?raid=descent`,
   // `?raid=arrival` and `?raid=base` start further on. It overwrites the save of the page it is opened on.
-  const q = /[?&]raid(?:=([a-z0-9]+))?\b/.exec(location.search), env = import.meta.env && import.meta.env.VITE_RAID_PREVIEW;
-  if (RAID_CAN && (q || env)) preview = (q && q[1]) || 'pick';
-  if (window.__test) window.__test.raid = { ...(window.__test.raid || {}), meta: { start: startRaid, run: runRaid, due: () => raidDue(levels()), cast: () => castFor(levels()), fakeFinished: () => { window.__raidOn = true; fakeFinished(levels()); persist(); }, open: raidOpen, preview: goPreview } };
+  // Neither is in the builds players get.
+  if (RAID_DEV) { const q = /[?&]raid(?:=([a-z0-9]+))?\b/.exec(location.search); if (q || import.meta.env.VITE_RAID_PREVIEW) preview = (q && q[1]) || 'pick'; }
+  if (window.__test) window.__test.raid = { ...(window.__test.raid || {}), meta: { start: startRaid, run: runRaid, due: () => raidDue(levels()), cast: () => castFor(levels()), open: raidOpen, ...(RAID_DEV ? { fakeFinished: () => { fakeFinished(levels()); persist(); }, preview: goPreview } : {}) } };
 }
 let preview = null;
 export const raidPreview = () => preview;
@@ -172,7 +172,7 @@ export function goPreview(at) {
     const pick = to => () => { hideRaid(); goPreview(to); };
     const b = (text, to, id) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: pick(to) });
     root.replaceChildren(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
-      el('p', { class: 'raidKicker', text: 'Preview: not released' }), el('h2', { text: 'The raid' }),
+      el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'The raid' }),
       el('p', { class: 'raidPlateText', text: 'The end of the first mountain, on a made-up save with all five levels beaten and everyone home. Pick where to start.' }),
       b('Camp (new drawn view)', 'camp'), b('Camp (photo)', 'campphoto'), b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('Go to the base', 'arrival'),
       raidActive() || raidDone() ? b('Carry on where I was', 'resume') : null,

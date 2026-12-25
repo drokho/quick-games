@@ -65,9 +65,11 @@ function bigPhoto(kind, id) {
 // Tapping a photo opens that person's CARD over the panel: a big picture, their name, `sub` (what
 // they are and where), a stamp, and `lines` (or `note`, split into sentences): who they are, what
 // they give, where to look. One card at a time; X, a tap outside or Esc closes it, and the arrows
-// step through the board. onPick(person) is also called. board.open(id) opens a card from outside.
-export function photoBoard(people, onPick) {
-  const STAMP = { saved: 'Saved', taken: 'Taken', waiting: '?' }, BIG = { saved: 'Saved', taken: 'Taken', waiting: 'Out there' };
+// step through the board. onPick(person) is also called. `words` changes what the states are called
+// ({ saved, out, big: { saved, taken, waiting } }): the base says it differently from the camp.
+// board.open(id) opens a card from outside.
+export function photoBoard(people, onPick, words = {}) {
+  const STAMP = { saved: 'Saved', taken: 'Taken', waiting: '?' }, BIG = { saved: 'Saved', taken: 'Taken', waiting: 'Out there', ...words.big }, OUT = words.out || 'still out there';
   const board = el('div', { class: 'deskBoard' });
   let card = null, onKey = null;
   const shut = () => { if (card) card.remove(); card = null; if (onKey) { window.removeEventListener('keydown', onKey, true); onKey = null; } for (const c of cards) c.classList.remove('on'); };
@@ -98,7 +100,7 @@ export function photoBoard(people, onPick) {
     if (onPick) onPick(p);
   };
   const cards = people.map((p, i) => {
-    const b = el('button', { class: 'deskPhoto ' + p.state + (p.known ? ' known' : ''), type: 'button', 'data-id': p.id, style: `--r:${((i * 37) % 7 - 3) * 0.7}deg`, 'aria-label': `${p.name || 'Unknown'}: ${p.state === 'saved' ? 'saved' : p.state === 'taken' ? 'taken' : 'still out there'}`,
+    const b = el('button', { class: 'deskPhoto ' + p.state + (p.known ? ' known' : ''), type: 'button', 'data-id': p.id, style: `--r:${((i * 37) % 7 - 3) * 0.7}deg`, 'aria-label': `${p.name || 'Unknown'}: ${p.state === 'saved' ? 'saved' : p.state === 'taken' ? 'taken' : OUT}`,
       onclick: () => show(i) },
       el('i', { class: 'deskClip', 'aria-hidden': 'true' }),
       el('span', { class: 'deskPic' }, p.state === 'waiting' && !p.known ? el('span', { class: 'deskUnknown', 'aria-hidden': 'true', text: '?' }) : photo(p.kind, p.id)),
@@ -108,7 +110,7 @@ export function photoBoard(people, onPick) {
   });
   const n = k => people.filter(p => p.state === k).length;
   board.append(
-    el('p', { class: 'deskTally', text: `${n('saved')} saved` + (n('taken') ? ` · ${n('taken')} taken` : '') + (n('waiting') ? ` · ${n('waiting')} still out there` : '') }),
+    el('p', { class: 'deskTally', text: `${n('saved')} ${words.saved || 'saved'}` + (n('taken') ? ` · ${n('taken')} taken` : '') + (n('waiting') ? ` · ${n('waiting')} ${OUT}` : '') }),
     el('div', { class: 'deskPhotos' }, cards));
   board.open = id => { const i = people.findIndex(p => p.id === id); if (i >= 0) show(i); };
   board.shut = shut;

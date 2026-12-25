@@ -5,9 +5,10 @@
 // not counted, but a person drawn bigger or smaller than the frame before is. (The owner saw it on 2026-12-25: "the
 // player and the other runners keep changing sizes they glitch back and forth from big to small": pictures left over
 // from another zoom were drawn at the size they were made for.) Nothing in the game helps it or needs to know.
-// Runs: a normal level (walking, creeping, boosting, with the screen changing size under them), and the raid from the
-// first frame of its cutscene into the descent (skipped where there is no raid). Each on an unsteady clock and again with
-// the CPU slowed 4x, always from a cold start.
+// Runs: levels 1, 3 and 5, walking, creeping and boosting with everyone in the line, while the screen is turned and
+// resized or the picture is made less sharp under them (core/loop.js does that by itself on a slow phone); and the raid,
+// from the first frame of its cutscene into the descent. On an unsteady clock, always from a cold start, and once more
+// each with the CPU slowed 4x. Needs the dev server (it imports a module).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const URL = process.argv[2] || 'http://localhost:4218/', ONLY = process.argv[3] || '', LOG = process.env.LOG;
@@ -58,17 +59,18 @@ async function run(name, o) {
     await p.evaluate(() => { let n = 0; __test.setMove(() => { __G.hp = 100; if (++n === 120) { __G.boost = 3; __G.boostOf = 3; } return [Math.sin(__G.t) * 0.5, -1, 1]; }); });
     await p.waitForTimeout(o.throttle ? 16000 : 11000);
   } else {
-    await p.evaluate(() => {
-      __watchSizes(); __test.autoDismiss = true; __test.startMission({ ...__test.LEVELS[0] }, { drop: false, showResult: false });
+    await p.evaluate(level => {
+      __watchSizes(); __test.autoDismiss = true; __test.startMission({ ...__test.LEVELS.find(l => l.id === level) }, { drop: false, showResult: false });
       const G = __G; __test.addPeople(G.roles.map(r => r.id));
       __test.setMove(() => {
         G.beasts.forEach(m => { m.x = 9e4; m.y = 9e4; m.state = 'wander'; }); G.hp = 100; G.warm = 100;
         const n = Math.floor(G.t / 1.6), a = n % 8 * Math.PI / 4; G.boost = n % 3 === 1 ? 1 : 0; G.boostOf = 1;       // walk, boost, creep, round and round
         return [Math.cos(a), Math.sin(a), n % 3 === 2 ? 0.25 : 1];
       });
-    });
+    }, o.level || 'level-1');
     await p.waitForTimeout(5000);
     if (o.sizes) for (const [w, h] of [[500, 900], [390, 780], [780, 390], [390, 780]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(3500); }
+    else if (o.sharp) for (const q of [0.8, 0.6, 1]) { await p.evaluate(async q => (await import('/src/core/view.js')).setQuality(q), q); await p.waitForTimeout(3500); }      // what core/loop.js does by itself on a slow phone
     else await p.waitForTimeout(9000);
   }
   s = await done(); log[name] = s;
@@ -100,7 +102,10 @@ async function run(name, o) {
 }
 (async () => {
   let ok = true;
-  for (const [name, o] of [['level, one screen size', {}], ['level, the screen changing size', { sizes: true }], ['level, the screen changing size, CPU slowed 4x', { sizes: true, throttle: 4 }],
+  for (const [name, o] of [['level 1, one screen size', {}],
+    ['level 1, the screen turned and resized', { sizes: true }], ['level 1, the picture made less sharp', { sharp: true }],
+    ['level 3, the screen turned and resized', { sizes: true, level: 'level-3' }], ['level 5, the picture made less sharp', { sharp: true, level: 'level-5' }],
+    ['level 1, the screen turned and resized, CPU slowed 4x', { sizes: true, throttle: 4 }],
     ['raid: cutscene into the descent', { raid: true }], ['raid: cutscene into the descent, CPU slowed 4x', { raid: true, throttle: 4 }]]) ok = await run(name, o) && ok;
   if (LOG) fs.writeFileSync(LOG, JSON.stringify(log));
   process.exit(ok ? 0 : 1);

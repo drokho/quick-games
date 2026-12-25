@@ -6,6 +6,7 @@
 import { $, show } from '../core/util.js';
 import { openSettings, setMetaReturn } from '../core/settings.js';
 import { replayIntro } from '../core/tutorial.js';
+import { mountainClosed } from './raid/state.js';
 import { save } from './save.js';
 import { el } from './ui.js';
 
@@ -37,7 +38,7 @@ export function initMetaMenu(h) {
   hooks = h || {};
   $('metaBack').addEventListener('click', closeMetaMenu);
   $('metaSettings').addEventListener('click', () => { if (up !== 'menu') return; show('metaMenu', false); up = 'settings'; openSettings('meta'); });
-  $('metaHow').addEventListener('click', () => { if (up !== 'menu') return; show('metaMenu', false); up = 'how'; show('how', true); $('howText').scrollTop = 0; $('howClose').focus({ preventScroll: true }); });
+  $('metaHow').addEventListener('click', () => { if (up !== 'menu') return; show('metaMenu', false); up = 'how'; show('how', true); $('howLost').hidden = !mountainClosed(); $('howText').scrollTop = 0; $('howClose').focus({ preventScroll: true }); });
   $('metaQuit').addEventListener('click', () => { if (up !== 'menu') return; closeMetaMenu(); if (hooks.toTitle) hooks.toTitle(); });
   // the How to play card belongs to the main menu (meta/menu.js), which ignores these presses when it didn't open it
   $('howClose').addEventListener('click', () => { if (up === 'how') back(); });

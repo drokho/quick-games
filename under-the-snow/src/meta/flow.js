@@ -24,7 +24,7 @@ import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progre
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
 import { initSave, levelRec, persist, save, wipeSave } from './save.js';
 import { CHAPTER_2, goPreview, hideRaid, initRaid, raidOpen, raidPreview, runRaid, startRaid } from './raid/index.js';
-import { mountainClosed, raidActive, raidDue, raidWaitsForAnsel } from './raid/state.js';
+import { RAID_DEV, mountainClosed, raidActive, raidDue, raidWaitsForAnsel } from './raid/state.js';
 
 let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
 
@@ -36,7 +36,7 @@ function toTitle() { hideAll(); G.mode = 'title'; show('title', true); }
 export function openMap(at, more) {
   // the raid has begun and is not over: it goes on from where it was. After it, with the mountain lost, home is the base.
   if (raidActive()) { runRaid(waitingMission()); return; }
-  if (mountainClosed()) { openBase(); return; }
+  if (mountainClosed()) { openBase(); showCards(more); return; }
   enterMeta(); hideAll();
   showMap(levels, { at, onLevel: lv => openBriefing(lv), onCamp: () => openBase() });
   // a device a scientist owes you (you have met its monster: a mission left from the pause menu, or an older save)
@@ -45,7 +45,7 @@ export function openMap(at, more) {
 }
 export function openBase() {
   // THE RAID (meta/raid/): the first time you are back at camp with the mountain behind you and Ansel home
-  if (!fake && !window.__campOnly && raidDue(levels)) { startRaid(); return; }      // (__campOnly: the preview's look at the camp by itself)
+  if (!fake && !(RAID_DEV && window.__campOnly) && raidDue(levels)) { startRaid(); return; }      // (__campOnly: the preview's look at the camp by itself)
   if (raidActive()) { runRaid(waitingMission()); return; }
   enterMeta(); hideAll();
   // (after the raid the airstrip is where the map was; with the mountain lost it has nowhere to fly yet)
@@ -152,8 +152,13 @@ export async function play(lv, resume) {
   showResult(levels, lv, ch, {
     onAgain: () => play(lv),
     mapLabel: toCamp ? 'To camp' : null,
-    // (a family brought back together gets its card over the map)
-    onMap: () => { if (toCamp || raidDue(levels)) openBase(); else openMap(lv.id); if (ch.reunions.length) showReunions(ch.reunions, () => {}); }
+    // (a family brought back together gets its card over the map; when the raid is about to begin it is shown first,
+    // over the result, so it is read before the camp goes and never lies on top of the cutscene)
+    onMap: () => {
+      const due = !fake && raidDue(levels), go = () => { if (toCamp || due) openBase(); else openMap(lv.id); };
+      if (due && ch.reunions.length) { showReunions(ch.reunions, go); return; }
+      go(); if (ch.reunions.length) showReunions(ch.reunions, () => {});
+    }
   });
   showCards(ch.built);     // a device a scientist built because of this mission
 }
@@ -165,8 +170,9 @@ export async function play(lv, resume) {
 function titleStart() {
   const t = save().tut;
   track(save().played ? 'menu_continue' : 'menu_start', {});
-  if (raidPreview()) { goPreview(raidPreview() === 'pick' ? null : raidPreview()); return; }                      // (a way in for trying the raid: meta/raid/index.js)
+  if (RAID_DEV && raidPreview()) { goPreview(raidPreview() === 'pick' ? null : raidPreview()); return; }                      // (a way in for trying the raid: meta/raid/index.js)
   if (raidActive()) { runRaid(fake ? null : waitingMission()); return; }   // the raid, from wherever it had got to (the descent half way included)
+  if (mountainClosed()) { dropMission(); openBase(); return; }              // the mountain is lost: home is the base, and there is no mission on it to go back to
   const snap = fake ? null : waitingMission(), lv = snap && levels.find(l => l.id === snap.levelId);
   if (snap && !lv) dropMission();
   if (snap && lv) {

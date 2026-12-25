@@ -19,9 +19,13 @@ const demo = () => ({
   }
 });
 
+// The photograph camp is only there to compare with the drawn one (?campphoto, meta/base.js), so the picture (150 KB)
+// is left out of the builds players get.
+const noPhotoCamp = () => ({ name: 'no-photo-camp', enforce: 'pre', apply: 'build', load: id => (/\/art\/gen\/camp\.webp$/.test(id) ? 'export default null' : null) });
+
 // `--mode pwa` builds the F12 Games web app (dist-pwa/) instead of the RUN game (dist/)
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'demo' ? [demo()] : mode === 'pwa' ? [f12Pwa()] : [rundotGameLibrariesPlugin()],
+  plugins: mode === 'demo' ? [demo()] : mode === 'pwa' ? [noPhotoCamp(), f12Pwa()] : [noPhotoCamp(), rundotGameLibrariesPlugin()],
   base: './',
   // the SDK uses top-level await
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', emptyOutDir: true, target: 'es2022' },

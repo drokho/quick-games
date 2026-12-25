@@ -45,8 +45,9 @@ export const BASE_SITE = {
   at: { sci: [0.315, 0.492], mech: [0.70, 0.49], pilot: [0.62, 0.90] },
   tents: [[0.19, 0.675], [0.19, 0.765], [0.42, 0.775]],
   boxes: { lab: [0.21, 0.43, 150, 84, 0.352], workshop: [0.82, 0.44, 140, 96, 0.352], board: [0.33, 0.622, 58, 52, 0.578], helipad: [0.80, 0.872, 150, 104, 0.782] },
-  hasFire: false, stationsAlways: true, rowTitle: 'TAKEN', more: n => `+${n} MORE`, moreOnly: n => `: ${n}`,
-  count: (n, all) => `${all - n} taken. ${n} left.`
+  hasFire: false, stationsAlways: true, rowTitle: 'THE MISSING', more: n => `+${n} MORE`, moreOnly: n => `: ${n}`,
+  // (what is next is said here for as long as the base has nothing to fly to)
+  count: (n, all, taken) => `${taken} taken.` + (all - n - taken > 0 ? ` ${all - n - taken} still on the mountain.` : '') + '\nThe next chapter is still to come.'
 };
 
 // The base drawn the same way (the photograph base is BASE_SITE, `?basephoto`).
@@ -63,7 +64,7 @@ function glow(r, col) { const c = cv(r * 2, r * 2), x = c.getContext('2d'), g = 
 // createCamp({ onTap }) -> { el, set(data), start(), stop(), destroy(), spots(), people(), info() }
 export function createCamp(opts = {}) {
   const tap = (id, detail) => { if (opts.onTap) opts.onTap(id, detail); };
-  const SITE = opts.site || CAMP_SITE;
+  const SITE = opts.site || CAMP_DRAWN;
   let data = null, L = null, raf = 0, running = false, last = 0, t = 0, built = false, ro = null;
   const back = el('canvas', { class: 'campBack', 'aria-hidden': 'true' }), live = el('canvas', { class: 'campLive', 'aria-hidden': 'true' });
   const spotBtn = {}, label = {};
@@ -319,7 +320,7 @@ export function createCamp(opts = {}) {
     const P = data.parts || {};
     for (const [k, name, col] of [['electronics', 'Electronics', '#3fd0c0'], ['engine', 'Engine', '#e58a3a'], ['scrap', 'Scrap', '#aab4c2']]) chips.append(el('span', { class: 'campChip', 'data-part': k }, iconEl(k, 20, ''), el('span', { text: name }), el('b', { text: String(P[k] || 0) })));
     const n = saved().length, all = data.people.length;
-    count.textContent = SITE.count(n, all);
+    count.textContent = SITE.count(n, all, data.people.filter(p => p.state === 'taken').length);
     for (const id of Object.keys(NAMES)) { const b = (data.buildings || {})[id] || {}; spotBtn[id].classList.toggle('new', !!b.hasNew); spotBtn[id].classList.toggle('unbuilt', b.built === false); label[id].firstChild.textContent = b.label || NAMES[id]; spotBtn[id].setAttribute('aria-label', (b.label || NAMES[id]) + (b.hasNew ? ': something new' : '') + (b.built === false ? ': not built yet' : '')); }
   }
   function rebuild() { L = layout(); if (!L || !data) return; pics.clear(); place(); built = false; drawBack(); }
