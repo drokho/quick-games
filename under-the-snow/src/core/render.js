@@ -45,7 +45,7 @@ export function draw(quiet) {
 
   terrainDrawFlat();              // the level's ground, under the footprints
   drawPrints();
-  drawLossesFlat();               // blood on the snow, the mark under whoever it's after
+  drawLossesFlat();               // the marks a struggle leaves, the mark under whoever it's after
   drawRadioFlat();
   drawTrackedPrints();            // the ones a tracker is following, lit red
   if (padOn) G.escape.drawFlat();

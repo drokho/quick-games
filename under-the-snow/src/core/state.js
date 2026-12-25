@@ -16,12 +16,12 @@ export const G = {
   lake: null,           // the frozen lake's layout on a 'lake' level (world/terrain/lake.js), else null
   slabs: [], pops: [], jaws: null, slow: 0, closeCalls: 0, bonks: 0 /* times a monster ran into a building */, safe: 0,
   shake: 0, dieT: 0, overT: 0, cause: '',
-  // losing people (party/losses.js): ids taken (dragged away), blood on the snow, who it has hold of, who it's about to reach;
+  // losing people (party/losses.js): ids taken (dragged away), where each struggle was, who it has hold of, who it's about to reach;
   // haul = someone being dragged off now, furrows = the grooves that leaves, away = monsters gone under with someone ({ m, left })
   haul: null, furrows: [], away: [],
   // this attempt at the level (level.js applyLevel, from the save): { away: [types already saved], cocoons: [types taken earlier], noVehicle, forFun }
   attempt: {}, cocoons: [], cocoon: null, cocoonTold: false, freed: [],
-  lost: [], blood: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
+  lost: [], scuffs: [], seize: null, mark: null, markT: 0, seizeTold: false, seizeAt: -999, saves: 0,
   // the radio (escapes/radio.js): the pickup on its way, its ending, and how you got out if not by the level's escape
   radio: null, rend: null, method: null,
   // devices, the belt, health packs, parts and the page (world/devices.js): the device kinds on your belt, how many of each

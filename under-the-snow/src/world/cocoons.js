@@ -161,11 +161,6 @@ function picture(role, stage) {
     x.strokeStyle = 'rgba(96,124,160,.28)'; x.lineWidth = 0.5;
     x.beginPath(); x.moveTo(cx - 20, y0 - tilt + 1.1); x.quadraticCurveTo(cx, y0 + bend + 1.1, cx + 20, y0 + tilt + 1.1); x.stroke();
   }
-  // a few old flecks of blood, low down
-  for (let i = 0; i < 7; i++) {
-    x.fillStyle = `rgba(120,22,28,${0.45 + rnd() * 0.3})`;
-    x.beginPath(); x.ellipse(cx - 11 + rnd() * 22, cy + 6 + rnd() * 14, 0.5 + rnd() * 1.1, 0.4 + rnd() * 0.7, rnd() * 3, 0, 7); x.fill();
-  }
   // the cracks: more of them, longer and wider, at each stage
   let cs = 99 + role.id.charCodeAt(0);
   const crnd = () => { cs = (cs * 16807) % 2147483647; return cs / 2147483647; };
@@ -212,7 +207,7 @@ export const cocoonStage = c => c.freed ? COCOON_STAGES : Math.min(COCOON_STAGES
 // (tests, and anything that wants a bigger view) the picture of a cocoon at a stage
 export const cocoonPicture = (id, stage) => picture(PEOPLE[id], stage);
 
-// flat on the snow: the churned hollow, the drag marks that lead into it, old blood, the ring that fills
+// flat on the snow: the churned hollow, the drag marks that lead into it, the ring that fills
 export function drawCocoonsFlat() {
   for (const c of G.cocoons || []) {
     if (!vis(c.x, c.y, 160)) continue;
@@ -227,7 +222,9 @@ export function drawCocoonsFlat() {
     }
     for (let i = 0; i < 6; i++) {
       const d = 26 + i * 15 + (c.v * 97 * (i + 1) % 9), s = ((c.v * 31 * (i + 2)) % 1 - 0.5) * 20;
-      ctx.fillStyle = 'rgba(128,24,30,.5)'; ctx.beginPath(); ctx.arc(c.x + ux * d - uy * s, c.y + uy * d + ux * s, 1.4 + (i % 3) * 0.8, 0, 7); ctx.fill();
+      const px = c.x + ux * d - uy * s, py = c.y + uy * d + ux * s, r = 2.6 + (i % 3) * 1.1;     // clods of snow kicked up beside them
+      ctx.fillStyle = 'rgba(92,120,158,.45)'; ctx.beginPath(); ctx.arc(px + 1.2, py + 1.4, r, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(250,253,255,.95)'; ctx.beginPath(); ctx.arc(px, py, r * 0.85, 0, 7); ctx.fill();
     }
     // the hollow: scuffed snow round a dark pit
     ctx.fillStyle = 'rgba(250,253,255,.85)'; ctx.beginPath(); ctx.arc(c.x, c.y, 40, 0, 7); ctx.fill();
