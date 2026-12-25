@@ -22,7 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump } from '../../raid/camp.js';
-import { castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
+import { RAID_CAN, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
 const levels = () => hooks.levels();
@@ -32,6 +32,7 @@ export function hideRaid() { if (root) { root.classList.remove('on'); root.repla
 
 // It begins: called by meta/flow.js the first time you are at camp with the mountain behind you.
 export function startRaid() {
+  if (!RAID_CAN) return;
   const s = save(), cast = castFor(levels());
   s.raid = { stage: 'cutscene', cp: 0, tries: 0, cut: false, cast };
   persist();
@@ -158,8 +159,8 @@ export function initRaid(h) {
   // the main menu begin the raid on a save that has finished the mountain with everyone home. `?raid=descent`,
   // `?raid=arrival` and `?raid=base` start further on. It overwrites the save of the page it is opened on.
   const q = /[?&]raid(?:=([a-z0-9]+))?\b/.exec(location.search), env = import.meta.env && import.meta.env.VITE_RAID_PREVIEW;
-  if (q || env) preview = (q && q[1]) || 'pick';
-  if (window.__test) window.__test.raid = { ...(window.__test.raid || {}), meta: { start: startRaid, run: runRaid, due: () => raidDue(levels()), cast: () => castFor(levels()), fakeFinished: () => { fakeFinished(levels()); persist(); }, open: raidOpen, preview: goPreview } };
+  if (RAID_CAN && (q || env)) preview = (q && q[1]) || 'pick';
+  if (window.__test) window.__test.raid = { ...(window.__test.raid || {}), meta: { start: startRaid, run: runRaid, due: () => raidDue(levels()), cast: () => castFor(levels()), fakeFinished: () => { window.__raidOn = true; fakeFinished(levels()); persist(); }, open: raidOpen, preview: goPreview } };
 }
 let preview = null;
 export const raidPreview = () => preview;

@@ -125,6 +125,7 @@ function taken() {
   for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), r = rand(22, 44); blobs.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.8, r: rand(1.5, 4) }); }
   G.blood.push({ x: f.x, y: f.y, t: G.t, blobs });
   const d = dist(b, p) || 1, a = Math.atan2(b.y - p.y, b.x - p.x) + rand(-0.35, 0.35);
+  if (G.haul && G.raid && G.raid.cine) (G.hauls = G.hauls || []).push(G.haul);      // (the raid's scene: several are dragged off at once, raid/camp.js)
   G.haul = { f, b, t: 0, script: !!s.script, ux: Math.cos(a), uy: Math.sin(a), turn: rand(-0.5, 0.5), pts: [{ x: f.x, y: f.y }] };
   G.furrows.push({ pts: G.haul.pts, t: G.t });
   b.fed = true; f.seized = false; f.taken = true;
@@ -135,9 +136,9 @@ function taken() {
   hud();
 }
 // one frame of the dragging; at the end it goes under with them and stays away for GONE_TIME
-function updateHaul(dt) {
-  const h = G.haul, f = h.f, b = h.b;
-  if (!F.playing) { goUnder(true); return; }
+function updateHaul(dt, extra) {
+  const h = extra || G.haul, f = h.f, b = h.b;
+  if (!F.playing && !extra) { goUnder(true); return; }
   h.t += dt;
   const a = Math.atan2(h.uy, h.ux) + h.turn * dt; h.ux = Math.cos(a); h.uy = Math.sin(a);
   b.a = a;
@@ -149,7 +150,7 @@ function updateHaul(dt) {
   if (dist(last, f) > 7) h.pts.push({ x: f.x, y: f.y });
   if (Math.random() < dt * 22) puff(f.x, f.y, 2, 80, 0.45);
   if (Math.random() < dt * 5) sfx.scrape();
-  if (h.t >= HAUL_TIME) goUnder(false);
+  if (h.t >= HAUL_TIME) { if (!extra) goUnder(false); else { G.hauls.splice(G.hauls.indexOf(h), 1); const i = G.beasts.indexOf(b); if (i >= 0) G.beasts.splice(i, 1); } }
 }
 function goUnder(quiet) {
   const h = G.haul, f = h.f, b = h.b;
@@ -288,6 +289,7 @@ export function updateLosses(dt) {
   }
 
   if (G.haul) updateHaul(dt);
+  if (G.hauls) for (const h of [...G.hauls]) updateHaul(dt, h);
   updateAway(dt);
 
   // the cue: it's closing on the last person in the line
@@ -372,8 +374,7 @@ export function drawLossesFlat() {
 // upright: the "!" over whoever it's after, and the countdown over someone it has hold of
 export function drawLossesUp(put) {
   // someone being dragged away: on their back behind its head, kicking, sinking at the end
-  const h = G.haul;
-  if (h) put(h.f.y + 1, () => {
+  for (const h of [G.haul, ...(G.hauls || [])]) if (h) put(h.f.y + 1, () => {
     const f = h.f, k = clamp((HAUL_TIME - h.t) / 0.4, 0, 1), side = h.ux >= 0 ? -1 : 1;
     // (the figure's picture is placed in canvas pixels, so the lean is its own `tilt`, not a rotated canvas)
     drawFigure(f.role, { x: f.x, y: f.y, fx: -side, pose: 'seized', key: f.role.id, scale: 0.35 + 0.65 * k, tilt: side * (1.25 + 0.12 * Math.sin(G.t * 21)) });

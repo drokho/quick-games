@@ -16,7 +16,7 @@ import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawWaves } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
-import { drawCampGlow, drawCampOver } from '../raid/camp.js';
+import { drawCampFar, drawCampGlow, drawCampOver } from '../raid/camp.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -30,6 +30,7 @@ export function draw(quiet) {
   const sh = quiet ? 0 : G.shake;
   const shx = sh > 0 ? rand(-1, 1) * sh : 0, shy = sh > 0 ? rand(-1, 1) * sh : 0;
   drawSnow(shx, shy);
+  drawCampFar(shx, shy);          // the camp in the game's view: the mountain behind the treeline (raid/camp.js)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const beasts = G.beasts.filter(b => vis(b.x, b.y, 140));

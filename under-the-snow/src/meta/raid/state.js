@@ -14,19 +14,26 @@ import { allSaved, levelRec, save } from '../save.js';
 export const MOUNTAIN_AFTER_RAID = 'closed';
 export const ANSEL = 'l1-sci';          // the first scientist: the raid does not happen until he is home
 
-export const raid = () => save().raid || null;
+// THE RAID IS NOT RELEASED. In the builds players get (RUN, F12) none of it can be reached and nothing of it is read
+// from or written to a save: `CAN` is false there whatever the address or the save says. In the test build
+// (`build:demo`) and on the dev server it still does not start by itself: it needs the way in switched on
+// (`?raid` in the address, a build made with VITE_RAID_PREVIEW=1, or the tests' window.__raidOn).
+const MODE = import.meta.env && import.meta.env.MODE;
+export const RAID_CAN = MODE === 'demo' || !!(import.meta.env && import.meta.env.DEV);
+export const raidOn = () => RAID_CAN && typeof window !== 'undefined' && (!!window.__raidOn || /[?&]raid\b/.test(location.search) || !!(import.meta.env && import.meta.env.VITE_RAID_PREVIEW));
+export const raid = () => (RAID_CAN ? save().raid || null : null);
 export const raidDone = () => { const r = raid(); return !!r && r.stage === 'done'; };
 export const raidActive = () => { const r = raid(); return !!r && r.stage !== 'done'; };
 export const mountainClosed = () => raidDone() && MOUNTAIN_AFTER_RAID === 'closed';
 // It is due the first time you are at camp after getting out of the last level of the mountain, with Ansel home.
 export function raidDue(levels) {
-  if (raid() || !levels.length) return false;
+  if (!raidOn() || raid() || !levels.length) return false;
   const last = sorted(levels)[levels.length - 1];
   return !!last && (save().levels[last.id] || {}).escapes > 0 && allSaved().has(ANSEL);
 }
 // (a nudge for someone who has finished the mountain without ever cutting Ansel out)
 export function raidWaitsForAnsel(levels) {
-  if (raid() || !levels.length) return false;
+  if (!raidOn() || raid() || !levels.length) return false;
   const last = sorted(levels)[levels.length - 1];
   return !!last && (save().levels[last.id] || {}).escapes > 0 && !allSaved().has(ANSEL);
 }

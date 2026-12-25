@@ -98,6 +98,14 @@ export function reset() {
   hud();
 }
 
+// Lays out another level for a moment and puts back everything that was held: the level, the one Start plays, and
+// the whole of G. (The camp screen's picture is drawn this way, raid/camp.js `campStill`: nothing that was set up
+// before you came to camp is different when you leave it.)
+export function borrowLevel(def, fn) {
+  const was = { current, next, G: { ...G } };
+  try { applyLevel(def); reset(); fn(); }
+  finally { for (const k of Object.keys(G)) delete G[k]; Object.assign(G, was.G); if (was.current) applyLevel(was.current); next = was.next; hud(); }
+}
 // Gets a level ready without starting it (the title screen shows it behind the briefing).
 // (the walk of everyone who is out there this attempt starts being drawn now, so nobody stands on a stand-in: party/figure.js)
 export function prepareMission(def) { applyLevel(def); next = def; reset(); prewarmMission(G.roles.map(r => r.id)); }

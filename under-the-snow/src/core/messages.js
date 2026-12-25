@@ -12,6 +12,7 @@ import { cardClosed, cardOpened, tutHold } from './tutorial.js';
 // need to read (and for a message you've already had as a card this run).
 let noteTimer = 0;
 export function toast(text) {
+  if (G.raid && G.raid.cine) return;            // (the raid's scene is watched: nothing is said to you in it, raid/camp.js)
   $('note').textContent = text; show('note', true);
   clearTimeout(noteTimer); noteTimer = setTimeout(() => show('note', false), 3200);
 }
@@ -24,6 +25,7 @@ export const msgs = { queue: [], open: null, at: 0, log: [] };
 // icon (an item id from core/icons.js, shown at the top of the card), clear (no dimming of its own), live (the picture behind keeps moving), hi: [button ids lit while it is up], spot: a thing ringed while it is up }
 const textOf = m => (m && typeof m === 'object' ? m.text : m);
 export function note(text, opts) {
+  if (G.raid && G.raid.cine) return;            // (the raid's scene is watched: nothing is said to you in it, raid/camp.js)
   msgs.log.push(text); if (msgs.log.length > 60) msgs.log.shift();
   if (window.__test && window.__test.autoDismiss) { if (opts && opts.onOpen) opts.onOpen(); if (opts && opts.onClose) opts.onClose(); return; }   // tests can wave messages through
   if (textOf(msgs.open) === text || msgs.queue.some(m => textOf(m) === text)) return;

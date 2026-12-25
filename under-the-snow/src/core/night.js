@@ -98,13 +98,13 @@ export function drawNight(shx, shy) {
   const p = G.player;
   if (p && !p.gone) {
     if (G.inside) pool(G.inside.x, G.inside.y, 120, 1);            // indoors: the room is lit
-    else beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel());   // off under the parachute; it clicks on a beat after you land
+    else beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel() * (G.raid && G.raid.cine ? 0.6 : 1));   // off under the parachute; it clicks on a beat after you land
   }
   for (const f of G.party) {
     if (f.gone) continue;
-    if (f.seized || f.atJob) { pool(f.x, f.y, 60, 0.85); continue; }
+    if (f.seized || f.atJob) { pool(f.x, f.y, 60, G.raid && G.raid.cine ? 0.5 : 0.85); continue; }
     if (G.inside) continue;
-    beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them);
+    beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them, G.raid && G.raid.cine ? 0.34 : 1);      // (dimmer in the raid's scene: a dozen lamps would wash the snow white)
   }
   // what shows in the dark without your light
   for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
@@ -126,7 +126,7 @@ export function drawNight(shx, shy) {
 export function drawNightGlows() {
   if (!NIGHT.on || !warm) return;
   ctx.globalCompositeOperation = 'lighter';
-  for (const hh of G.huts) if (!hh.dark && vis(hh.x, hh.y, 120)) {
+  for (const hh of G.huts) if (!hh.dark && vis(hh.x, hh.y, 120) && !(hh.kind === 'lab' && G.raid && G.raid.cine)) {      // (the camp's lab is lit teal by raid/camp.js)
     const yf = (hh.y + HUT_D / 2) * K, n = 'hut-' + hh.kind;
     ctx.globalAlpha = 0.32; ctx.drawImage(warm, hh.x - 34, yf - 44, 68, 60);
     // a photographed building's two windows are where its picture has them: each one glows
