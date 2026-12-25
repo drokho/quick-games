@@ -36,6 +36,9 @@ const on = () => typeof window === 'undefined' || window.__gen !== false;
 
 export const genHas = name => on() && !!SPR[name] && SPR[name].ok;
 export const genMeta = name => (SPR[name] ? SPR[name] : null);
+// The numbers in meta.json for `name`, whether or not its picture has loaded. Things the game's rules
+// depend on (where a building's door is) read these, so they never change with what has loaded.
+export const genNumbers = name => META[name] || null;
 // which of these names have a picture ready (for picking a variant)
 export const genList = names => names.filter(genHas);
 // are all the pictures in? (tests wait on this)

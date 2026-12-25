@@ -14,7 +14,7 @@ import { seize } from './losses.js';
 import { PS, SHOULDER, drawYou } from './figure.js';
 import { drawCharge, figureOf, grabHurt, partyShows, partySpeed, walkOf } from './train.js';
 import { MONSTERS } from '../registry.js';
-import { canStep, hutAt } from '../world/buildings.js';
+import { canStep, doorPull, hutAt } from '../world/buildings.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -114,7 +114,12 @@ export function movePlayer(dt) {
     const sp = walkSpeed(pace);
     const nx = clamp(p.x + dir[0] * sp * dt, 30, MAP_W - 30), ny = clamp(p.y + dir[1] * sp * dt, 60, MAP_H - 30);
     const ox = p.x, oy = p.y;
-    if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
+    const door = canStep(ox, oy, nx, ny) ? null : doorPull(ox, oy, dir[1]);
+    if (door != null) {                              // at the front wall beside the door: slid along to it, then through
+      const sx = ox + clamp(door - ox, -sp * dt, sp * dt);
+      if (canStep(ox, oy, sx, ny)) { p.x = sx; p.y = ny; } else if (canStep(ox, oy, sx, oy)) p.x = sx;
+    }
+    else if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
     else if (canStep(ox, oy, nx, oy)) p.x = nx;      // slide along the wall
     else if (canStep(ox, oy, ox, ny)) p.y = ny;
     // trees and rocks are solid: you slide round them (and are never pushed through a wall doing it)

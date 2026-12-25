@@ -119,3 +119,8 @@ From `under-the-snow/`: `rundot generate image --prompt "<prompt>" --negative-pr
 then reduce it to the two WebP sizes (Pillow: `im.resize((208, 208), Image.LANCZOS).save(..., 'WEBP', quality=78)` and 512).
 A new person needs nothing else: `src/meta/photos.js` picks the files up by person id.
 Ask the owner before spending credits (count and estimate first).
+
+## Doors (25 Dec 2026)
+
+Each building's entry in `src/art/gen/world/meta.json` has `"door": [left, right]`: the painted door with its frame, in the picture's own pixels. The game's doorway (what you can walk through, the doorstep, the drawn door) is read from it, so **if you remake a building's picture, measure its door again** and keep the door in the middle of the wall. `meta.json` is written with sorted keys, one per line.
+
