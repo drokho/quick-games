@@ -21,7 +21,7 @@ import { hud } from '../core/hud.js';
 import { note, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { clamp, dist } from '../core/util.js';
-import { Y, cam, ctx, VW } from '../core/view.js';
+import { Y, cam, ctx, VW, vis } from '../core/view.js';
 import { spawnMonster } from '../monsters/index.js';
 import { SEIZE_TIME, seize } from '../party/losses.js';
 import { MONSTERS } from '../registry.js';
@@ -39,7 +39,8 @@ export const RAID = {
   through: 90,          // this far past the open gate and the leviathan comes for her
   beat2Y: 5300,         // where the pilot runs
   beat3Y: 3800,         // where the medic goes back
-  pickY: 820,           // the pickup point
+  pickY: 820,           // the point far down the slope where the radio reaches the base: where you are going, and where the pickup lands
+  rangeR: 120,          // come this close to it and you are in range
   hold: 1.5,            // seconds a leviathan has someone before it takes them (these cannot be stopped)
   decoyTime: 6,         // seconds the pilot runs before one has her, at the most
   backTime: 5,          // and the medic
@@ -157,7 +158,7 @@ function startBack() {
     : `Behind you, back toward the camp, someone is screaming for help. ${N('medic')} stops. "I cannot leave them." ${N('medic')} is already running.`);
 }
 function lastTwo() {
-  note(`It is only you and ${N('sci')} now. There is a base at the foot of the mountain. Use the Radio and call them.`);
+  note(`It is only you and ${N('sci')} now. Keep going down to the marker. From there the radio will reach the base.`);
   checkpoint(3);
 }
 
@@ -174,14 +175,23 @@ export function updateRaid(dt) {
   const R = G.raid;
   if (!R) return;
   const p = G.player, fx = G.fix, g = R.gate;
-  G.level.loot.radio = R.stage >= 3;                 // the radio comes on when it is only the two of you
+  G.level.loot.radio = !!R.inRange;                  // the radio is no use until you are far enough down to reach the base
   g.k += ((g.open ? 1 : 0) - g.k) * Math.min(1, dt * 3);
   for (const f of G.party) if (f.solo && !f.seized) runSolo(f, dt);
   if (!F.playing) return;
   R.t += dt;
   if (!R.told.start && R.t > 0.6) {
     R.told.start = true;
-    if (R.stage === 0) note('The camp is gone. The giant leviathan is ploughing through what is left of it, and it is coming down the slope behind you. Get everyone down the mountain. Do not stop for long.');
+    if (R.stage === 0) note('The camp is gone. There is a military base at the foot of the mountain, but your radio cannot reach the base from up here. Run down the mountain to the marker, where the radio will be in range, and call them for a pickup. The giant leviathan is coming down the slope behind you. Do not stop for long.');
+    else toast('Get down to the marker and call the base');
+  }
+  // in range: far enough down. The card says to call, with the Radio button lit; from then on the button stays.
+  if (!R.inRange && !R.beat && R.stage >= 3 && !G.inside && Math.hypot(p.x - laneX(RAID.pickY), p.y - RAID.pickY) < RAID.rangeR) {
+    R.inRange = true; G.level.loot.radio = true;
+    const rb = document.getElementById('radio'); if (rb) rb.hidden = false;
+    tone(1200, 0, 0.12, 0.1, 'square'); tone(1600, 0, 0.12, 0.12, 'square', 0.12); buzz('medium');
+    note('You are in range. Use the Radio and call the base for a pickup. The helicopter will take a minute to reach you: hold out here.', { hi: ['radio'] });
+    hud();
   }
   const b = R.beat;
   if (!b) {
@@ -256,7 +266,7 @@ export function updateRaid(dt) {
     R.told.radio = true;
     for (let i = 0; i < RAID.moreAtRadio; i++) spawnMonster('leviathan', 1100);
     sfx.wake(); G.shake = Math.max(G.shake, 6);
-    toast('More leviathans are coming. Get to the flare!');
+    toast('More leviathans are coming. Hold out!');
   }
 }
 
@@ -270,10 +280,26 @@ export function raidBlocks(ox, oy, nx, ny) {
 // the arrow to where you are going next (the way out's `marker`)
 export function raidMarker() {
   const R = G.raid; if (!R || G.radio) return null;
-  if (R.stage === 0) return { x: R.gate.x, y: R.gate.y, color: G.fix.started && !G.fix.ready ? '#b3261e' : '#f2a516', letter: 'G', id: 'pad' };
-  if (R.stage === 1) return { x: laneX(RAID.beat2Y - 200), y: RAID.beat2Y - 200, color: '#5b6a80', letter: '\u25b2', id: 'pad' };
-  if (R.stage === 2) return { x: laneX(RAID.beat3Y - 200), y: RAID.beat3Y - 200, color: '#5b6a80', letter: '\u25b2', id: 'pad' };
-  return null;
+  const q = raidPick();
+  return { x: q.x, y: q.y, color: '#e0531f', letter: 'R', id: 'pad' };
+}
+// (a second arrow, while the gate is still shut: the way through the fence)
+export function raidGateMarker() {
+  const R = G.raid; if (!R || R.gate.open || G.mode !== 'play') return null;
+  return { x: R.gate.x, y: R.gate.y, color: G.fix.started ? '#b3261e' : '#f2a516', letter: 'G', id: 'gate' };
+}
+// how far there is to go, and how much signal: a small plate under the bars (screen pixels; from draw() in core/render.js)
+export function drawRaidHud(top) {
+  const R = G.raid; if (!R || G.mode !== 'play' || G.radio) return;
+  const p = G.player, q = raidPick(), d = Math.max(0, Math.hypot(p.x - q.x, p.y - q.y) - RAID.rangeR), total = MAP_H - 760 - RAID.pickY;
+  const k = R.inRange ? 1 : clamp(1 - d / total, 0, 0.99), bars = R.inRange ? 4 : Math.floor(k * 4);
+  const text = R.inRange ? 'In range: use the Radio' : `Radio range in ${Math.round(d / 10)} m`;
+  ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(text).width, w = tw + 50, x = ctx.canvas.clientWidth / 2 - w / 2, y = top + 18;
+  ctx.fillStyle = R.inRange && Math.floor(G.t * 3) % 2 ? 'rgba(31,120,72,.92)' : 'rgba(22,32,44,.8)'; ctx.beginPath(); ctx.roundRect(x, y - 12, w, 24, 12); ctx.fill();
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = i < bars ? (R.inRange ? '#fff' : '#f2a516') : 'rgba(255,255,255,.28)'; ctx.fillRect(x + 11 + i * 6, y + 6 - (4 + i * 3), 4, 4 + i * 3); }
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x + 40, y + 0.5);
+  ctx.textBaseline = 'alphabetic';
 }
 
 // ---------- drawing: the snow fence, its gate and the wheel that works it ----------
@@ -319,6 +345,26 @@ function build() {
   });
 }
 // flat on the snow: the fence's shadow, and the worn snow through the gateway
+// the marker where the radio is in range: a ring on the snow and a lit beacon pole (it shows in the dark: core/night.js)
+export function drawRaidGoalFlat() {
+  const R = G.raid; if (!R || G.radio || G.rend) return;
+  const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
+  ctx.fillStyle = 'rgba(255,170,90,.14)'; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.fill();
+  ctx.strokeStyle = R.inRange ? '#1f9d55' : `rgba(224,83,31,${0.7 + 0.3 * Math.sin(G.t * 5)})`; ctx.lineWidth = 5; ctx.setLineDash([18, 12]); ctx.lineDashOffset = -G.t * 16;
+  ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  const k = (G.t * 0.6) % 1; ctx.strokeStyle = `rgba(224,83,31,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR + k * 90, 0, 7); ctx.stroke();
+}
+export function drawRaidGoalUp(put) {
+  const R = G.raid; if (!R || G.radio || G.rend) return;
+  const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
+  put(q.y - 30, () => {
+    const x = q.x, gy = Y(q.y - 30), fl = 0.7 + 0.3 * Math.sin(G.t * 6);
+    ctx.strokeStyle = '#2b3442'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - 52); ctx.stroke();
+    ctx.fillStyle = `rgba(255,120,60,${0.3 * fl})`; ctx.beginPath(); ctx.arc(x, gy - 54, 20 * fl, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff7a3c'; ctx.beginPath(); ctx.arc(x, gy - 54, 4.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff1c2'; ctx.beginPath(); ctx.arc(x, gy - 54, 2, 0, 7); ctx.fill();
+    for (let i = 1; i <= 2; i++) { const rk = ((G.t * 0.8 + i * 0.5) % 1); ctx.strokeStyle = `rgba(255,150,90,${0.6 * (1 - rk)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, gy - 54, 8 + rk * 18, -2.4, -0.74); ctx.stroke(); }
+  });
+}
 export function drawRaidFlat() {
   const R = G.raid; if (!R) return;
   const g = R.gate;

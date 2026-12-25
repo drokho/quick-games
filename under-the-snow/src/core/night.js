@@ -14,6 +14,7 @@ import { H, K, S, W, cam, ctx, vis } from './view.js';
 import { lampLevel } from '../party/player.js';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { genHas, genMeta } from '../world/gen.js';
+import { raidPick } from '../raid/descent.js';
 
 export const NIGHT = {
   on: true,
@@ -108,6 +109,7 @@ export function drawNight(shx, shy) {
   for (const hh of G.huts) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
+  else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range
   if (G.lure) pool(G.lure.x, G.lure.y, 70, 0.7);
   if (G.rend) pool(G.rend.x, G.rend.y, 170, 0.9);                 // the pickup helicopter's lamp
   if (G.end && G.end.x != null) pool(G.end.x, G.end.y, 170, 0.9);

@@ -98,7 +98,7 @@ async function descent(snap) {
   showScreen();
   showCards([{ kicker: 'The descent', icon: null,
     title: res.outcome === 'froze' ? 'You froze' : res.by === 'giant' ? 'The giant leviathan got you' : 'The leviathan got you',
-    text: `You go again from ${CP[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began.' }], () => descent(null));
+    text: `You go again from ${CP[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began. Get down to the marker and call the base.' }], () => descent(null));
 }
 function arrival() {
   const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), ids = Object.values(cast.ids);

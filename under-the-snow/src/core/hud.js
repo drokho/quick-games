@@ -10,6 +10,7 @@ import { radioMarker } from '../escapes/radio.js';
 import { MONSTERS, PEOPLE } from '../registry.js';
 import { DEVICES, devCount, devGoing, devSecs } from '../world/devices.js';
 import { tutHides, tutTrack } from './tutorial.js';
+import { raidGateMarker } from '../raid/descent.js';
 
 // the belt's buttons: [button id, count id, label id] for each place
 const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], ['dev3', 'dev3N', 'dev3Lbl']];
@@ -99,6 +100,7 @@ export function drawTracker() {
   for (const c of G.cocoons || []) if (!c.freed) targets.push({ x: c.x, y: c.y, color: c.role.color, letter: c.role.letter, id: c.role.id, cocoon: true });
   const way = G.escape.marker();          // (none on a replay: the vehicle has gone)
   if (way) targets.push(way);
+  const gate = raidGateMarker(); if (gate) targets.push(gate);   // the descent: the way through the fence (raid/descent.js)
   const pick = radioMarker();             // the extraction point of a radio call (escapes/radio.js)
   if (pick) targets.push(pick);
   // every leviathan that's off the screen, always. With the scientist you can also tell whether

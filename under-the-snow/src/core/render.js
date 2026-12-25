@@ -16,6 +16,7 @@ import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawBonks } from '../monsters/walls.js';
 import { drawWaves } from '../party/waves.js';
+import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -48,6 +49,7 @@ export function draw(quiet) {
   drawPrints();
   drawLossesFlat();               // blood on the snow, the mark under whoever it's after
   drawRadioFlat();
+  drawRaidGoalFlat();             // the descent: where the radio is in range
   drawTrackedPrints();            // the ones a tracker is following, lit red
   if (padOn) G.escape.drawFlat();
   for (const h of huts) drawHutFloor(h);
@@ -77,7 +79,7 @@ export function draw(quiet) {
   for (const [b, shape] of shapes) MONSTERS[b.type].drawUpright(b, shape, put);
   drawSlabs(put);
   drawParty(put, psc);
-  drawLossesUp(put); drawRadioUp(put);
+  drawLossesUp(put); drawRadioUp(put); drawRaidGoalUp(put);
   if (G.jaws) put(G.jaws.y + 1, () => MONSTERS[G.jaws.type || 'leviathan'].drawCatch(G.jaws));
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.fn();
@@ -110,5 +112,6 @@ export function draw(quiet) {
   if (!NIGHT.on) drawDusk();
   drawTracker();
   drawAwayCue(trackerTop);
+  drawRaidHud(trackerTop - 34);   // the descent: how far to radio range
   if (inp.active && G.mode === 'play') drawStickUI();
 }

@@ -78,6 +78,7 @@ export function pickPoint(from) {
 // the Radio button: asks first, because it can't be called off
 export function askRadio() {
   if (!canCall()) return false;
+  if (G.raid) { ask(`Call the base for a pickup? The helicopter will come to this marker in ${RADIO_TIME} seconds. Every leviathan will hear the call and come for you. Hold out here until it arrives.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
     'Call for pickup', 'Not yet', startRadio);
   return true;
@@ -87,7 +88,7 @@ export function startRadio() {
   const at = G.raid ? raidPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
   track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
   G.radio = { t: 0, total: RADIO_TIME, tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
-  toast('Pickup called. Get to the flare!');
+  toast(G.raid ? 'Pickup called. Hold out at the marker!' : 'Pickup called. Get to the flare!');
   tone(1200, 0, 0.14, 0.1, 'square'); tone(1600, 0, 0.14, 0.14, 'square', 0.12); buzz('medium');
   hud();
   return true;
