@@ -16,6 +16,7 @@ import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
 import { drawWaves } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
+import { drawCampGlow, drawCampOver } from '../raid/camp.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -104,11 +105,12 @@ export function draw(quiet) {
   ctx.restore();
   ctx.scale(S, S); ctx.translate(-cam.x, -cam.y * K);
   drawNightGlows();
+  drawCampGlow();                 // the camp in the game's view (raid/camp.js): what shows over the dark
   // which noise each monster is after while the escape's job is going on
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
   ctx.restore();
   if (!NIGHT.on) drawDusk();
-  if (G.raid && G.raid.cine) return;          // the raid's scene: no arrows, no plates
+  if (G.raid && G.raid.cine) { drawCampOver(); return; }          // the raid's scene: no arrows, no plates
   drawTracker();
   drawAwayCue(trackerTop);
   drawRaidHud(trackerTop - 34);   // the descent: how far to radio range

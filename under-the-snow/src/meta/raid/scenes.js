@@ -47,7 +47,7 @@ const SHOTS = [
 // long mouth of small pale teeth and a pale lower jaw, great blade fins down its back, snow and ice caked on it.
 // Painted once, large, lying on its side with the head at the right, and reduced (the house rule). The lower jaw is a
 // piece of its own so the mouth can open. Returns { body, jaw: { c, ox, oy, hx, hy } } (hx, hy: the hinge, in body pixels).
-function paintGiant(W) {
+export function paintGiant(W) {
   const U = 1000, H = 660, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
   const half = c => { const o = document.createElement('canvas'); o.width = Math.ceil(c.width / 2); o.height = Math.ceil(c.height / 2); const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; };
   const R = rnd(5), cy = 350;                                  // (the spine is 20 below the middle of the picture: room above for the fins)

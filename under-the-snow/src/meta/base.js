@@ -9,7 +9,7 @@
 //   the helipad   and the big button in the bar: back to the map, in one tap
 // No timers, and nothing here blocks leaving. The scene only animates while the camp is the screen
 // you are looking at: it stops when the camp is hidden, behind a panel, or when the tab is.
-import { BASE_SITE, createCamp } from './camp/scene.js';
+import { BASE_SITE, CAMP_DRAWN, CAMP_SITE, createCamp } from './camp/scene.js';
 import { raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
@@ -18,12 +18,14 @@ import { persist, save } from './save.js';
 import { screen } from './ui.js';
 import { beltView, boardView, campData, journalView, labView, peopleMark, peopleNow, workshopView } from './workshop.js';
 
-let root = null, camp = null, campA = null, campB = null, open = null, levels = [], opts = {};
+let root = null, camp = null, campA = null, campB = null, campP = null, open = null, levels = [], opts = {};
 // after the raid the camp is gone: the same screen shows the military base (the scene's second site), with the same panels
 function pickScene() {
-  const atBase = raidDone(), next = atBase ? campB : campA, other = atBase ? campA : campB;
-  other.stop(); other.el.hidden = true; next.el.hidden = false;
-  const was = other.el.querySelector('.campFly'), fly = next.el.querySelector('.campFly'); if (was) was.removeAttribute('id'); if (fly) fly.id = 'mBaseBack';
+  // the camp is the game's own drawn view; the photograph is kept behind `?campphoto` (or window.__campPhoto) to compare
+  const atBase = raidDone(), photo = /[?&]campphoto\b/.test(location.search) || !!window.__campPhoto, next = atBase ? campB : photo ? campP : campA;
+  for (const q of [campA, campB, campP]) if (q !== next) { q.stop(); q.el.hidden = true; const was = q.el.querySelector('.campFly'); if (was) was.removeAttribute('id'); }
+  next.el.hidden = false;
+  const fly = next.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
   camp = next; root.setAttribute('aria-label', atBase ? 'The base' : 'Camp');
   if (window.__test && window.__test.camp) window.__test.camp.scene = camp;
 }
@@ -71,9 +73,9 @@ export function pauseBase(on) { if (!camp || !baseOpen()) return; if (on) camp.s
 
 export function initBase() {
   root = screen('mBase', 'Camp');
-  campA = createCamp({ onTap }); campB = createCamp({ onTap, site: BASE_SITE });
-  root.append(campA.el, campB.el);
-  camp = campA; campB.el.hidden = true;
+  campA = createCamp({ onTap, site: CAMP_DRAWN }); campB = createCamp({ onTap, site: BASE_SITE }); campP = createCamp({ onTap, site: CAMP_SITE });
+  root.append(campA.el, campB.el, campP.el);
+  camp = campA; campB.el.hidden = true; campP.el.hidden = true;
   const fly = camp.el.querySelector('.campFly'); if (fly) fly.id = 'mBaseBack';
   root.append(menuButton());                     // top corner: Settings, How to play, Quit to main menu (meta/metamenu.js)
   // tests: the scene, the panel that is open, and a tap by name
@@ -89,6 +91,6 @@ export function showBase(lv, o) {
   camp.set(campData(levels, seenNow()));
   camp.start();
 }
-export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); root.classList.remove('on'); }
+export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); campP.stop(); root.classList.remove('on'); }
 export const baseOpen = () => root.classList.contains('on');
 export const basePanelOpen = () => !!open;

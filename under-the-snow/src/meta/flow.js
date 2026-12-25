@@ -45,7 +45,7 @@ export function openMap(at, more) {
 }
 export function openBase() {
   // THE RAID (meta/raid/): the first time you are back at camp with the mountain behind you and Ansel home
-  if (!fake && raidDue(levels)) { startRaid(); return; }
+  if (!fake && !window.__campOnly && raidDue(levels)) { startRaid(); return; }      // (__campOnly: the preview's look at the camp by itself)
   if (raidActive()) { runRaid(waitingMission()); return; }
   enterMeta(); hideAll();
   // (after the raid the airstrip is where the map was; with the mountain lost it has nowhere to fly yet)

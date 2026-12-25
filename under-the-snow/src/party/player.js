@@ -105,7 +105,7 @@ export function updateDrop(dt) {
 // you: where the stick (or the keys, or a test) says to go
 export function movePlayer(dt) {
   const p = G.player, playing = F.playing;
-  const dir = playing && !dropping() && !(G.raid && G.raid.cine) ? moveDir() : null;   // (nobody steers the raid's scene)
+  const dir = playing && !dropping() ? (G.raid && G.raid.cine ? G.raid.dir : moveDir()) : null;   // (nobody steers the raid's scene: its script does, raid/camp.js)
   p.moving = false;
   let moved = false, pace = 0;
   if (dir) {

@@ -15,6 +15,7 @@ import { lampLevel } from '../party/player.js';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { genHas, genMeta } from '../world/gen.js';
 import { raidPick } from '../raid/descent.js';
+import { campLights } from '../raid/camp.js';
 
 export const NIGHT = {
   on: true,
@@ -106,10 +107,10 @@ export function drawNight(shx, shy) {
     beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them);
   }
   // what shows in the dark without your light
-  for (const hh of G.huts) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
+  for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
-  else if (G.raid && G.raid.cine) pool(G.raid.fire.x, G.raid.fire.y, 230, 0.9 + Math.sin(G.t * 9) * 0.05);      // the camp's fire
+  else if (G.raid && G.raid.cine) campLights(pool);                // the camp: its fire and lamps (raid/camp.js)
   else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range
   if (G.lure) pool(G.lure.x, G.lure.y, 70, 0.7);
   if (G.rend) pool(G.rend.x, G.rend.y, 170, 0.9);                 // the pickup helicopter's lamp
@@ -125,7 +126,7 @@ export function drawNight(shx, shy) {
 export function drawNightGlows() {
   if (!NIGHT.on || !warm) return;
   ctx.globalCompositeOperation = 'lighter';
-  for (const hh of G.huts) if (vis(hh.x, hh.y, 120)) {
+  for (const hh of G.huts) if (!hh.dark && vis(hh.x, hh.y, 120)) {
     const yf = (hh.y + HUT_D / 2) * K, n = 'hut-' + hh.kind;
     ctx.globalAlpha = 0.32; ctx.drawImage(warm, hh.x - 34, yf - 44, 68, 60);
     // a photographed building's two windows are where its picture has them: each one glows

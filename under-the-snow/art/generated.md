@@ -132,3 +132,14 @@ edges, photoreal. Same photographic style and colour grade as the reference imag
 
 Each building's entry in `src/art/gen/world/meta.json` has `"door": [left, right]`: the painted door with its frame, in the picture's own pixels. The game's doorway (what you can walk through, the doorstep, the drawn door) is read from it, so **if you remake a building's picture, measure its door again** and keep the door in the middle of the wall. `meta.json` is written with sorted keys, one per line.
 
+
+## The camp's props and wreckage (2026-12-25, 2 calls, 294 credits, both first tries; 16:9 sheets, `--remove-background`)
+For the camp drawn in the game's view (`src/raid/camp.js`). Each call is a sheet of four objects cut apart by the same
+script as the trees (the two tents touched and were cut by hand at x = 481 of 1376). In `src/art/gen/world/`:
+`tent1` (320 wide), `tent2` (260), `board` (150), `crates` (220); `wreck-tent`, `wreck-cabin`, `wreck-lab` (300; these three
+are seen from above and are drawn flat on the snow), `wreck-mast` (240). All `ax` 0.5.
+Both prompts end with the trees' tail ("Photorealistic. Isolated on a plain flat mid-grey studio background ... Seen from the
+front and from above at about 35 degrees ... No text, no logos, no watermark.").
+> Four different expedition camp objects standing in a row side by side, clearly separated with wide gaps between them and not touching, all their bases on the same level line: first, a weathered olive-grey canvas ridge tent with guy ropes, its door flap closed, snow lying on the roof; second, a smaller low grey-green canvas tunnel tent half buried in drifted snow; third, a wooden notice board on two timber posts with a small snow-capped roof over it and several pale papers and a map pinned to it; fourth, a tidy stack of three wooden supply crates beside a low pile of split firewood, dusted with snow.
+
+> Four different pieces of wreckage in a row side by side, clearly separated with wide gaps between them and not touching, all their bases on the same level line: first, a flattened torn olive-grey canvas tent crushed flat on the ground with snapped poles and tangled ropes; second, a low heap of splintered dark timber logs, broken planks and roof boards from a smashed log cabin, snow thrown over it; third, a heap of crumpled pale off-white insulated wall panels and a bent dark steel frame from a destroyed research module; fourth, a short broken stump of a steel lattice radio mast, bent over and snapped, with trailing cable.

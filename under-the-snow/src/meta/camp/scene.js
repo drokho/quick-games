@@ -10,6 +10,7 @@ import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
 import { el } from '../ui.js';
 import campArt from '../../art/gen/camp.webp';
 import baseArt from '../../art/gen/base.webp';
+import { PLAN, campScale, campStill } from '../../raid/camp.js';
 
 const K = 0.62;                       // the game's tilt: a circle on the ground is this tall
 const UW = 390;                       // the scene is laid out 390 units wide
@@ -32,6 +33,11 @@ export const CAMP_SITE = {
   hasFire: true, rowTitle: 'STILL OUT THERE', more: n => `+${n} FURTHER UP`, moreOnly: n => `: ${n} FURTHER UP`,
   count: (n, all) => (n ? `${n} of ${all} people home` : 'Nobody here yet')
 };
+// THE CAMP DRAWN BY THE GAME (the owner's try-out, 2026-12-25): not a photograph but the engine's own tilted view
+// of the camp with the photographed buildings, tents and trees (raid/camp.js lays it out: PLAN, and draws it once:
+// campStill). Things are placed from PLAN's world units, not from fractions of a picture. The photograph camp is
+// still CAMP_SITE (`?campphoto`).
+export const CAMP_DRAWN = { ...CAMP_SITE, drawn: true, art: null };
 export const BASE_SITE = {
   id: 'base', art: baseArt, names: { lab: 'Field lab', workshop: 'Workshop', board: 'The missing', helipad: 'Airstrip' },
   lab: [0.22, 0.47], workshop: [0.82, 0.47], board: [0.33, 0.65], fire: [0.56, 0.69], pad: [0.80, 0.885], mast: [0.566, 0.381],
@@ -66,7 +72,8 @@ export function createCamp(opts = {}) {
   const wide = el('div', { class: 'campWide', 'aria-hidden': 'true', style: `background-image:url(${SITE.art})` });
   const view = el('div', { class: 'campView' }, wide, back, live, spots, chips, count);
   // the photograph: the scene is redrawn when it arrives
-  const art = { img: new Image(), ok: false }; art.img.decoding = 'async'; art.img.onload = () => { art.ok = true; if (L && data) { built = false; drawBack(); } }; art.img.src = SITE.art;
+  const art = { img: new Image(), ok: false }; art.img.decoding = 'async'; art.img.onload = () => { art.ok = true; if (L && data) { built = false; drawBack(); } }; if (SITE.art) art.img.src = SITE.art;
+  let stillTries = 0;
   const belt = el('div', { class: 'campBelt' }), fly = el('button', { class: 'campFly', type: 'button', onclick: () => tap('fly') });
   const bar = el('div', { class: 'campBar' }, belt, fly);
   const root = el('div', { class: 'camp' }, view, bar);
@@ -90,10 +97,20 @@ export function createCamp(opts = {}) {
   // Everything is placed at a fraction of the picture (P), so it sits on the same snow at any size.
   function layout() {
     const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return null;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), u = Math.min(Math.max(w / UW, h / IH), h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2, oy = UH - IH;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (SITE.drawn) {
+      // the engine's view: `u` CSS pixels a world unit, the middle of the plan in the middle of the view
+      const u = campScale(w, h), UH = h / u, UWd = w / u, cx = UWd / 2, cy = UH * 0.5 + 8;
+      const Wp = (a, lift) => ({ x: cx + a[0] - PLAN.look[0], y: cy + (a[1] - PLAN.look[1]) * K - (lift || 0) });
+      return { w, h, dpr, u, UH, UW: UWd, ox: 0, oy: 0, cx, cy, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
+        lab: Wp(PLAN.lab, 12), workshop: Wp(PLAN.shop, 12), board: Wp(PLAN.board, 4), fire: Wp(PLAN.fire), pad: Wp(PLAN.pad), mast: Wp(PLAN.mast, 78),
+        labWin: Wp([PLAN.lab[0], PLAN.lab[1] + 38], 18), shopWin: Wp([PLAN.shop[0], PLAN.shop[1] + 38], 18), bench: Wp(PLAN.bench), pipe: Wp([PLAN.pipe[0], PLAN.pipe[1]], 46),
+        at: { sci: Wp(PLAN.sci), mech: Wp(PLAN.mech), pilot: Wp(PLAN.pilot) }, tentAll: PLAN.tents.map(a => Wp(a, 6)), tents: PLAN.tents.map(a => Wp(a, 6)) };
+    }
+    const u = Math.min(Math.max(w / UW, h / IH), h / MIN_UH), UH = h / u, ox = (w - UW * u) / 2, oy = UH - IH;
     const P = (fx, fy) => ({ x: fx * UW, y: oy + fy * IH });
     const Q = a => (a ? P(a[0], a[1]) : null);
-    return { w, h, dpr, u, UH, ox, oy, P, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
+    return { w, h, dpr, u, UH, UW, ox, oy, P, rowY: UH - 50, figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
       lab: Q(SITE.lab), workshop: Q(SITE.workshop), board: Q(SITE.board), fire: Q(SITE.fire), pad: Q(SITE.pad), mast: Q(SITE.mast),
       labWin: Q(SITE.labWin), shopWin: Q(SITE.shopWin), bench: Q(SITE.bench), pipe: Q(SITE.pipe),
       at: { sci: Q(SITE.at.sci), mech: Q(SITE.at.mech), pilot: Q(SITE.at.pilot) },
@@ -150,10 +167,20 @@ export function createCamp(opts = {}) {
     back.width = live.width = Math.round(w * dpr); back.height = live.height = Math.round(h * dpr);
     const x = back.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
-    if (art.ok) x.drawImage(art.img, 0, oy, UW, IH);
+    if (SITE.drawn) {
+      // the engine draws the camp as it stands now (how many tents, which lamps) and this layer keeps the picture
+      const r = view.getBoundingClientRect(), nT = Math.min(3, 1 + st);
+      L.tents = L.tentAll.slice(0, nT);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0f16'; x.fillRect(0, 0, back.width, back.height);
+      const ok = campStill({ s: u, cx: r.left + L.cx * u, cy: r.top + L.cy * u, camp: { tents: nT, lit: Math.min(nT, Math.ceil(n / 2)), crates: st >= 2, fire: n > 0, labDark: !!(B.lab && B.lab.built === false) } },
+        (gcv, gd) => x.drawImage(gcv, r.left * gd, r.top * gd, w * gd, h * gd, 0, 0, back.width, back.height));
+      if (!ok && stillTries++ < 20) setTimeout(() => { built = false; if (!running && L && data) drawBack(); }, 350);      // (the pictures were not all in: again shortly)
+      x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
+    }
+    else if (art.ok) x.drawImage(art.img, 0, oy, UW, IH);
     else { x.fillStyle = '#0b0f16'; x.fillRect(0, 0, UW, UH); }
     // a lab nobody works in yet is dark: its green light is put out
-    if (B.lab && B.lab.built === false) { const g = x.createRadialGradient(L.lab.x, L.lab.y - 20, 6, L.lab.x, L.lab.y - 20, 78); g.addColorStop(0, 'rgba(7,10,15,.9)'); g.addColorStop(0.6, 'rgba(7,10,15,.72)'); g.addColorStop(1, 'rgba(7,10,15,0)'); x.fillStyle = g; x.fillRect(L.lab.x - 80, L.lab.y - 100, 160, 160); }
+    if (!SITE.drawn && B.lab && B.lab.built === false) { const g = x.createRadialGradient(L.lab.x, L.lab.y - 20, 6, L.lab.x, L.lab.y - 20, 78); g.addColorStop(0, 'rgba(7,10,15,.9)'); g.addColorStop(0.6, 'rgba(7,10,15,.72)'); g.addColorStop(1, 'rgba(7,10,15,0)'); x.fillStyle = g; x.fillRect(L.lab.x - 80, L.lab.y - 100, 160, 160); }
     // which tents have a lamp lit inside (one for every two people home), and lamps down to the pad once the camp is full
     L.tentAt = L.tents; L.lit = L.tents.slice(0, Math.min(L.tents.length, Math.ceil(n / 2)));
     L.lamps = st >= 3 ? [0.4, 0.75].map(f => [lerp(F.x, L.pad.x - 50, f) + 26, lerp(F.y, L.pad.y - 20, f)]) : [];
@@ -165,8 +192,9 @@ export function createCamp(opts = {}) {
     stats.staticMs = performance.now() - t0; built = true;
     // buttons over the buildings: never smaller than 64 CSS pixels either way
     const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes on its building instead
-    const box = (id, c, bw, bh, lf) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], under = oy + lf * IH < top / u + 14, ly = under ? c.y + 10 : oy + lf * IH; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
-    for (const id of Object.keys(SITE.boxes)) { const [fx, fy, bw, bh, lf] = SITE.boxes[id]; box(id, L.P(fx, fy), bw, bh, lf); }
+    const box = (id, c, bw, bh, lf, at) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], want = at != null ? at : oy + lf * IH, under = want < top / u + 14, ly = under ? c.y + 10 : want; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
+    if (SITE.drawn) for (const [id, c, lift, bw, bh, up] of [['lab', L.lab, 14, 104, 84, 62], ['workshop', L.workshop, 14, 104, 84, 66], ['board', L.board, 12, 58, 52, 40], ['helipad', L.pad, 4, 128, 88, 46]]) box(id, { x: c.x, y: c.y - lift }, bw, bh, 0, c.y - lift - up);
+    else for (const id of Object.keys(SITE.boxes)) { const [fx, fy, bw, bh, lf] = SITE.boxes[id]; box(id, L.P(fx, fy), bw, bh, lf); }
   }
 
   // ---- the moving layer ---------------------------------------------------------------------------
@@ -259,7 +287,7 @@ export function createCamp(opts = {}) {
     for (const [ax, ay, ph] of [[L.pad.x - 68, L.pad.y + 2, 0], [L.pad.x + 66, L.pad.y + 2, 1.2], [L.pad.x - 4, L.pad.y + 48, 0.6], [L.pad.x + 2, L.pad.y - 44, 1.8]]) { const b = 0.3 + 0.7 * Math.max(0, Math.sin(t * 2.6 + ph)); x.globalAlpha = b; x.drawImage(gRed, ax - 7, ay - 7, 14, 14); x.fillStyle = '#ff6a58'; x.fillRect(ax - 0.9, ay - 0.9, 1.8, 1.8); x.globalAlpha = 1; }
     if (data.canFly !== false && (B.helipad || {}).hasNew) { x.globalAlpha = 0.35 + Math.sin(t * 3.2) * 0.25; x.strokeStyle = '#ffd84a'; x.lineWidth = 2; x.beginPath(); x.ellipse(L.pad.x, L.pad.y + 2, 66, 46, 0, 0, 7); x.stroke(); x.globalAlpha = 1; }
     // snow drifting across everything
-    x.fillStyle = 'rgba(232,240,252,.75)'; const X0 = -ox / u, span = UW + 2 * ox / u + 20;
+    x.fillStyle = 'rgba(232,240,252,.75)'; const X0 = -ox / u, span = L.UW + 2 * ox / u + 20;
     for (const f of flakes) { f.y += f.v * dt; f.x += (10 + Math.sin(t * 0.8 + f.w) * f.w) * dt; if (f.y > UH + 4) f.y = -4; const fx = X0 + ((f.x % span) + span) % span; x.fillRect(fx, f.y, f.r * 1.4, f.r * 1.4); }
     const ms = performance.now() - t0; stats.ms += ms; stats.frames++; if (ms > stats.worst) stats.worst = ms;
   }

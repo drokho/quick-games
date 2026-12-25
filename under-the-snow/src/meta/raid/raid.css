@@ -61,3 +61,11 @@ body.cine::before { top: 0; } body.cine::after { bottom: 0; }
 /* the cut from the photograph into the game's own view: up out of the dark, quickly */
 .cineVeil { position: fixed; inset: 0; z-index: 29; background: #070b12; pointer-events: none; animation: cineVeil .7s ease-out forwards; }
 @keyframes cineVeil { from { opacity: 1; } to { opacity: 0; } }
+
+/* the cutscene's words and buttons, over the game's own view (meta/raid/index.js playCine) */
+.cineOver { position: fixed; inset: 0; z-index: 32; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 18px calc(11vh + 14px); gap: 12px; }
+.cineCap { margin: 0; max-width: 30em; text-align: center; font-size: clamp(14px, 4vw, 19px); font-weight: 700; line-height: 1.35; color: #eef3fa; text-shadow: 0 1px 4px rgba(2, 6, 12, .95), 0 0 14px rgba(2, 6, 12, .8); opacity: 0; transition: opacity .5s; }
+.cineCap.on { opacity: 1; }
+.cineRun, .cineOver .cineSkip { pointer-events: auto; }
+.cineRun { min-width: 160px; }
+.cineOver .cineSkip { position: fixed; top: calc(9vh + 10px); right: 12px; }

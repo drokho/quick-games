@@ -20,7 +20,8 @@ import { bankGear, belt, kitCap, known, owned } from '../gear.js';
 import { bonusesNow, everyone } from '../progress.js';
 import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
-import { playArrival, playCutscene } from './scenes.js';
+import { playArrival } from './scenes.js';
+import { CINE_LEN, campJump } from '../../raid/camp.js';
 import { castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
@@ -45,35 +46,35 @@ export function runRaid(snap) {
   else if (r.stage === 'arrival') arrival();
   else hooks.toBase();
 }
-// THE MIDDLE OF THE CUTSCENE, in the game's own view (raid/descent.js `updateCine`): the engine plays it with no HUD
-// (body.cine), behind letterbox bars; when it ends (or is skipped) the mission is over and nothing of it is left.
-let cineSkip = null;
-async function playCine(crowd, skippable) {
-  const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, cineCrowd: crowd, loot: { ...RAID_LEVEL.loot, stock: { boosts: 0, lures: 0, sticks: 0, kits: 0, dev: {} }, belt: [] }, bonuses: [], tuning: {} };
-  root.classList.remove('on'); document.body.classList.add('cine');
+// THE CUTSCENE, in the game's own view of the camp (raid/camp.js `updateCamp` is its script): the engine plays it with
+// no HUD (body.cine), behind letterbox bars. Its words, Skip (once it has been seen) and the Run button at the end are
+// put over it here. When it ends the mission is over and nothing of it is left.
+async function playCine(cast, crowd, skippable) {
+  const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, camp: {}, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, escape: { type: 'helicopter' },
+    cineCast: ['mech', 'pilot', 'medic', 'sci'].filter(k => cast.ids[k]), cineCrowd: crowd, cineNames: cast.names,
+    loot: { ...RAID_LEVEL.loot, stock: { boosts: 0, lures: 0, sticks: 0, kits: 0, dev: {} }, belt: [] }, bonuses: [], tuning: {} };
   let skipped = false;
-  const veil = el('div', { class: 'cineVeil' }); document.body.append(veil); setTimeout(() => veil.remove(), 900);      // (the cut from the photograph: up out of the dark)
-  if (skippable) { cineSkip = el('button', { class: 'raidSkip cineSkip', type: 'button', text: 'Skip', onclick: () => { skipped = true; quitMission(false); } }); document.body.append(cineSkip); }
+  const cap = el('p', { class: 'cineCap', 'aria-live': 'polite' }), run = el('button', { class: 'mBtn cineRun', id: 'mRaidNext', type: 'button', text: 'Run', hidden: true, onclick: () => quitMission(false) });
+  const skip = skippable ? el('button', { class: 'raidSkip cineSkip', id: 'mRaidSkip', type: 'button', text: 'Skip', onclick: () => { skipped = true; quitMission(false); } }) : null;
+  const over = el('div', { class: 'cineOver' }, cap, run, skip);
+  def.cineOn = { cap: text => { cap.textContent = text; cap.classList.toggle('on', !!text); }, end: () => { run.hidden = false; if (skip) skip.hidden = true; } };
+  hideRaid(); hooks.hideAll(); document.body.classList.add('cine'); document.body.append(over);
+  if (window.__test) window.__test.raidCut = { t: () => (G.raid ? G.raid.t : 0), seek: v => { if (v >= CINE_LEN - 2) campJump(); }, speed: () => {}, end: () => quitMission(false), len: CINE_LEN, state: () => (G.raid ? { phase: G.raid.phase, n: G.raid.n, wreck: G.raid.wreck, cap: G.raid.cap } : null) };
   const mine = ++runNo; hooks.running(true);
   try { await startMission(def, { showResult: false, drop: false }); } catch (e) { console.warn('[under-the-snow] raid scene', e); }
   hooks.running(false);
-  document.body.classList.remove('cine'); if (cineSkip) { cineSkip.remove(); cineSkip = null; }
-  setZoom(1); G.raid = null; G.beasts = []; G.party = []; G.seize = null; G.haul = null; G.away = [];      // nothing of the scene is left behind
+  document.body.classList.remove('cine'); over.remove(); if (window.__test) delete window.__test.raidCut;
+  setZoom(1); G.raid = null; G.beasts = []; G.party = []; G.seize = null; G.haul = null; G.away = []; G.shake = 0;      // nothing of the scene is left behind
   if (mine !== runNo) return 'gone';
-  hooks.enter(); root.classList.add('on');
   return skipped ? 'skipped' : 'done';
 }
 function cutscene() {
   const r = raid(), cast = r.cast || castFor(levels()), ids = Object.values(cast.ids), got = allSaved();
-  showScreen();
-  playCutscene(root, {
-    cast, skippable: !!r.cut, cine: crowd => playCine(crowd, !!r.cut),
-    crowd: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).map(q => q.type),
-    onDone(skipped) {
-      if (skipped) track('raid_cutscene_skipped', {});
-      r.cut = true; r.stage = 'descent'; persist();
-      descent(null);
-    }
+  playCine(cast, everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).map(q => q.type), !!r.cut).then(how => {
+    if (how === 'gone') return;
+    if (how === 'skipped') track('raid_cutscene_skipped', {});
+    r.cut = true; r.stage = 'descent'; persist();
+    descent(null);
   });
 }
 // the checkpoint in words, for the card after you are caught
@@ -172,11 +173,14 @@ export function goPreview(at) {
     root.replaceChildren(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
       el('p', { class: 'raidKicker', text: 'Preview: not released' }), el('h2', { text: 'The raid' }),
       el('p', { class: 'raidPlateText', text: 'The end of the first mountain, on a made-up save with all five levels beaten and everyone home. Pick where to start.' }),
-      b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('Go to the base', 'arrival'),
+      b('Camp (new drawn view)', 'camp'), b('Camp (photo)', 'campphoto'), b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('Go to the base', 'arrival'),
       raidActive() || raidDone() ? b('Carry on where I was', 'resume') : null,
       el('p', { class: 'raidSmall', text: 'Unfinished: the difficulty of the escape has not been tuned by hand, nothing has been tried on a real phone, and the base has nothing new to do yet (the airstrip says Chapter 2 is coming). Each choice above starts over with a fresh made-up save.' }))));
     return;
   }
+  // (the camp itself, before any of it: the drawn view, or the photograph it replaces; the raid does not start from here)
+  if (at === 'camp' || at === 'campphoto') { window.__campPhoto = at === 'campphoto'; window.__campOnly = true; fakeFinished(levels()); save().raid = null; persist(); dropMission(); hooks.toBase(); return; }
+  window.__campOnly = false;
   if (at !== 'resume') {
     fakeFinished(levels());
     const m = /^descent(\d)?$/.exec(at || '');
