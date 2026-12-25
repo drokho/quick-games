@@ -9,6 +9,9 @@ import { monsterPicture } from '../../monsters/art/index.js';
 import { LOOKS, figureCanvasPose, lookOf } from '../../party/figure.js';
 import { photoImg } from '../photos.js';
 import { el } from '../ui.js';
+import { G } from '../../core/state.js';
+import { ctx as gctx, cv as gcv } from '../../core/view.js';
+import { MONSTERS } from '../../registry.js';
 import campArt from '../../art/gen/camp.webp';
 import wreckArt from '../../art/gen/wreck.webp';
 import arrivalArt from '../../art/gen/arrival.webp';
@@ -32,12 +35,52 @@ const LINES = cast => [
 // THE CAMERA: [from, to, zoom at from, zoom at to, where it looks (fractions of the picture) at from, at to]. A jump between rows is a cut.
 const SHOTS = [
   [0, 6, 1, 1.12, [0.40, 0.68], [0.40, 0.68]],        // the camp, pushing in slowly
-  [6, 11, 2.6, 2.8, [0.26, 0.385], [0.46, 0.39]],      // cut: along the treeline
+  [6, 11, 1.7, 1.85, [0.30, 0.40], [0.44, 0.41]],      // cut: along the treeline
   [11, 14.4, 1.26, 1.34, [0.33, 0.62], [0.33, 0.62]],  // cut: the scientist, his back to the fire
   [14.4, 22.6, 1.14, 1.0, [0.42, 0.66], [0.42, 0.66]],// cut: the camp as they come in
-  [22.6, 30.4, 1.0, 1.07, [0.5, 0.6], [0.5, 0.6]],    // the dark, and what comes up through it
+  [22.6, 30.4, 1.0, 1.07, [0.5, 0.6], [0.5, 0.6]],    // the camp with every light out, and what comes up through it
   [30.4, 36, 1.26, 1.0, [0.5, 0.62], [0.5, 0.62]]     // what is left, pulling back
 ];
+
+// THE GIANT, painted to look like the monster on the title card (meta/menu-art.jpg): a huge blunt black head with a
+// long mouth of small pale teeth and a pale lower jaw, great blade fins down its back, snow and ice caked on it.
+// Painted once, large, lying on its side with the head at the right, and reduced (the house rule). The lower jaw is a
+// piece of its own so the mouth can open. Returns { body, jaw: { c, ox, oy, hx, hy } } (hx, hy: the hinge, in body pixels).
+function paintGiant(W) {
+  const U = 1000, H = 380, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
+  const half = c => { const o = document.createElement('canvas'); o.width = Math.ceil(c.width / 2); o.height = Math.ceil(c.height / 2); const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; };
+  const R = rnd(5), cy = 190;
+  const top = xx => cy - (xx < 700 ? 18 + 104 * Math.pow(Math.sin(Math.min(1, xx / 700) * Math.PI / 2), 0.8) : 122 - 30 * Math.pow((xx - 700) / 300, 2.4));
+  const bot = xx => cy + (xx < 720 ? 14 + 86 * Math.pow(Math.sin(Math.min(1, xx / 720) * Math.PI / 2), 0.9) : 100 - 64 * Math.pow((xx - 720) / 280, 0.7));
+  const [bc, g] = mk(W, H * k);
+  // fins first (behind the back's edge): three great blades, raked back, and the tail
+  const fin = (fx, fh, fw) => { const gr = g.createLinearGradient(fx, top(fx), fx - fw * 0.9, top(fx) - fh); gr.addColorStop(0, '#0d131c'); gr.addColorStop(1, '#27364a'); g.fillStyle = gr; g.beginPath(); g.moveTo(fx + fw * 0.5, top(fx + fw * 0.5) + 6); g.quadraticCurveTo(fx - fw * 0.1, top(fx) - fh * 0.7, fx - fw * 0.95, top(fx) - fh); g.quadraticCurveTo(fx - fw * 0.55, top(fx) - fh * 0.35, fx - fw * 0.7, top(fx - fw * 0.7) + 6); g.closePath(); g.fill(); g.strokeStyle = 'rgba(150,180,215,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(fx + fw * 0.5, top(fx + fw * 0.5)); g.quadraticCurveTo(fx - fw * 0.1, top(fx) - fh * 0.7, fx - fw * 0.95, top(fx) - fh); g.stroke(); };
+  fin(620, 150, 170); fin(440, 120, 150); fin(270, 84, 110);
+  g.fillStyle = '#0d131c'; g.beginPath(); g.moveTo(40, cy - 10); g.lineTo(-6, cy - 62); g.lineTo(14, cy); g.lineTo(-6, cy + 58); g.lineTo(40, cy + 10); g.closePath(); g.fill();
+  // the body: near black along the back, a little paler underneath
+  const body = g.createLinearGradient(0, cy - 120, 0, cy + 100); body.addColorStop(0, '#1b2636'); body.addColorStop(0.35, '#0b1018'); body.addColorStop(0.75, '#111924'); body.addColorStop(1, '#33404f');
+  g.fillStyle = body; g.beginPath(); g.moveTo(0, cy); for (let xx = 0; xx <= 1000; xx += 10) g.lineTo(xx, top(xx)); g.quadraticCurveTo(1008, cy - 30, 996, cy + 8); for (let xx = 990; xx >= 0; xx -= 10) g.lineTo(xx, xx > 720 ? Math.min(bot(xx), cy + 26 + (990 - xx) * 0.02) : bot(xx)); g.closePath(); g.fill();
+  // hide: long scars and scratches
+  g.strokeStyle = 'rgba(120,150,190,.13)'; g.lineWidth = 1.2; for (let i = 0; i < 70; i++) { const xx = 60 + R() * 880, yy = top(xx) + 14 + R() * (bot(xx) - top(xx) - 30), ln = 20 + R() * 70; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + ln, yy + (R() - 0.5) * 10); g.stroke(); }
+  // the upper lip, the teeth along it, the eye
+  g.strokeStyle = '#05080c'; g.lineWidth = 5; g.beginPath(); g.moveTo(735, cy + 30); g.quadraticCurveTo(860, cy + 40, 992, cy + 10); g.stroke();
+  g.fillStyle = '#e9e4d0'; for (let i = 0; i < 17; i++) { const xx = 760 + i * 13.6, yy = cy + 31 + Math.sin((xx - 735) / 257 * Math.PI) * 6 - (xx - 735) * 0.07, th = 9 + (i % 3) * 3; g.beginPath(); g.moveTo(xx - 4, yy); g.lineTo(xx, yy + th); g.lineTo(xx + 4, yy); g.closePath(); g.fill(); }
+  g.fillStyle = '#c9d6e6'; g.beginPath(); g.arc(790, cy - 22, 3.4, 0, 7); g.fill(); g.fillStyle = '#05080c'; g.beginPath(); g.arc(791, cy - 22, 1.6, 0, 7); g.fill();
+  // moonlight along the back
+  g.strokeStyle = 'rgba(160,190,225,.55)'; g.lineWidth = 3; g.beginPath(); for (let xx = 30; xx <= 996; xx += 10) (xx === 30 ? g.moveTo(xx, top(xx) + 1.5) : g.lineTo(xx, top(xx) + 1.5)); g.stroke();
+  // snow and ice caked along the back and the head, cracked
+  for (let i = 0; i < 46; i++) { const xx = 120 + R() * 860, w2 = 18 + R() * 44, yy = top(xx) + 4 + R() * 26; g.fillStyle = `rgba(${214 + R() * 30 | 0},${228 + R() * 20 | 0},246,${0.22 + R() * 0.3})`; g.beginPath(); g.ellipse(xx, yy, w2, 5 + R() * 9, (R() - 0.5) * 0.3, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(40,60,90,.6)'; g.lineWidth = 1.4; for (let i = 0; i < 30; i++) { const xx = 140 + R() * 830, yy = top(xx) + 6 + R() * 22; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + (R() - 0.5) * 30, yy + 8 + R() * 14); g.stroke(); }
+  for (let i = 0; i < 10; i++) { const xx = 200 + R() * 760, yy = top(xx) - 2 + R() * 16, sz = 8 + R() * 14; g.save(); g.translate(xx, yy); g.rotate(R() * 3); g.fillStyle = 'rgba(190,208,230,.7)'; g.fillRect(-sz, -sz * 0.5, sz * 2, sz); g.fillStyle = 'rgba(120,150,190,.5)'; g.fillRect(-sz, sz * 0.2, sz * 2, sz * 0.3); g.restore(); }
+  // the lower jaw: pale, long, its hinge well back
+  const JW = 290, JH = 110, [jc, j] = mk(JW * k, JH * k);
+  const jg = j.createLinearGradient(0, 0, 0, JH); jg.addColorStop(0, '#3b4646'); jg.addColorStop(0.4, '#6c7972'); jg.addColorStop(1, '#2c3640');
+  j.fillStyle = jg; j.beginPath(); j.moveTo(6, 14); j.quadraticCurveTo(150, 22, 270, 10); j.quadraticCurveTo(286, 16, 276, 30); j.quadraticCurveTo(170, 92, 20, 84); j.quadraticCurveTo(-2, 50, 6, 14); j.closePath(); j.fill();
+  j.fillStyle = '#3a0f14'; j.beginPath(); j.moveTo(14, 15); j.quadraticCurveTo(150, 24, 262, 12); j.quadraticCurveTo(150, 40, 14, 30); j.closePath(); j.fill();
+  j.fillStyle = '#e9e4d0'; for (let i = 0; i < 15; i++) { const xx = 40 + i * 15, yy = 17 + Math.sin(i / 14 * Math.PI) * 4, th = 7 + (i % 3) * 2.4; j.beginPath(); j.moveTo(xx - 3.6, yy); j.lineTo(xx, yy - th); j.lineTo(xx + 3.6, yy); j.closePath(); j.fill(); }
+  j.strokeStyle = 'rgba(20,28,36,.5)'; j.lineWidth = 1.2; for (let i = 0; i < 9; i++) { j.beginPath(); j.moveTo(30 + i * 26, 40 + (i % 2) * 6); j.lineTo(56 + i * 26, 66 - i * 3); j.stroke(); }
+  return { body: half(bc), jaw: { c: half(jc), ox: 8 * k, oy: 16 * k, hx: 728 * k, hy: (cy + 24) * k } };
+}
 
 // o: { crowd: [kinds at camp, besides the cast], cast: { names, ids: { sci, mech, pilot, medic } }, skippable, onDone(skipped) }
 export function playCutscene(root, o) {
@@ -98,42 +141,109 @@ export function playCutscene(root, o) {
   }
 
   // ---- who stands where, and what happens to each of them ----
-  let actors = [], ridges = [], fire = null, lamps = [], flakes = [], fireOut = 21.2;
-  const bez = (f, k) => { const m = 1 - k; return { x: m * m * f.a.x + 2 * m * k * f.mid.x + k * k * f.b.x, y: m * m * f.a.y + 2 * m * k * f.mid.y + k * k * f.b.y }; };
-  // where a ridge's head is: it comes down through the trees (6.5 to 10.5), waits at their edge, then comes into the camp
-  function head(r) {
-    if (t < r.s0) return null;
-    if (t < r.t0) { const k = ease(span(t, r.s0, r.s0 + 3.4)); return { x: r.s.x + (r.a.x - r.s.x) * k, y: r.s.y + (r.a.y - r.s.y) * k, wait: k >= 1, k: 0 }; }
-    const k = span(t, r.t0, r.t0 + r.len), q = bez(r, k); return { x: q.x, y: q.y, k, done: k >= 1 };
-  }
+  let actors = [], beasts = [], fire = null, lamps = [], flakes = [], fireOut = 21.2, simT = 0;
+  const SC = 1.1;                       // a scene unit is this many ground units for the leviathans (the camp's people are drawn about 1.5 times their size on the mountain; the leviathans a little under that, so they do not dwarf the huts)
   const fireLevel = () => (t >= fireOut ? Math.max(0, 1 - (t - fireOut) / 0.25) * 0.5 : 1) * (0.86 + Math.sin(t * 9) * 0.06 + Math.sin(t * 23.7) * 0.05 + (t > 14.5 ? Math.sin(t * 41) * 0.05 : 0));
+  // THE LEVIATHANS are the game's own (monsters/leviathan.js and monsters/art): each is a monster object like the
+  // ones in a level, moved here by script and drawn by the same code, so the ridge of broken snow, the spines, the
+  // head coming up and the jaws dragging someone away are exactly what a level shows. They live in the game's units
+  // (a scene point is SC times a ground point, squashed by the tilt).
+  // Every way in keeps to open snow: between the lab and the mast, along the left under the lab, in from the right
+  // below the workshop. Anything that still crosses a building, a tent or the mast is hidden behind it (MASK).
+  const WAYS = [
+    [[0.44, 0.385], [0.43, 0.452], [0.425, 0.56], [0.41, 0.64]],
+    [[0.03, 0.47], [0.035, 0.545], [0.14, 0.585], [0.27, 0.655]],
+    [[0.37, 0.385], [0.365, 0.452], [0.36, 0.55], [0.34, 0.63]],
+    [[0.995, 0.60], [0.97, 0.675], [0.76, 0.705], [0.55, 0.725]],
+    [[0.50, 0.385], [0.495, 0.452], [0.48, 0.57], [0.455, 0.66]]
+  ];
+  const GRAB_AT = [16.6, 17.5, 19.3, 20.0, 20.8];      // two, then three: each one can be watched
+  const MASK = [[0.10, 0.395, 0.30, 0.525], [0.60, 0.44, 1.02, 0.645], [0.095, 0.625, 0.265, 0.71], [0.085, 0.705, 0.275, 0.80], [0.31, 0.725, 0.47, 0.825], [0.285, 0.585, 0.375, 0.655], [0.553, 0.36, 0.577, 0.575], [0.62, 0.80, 0.96, 0.96]];
+  const toW = q => ({ x: q.x / SC, y: q.y / (SC * K) }), toS = b => ({ x: b.x * SC, y: b.y * SC * K });
+  function newBeast(way, i) {
+    const pts = way.map(([fx, fy]) => toW(L.P(fx, fy)));
+    return { type: 'leviathan', i, pts, x: pts[0].x, y: pts[0].y, a: Math.PI / 2, sp: 0, state: 'wander', st: 0, react: 0, tx: 0, ty: 0, wd: 0, wt: 0, wob: i * 1.3, trail: [], hunting: false, fed: false, hist: [], rise: 0.3, spine: 0, ear: 0, close: false, closeCd: 0, lungeCd: 3, leapt: false,
+      s0: 6.5 + i * 0.45, t0: GRAB_AT[i] - 2.2 - i * 0.05, grab: GRAB_AT[i], victim: null, gone: false };
+  }
+  // where along its way a leviathan should be at time `tt`: down through the trees to their edge (waits there), in to its victim, and back out dragging them
+  function wantAt(b, tt) {
+    const [s, e, m, v] = b.pts, vv = b.victim ? toW({ x: b.victim.gx, y: b.victim.gy }) : v;
+    const seg = (p, q, k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
+    if (tt < b.s0) return { ...s, state: 'wander', hide: true };
+    if (tt < b.t0) { const k = ease(span(tt, b.s0, b.s0 + 3.2)); return { ...seg(s, e, k), state: 'wander' }; }
+    if (tt < b.grab - 0.4) { const k = span(tt, b.t0, b.grab - 0.4), kk = k * 2; return { ...(kk < 1 ? seg(e, m, kk) : seg(m, vv, kk - 1)), state: 'hunt' }; }
+    if (tt < b.grab) return { ...vv, state: 'lunge', st: tt - (b.grab - 0.4) };
+    const k = span(tt, b.grab + 0.5, b.grab + 3.2), kk = ease(k) * 2;          // it has them: back the way it came, to the trees
+    return { ...(kk < 1 ? seg(vv, m, kk) : seg(m, e, kk - 1)), state: 'drag', k, out: 1 - span(k, 0.8, 1) };
+  }
+  function simStep(dt) {
+    simT += dt; G.t = simT;
+    for (const b of beasts) {
+      const w = wantAt(b, simT), ox = b.x, oy = b.y;
+      b.hide = !!w.hide; b.drag = w.state === 'drag' ? w : null; b.gone = w.state === 'drag' && w.k >= 1;
+      b.x = w.x; b.y = w.y; b.state = w.state === 'drag' ? 'hunt' : w.state; b.st = w.st || 0; b.high = 1;
+      const dx = b.x - ox, dy = b.y - oy, d = Math.hypot(dx, dy);
+      b.sp = d / dt; if (d > 0.05 && !b.drag) b.a = Math.atan2(dy, dx);
+      b.wob += dt * (b.state === 'wander' ? 5 : 13);
+      const up = { wander: [0.45, 0], hunt: [0.9, 0.45], listen: [1, 0], lunge: [1.25, 1] }[b.state];
+      b.rise += (up[0] - b.rise) * Math.min(1, dt * 5); b.spine += (up[1] - b.spine) * Math.min(1, dt * 6); b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
+      if (b.hide) continue;
+      const lh = b.hist[b.hist.length - 1];
+      if (!b.drag && (!lh || Math.hypot(b.x - lh.x, b.y - lh.y) > 2.5)) { b.hist.push({ x: b.x, y: b.y }); if (b.hist.length > 44) b.hist.shift(); }
+      const last = b.trail[b.trail.length - 1], rr = rnd((b.trail.length + 1) * 7919 + b.i * 104729);
+      if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 6) b.trail.push({ x: b.x, y: b.y, t: simT, j: rr() * 5 - 2.5, h: b.a, c: rr() * 2 - 1, cs: 2 + rr() * 2.5, cr: rr() * 3 });
+      while (b.trail.length && simT - b.trail[0].t > 5.5) b.trail.shift();
+    }
+  }
+  function simTo(tt) {
+    if (tt < simT - 0.001) { simT = 0; beasts.forEach(b => { const n = newBeast(WAYS[b.i], b.i); n.victim = b.victim; Object.assign(b, n); delete b.art; }); }
+    let n = 0; while (simT < tt - 0.0005 && n++ < 1400) simStep(Math.min(1 / 30, tt - simT));
+    G.t = simT;
+  }
+  // The leviathans' layer: drawn by the game's own code onto the game's canvas (out of sight behind this screen), put
+  // into the night, cut away where a building or the mast stands in front, and laid over the photograph.
+  function drawBeasts() {
+    const kind = MONSTERS.leviathan, m = x.getTransform(), r = gcv.width / cvs.width, g = gctx;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, gcv.width, gcv.height);
+    const live = beasts.filter(b => !b.hide && !b.gone), shapes = live.map(b => [b, kind.shape(b)]);
+    g.setTransform(m.a * r * SC, 0, 0, m.d * r * SC * K, m.e * r, m.f * r);
+    for (const b of live) kind.drawTrail(b);
+    for (const [b, sh] of shapes) if (!b.drag) kind.drawFlat(b, sh);
+    g.setTransform(m.a * r * SC, 0, 0, m.d * r * SC, m.e * r, m.f * r);
+    const items = [], put = (y, fn) => items.push({ y, fn });
+    for (const [b, sh] of shapes) {
+      if (b.drag && b.victim) { const v = toW({ x: b.victim.x, y: b.victim.y }), f = toW(fire); put(v.y, () => kind.drawDrag(b, v, simT - b.grab, f, b.drag.out)); }
+      else kind.drawUpright(b, sh, put);
+    }
+    items.sort((p, q) => p.y - q.y); for (const it of items) it.fn();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(30,42,62,.8)'; g.fillRect(0, 0, gcv.width, gcv.height);   // the photograph's own night snow is this dark: so is the snow they heave up
+    g.globalCompositeOperation = 'destination-out'; g.setTransform(m.a * r, 0, 0, m.d * r, m.e * r, m.f * r); g.fillStyle = '#000';
+    for (const [x0, y0, x1, y1] of MASK) { const p0 = L.P(x0, y0), p1 = L.P(x1, y1); g.beginPath(); g.roundRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y, 6); g.fill(); }
+    g.restore();
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(gcv, 0, 0, cvs.width, cvs.height); x.restore();
+  }
   function stage() {
     const R = rnd(11), P = L.P; fire = P(0.368, 0.712);
-    // the ridges: [in the trees, at their edge, a point on the way, where it ends], when it leaves the edge, how long it takes
-    const D = [
-      [[0.50, 0.395], [0.47, 0.455], [0.41, 0.60], [0.30, 0.88], 15.0, 6.2],      // through the middle, and through the fire
-      [[0.05, 0.47], [0.08, 0.535], [0.18, 0.63], [0.33, 0.80], 14.6, 5.2],       // down the left, past the tents
-      [[0.31, 0.40], [0.29, 0.462], [0.25, 0.53], [0.37, 0.67], 15.6, 4.6],       // past the lab
-      [[0.64, 0.40], [0.62, 0.468], [0.67, 0.565], [0.47, 0.76], 15.3, 5.0],      // past the workshop
-      [[0.99, 0.56], [0.95, 0.61], [0.74, 0.73], [0.42, 0.815], 16.0, 5.0]        // in from the right
-    ];
-    ridges = D.map(([s, a, mid, b, t0, len], i) => ({ s: P(...s), a: P(...a), mid: P(...mid), b: P(...b), s0: 6.6 + i * 0.5, t0, len, ph: R() * 6 }));
-    // when a ridge passes a light, the light dies: each lamp goes out as the nearest ridge reaches it
-    const lights = [P(0.205, 0.69), P(0.21, 0.775), P(0.40, 0.80), P(0.232, 0.478), P(0.70, 0.558), P(0.564, 0.381)];
-    lamps = lights.map((q, i) => { let at = 20.4, best = 70; for (const r of ridges) for (let k = 0; k <= 1; k += 0.04) { const h = bez(r, k), d = Math.hypot(h.x - q.x, h.y - q.y); if (d < best) { best = d; at = r.t0 + r.len * k; } } return { q, at: i === 5 ? 17.4 : at, mast: i === 5 }; });
-    { const r = ridges[0]; let best = 1e9; for (let k = 0; k <= 1; k += 0.02) { const h = bez(r, k), d = Math.hypot(h.x - fire.x, h.y - fire.y); if (d < best) { best = d; fireOut = r.t0 + r.len * k; } } }
-    // the crowd round the fire. Three of them are taken where you can see it; the rest run for the dark and do not come back
+    beasts = WAYS.map((w, i) => newBeast(w, i)); simT = 0;
+    // the crowd round the fire. Five of them are taken where you can see it, one after another; the rest run for the dark
     const kinds = (o.crowd || []).slice(0, 9), n = kinds.length, rx = 34 + Math.min(n, 9) * 2;
     actors = kinds.map((kind, i) => {
       const an = Math.PI * 2 * (0.11 + 0.78 * (i + 0.5) / Math.max(1, n)), px = fire.x + Math.sin(an) * rx * (i % 2 ? 1.08 : 0.94), py = fire.y + Math.cos(an) * rx * K * (i % 2 ? 1.08 : 0.94) + 3;
       return { kind, x: px, y: py, hx: px, hy: py, face0: ((Math.round(Math.atan2(fire.x - px, (fire.y - py) / K) / (Math.PI / 4)) % 8) + 8) % 8, ph: R() * 6, crowd: true };
     });
     const crowd = actors.slice();
-    for (const [ri, kk] of [[1, 0.62], [3, 0.7], [0, 0.5]]) {
-      const r = ridges[ri], at = r.t0 + r.len * kk, q = bez(r, kk), a = crowd.filter(c => !c.take).sort((p, q2) => Math.hypot(p.hx - q.x, p.hy - q.y) - Math.hypot(q2.hx - q.x, q2.hy - q.y))[0];
-      if (a) { a.take = { r, k: kk, at, x: q.x + (a.hx < q.x ? -7 : 7), y: q.y + 2 }; a.dir = r.a.x < q.x ? -1 : 1; }
+    for (const b of beasts) {
+      const end = toS(b.pts[3]), a = crowd.filter(c => !c.take).sort((p, q) => Math.hypot(p.hx - end.x, p.hy - end.y) - Math.hypot(q.hx - end.x, q.hy - end.y))[0];
+      if (!a) continue;
+      // they run a few steps from the fire toward open snow, and that is where it comes up under them
+      a.take = b; a.gx = a.hx + (end.x - a.hx) * 0.55; a.gy = a.hy + (end.y - a.hy) * 0.55; a.dir = b.pts[1].x * SC < a.gx ? -1 : 1; b.victim = a;
     }
-    for (const a of crowd) if (!a.take) { const side = a.hx < fire.x ? -1 : 1; a.flee = { at: 15.4 + R() * 1.6, x: a.hx + side * (90 + R() * 80), y: a.hy + 40 + R() * 90 }; }
+    for (const a of crowd) if (!a.take) { const side = a.hx < fire.x ? -1 : 1; a.flee = { at: 17.2 + R() * 2.4, x: a.hx + side * (60 + R() * 60), y: a.hy + 70 + R() * 90 }; }
+    // when a leviathan passes a light, the light dies
+    const lights = [P(0.205, 0.69), P(0.21, 0.775), P(0.40, 0.80), P(0.232, 0.478), P(0.70, 0.558), P(0.564, 0.381)];
+    lamps = lights.map((q, i) => { let at = 21 + i * 0.25, best = 90; for (const b of beasts) for (let tt = b.t0; tt < b.grab + 3.2; tt += 0.1) { const h = toS(wantAt(b, tt)), d = Math.hypot(h.x - q.x, h.y - q.y); if (d < best) { best = d; at = tt; } } return { q, at, mast: i === 5 }; });
+    fireOut = 22.2;
     // the ones who get out: you and the four, a little apart; the scientist nearest the trees, his back to the fire
     for (const [kind, fx, fy, facing] of [['sci', 0.30, 0.605, 4], ['player', 0.50, 0.75, 7], ['mech', 0.565, 0.715, 6], ['pilot', 0.61, 0.752, 6], ['medic', 0.545, 0.785, 7]]) {
       if (kind !== 'player' && kind !== 'sci' && !cast.ids[kind]) continue;
@@ -141,6 +251,7 @@ export function playCutscene(root, o) {
     }
     flakes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 97) % 430, y: (i * 61) % 800, r: 0.5 + (i % 4) * 0.28, v: 14 + (i % 5) * 7, w: 5 + (i % 3) * 4 }));
   }
+
 
   // ---- sound, once each ----
   const cue = (at, fn) => { if (t >= at && !cued.has(at)) { cued.add(at); if (!over && speed > 0) try { fn(); } catch (e) {} } };
@@ -150,10 +261,8 @@ export function playCutscene(root, o) {
     cue(11.1, () => tone(1900, 1900, 0.025, 2.4, 'sine'));                                        // a thin ringing: what he hears
     cue(14.6, () => { tone(64, 40, 0.4, 5, 'sawtooth'); noiseHit(220, 0.6, 0.25, 5, 'lowpass'); sfx.wake(); });
     for (const l of lamps) cue(l.at, () => { noiseHit(3200, 8, 0.2, 0.05); tone(1400, 300, 0.07, 0.18, 'square'); });
-    for (const a of actors) if (a.take) cue(a.take.at, () => { sfx.grab(); tone(980, 380, 0.2, 0.55, 'sawtooth'); });
-    cue(18.6, () => tone(1050, 420, 0.1, 0.5, 'sawtooth')); cue(19.7, () => tone(880, 360, 0.08, 0.6, 'sawtooth')); cue(20.5, () => tone(1150, 500, 0.06, 0.4, 'sawtooth'));
+    for (const b of beasts) if (b.victim) { cue(b.grab - 0.4, () => sfx.lunge()); cue(b.grab, () => { sfx.grab(); tone(980, 380, 0.2, 0.55, 'sawtooth'); }); cue(b.grab + 1.2, () => sfx.scrape()); cue(b.grab + 2, () => sfx.scrape()); }
     cue(fireOut, () => { noiseHit(900, 0.8, 0.4, 0.4, 'lowpass'); sfx.thump(); });
-    cue(23.7, () => tone(48, 44, 0.5, 0.16, 'sine')); cue(24.5, () => tone(48, 44, 0.6, 0.16, 'sine')); cue(25.2, () => tone(48, 44, 0.7, 0.16, 'sine'));   // the ground, knocking
     cue(25.7, () => { tone(46, 24, 0.75, 4.2, 'sawtooth'); noiseHit(150, 0.5, 0.6, 4, 'lowpass'); });
     cue(26.6, () => { sfx.caught(); noiseHit(500, 0.5, 0.7, 1.8, 'lowpass'); });
     cue(27.6, () => sfx.snap()); cue(28.2, () => { sfx.thump(); noiseHit(2000, 0.4, 0.3, 2.5, 'highpass'); });
@@ -163,30 +272,12 @@ export function playCutscene(root, o) {
   // ---- one frame ----
   const glow = (px, py, r, a, rgb) => { if (a <= 0) return; if (!glowPic) glowPic = {}; let g = glowPic[rgb]; if (!g) { g = glowPic[rgb] = document.createElement('canvas'); g.width = g.height = 128; const c = g.getContext('2d'), gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.4, `rgba(${rgb},.45)`); gr.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); } x.globalAlpha = Math.min(1, a); x.drawImage(g, px - r, py - r * K, r * 2, r * 2 * K); x.globalAlpha = 1; };
   const puff = (px, py, w, h, a) => { if (a <= 0) return; if (!puffPic) { puffPic = document.createElement('canvas'); puffPic.width = puffPic.height = 64; const g2 = puffPic.getContext('2d'), gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(236,244,252,.95)'); gr.addColorStop(0.5, 'rgba(222,234,248,.55)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64); } x.globalAlpha = Math.min(1, a); x.drawImage(puffPic, px - w / 2, py - h / 2, w, h); x.globalAlpha = 1; };
-  // a ridge: snow heaved up over something moving under it. A groove behind, a lit crest, spray off the front.
-  function ridge(r) {
-    const h = head(r); if (!h) return;
-    if (t >= r.t0) {
-      const pts = []; for (let i = 0; i <= 22; i++) pts.push(bez(r, i / 22 * h.k));
-      const path = () => { x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q.x, q.y) : x.moveTo(q.x, q.y))); };
-      x.lineCap = 'round'; x.lineJoin = 'round';
-      x.strokeStyle = 'rgba(214,228,244,.16)'; x.lineWidth = 9; path(); x.stroke();
-      x.strokeStyle = 'rgba(10,18,34,.36)'; x.lineWidth = 4.2; path(); x.stroke();
-      x.strokeStyle = 'rgba(4,8,18,.3)'; x.lineWidth = 1.4; path(); x.stroke();
-    }
-    if (h.done) return;
-    const bob = h.wait ? Math.sin(t * 2.2 + r.ph) * 0.6 : 0, sz = h.wait ? 0.8 : 1;
-    x.fillStyle = 'rgba(4,8,18,.5)'; x.beginPath(); x.ellipse(h.x + 1.5, h.y + 2, 10 * sz, 3.6 * sz, 0, 0, 7); x.fill();
-    puff(h.x, h.y - 1.5 + bob, 20 * sz, 9 * sz, 0.5);
-    x.fillStyle = 'rgba(226,236,248,.42)'; x.beginPath(); x.ellipse(h.x, h.y - 2 + bob, 6 * sz, 1.8 * sz, 0, Math.PI, Math.PI * 2); x.fill();
-    if (!h.wait) for (let i = 0; i < 7; i++) { const k = ((t * 2.3 + i / 7 + r.ph) % 1), an = r.ph + i * 2.4; x.fillStyle = `rgba(236,244,252,${0.7 * (1 - k)})`; x.fillRect(h.x + Math.cos(an) * k * 16, h.y - 2 - Math.sin(k * Math.PI) * 11 + Math.sin(an) * k * 5, 1.5, 1.5); }
-  }
   function draw() {
     const { u, dpr, ox, oy, UH } = L, P = L.P;
     // the camera
     const sh = SHOTS.find(s => t >= s[0] && t < s[1]) || SHOTS[SHOTS.length - 1], ck = ease(span(t, sh[0], sh[1])), z = sh[2] + (sh[3] - sh[2]) * ck;
     const f = P(sh[4][0] + (sh[5][0] - sh[4][0]) * ck, sh[4][1] + (sh[5][1] - sh[4][1]) * ck), cx = UW / 2, cy = UH * 0.46;
-    const quake = t > 23.6 && t < 31.5 ? (t < 26 ? Math.pow(span(t, 23.6, 26), 2) * 2.4 : (1 - span(t, 27.5, 31.5)) * 8) : (t > 14.6 && t < fireOut ? 0.5 : 0);
+    const quake = t > 23.6 && t < 31.5 ? (t < 26 ? Math.pow(span(t, 23.6, 26), 2) * 2.4 : (1 - span(t, 27.5, 31.5)) * 8) : (t > 14.6 && t < 23.2 ? 0.5 : 0);
     const qx = (Math.sin(t * 61) + Math.sin(t * 37.3)) * quake * 0.6, qy = (Math.cos(t * 53) + Math.sin(t * 29.1)) * quake * 0.6;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#04060a'; x.fillRect(0, 0, cvs.width, cvs.height);
     const tx = f.x + (cx - f.x) * (1 - 1 / z) * 0.9, ty = f.y + (cy - f.y) * (1 - 1 / z) * 0.9;        // what it looks at drifts toward the middle of the screen as it closes in
@@ -197,29 +288,27 @@ export function playCutscene(root, o) {
     if (after && wreck.ok) x.drawImage(wreck.img, 0, oy, UW, IH);
     if (!after) {
       // lights dying: a stutter, then out
-      for (const l of lamps) { const d = t - l.at; if (d < -0.5) continue; const k = d < 0 ? (Math.sin(t * 70) > 0.2 ? 0.55 : 0) : 1, q = l.q, r = l.mast ? 22 : 66; const g = x.createRadialGradient(q.x, q.y - (l.mast ? 0 : 8), 2, q.x, q.y - (l.mast ? 0 : 8), r); g.addColorStop(0, `rgba(5,8,13,${0.94 * k})`); g.addColorStop(0.6, `rgba(5,8,13,${0.72 * k})`); g.addColorStop(1, 'rgba(5,8,13,0)'); x.fillStyle = g; x.fillRect(q.x - r - 4, q.y - r - 12, r * 2 + 8, r * 2 + 8); }
+      for (const l of lamps) { const d = t - l.at; if (d < -0.5) continue; const k = d < 0 ? (Math.sin(t * 70) > 0.2 ? 0.55 : 0) : 1, q = l.q, r = l.mast ? 20 : 50; const g = x.createRadialGradient(q.x, q.y - (l.mast ? 0 : 8), 2, q.x, q.y - (l.mast ? 0 : 8), r); g.addColorStop(0, `rgba(5,8,13,${0.86 * k})`); g.addColorStop(0.6, `rgba(5,8,13,${0.5 * k})`); g.addColorStop(1, 'rgba(5,8,13,0)'); x.fillStyle = g; x.fillRect(q.x - r - 4, q.y - r - 12, r * 2 + 8, r * 2 + 8); }
       // the fire's light on the snow
       x.globalCompositeOperation = 'lighter'; glow(fire.x, fire.y, 150 * (0.9 + fk * 0.12), 0.5 * fk, '255,150,60'); x.globalCompositeOperation = 'source-over';
-      for (const r of ridges) ridge(r);
+      simTo(t); drawBeasts();
     }
     // everything that stands up, back to front
     const list = [];
     if (!after) for (const a of actors) {
       a.facing = a.face0;
       if (a.take) {
-        const k = span(t, a.take.at, a.take.at + 2.6);
-        if (k >= 1) continue;
-        if (k <= 0) { const run = span(t, a.take.at - 1.3, a.take.at); a.x = a.hx + (a.take.x - a.hx) * run; a.y = a.hy + (a.take.y - a.hy) * run; if (run > 0) a.facing = a.take.x < a.hx ? 6 : 2; list.push({ y: a.y, fn: () => person(a, run > 0 && run < 1 ? 'run' : t > 14.8 ? 'cold' : 'stand') }); continue; }
-        // the snow opens beside them, the jaws have them, and they go back up the furrow on their back
-        const q = bez(a.take.r, a.take.k * (1 - ease(span(k, 0.22, 1)) * 0.93)), fade = 1 - span(k, 0.72, 1), up = Math.sin(span(k, 0, 0.2) * Math.PI / 2);
-        if (k > 0.22) { a.x = q.x; a.y = q.y; }
-        list.push({ y: a.y + 1, fn: () => {
-          const c = lev(46, a.dir > 0 ? 0.5 : 2.6, k < 0.3 ? 1 : 0.35);
-          for (let i = 0; i < 5; i++) puff(a.x + Math.cos(i * 2.2 + a.ph) * 12 * up, a.y - 2 - Math.abs(Math.sin(i * 1.7)) * 12 * up * (k < 0.3 ? 1 : 0.4), 26, 16, 0.8 * fade);
-          if (c) { const s = 1 / (L.u * L.dpr * 1.4), w = c.width * s, h = c.height * s; x.save(); x.globalAlpha = fade; x.beginPath(); x.rect(a.x - w, a.y - h * 1.6, w * 2, h * 1.6 + 1.5); x.clip(); x.drawImage(c, a.x - w / 2 + a.dir * 7, a.y - (k < 0.22 ? up : 0.5) * h * 0.7, w, h); x.restore(); }
-          person(a, 'held', fade);
-          puff(a.x + a.dir * 4, a.y + 1, 34, 12, 0.7 * fade);
-        } });
+        const bst = a.take, g0 = bst.grab;
+        if (t >= g0 + 3.2) continue;
+        if (t < g0) {
+          // they see it coming and run; it comes up under them
+          const run = ease(span(t, g0 - 1.5, g0 - 0.25)); a.x = a.hx + (a.gx - a.hx) * run; a.y = a.hy + (a.gy - a.hy) * run; if (run > 0) a.facing = a.gx < a.hx ? 6 : 2;
+          list.push({ y: a.y, fn: () => person(a, run > 0 && run < 1 ? 'run' : t > 14.8 ? 'cold' : 'stand') }); continue;
+        }
+        // in its jaws: where the game's own drag drawing has its mouth
+        const d = bst.drag; if (d) { const h = toS(bst); a.x = h.x; a.y = h.y; }
+        const fade = d ? d.out : 1;
+        list.push({ y: a.y + 1, fn: () => person(a, 'held', fade) });
         continue;
       }
       if (a.flee) {
@@ -245,10 +334,10 @@ export function playCutscene(root, o) {
     // the fire kicked apart as the ridge goes through it: embers thrown, then nothing
     if (!after && t >= fireOut && t < fireOut + 1.6) for (let i = 0; i < 26; i++) { const k = (t - fireOut) / (0.7 + (i % 5) * 0.2); if (k >= 1) continue; const an = i * 2.4, v = 30 + (i % 7) * 12; x.fillStyle = `rgba(255,${150 + (i % 4) * 20},70,${1 - k})`; x.fillRect(fire.x + Math.cos(an) * v * k, fire.y - 4 + Math.sin(an) * v * k * K - Math.sin(k * Math.PI) * (14 + (i % 3) * 10), 1.6, 1.6); }
 
-    // the dark: it deepens as each light goes, the fire holds a circle of it back, and then there is none
+    // the dark: it deepens as each light goes, and the fire holds a circle of it back. It never goes black: with
+    // every light out there is still the snow under a little moon, and that is what the giant is seen against.
     if (!after) {
-      const out = lamps.filter(l => t >= l.at).length / lamps.length, deep = t >= fireOut ? Math.min(0.955, 0.6 + (t - fireOut) * 1.6) : span(t, 6, 6.01) * 0.0 + out * 0.5 + span(t, 14.4, 20) * 0.1;
-      const lift = t > 25.2 ? ease(span(t, 25.2, 27)) * 0.34 : 0, a = Math.max(0, deep - lift);
+      const out = lamps.filter(l => t >= l.at).length / lamps.length, a = out * 0.2 + span(t, 14.4, 20) * 0.05 + (t >= fireOut ? 0.06 : 0);
       if (a > 0) {
         const X0 = -UW, W2 = UW * 3;
         if (t < fireOut) { const g = x.createRadialGradient(fire.x, fire.y, 20, fire.x, fire.y, 190); g.addColorStop(0, 'rgba(3,6,12,0)'); g.addColorStop(0.5, `rgba(3,6,12,${a * 0.55})`); g.addColorStop(1, `rgba(3,6,12,${a})`); x.save(); x.translate(fire.x, fire.y); x.scale(1, K * 1.2); x.translate(-fire.x, -fire.y); x.fillStyle = g; x.fillRect(X0, -UH * 2, W2, UH * 6); x.restore(); }
@@ -263,21 +352,45 @@ export function playCutscene(root, o) {
       for (let i = 0; i < 10; i++) puff(g.x + Math.cos(i * 1.9) * 70 * swell, ground - 8 * swell + Math.sin(i * 1.9) * 16 * swell, 120 * swell + 10, 40 * swell + 4, 0.16 * swell);
       x.strokeStyle = `rgba(4,8,16,${0.7 * swell})`; x.lineWidth = 1.6; for (let i = 0; i < 9; i++) { const an = i * 0.7 + 0.2, r0 = 30 * swell, r1 = (70 + (i % 3) * 40) * swell; x.beginPath(); x.moveTo(g.x + Math.cos(an) * r0, ground + Math.sin(an) * r0 * 0.3); x.lineTo(g.x + Math.cos(an + 0.15) * r1, ground + Math.sin(an + 0.15) * r1 * 0.34); x.stroke(); }
       if (gk > 0) {
-        if (giantPic === null) { try { const m = monsterPicture('leviathan', Math.max(0.6, 470 / 190 * L.u * L.dpr * 0.5), 0.35, 1); giantPic = m ? toned(m, 'rgba(3,6,12,.8)') : false; } catch (e) { giantPic = false; } }
-        for (let i = 0; i < 16; i++) puff(g.x + Math.cos(i * 0.9 + t * 0.3) * 130 * Math.min(1, gk * 1.6), ground - 10 - Math.abs(Math.sin(i * 1.3 + t * 3)) * 46 * gk, 90, 56, 0.26);
-        if (giantPic) {
-          const sc = 2 / (L.u * L.dpr), w = giantPic.width * sc, h = giantPic.height * sc;
-          x.save(); x.beginPath(); x.rect(-UW, -2000, UW * 3, 2000 + ground); x.clip();
-          x.translate(g.x + Math.sin(t * 1.9) * 3, ground + w * 0.84 * (1 - gk) + 20 * (1 - gk)); x.rotate(-1.3 + Math.sin(t * 1.5) * 0.04 - (1 - gk) * 0.22);
-          x.drawImage(giantPic, -w * 0.12, -h * 0.55, w, h);
-          x.restore();
-          // snow sheeting off its sides as it rises
-          x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 70; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), side = (i % 2 ? 1 : -1) * (18 + (i * 7) % 60), top = ground - w * 0.8 * gk * (0.25 + ((i * 13) % 70) / 100); x.globalAlpha = 0.75 * (1 - k) * gk; x.fillRect(g.x + side + Math.sin(i) * 6, top + k * k * 150, 1.3, 5 + k * 9); } x.globalAlpha = 1;
+        if (!giantPic) giantPic = paintGiant(Math.max(700, Math.round(420 * L.u * L.dpr * 1.07)));
+        // HOW IT COMES OUT: head first through ONE hole, the rest of it following through the same hole. `E` is how much of
+        // its length is out (it overshoots and settles); each slice of the picture sits on a curve that leaves the hole
+        // going up, leans over and whips, so the body bends and is never a stiff shape sliding upward.
+        const Lw = 420, N = 30, tt = t - 26.2, E = Lw * 0.86 * (1 - Math.exp(-tt * 1.9) * Math.cos(tt * 2.6)) * Math.min(1, tt * 3);
+        const lean = -0.34 * Math.min(1, tt * 0.7) + Math.sin(tt * 2.3) * 0.13 * Math.exp(-tt * 0.35), whip = Math.sin(tt * 4.2 - 0.6) * 0.5 * Math.exp(-tt * 0.7);
+        const hole = { x: g.x, y: ground }, sc = Lw / giantPic.body.width, hgt = giantPic.body.height * sc, sw = giantPic.body.width / N;
+        // the curve: distance d out of the hole -> a point and a heading (straight up is -PI/2)
+        const at = d => { let px = hole.x, py = hole.y, an = -Math.PI / 2; const n = 12; for (let i = 1; i <= n; i++) { const dd = d * i / n, k = dd / Lw; an = -Math.PI / 2 + lean * k * 1.6 + whip * k * k * 1.4 + Math.sin(k * 5 - tt * 3.4) * 0.09 * k; px += Math.cos(an) * d / n; py += Math.sin(an) * d / n; } return { x: px, y: py, an }; };
+        // the snow behind the hole first, then the body from tail to head, then the geyser in front: the join is never seen
+        for (let i = 0; i < 14; i++) puff(hole.x + Math.cos(i * 0.9 + t * 0.5) * 80, hole.y - 26 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 70, 120, 84, 0.34);
+        x.save(); x.beginPath(); x.rect(-UW, -3000, UW * 3, 3000 + ground + 4); x.clip();
+        const headN = 9;                                   // the head does not bend: the last slices move as one piece, and the jaw hangs from it
+        for (let i = 0; i < N - headN; i++) {
+          const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid); if (d < -Lw / N) continue;      // (slice 0 is the tail: it is the last out)
+          const q = at(Math.max(0, d));
+          x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, i * sw - 0.5, 0, sw + 1.5, giantPic.body.height, -Lw / N / 2 - 0.4, -hgt / 2, Lw / N + 0.8, hgt); x.restore();
         }
-        for (let i = 0; i < 12; i++) puff(g.x + Math.cos(i * 1.1 - t * 0.2) * 150 * Math.min(1, gk * 1.6), ground + 2 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 22, 110, 50, 0.4);
+        { const x0 = (N - headN) / N * Lw, d0 = E - (Lw - x0); if (d0 > -Lw * headN / N) {
+          const q = at(Math.max(0, d0)), hw = headN / N * Lw, open = (0.1 + 0.3 * ease(span(tt, 0.15, 0.9)) + Math.sin(tt * 5) * 0.04) * (1 - 0.3 * span(tt, 1.6, 2.4));
+          x.save(); x.translate(q.x, q.y); x.rotate(q.an + Math.sin(tt * 3.1) * 0.05);
+          const J = giantPic.jaw, js = sc; x.save(); x.translate(J.hx * sc - x0, (J.hy - giantPic.body.height / 2) * sc); x.rotate(open); x.drawImage(J.c, -J.ox * js, -J.oy * js, J.c.width * js, J.c.height * js); x.restore();
+          x.drawImage(giantPic.body, (N - headN) * sw, 0, headN * sw, giantPic.body.height, 0, -hgt / 2, hw, hgt);
+          x.restore();
+        } }
+        x.restore();
+        // snow sheeting off it as it rises
+        x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 80; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), q = at(Math.max(0, E * (0.15 + ((i * 13) % 80) / 100))); x.globalAlpha = 0.7 * (1 - k); x.fillRect(q.x + ((i * 29) % 60) - 30, q.y + k * k * 170, 1.3, 5 + k * 9); } x.globalAlpha = 1;
+        // THE GEYSER: snow, mist and ice thrown straight up out of the hole for as long as it is coming, thick at the foot
+        const gush = Math.min(1, tt * 4) * (1 - 0.35 * span(tt, 1.6, 2.6));
+        for (let i = 0; i < 46; i++) { const k = ((t * (1.1 + (i % 7) * 0.13) + i * 0.071) % 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 0.95, v = 90 + (i % 6) * 34, px = hole.x + Math.cos(an) * v * k * 1.25, py = hole.y - 8 + Math.sin(an) * v * k * 1.5 + k * k * 120; puff(px, py, 54 + k * 70, 44 + k * 52, 0.42 * (1 - k * k) * gush); }
+        for (let i = 0; i < 26; i++) { const k = ((t * (0.9 + (i % 5) * 0.15) + i * 0.19) % 1), an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * 1.15, v = 120 + (i % 7) * 30, px = hole.x + Math.cos(an) * v * k * 1.4, py = hole.y - 10 + Math.sin(an) * v * k * 1.7 + k * k * 210, sz = 3 + (i % 4) * 2.2;
+          x.save(); x.translate(px, py); x.rotate(i + k * 6); x.globalAlpha = (1 - k) * gush; x.fillStyle = i % 4 ? '#c9d8ea' : '#8fa6c2'; x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.8, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.6, sz * 0.7); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1;
+        for (let i = 0; i < 18; i++) puff(hole.x + Math.cos(i * 1.1 - t * 0.3) * (36 + (i % 4) * 16), hole.y - 4 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 30, 110, 62, 0.6 * gush);
+        // the ring of thrown snow running out across the camp
+        { const rk = span(tt, 0, 2.2); if (rk > 0 && rk < 1) for (let i = 0; i < 30; i++) { const an = i / 30 * 6.283, rr = 30 + rk * 210; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * 0.34, 60, 30, 0.5 * (1 - rk)); } }
         // what was the camp, thrown: tents and timber and the mast coming down
-        for (let i = 0; i < 34; i++) { const k = span(t, 26.3 + (i % 6) * 0.12, 28.2 + (i % 6) * 0.2); if (k <= 0 || k >= 1) continue; const an = i * 2.39, v = 70 + (i % 7) * 34, sx = g.x + Math.cos(an) * v * k, sy = ground - 10 + Math.sin(an) * v * k * 0.3 - (110 + (i % 5) * 46) * Math.sin(k * Math.PI), s = 2 + (i % 4) * 1.5;
-          x.save(); x.translate(sx, sy); x.rotate(i + k * 7); x.fillStyle = i % 3 === 1 ? `rgba(170,188,212,${0.8 * (1 - k * k)})` : `rgba(10,12,16,${1 - k * k})`; x.fillRect(-s, -s * (i % 3 ? 0.5 : 0.18), s * 2, s * (i % 3 ? 1 : 0.36)); x.restore(); }
+        for (let i = 0; i < 30; i++) { const k = span(t, 26.3 + (i % 6) * 0.12, 28.2 + (i % 6) * 0.2); if (k <= 0 || k >= 1) continue; const an = i * 2.39, v = 70 + (i % 7) * 34, sx = hole.x + Math.cos(an) * v * k, sy = ground - 10 + Math.sin(an) * v * k * 0.3 - (110 + (i % 5) * 46) * Math.sin(k * Math.PI), sz = 2 + (i % 4) * 1.5;
+          x.save(); x.translate(sx, sy); x.rotate(i + k * 7); x.fillStyle = `rgba(10,12,16,${1 - k * k})`; x.fillRect(-sz, -sz * 0.18, sz * 2, sz * 0.36); x.restore(); }
         const m0 = P(0.564, 0.565), fall = ease(span(t, 26.6, 28.4)); x.save(); x.translate(m0.x, m0.y); x.rotate(fall * 1.35); x.strokeStyle = 'rgba(8,10,14,.9)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -(m0.y - P(0.564, 0.381).y)); x.stroke(); x.restore();
       }
     }
