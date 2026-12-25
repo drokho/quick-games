@@ -1,6 +1,7 @@
 // The snowmobile garage: a locked garage. With everyone there, the locksmith forces the door
 // (a loud job), and you all ride out on the snowmobiles inside.
 import { buzz } from '../run.js';
+import { hutShadow, snowBank } from '../world/buildings.js';
 import { drawGenRect, genHas, genMeta } from '../world/gen.js';
 import { noiseHit, sfx, startEngine, tone } from '../core/audio.js';
 import { crack } from '../core/fx.js';
@@ -75,7 +76,7 @@ function updateEnding(dt) {
 
 // the building's shadow and the packed snow in front of the door
 export function garageShadow(pd) {
-  ctx.fillStyle = 'rgba(30,40,58,.24)'; ctx.fillRect(pd.x - GW / 2 + 12, pd.y - 44, GW + 6, 62);
+  hutShadow(pd.x - GW / 2, pd.y - 62, GW, 62);        // to the right and at the wall's foot only (world/buildings.js)
   ctx.fillStyle = 'rgba(160,178,200,.4)'; ctx.beginPath(); ctx.ellipse(pd.x, pd.y + 26, DW * 0.62, 26, 0, 0, 7); ctx.fill();
 }
 function drawFlat() {
@@ -169,6 +170,7 @@ export function drawGarage(empty) {
     ctx.fillStyle = '#f2c230'; ctx.fillRect(-4, Math.min(-4, (left + right) / 2 - 9), 8, 7);
     ctx.strokeStyle = '#8a6410'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, Math.min(-4, (left + right) / 2 - 9), 3, Math.PI, Math.PI * 2); ctx.stroke();
   }
+  snowBank(-GW / 2, GW / 2, 0, [-DW / 2 - 2, DW / 2 + 2], 1); ctx.globalAlpha = 1;   // snow against the wall either side of the door
   ctx.restore();
 }
 

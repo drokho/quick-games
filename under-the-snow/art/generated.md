@@ -128,3 +128,7 @@ like the camp: lab upper left, workshop upper right, board in the middle, pad bo
 "Near-monochrome cold blue-grey palette, drifting mist, light snowfall, film grain, moonless, very dark at the
 edges, photoreal. Same photographic style and colour grade as the reference image. No text ...".
 `world/heli-mil.webp` is not generated: it is `heli.webp` recoloured olive drab with a script (PIL colorize).
+## Doors (25 Dec 2026)
+
+Each building's entry in `src/art/gen/world/meta.json` has `"door": [left, right]`: the painted door with its frame, in the picture's own pixels. The game's doorway (what you can walk through, the doorstep, the drawn door) is read from it, so **if you remake a building's picture, measure its door again** and keep the door in the middle of the wall. `meta.json` is written with sorted keys, one per line.
+

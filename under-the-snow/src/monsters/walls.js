@@ -1,21 +1,22 @@
 // BUILDINGS ARE SOLID TO MONSTERS. Nothing under the snow can pass under a building: every hut
 // (people's, supply and fishing huts) and anything the way out says is solid (the garage).
-// A monster that runs into one at speed while it's after something BONKS: it stops against the
-// wall, sees stars for BONK.daze seconds, lets go of anyone it was dragging, then backs off and
-// listens. One that is only prowling slides round the building instead.
+// A monster that runs into one at speed while it's after something is STUNNED: it stops against the
+// wall, reels for BONK.daze seconds, lets go of anyone it was dragging, then backs off and
+// listens. (No word and no stars: a dull thud, a shake, wood and snow off the wall, and the
+// monster's own lolling head tell it.) One that is only prowling slides round the building instead.
 // updateMonsters() calls keepOut() for every monster after its own update, so a new kind of
 // monster gets this for free. A kind may set `headR` (how wide its head is) and `rams(m)` (true
 // while it's going fast enough at something to hurt itself; isAttacking is used if it has none).
 import { sfx } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
 import { F, G } from '../core/state.js';
-import { K, Y, ctx } from '../core/view.js';
+import { K } from '../core/view.js';
 import { dropSeized } from '../party/losses.js';
 import { MONSTERS } from '../registry.js';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 
 export const BONK = {
-  daze: 2.5,      // seconds it sees stars
+  daze: 2.5,      // seconds it is stunned
   cd: 5,          // seconds after that before it can bonk again (it goes round buildings meanwhile)
   fast: 95,       // it has to be moving at least this fast
   square: 0.45,   // ...and hit the wall at least this squarely (1 = head on); a glancing touch slides
@@ -102,35 +103,26 @@ function bonk(m, s, nx, ny) {
   crack(cx, cy, 7, 110); puff(cx, cy, 12, 110, 0.6);
   const roof = s.y + s.hd - (s.top || HUT_H) / K;
   for (let i = 0; i < 14; i++) G.parts.push({ x: s.x + (Math.random() - 0.5) * s.hw * 2, y: roof + Math.random() * 10, vx: (Math.random() - 0.5) * 50, vy: 20 + Math.random() * 60, life: 0.8, max: 0.8, r: 1.5 + Math.random() * 2.2 });
-  G.pops.push({ x: cx, y: cy - 30, t: G.t, text: 'BONK!', gold: true, long: true });
-  if (near) { sfx.thump(); sfx.clack(); G.shake = Math.max(G.shake, 7); }
+  // splinters and snow thrown back off the wall where the head hit
+  for (let i = 0; i < 10; i++) {
+    const a = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2, v = 60 + Math.random() * 120;
+    G.parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.7, max: 0.7, r: 1 + Math.random() * 1.6 });
+  }
+  if (near) { sfx.thump(); sfx.thud(); G.shake = Math.max(G.shake, 7); }
 }
 
-// While it's seeing stars its own update doesn't run. True if this monster sat this frame out.
+// While it's stunned its own update doesn't run. True if this monster sat this frame out.
 export function seeingStars(m, dt) {
   if (!(m.bonkT > 0)) return false;
   m.bonkT -= dt; m.sp = 0;
-  m.a = m.bonkA + Math.PI + Math.sin(G.t * 9) * 0.5 * Math.min(1, m.bonkT);      // its head lolls about, facing the wall
+  // it reels: the head swings wide and slow at first, then steadies, facing the wall
+  const k = Math.min(1, m.bonkT);
+  m.a = m.bonkA + Math.PI + (Math.sin(G.t * 5.5) * 0.75 + Math.sin(G.t * 13) * 0.18) * k;
+  // snow shaken loose round its head while it reels
+  m.reelT = (m.reelT || 0) - dt;
+  if (m.reelT <= 0 && m.bonkT > 0.3) { m.reelT = 0.28; puff(m.x + Math.cos(m.a) * 10, m.y + Math.sin(m.a) * 10, 3, 34, 0.5); }
   if (m.bonkT <= 0) { m.bonkT = 0; m.a = m.bonkA; }                                // then it turns away from the building
   const dp = Math.hypot(G.player.x - m.x, G.player.y - m.y);
   if (dp < F.near) { F.near = dp; F.nearHunting = false; }
   return true;
-}
-
-// the stars going round its head
-export function drawBonks() {
-  for (const m of G.beasts) {
-    if (!(m.bonkT > 0)) continue;
-    const k = Math.min(1, m.bonkT * 2), x = m.x, y = Y(m.y) - 30;
-    ctx.save(); ctx.globalAlpha = k;
-    ctx.strokeStyle = 'rgba(120,84,0,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, 17, 6, 0, 0, 7); ctx.stroke();
-    for (let i = 0; i < 3; i++) {
-      const a = G.t * 5 + i * 2.094, sx = x + Math.cos(a) * 17, sy = y + Math.sin(a) * 6;
-      ctx.fillStyle = '#ffd23c'; ctx.strokeStyle = '#7a5200'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let j = 0; j < 10; j++) { const r = j % 2 ? 2.4 : 5.6, b = a * 0.6 + j * 0.6283; j ? ctx.lineTo(sx + Math.cos(b) * r, sy + Math.sin(b) * r) : ctx.moveTo(sx + Math.cos(b) * r, sy + Math.sin(b) * r); }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
 }

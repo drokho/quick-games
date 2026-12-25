@@ -8,11 +8,26 @@ import { Y, ctx } from '../core/view.js';
 import { HP_MAX } from '../party/player.js';
 import { figureOf, join } from '../party/train.js';
 import { DEVICES, chestPage, gainDevice, gainKit, gainParts, gained, hutParts, onBelt, takeGains } from './devices.js';
-import { drawGenBand, genHas, genMeta } from './gen.js';
+import { drawGenBand, genHas, genMeta, genNumbers } from './gen.js';
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
-export const HUT_W = 96, HUT_D = 76, HUT_H = 37.4, DOOR = 17;   // a building's footprint, wall height and half the door's width
+export const HUT_W = 96, HUT_D = 76, HUT_H = 37.4, DOOR = 8;   // a building's footprint, wall height and half the door's width (a kind without a picture)
+// THE DOOR of each kind of building is the one painted in its picture (art/gen/world/meta.json, "door":
+// its left and right edges in the picture, frame included), so the door you see, the doorstep, the
+// drawn door (?drawn) and the gap you can walk through are all the same place:
+//   off: how far its middle is from the building's middle;  hw: half its width as drawn;
+//   walk: half the width your middle can cross at (a little inside the frame, so your shoulders are too).
+// The doorway used to be 34 wide for every kind; the painted doors are 12 to 18.
+const DOORS = {};
+export function doorOf(kind) {
+  if (DOORS[kind]) return DOORS[kind];
+  const m = genNumbers('hut-' + kind);
+  let off = 0, hw = DOOR;
+  if (m && m.door) { const k = HUT_W / (m.x1 - m.x0); off = ((m.door[0] + m.door[1]) / 2 - m.x0) * k - HUT_W / 2; hw = (m.door[1] - m.door[0]) / 2 * k; }
+  return DOORS[kind] = { off, hw, walk: Math.max(4.5, hw - 2) };
+}
+export const DOOR_PULL = 22;        // pushing at the front wall this close to the door, you are slid along to it
 // Walls and door are 10% taller than first drawn (34 and 27), so people fit the door. The height was added, not
 // stretched: one more plank line at the same spacing, a taller door, and the windows, roof and details at their sizes.
 export const DOOR_H = 29.7, PLANK = 8.5;
@@ -27,10 +42,21 @@ export function canStep(ox, oy, nx, ny) {
     const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);
     if (was === now) continue;
     const outY = was ? ny : oy;
-    if (Math.abs(ox - h.x) < DOOR && Math.abs(nx - h.x) < DOOR && outY >= h.y + HUT_D / 2 - 1) continue;   // through the door
+    const d = doorOf(h.kind), cx = h.x + d.off;
+    if (Math.abs(ox - cx) < d.walk && Math.abs(nx - cx) < d.walk && outY >= h.y + HUT_D / 2 - 1) continue;   // through the door
     return false;
   }
   return true;
+}
+// The door is narrow, so walking at the front wall near it finds it for you: pushing at the wall (from
+// outside or from inside) within DOOR_PULL of the door, this gives the x to slide toward. Null otherwise.
+export function doorPull(x, y, fy) {
+  for (const h of G.huts) {
+    const front = h.y + HUT_D / 2, d = doorOf(h.kind), cx = h.x + d.off;
+    if (Math.abs(x - cx) > DOOR_PULL || Math.abs(y - front) > 7) continue;
+    if (y >= front ? fy < -0.35 : fy > 0.35) return cx;
+  }
+  return null;
 }
 // Supplies, from a chest or from under a bump: whatever you're shortest of is likeliest.
 export function pickLoot(boostOdds) {
@@ -77,6 +103,45 @@ export function updateBuildings(dt) {
   }
 }
 
+// A building's shadow, flat on the snow (x0, y0: the footprint's back left corner; w, d: its size).
+// It used to be the whole footprint shifted right and DOWN, which left a dark band on the snow below
+// the front wall with a strip of lit snow between: the building read as hovering. Now the cast
+// shadow falls to the right only (the way the trees' do) and starts at the wall's own foot, and the
+// front wall has a tight dark line where it meets the snow. The garage uses it too.
+export function hutShadow(x0, y0, w, d) {
+  const xr = x0 + w, yf = y0 + d;
+  ctx.fillStyle = 'rgba(52,74,108,.24)';
+  ctx.beginPath(); ctx.moveTo(xr, y0); ctx.lineTo(xr + 11, y0 + 8); ctx.lineTo(xr + 11, yf + 4); ctx.lineTo(xr, yf); ctx.closePath(); ctx.fill();
+  const g = ctx.createLinearGradient(0, yf - 0.5, 0, yf + 5);
+  g.addColorStop(0, 'rgba(24,34,54,.5)'); g.addColorStop(0.35, 'rgba(36,52,80,.22)'); g.addColorStop(1, 'rgba(52,74,108,0)');
+  ctx.fillStyle = g; ctx.fillRect(x0 - 1, yf - 0.5, w + 2, 5.5);
+}
+// Snow banked against the foot of a wall (upright space; gy: where the wall meets the ground). It
+// covers the hard bottom edge of the picture, so the wall goes INTO the snow. `gap`: [from, to] left
+// clear, where people have trodden it down at the door. The lumps are fixed by where the wall stands.
+export function snowBank(x0, x1, gy, gap, alpha) {
+  // a low, uneven drift: long shallow swells of different heights, not a row of lumps
+  const draw = (a, b) => {
+    if (b - a < 2) return;
+    const hgt = x => { const r = Math.sin((x * 0.37 + gy) * 12.9898) * 43758.5453; return 0.9 + (r - Math.floor(r)) * 1.7; };
+    ctx.beginPath(); ctx.moveTo(a - 3, gy + 1.8); ctx.lineTo(a - 3, gy + 0.2);
+    let x = a, y = gy - hgt(a);
+    ctx.quadraticCurveTo(a - 2.5, y, a, y);
+    while (x < b) {
+      const r = Math.sin((x * 0.71 + gy) * 78.233) * 43758.5453, step = 11 + (r - Math.floor(r)) * 12;
+      const nx = Math.min(b, x + step), ny = gy - hgt(nx);
+      ctx.bezierCurveTo(x + (nx - x) * 0.4, y - 0.5, x + (nx - x) * 0.6, ny - 0.5, nx, ny);
+      x = nx; y = ny;
+    }
+    ctx.quadraticCurveTo(b + 2.5, y, b + 3, gy + 0.2); ctx.lineTo(b + 3, gy + 1.8); ctx.closePath(); ctx.fill();
+  };
+  ctx.globalAlpha = alpha;
+  for (const [col, lift] of [['#b9c8da', 0], ['#eef3f8', 0.7]]) {     // a blue under-edge, then the lit snow
+    ctx.fillStyle = col; ctx.save(); ctx.translate(0, lift);
+    if (gap) { draw(x0, gap[0]); draw(gap[1], x1); } else draw(x0, x1);
+    ctx.restore();
+  }
+}
 export const HUT_LOOK = {
   cabin: { wall: '#7a563c', dark: '#5d4030', roof: '#5a4638', trim: '#3f2d22' },
   shed: { wall: '#7f8fa3', dark: '#66758a', roof: '#566579', trim: '#3d4a5c' },
@@ -86,13 +151,13 @@ export const HUT_LOOK = {
 // the floor and the far wall: what you see once the roof goes see-through
 export function drawHutFloor(h) {
   const L = HUT_LOOK[h.kind];
-  ctx.fillStyle = 'rgba(52,74,108,.3)';
-  ctx.fillRect(h.x - HUT_W / 2 + 8, h.y - HUT_D / 2 + 10, HUT_W + 6, HUT_D + 4);     // its shadow on the snow
+  hutShadow(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
   ctx.fillStyle = '#b89a78'; ctx.fillRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
   ctx.strokeStyle = 'rgba(90,64,44,.35)'; ctx.lineWidth = 1;
   for (let i = 1; i < 6; i++) { const x = h.x - HUT_W / 2 + i * HUT_W / 6; ctx.beginPath(); ctx.moveTo(x, h.y - HUT_D / 2); ctx.lineTo(x, h.y + HUT_D / 2); ctx.stroke(); }
   ctx.strokeStyle = L.trim; ctx.lineWidth = 3; ctx.strokeRect(h.x - HUT_W / 2, h.y - HUT_D / 2, HUT_W, HUT_D);
-  ctx.fillStyle = '#d9c7ae'; ctx.fillRect(h.x - DOOR, h.y + HUT_D / 2 - 2, DOOR * 2, 12);   // the doorstep
+  const d = doorOf(h.kind);
+  ctx.fillStyle = '#d9c7ae'; ctx.fillRect(h.x + d.off - d.hw, h.y + HUT_D / 2 - 2, d.hw * 2, 9);   // the doorstep, as wide as the door
 }
 export function drawHutBack(h) {
   const L = HUT_LOOK[h.kind], x0 = h.x - HUT_W / 2, yb = Y(h.y - HUT_D / 2);
@@ -133,8 +198,9 @@ export function drawHutFront(h) {
   ctx.fillStyle = L.wall; ctx.fillRect(x0, yf - HUT_H, HUT_W, HUT_H);
   ctx.fillStyle = 'rgba(0,0,0,.12)';
   for (let y = PLANK; y < HUT_H - 2; y += PLANK) ctx.fillRect(x0, yf - HUT_H + y, HUT_W, 1.2);
-  ctx.fillStyle = L.trim; ctx.fillRect(h.x - DOOR, yf - DOOR_H, DOOR * 2, DOOR_H);
-  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(h.x - DOOR + 3, yf - DOOR_H + 3, DOOR * 2 - 6, DOOR_H - 3);
+  const dr = doorOf(h.kind), dx = h.x + dr.off;
+  ctx.fillStyle = L.trim; ctx.fillRect(dx - dr.hw, yf - DOOR_H, dr.hw * 2, DOOR_H);
+  ctx.fillStyle = '#1d2a3a'; ctx.fillRect(dx - dr.hw + 2, yf - DOOR_H + 2, dr.hw * 2 - 4, DOOR_H - 2);
   ctx.fillStyle = '#ffd98a'; ctx.fillRect(x0 + 10, yf - 27, 15, 12); ctx.fillRect(x0 + HUT_W - 25, yf - 27, 15, 12);   // lit windows
   ctx.strokeStyle = L.trim; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 10, yf - 27, 15, 12); ctx.strokeRect(x0 + HUT_W - 25, yf - 27, 15, 12);
   }
@@ -158,6 +224,9 @@ export function drawHutFront(h) {
     ctx.fillStyle = h.found ? '#8a96a8' : h.role.color; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, on ? 6 : 4.5, 0, 7); ctx.fill();
     if (on) { ctx.globalAlpha = a * 0.3; ctx.beginPath(); ctx.arc(x0 + 14, rt - 19, 12, 0, 7); ctx.fill(); ctx.globalAlpha = a; }
   }
+  // snow banked against the foot of the front wall, trodden clear at the door
+  const dd = doorOf(h.kind);
+  snowBank(x0, x0 + HUT_W, yf, [h.x + dd.off - dd.hw - 1.5, h.x + dd.off + dd.hw + 1.5], a);
   ctx.globalAlpha = 1;
 }
 export function drawChest(h) {

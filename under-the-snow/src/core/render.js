@@ -14,7 +14,6 @@ import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
-import { drawBonks } from '../monsters/walls.js';
 import { drawWaves } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
@@ -84,7 +83,6 @@ export function draw(quiet) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.fn();
 
-  drawBonks();
   for (const z of G.zaps) drawZap(z);
   for (const q of G.finds) drawFind(q);
   drawParts();

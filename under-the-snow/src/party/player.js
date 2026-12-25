@@ -14,7 +14,7 @@ import { seize } from './losses.js';
 import { PS, SHOULDER, drawYou } from './figure.js';
 import { drawCharge, figureOf, grabHurt, partyShows, partySpeed, walkOf } from './train.js';
 import { MONSTERS } from '../registry.js';
-import { canStep, hutAt } from '../world/buildings.js';
+import { canStep, doorPull, hutAt } from '../world/buildings.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -24,7 +24,8 @@ export const WARM_LOSS = 9;          // warmth lost a second while standing stil
 export const WARM_GAIN = 13;         // warmth gained a second at a normal walk (pace 1); see PACE for the rest
 export const WARM_MAX_GAIN = 18;     // warmth a second while a speed boost is on
 export const FREEZE_AT = 15;         // below this much warmth the screen warns you that you're freezing
-export const INSIDE_LOSS = 0.5;      // inside a building, standing still (or creeping slower than the quiet pace) costs this share of the usual warmth
+export const INSIDE_GAIN = 8;        // warmth gained a second inside a building, whatever you are doing (empty to full in 12.5 s); walking indoors still gives its own, higher rate
+export const INSIDE_LOSS = 0;        // (was 0.5: indoors, standing still used to cost half the usual warmth. Now nothing is lost indoors: see INSIDE_GAIN)
 export const PRINT_LIFE = 9;         // seconds a footprint stays visible
 export const DROP_TIME = 2.6;        // seconds the parachute drop at the start of a run takes
 // Pace: how hard you push the stick, from a creep to a walk, as a multiple of PLAYER_SPEED. One number
@@ -114,7 +115,12 @@ export function movePlayer(dt) {
     const sp = walkSpeed(pace);
     const nx = clamp(p.x + dir[0] * sp * dt, 30, MAP_W - 30), ny = clamp(p.y + dir[1] * sp * dt, 60, MAP_H - 30);
     const ox = p.x, oy = p.y;
-    if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
+    const door = canStep(ox, oy, nx, ny) ? null : doorPull(ox, oy, dir[1]);
+    if (door != null) {                              // at the front wall beside the door: slid along to it, then through
+      const sx = ox + clamp(door - ox, -sp * dt, sp * dt);
+      if (canStep(ox, oy, sx, ny)) { p.x = sx; p.y = ny; } else if (canStep(ox, oy, sx, oy)) p.x = sx;
+    }
+    else if (canStep(ox, oy, nx, ny)) { p.x = nx; p.y = ny; }
     else if (canStep(ox, oy, nx, oy)) p.x = nx;      // slide along the wall
     else if (canStep(ox, oy, ox, ny)) p.y = ny;
     // trees and rocks are solid: you slide round them (and are never pushed through a wall doing it)
@@ -154,10 +160,9 @@ export function updateWarmth(dt) {
   const p = G.player, playing = F.playing, pace = F.pace;
   if (playing && G.started) {
     // warmth follows your pace (see PACE): still is coldest, a walk is warm, a boosted dash warmest
-    // Inside a building the same rules hold (creeping keeps you level, walking warms you), and
-    // whatever you'd lose by standing still, or by barely moving, is halved.
+    // Inside a building you warm up whatever you do: at least INSIDE_GAIN a second, standing still included.
     let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
-    if (G.inside && rate < 0) rate *= INSIDE_LOSS;
+    if (G.inside) rate = Math.max(rate, INSIDE_GAIN);
     if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
     G.warm = clamp(G.warm + rate * dt, 0, 100);
     // freezing: a shiver every second or so while the warning is up
