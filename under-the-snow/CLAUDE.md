@@ -959,6 +959,8 @@ The owner: "go out from the base and collect materials from cabins on a snow mob
 - **Analytics (RUN only):** `sled_run_start` (run, belt, boosts, health), `sled_run_end` (outcome, seconds, parts by kind, cabins, crashes, far), `sled_crash` (into, out); `parts_banked` as for a level.
 - **Trying it (demo build only):** `?sled`, or build with `VITE_SLED_PREVIEW=1`: Start offers a run, a free ride with no monsters, or the base.
 - **Test:** `node test/sled-check.cjs http://localhost:4260/ [part]` (parts: ride, caught, save, pause, chase, signs, maps) on a freshly started demo dev server; `test/size-check.cjs` has two supply runs.
+- **Release candidate (`claude/saga-release`, 2026-12-26):** supply runs with the camp voices and the raid's failing devices merged. Played on the real RUN and F12 builds with the stick: base, cabin, crash, reload half way, home, report, base.
+- **A reload test must compare with the moment the page closed, not with a note taken before it:** the game plays on until then and `pagehide` keeps that last moment (the raid's "Continue is back where it was" check failed now and then for this reason only). With a card open no picture is taken, so up to `AUTOSAVE_EVERY` (5 s) can be lost there.
 
 ## A mountain level on the snowmobile (`src/sled/ferry.js`; 2026-12-26, the owner's ask; level 1 only, a preview, not released)
 The owner, after playing the supply runs: "I think the snow mobile needs to be included in the main mechanic. We will need to change the story to you being dropped near a garage where you get the snow mobile right off the bat." and then the rule: "you get dropped in, you get the ski, you pick up [one] person at a time and bring them back to a central location which it the helicopter the truck, the garage full of skis, etc."
@@ -972,5 +974,3 @@ The owner, after playing the supply runs: "I think the snow mobile needs to be i
 - **The first play** has its own words (`TEXT.ferry` in `core/tutorial.js`) and leaves out the speed boost lesson and the line of followers.
 - **Saved missions:** a mission saved on the walking level 1 carries its own level with it and goes on as it was.
 - **Checks:** `node test/ferry-check.cjs` (needs the dev server); `test/ferry-bot.js` is the scripted player.
-- **Release candidate (`claude/saga-release`, 2026-12-26):** supply runs with the camp voices and the raid's failing devices merged. Played on the real RUN and F12 builds with the stick: base, cabin, crash, reload half way, home, report, base.
-- **A reload test must compare with the moment the page closed, not with a note taken before it:** the game plays on until then and `pagehide` keeps that last moment (the raid's "Continue is back where it was" check failed now and then for this reason only). With a card open no picture is taken, so up to `AUTOSAVE_EVERY` (5 s) can be lost there.
