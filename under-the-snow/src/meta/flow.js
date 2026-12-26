@@ -189,7 +189,7 @@ function titleStart() {
   if (RAID_DEV && raidPreview()) { goPreview(raidPreview() === 'pick' ? null : raidPreview()); return; }                      // (a way in for trying the raid: meta/raid/index.js)
   if (RAID_DEV && sledPreview() && !isSledSnap(waitingMission())) { pickSledPreview(() => { if (!save().raid || save().raid.stage !== 'done') { fakeFinished(levels); save().raid = { stage: 'done', cp: 3, tries: 0, cut: true, cast: castFor(levels), lost: ['mech', 'pilot', 'medic'] }; } persist(); dropMission(); }, () => openBase()); return; }
   if (raidActive()) { runRaid(fake ? null : waitingMission()); return; }   // the raid, from wherever it had got to (the descent half way included)
-  if (RAID_DEV && ferryPreview()) { pickFerryPreview({ first: () => { wipeSave(); dropMission(); play(firstLevel()); }, plain: () => { endIntro(); dropMission(); play(firstLevel()); }, free: () => { endIntro(); dropMission(); freeRide(firstLevel()); } }); return; }
+  if (RAID_DEV && ferryPreview()) { pickFerryPreview({ first: () => { wipeSave(); dropMission(); play(firstLevel()); }, level: n => { endIntro(); dropMission(); play(levels[n]); }, free: () => { endIntro(); dropMission(); freeRide(firstLevel()); } }); return; }
   // a supply run in progress: carry on, or give it up (nothing found on it is kept)
   const out = fake ? null : waitingMission();
   if (raidDone() && isSledSnap(out)) {

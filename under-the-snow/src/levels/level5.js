@@ -24,5 +24,15 @@ export const LEVEL_5 = {
   escape: { type: 'helicopter' },
   grabHurt: 32,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 14, bumps: 30 },
-  tuning: {}
+  tuning: {},
+  // PLAYED ON THE SNOWMOBILE (sled/ferry.js). What makes this one different: the helicopter is on an island in the middle of the lake
+  // and everybody is on the shore round it, so every trip crosses the ice both ways and ends among bumps, some of them alive.
+  ferry: {
+    on: true, bumpy: true,        // (bumps are something to hit: sled/ride.js)
+    mapSize: [7600, 8400],
+    terrainOpts: { top: 1900, bottom: 2100, side: 1050, thin: 34, drifts: 22, holes: 12, island: [430, 340] },
+    loot: { supplyHuts: 13, bumps: 60 },
+    plan: { start: 'left', home: [0.5, 0.49, 250, 100], side: [100, 700], down: [2650, 2800], land: [190, 240], nearStart: 300, first: [2250, 3300, 1300], ring: [2300, 3700], apart: 1500, huts: [1500, 3800], where: 'shore', trees: 900 },
+    briefing: { text: "The ice-research camp on the far side of the lake has gone quiet, and its helicopter is standing on an island in the middle. Five people are out on the shores. Someone left a snowmobile near where you will land, with its lamp still on. It carries one passenger: bring them back to the island, one at a time. The leviathan hunts by sound and the tracker by your trail. And something new: not every bump in the snow on these shores is a bump. Watch for the ones that breathe. Walt can barely walk, and he was taken before you got here: he is alive in a cocoon out on the snow." }
+  }
 };

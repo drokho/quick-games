@@ -9,7 +9,9 @@ window.ferryBot = (o = {}) => {
     if (o.stay && o.stay()) return null;
     const dt = Math.max(0, G.t - last); last = G.t;
     const to = (x, y, k = 1) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1; return d < 2 ? null : [dx / d, dy / d, k]; };
-    const g = G.garage, wall = (x, y, r) => Math.abs(x - g.x) < 95 + r && y > g.y - 46 - r && y < g.y - 1 + r * 0.6;
+    const g = G.garage, way = G.level.escape.type, box = (q, hw, d, x, y, r) => Math.abs(x - q.x) < hw + r && y > q.y - d - r && y < q.y - 1 + r * 0.6;
+    const wall = (x, y, r) => (g.kind === 'garage' && box(g, 95, 46, x, y, r)) || (way === 'garage' && box(G.pad, 95, 46, x, y, r)) || (way === 'truck' && s.on && box({ x: G.pad.x, y: G.pad.y + 8 }, 84, 26, x, y, r));
+    const oval = (o, x, y) => { const c = Math.cos(o.rot), n = Math.sin(o.rot), dx = x - o.x, dy = y - o.y; return ((dx * c + dy * n) / (o.rx + 12)) ** 2 + ((dy * c - dx * n) / (o.ry + 12)) ** 2 < 1; };
     const steer = (tx, ty, pace, r, reach) => {
       let best = null, bs = 1e9; const base = Math.atan2(ty - p.y, tx - p.x), td = Math.hypot(tx - p.x, ty - p.y);
       for (let k = 0; k < 27; k++) {
@@ -17,6 +19,7 @@ window.ferryBot = (o = {}) => {
         const disc = (x, y, q) => { const dx = x - p.x, dy = y - p.y, al = dx * c + dy * n, ac = Math.abs(-dx * n + dy * c); if (al > 0 && al < clear && ac < q + r) clear = al; };
         for (const q of G.scenery) disc(q.x, q.y, R(q));
         if (s.on) { for (const q of G.cocoons) if (!q.freed && td > 90) disc(q.x, q.y, 15); if (G.escape.id === 'helicopter' && td > 140) disc(G.pad.x, G.pad.y - 14, 28); }
+        if (s.on && s.v > 60 && td > 60) { if (G.level.bumpy) { for (const q of G.bumps) if (!q.dug) disc(q.x, q.y, 6); for (const q of G.beasts) if (q.type === 'lurker' && (o.sharp ? Math.hypot(q.x - p.x, q.y - p.y) < 420 : q.seen > 0)) disc(q.x, q.y, 70); } if (G.lake) for (let k3 = 20; k3 < clear; k3 += 25) if (G.lake.thin.some(t => oval(t, p.x + c * k3, p.y + n * k3))) { clear = Math.max(k3, clear * 0.6); break; } }
         for (let k2 = 8; k2 < clear; k2 += 12) { const x = p.x + c * k2, y = p.y + n * k2; if (wall(x, y, r) || (!(s.on && td < 90) && G.huts.some(h => h !== G.inside && Math.abs(x - h.x) < 48 + r && Math.abs(y - h.y) < 38 + r))) { clear = k2; break; } }
         const sc = Math.abs(a - base) * 1.1 + (1 - clear / Math.min(reach, td || 1)) * 3.2 + (s.on ? Math.abs(Math.atan2(Math.sin(a - s.a), Math.cos(a - s.a))) * 0.35 : 0);
         if (sc < bs) { bs = sc; best = [a, clear]; }
@@ -24,7 +27,7 @@ window.ferryBot = (o = {}) => {
       return [Math.cos(best[0]), Math.sin(best[0]), pace * (s.on && best[1] < reach * 0.55 ? 0.6 : 1)];
     };
     let nd = 1e9, nb = null; for (const b of G.beasts) { const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < nd) { nd = d; nb = b; } }
-    const hunt = nb && (nb.state === 'hunt' || nb.state === 'charge');
+    const hunt = nb && ['hunt', 'charge', 'trail', 'strike'].includes(nb.state);
     if (o.use !== false) {
       if (G.seize && G.seize.t > 0.2 && !G.lure && !G.shot && !s.fall && G.t - lAt > 1) { lAt = G.t; if (G.lures > 0) __test.throwLure(); else __test.boost(); }
       if (s.on && hunt && nd < 130 && G.boosts > 0 && G.boost <= 0 && G.t - bAt > 3 && Math.random() < 0.06) { bAt = G.t; __test.boost(); }
@@ -33,7 +36,7 @@ window.ferryBot = (o = {}) => {
     }
     if (s.fall) return null;
     const with_ = G.party.find(f => !f.safe && !f.atJob), out = [...G.huts.filter(h => h.role && !h.found), ...G.cocoons.filter(c => !c.freed)];
-    if (s.locked) return g.t > 0 ? null : steer(g.x, g.y + 20, o.creep ? 0.3 : 1, 5, 150);
+    if (s.locked) return g.t > 0 ? null : steer(g.x, g.y + (g.kind === 'garage' ? 20 : 0), o.creep ? 0.3 : 1, 5, 150);
     // everyone back: the job. Pull anything off the pad by riding round it, or just wait
     if (!with_ && !out.length && (G.fix.started && !G.fix.ready)) {
       if (!s.on) return steer(s.x, s.y, 1, 5, 150);

@@ -22,7 +22,10 @@ import { MONSTERS } from '../registry.js';
 import { drawBump } from '../world/bumps.js';
 import { hutAt } from '../world/buildings.js';
 import { MAP_H, MAP_W } from '../world/map.js';
-import { bareIce } from '../world/terrain/lake.js';
+import { CREEP_V, bareIce } from '../world/terrain/lake.js';
+import { ferrying, rider } from '../sled/ferry.js';
+import { riding } from '../sled/ride.js';
+import { vis } from '../core/view.js';
 import { radioMarker } from '../escapes/radio.js';
 
 export const LK = {
@@ -46,6 +49,8 @@ export const LK = {
   farTime: 5,        // ...for this long, it moves ahead of you again
   stale: 70,         // and it moves anyway after lying this long with nobody near
   apart: 150,        // two of them never lie closer together than this
+  rideWind: 0.55, rideSeen: 1.1,     // how long it rears for the snowmobile, and for one a ground pinger is showing
+  rideAhead: [900, 1500],            // how far ahead of the snowmobile it lies in wait (out of sight: it is put there)
   reach: 60,         // going for a decoy or a radio call, it strikes from this close
   breath: 3.4,       // seconds for one breath: the tell (a real bump is perfectly still)
   swell: 0.09,       // how much it swells with each breath
@@ -62,6 +67,7 @@ const others = m => G.beasts.filter(o => o !== m && o.type === 'lurker');
 // called, and the way out when there is nobody left to fetch. Nearest to you first.
 function goals() {
   const p = G.player, out = [];
+  if (ferrying() && rider()) return [{ x: G.pad.x, y: G.pad.y }];          // (someone behind you: you are going back)
   for (const h of G.huts) if (h.role && !h.found) out.push({ x: h.x, y: h.y + 46 });
   for (const c of G.cocoons || []) if (!c.freed) out.push({ x: c.x, y: c.y });
   const pick = radioMarker(); if (pick) out.push({ x: pick.x, y: pick.y });
@@ -78,15 +84,17 @@ export function ambushSpot(m) {
   for (let i = 0; i < 40; i++) {
     const g = gs.length ? gs[(Math.max(0, n) + (i > 14 ? i : 0)) % gs.length] : { x: p.x + rand(-1, 1) * 600, y: p.y + rand(-1, 1) * 600 };
     const gd = Math.hypot(g.x - p.x, g.y - p.y) || 1, ux = (g.x - p.x) / gd, uy = (g.y - p.y) / gd;
-    const d = Math.min(rand(LK.ahead[0], LK.ahead[1]) * (i > 25 ? 1.5 : 1), Math.max(LK.clear + 20, gd - rand(40, 110))), s = rand(-LK.side, LK.side) * (i > 20 ? 2 : 1);
+    const ah = ferrying() ? LK.rideAhead : LK.ahead, d = Math.min(rand(ah[0], ah[1]) * (i > 25 ? 1.5 : 1), Math.max(LK.clear + 20, gd - rand(40, 110))), s = rand(-LK.side, LK.side) * (i > 20 ? 2 : 1);
     let x = p.x + ux * d - uy * s, y = p.y + uy * d + ux * s;
     // one bump among others
     let nb = null, nd = 170;
     for (const b of G.bumps) { if (b.dug) continue; const q = Math.hypot(b.x - x, b.y - y); if (q < nd) { nd = q; nb = b; } }
     if (nb && i < 20) { const a = rand(0, 6.283), r = rand(40, 64); x = nb.x + Math.cos(a) * r; y = nb.y + Math.sin(a) * r; }
     if (G.bumps.some(b => !b.dug && Math.hypot(b.x - x, b.y - y) < 34)) continue;
-    if (okSpot(m, x, y)) return { x, y };
+    if (okSpot(m, x, y) && !(ferrying() && G.started && vis(x, y, 30))) return { x, y };
   }
+  // (on the snowmobile: beside any bump on the shore that you cannot see)
+  if (ferrying()) for (let i = 0; i < 60 && G.bumps.length; i++) { const b = G.bumps[Math.floor(rand(0, G.bumps.length))], a = rand(0, 6.283), x = b.x + Math.cos(a) * 52, y = b.y + Math.sin(a) * 52; if (!b.dug && okSpot(m, x, y) && !vis(x, y, 30)) return { x, y }; }
   return { x: clamp(m.x + rand(-200, 200), 80, MAP_W - 80), y: clamp(m.y + rand(-200, 200), 120, MAP_H - 80) };
 }
 
@@ -98,16 +106,19 @@ function spawn() {
   const s = ambushSpot(m); m.x = s.x; m.y = s.y;
   return m;
 }
-function go(m) { m.state = 'move'; m.st = 0; m.spot = ambushSpot(m); m.lay = 0; m.farT = 0; }
+function go(m) {
+  m.state = 'move'; m.st = 0; m.spot = ambushSpot(m); m.lay = 0; m.farT = 0;
+  if (ferrying() && !vis(m.x, m.y, 60) && !vis(m.spot.x, m.spot.y, 30)) { m.x = m.spot.x; m.y = m.spot.y; m.spot = null; m.state = 'wait'; m.sp = 0; m.hist = []; m.trail = []; m.rise = 0; }     // (out of sight, it is simply there: nothing under the snow keeps up with the machine)
+}
 function rear(m, aim) {
-  m.state = 'strike'; m.st = 0; m.leapt = false; m.aim = aim; m.high = 0; m.windT = m.seen > 0 ? LK.windSeen : LK.wind;
+  m.state = 'strike'; m.st = 0; m.leapt = false; m.aim = aim; m.high = 0; m.windT = riding() && !aim ? (m.seen > 0 ? LK.rideSeen : LK.rideWind) : m.seen > 0 ? LK.windSeen : LK.wind; m.aimT = riding() && !aim ? 0.22 : LK.aimFor;
   m.a = Math.atan2((aim || G.player).y - m.y, (aim || G.player).x - m.x);
   m.strikes = (m.strikes || 0) + 1;      // (counted for tests)
   m.hist = []; sfx.growl(); crack(m.x, m.y, 8, 110); puff(m.x, m.y, 10, 90, 0.5); G.shake = Math.max(G.shake, 3);
   if (F.playing) G.pops.push({ x: m.x, y: m.y - 30, t: G.t, text: aim && aim !== G.player ? 'SPRUNG!' : 'UNDER THE BUMP!' });
   if (F.playing && !G.lurkerTold && (!aim || aim === G.player)) {
     G.lurkerTold = true;
-    note('That bump was alive: a lurker. It lies still and strikes at whatever walks past. TURN ASIDE when a lurker rears: it strikes where you were heading. The bumps that breathe are lurkers: creep past them, go round, or throw something at one to spring it.');
+    note('That bump was alive: a lurker. It lies still and strikes at whatever walks past. TURN ASIDE when a lurker rears: it strikes where you were heading. The bumps that breathe are lurkers: creep past them, go ' + (ferrying() ? 'well round' : 'round') + ', or throw something at one to spring it.');
   }
 }
 
@@ -126,8 +137,8 @@ function update(m, dt) {
   else if (m.state === 'strike') {
     // rears up, then strikes in a straight line and lies dazed where it lands
     // (at you it aims a little ahead of the way you are going, until it locks)
-    const aim = m.aim || { x: p.x + m.pvx * (W - LK.aimFor + LK.travel), y: p.y + m.pvy * (W - LK.aimFor + LK.travel) };
-    if (m.st < W) { if (G.mode !== 'ending' && m.st < LK.aimFor) steer(m, aim.x, aim.y, 5, dt); }
+    const hold = m.aimT || LK.aimFor, aim = m.aim || { x: p.x + m.pvx * (W - hold + LK.travel), y: p.y + m.pvy * (W - hold + LK.travel) };
+    if (m.st < W) { if (G.mode !== 'ending' && m.st < hold) steer(m, aim.x, aim.y, riding() ? 14 : 5, dt); }
     else if (m.st < W + LK.dash) {
       if (!m.leapt) { m.leapt = true; sfx.lunge(); crack(m.x, m.y, 9, 140); G.shake = Math.max(G.shake, 4); }
       m.sp = want = LK.dashSpeed;
@@ -155,7 +166,7 @@ function update(m, dt) {
     m.lay += dt;
     m.farT = dp > LK.far ? m.farT + dt : 0;
     const lure = G.lure, dl = lure ? Math.hypot(lure.x - m.x, lure.y - m.y) : 1e9;
-    const walking = F.pace > PACE.quiet + 0.004 || (G.digging && !G.inside);
+    const walking = (riding() ? G.sled.v > CREEP_V : F.pace > PACE.quiet + 0.004) || (G.digging && !G.inside);
     if (!playing || m.calmed > 0) { /* nothing wakes it */ }
     else if (dl < LK.lureR) rear(m, { x: lure.x, y: lure.y });                                     // sprung by something thrown
     else if (!G.inside && G.safe <= 0 && (dp < LK.touch || (dp < LK.wake && walking && G.started))) rear(m, null);

@@ -40,6 +40,7 @@ export const RADIO_EDGE = 1.15;       // the signal maddens them: this much fast
 export const RADIO_TURN = 1.6;        // ...and this much sharper on the turn, so walking in circles won't do
 export const RADIO_HOVER = 78;       // how high the rescue helicopter hovers over the point
 export const radioTime = () => RADIO_TIME;
+const callTime = () => (G.radioFast ? 40 : RADIO_TIME);      // (a pilot who is safe with no helicopter to see to talks one in: sled/ferry.js HELP)
 
 export const radioAllowed = () => !!G.level && !(G.level.loot && G.level.loot.radio === false);
 export const canCall = () => G.mode === 'play' && radioAllowed() && !G.radio && !dropping() && G.started && !tutHides('radio');   // (the first play keeps the radio back until it has explained it)
@@ -80,7 +81,7 @@ export function pickPoint(from) {
 export function askRadio() {
   if (!canCall()) return false;
   if (G.raid) { ask(`Call the base for a pickup? The helicopter will come to this marker in ${RADIO_TIME} seconds. Every leviathan will hear the call and come for you. Hold out here until it arrives.`, 'Call for pickup', 'Not yet', startRadio); return true; }
-  if (ferrying()) { ask(`Radio for pickup? A helicopter will come to the ${homeWord()} in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
+  if (ferrying()) { ask(`Radio for pickup? A helicopter will come to the ${homeWord()} in ${callTime()} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
     'Call for pickup', 'Not yet', startRadio);
   return true;
@@ -89,7 +90,7 @@ export function startRadio() {
   if (!canCall()) return false;
   const at = G.raid ? raidPick() : ferrying() ? ferryPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
   track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
-  G.radio = { t: 0, total: RADIO_TIME, tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
+  G.radio = { t: 0, total: callTime(), tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
   toast(ferrying() ? 'Pickup called. Get back to the ' + homeWord() + '!' : G.raid ? 'Pickup called. Hold out at the marker!' : 'Pickup called. Get to the flare!');
   tone(1200, 0, 0.14, 0.1, 'square'); tone(1600, 0, 0.14, 0.14, 'square', 0.12); buzz('medium');
   hud();

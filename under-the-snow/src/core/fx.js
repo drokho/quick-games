@@ -54,6 +54,7 @@ export function strokeTrail(tr, life, rgb, alpha, width, ox, oy, jit) {
       ctx.strokeStyle = `rgba(${rgb},${1 - Math.pow(1 - alpha * (bn - 0.5) / TRAIL_BANDS, n)})`;
       ctx.beginPath(); ctx.moveTo(a.x + ox + (jit ? a.j : 0), a.y + oy + (jit ? a.j : 0));
     }
+    if (c.cut) ctx.moveTo(c.x + ox, c.y + oy); else       // (a break in it: sled/ride.js, bare ice)
     ctx.lineTo(c.x + ox + (jit ? c.j : 0), c.y + oy + (jit ? c.j : 0));
   }
   if (open) ctx.stroke();

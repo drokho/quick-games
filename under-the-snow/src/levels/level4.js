@@ -21,5 +21,15 @@ export const LEVEL_4 = {
   escape: { type: 'helicopter' },
   grabHurt: 24,                 // health a grab costs here (34 if left out): the knob that sets how forgiving the level is
   loot: { supplyHuts: 12, bumps: 26 },
-  tuning: {}
+  tuning: {},
+  // PLAYED ON THE SNOWMOBILE (sled/ferry.js). What makes this one different: the ice. The helicopter and most of the people are out
+  // on it, the machine slides there, and the tracker follows the track you leave everywhere else.
+  ferry: {
+    on: true,
+    mapSize: [7000, 7400],
+    terrainOpts: { top: 700, bottom: 1500, side: 300, thin: 26, drifts: 26, island: [260, 215] },
+    loot: { supplyHuts: 11, bumps: 24 },
+    plan: { start: 'tarp', home: [0.5, 0.42, 300, 100], side: [100, 700], down: [2850, 3000], land: [170, 220], nearStart: 300, first: [1450, 2500, 1500], ring: [1500, 2700], apart: 1300, huts: [750, 2900], where: 'ice', trees: 900 },
+    briefing: { text: "A helicopter came down on the frozen lake. Its crew are sheltering in the fishing huts, and the medic's little boy is out there with them. There is a snowmobile under a tarpaulin on the shore, and it carries one passenger: bring all four back to the helicopter, one at a time. A second monster on this side of the mountain follows tracks, and a snowmobile leaves plenty. It leaves none on bare ice, but it slides there, and the dark patches crack if you ride over them. Gus was taken before you got here: he is alive in a cocoon out on the snow." }
+  }
 };

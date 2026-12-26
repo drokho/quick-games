@@ -68,7 +68,7 @@ export function reset() {
   if (!current) applyLevel(next);
   G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
   clearWaves();
-  G.garage = null;
+  G.garage = null; G.road = null; G.brew = false; G.radioFast = false;
   const start = makeMap();
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.medicCd = 0; G.mechCd = 0; G.padNote = 0; G.missTold = null;

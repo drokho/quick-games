@@ -22,7 +22,7 @@ import { SPRITE_H, SPRITE_W, sprite } from '../meta/sprites.js';
 import { dropping } from '../party/player.js';
 import { joinParty } from '../party/train.js';
 import { tutCocoon } from '../core/tutorial.js';
-import { mustWait } from '../sled/ferry.js';
+import { mustWait, plan, roadAt } from '../sled/ferry.js';
 import { riding } from '../sled/ride.js';
 import { heardLine } from '../monsters/lore.js';
 import { PEOPLE } from '../registry.js';
@@ -40,7 +40,7 @@ export const COCOON_STAGES = 5;      // pictures of it from whole (0) to nearly 
 export function placeCocoons(start) {
   G.cocoons = []; G.cocoon = null; G.cocoonTold = false;
   const pd = G.pad;
-  const found = (G.attempt && G.attempt.found) || [];
+  const found = (G.attempt && G.attempt.found) || [], ferry = !!G.level.ferry && G.level.id !== 'level-1';
   for (const id of (G.attempt && G.attempt.cocoons) || []) {
     const role = PEOPLE[id];
     if (!role || !G.roles.includes(role)) continue;
@@ -48,10 +48,11 @@ export function placeCocoons(start) {
     for (let i = 0; i < 900 && !spot; i++) {
       const e = i > 600 ? 0.4 : i > 300 ? 0.7 : 1;
       const x = rand(200, MAP_W - 200), y = rand(460, MAP_H - 320);
-      if (Math.hypot(x - start.x, y - start.y) < 1100 * e || Math.hypot(x - pd.x, y - pd.y) < 800 * e) continue;       // away from where you land and the way out
+      if (Math.hypot(x - start.x, y - start.y) < 1100 * e || Math.hypot(x - pd.x, y - pd.y) < (ferry ? 1300 : 800) * e) continue;       // away from where you land and the way out
       if (G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + 90 && Math.abs(h.y - y) < HUT_D / 2 + 90)) continue;      // clear of every building
       if (G.huts.some(h => h.role && Math.hypot(h.x - x, h.y - y) < 700 * e)) continue;                                // not beside someone's hut
       if (G.cocoons.some(c => Math.hypot(c.x - x, c.y - y) < 900 * e)) continue;
+      if (ferry && (Math.hypot(x - pd.x, y - pd.y) > plan().ring[1] || (G.road && Math.abs(x - roadAt(y)) < 200))) continue;        // (on the snowmobile: no further out than anyone else, and not on the road)
       // someone who was in one before you came lies within reach of a supply building: somewhere to get out of the
       // cold and out of hearing between spells of work (the limit goes if nowhere fits)
       if (found.includes(id) && i <= 600 && !G.huts.some(h => !h.role && Math.hypot(h.x - x, h.y + HUT_D / 2 - y) < START_NEAR)) continue;

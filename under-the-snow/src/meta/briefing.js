@@ -49,7 +49,7 @@ export function showBriefing(levels, lv, opts) {
   const way = [
     el('p', { id: 'mBriefWay', text: at.noVehicle ? `${(esc && esc.goneText) || 'The way out has gone.'} Radio for pickup when you have them.` : esc ? `${esc.name}.` + (need.length ? ` You need ${names(need)} for this way out.` : '') : 'Unknown.' }),
     hard.length ? el('p', { id: 'mBriefHard', text: `${names(hard.map(q => q.name))} will make this harder. Plan the order you fetch people in.` }) : null,
-    el('p', { id: 'mBriefRadio', text: lv.ferry ? `The Radio button calls a helicopter to the helipad, 60 seconds later. It takes everyone you have brought back, and whoever is with you. ${at.noVehicle ? '' : 'Anyone else stays out here for next time. '}Every monster hears the call.` : at.noVehicle
+    el('p', { id: 'mBriefRadio', text: lv.ferry ? `The Radio button calls a helicopter to the ${{ truck: at.noVehicle ? 'place where the truck was' : 'truck', garage: 'garage' }[lv.escape.type] || 'helipad'}, 60 seconds later. It takes everyone you have brought back, and whoever is with you. ${at.noVehicle ? '' : 'Anyone else stays out here for next time. '}Every monster hears the call.` : at.noVehicle
       ? 'The Radio button calls a helicopter to a flare about 300m from where you call it, 60 seconds later. Get there with whoever is with you: every monster hears the call.'
       : 'You can also leave at any time with the Radio button: a helicopter comes to a flare about 300m away in 60 seconds for you and whoever is with you, and anyone else stays out here for next time. Every monster hears the call.' })
   ].filter(Boolean);

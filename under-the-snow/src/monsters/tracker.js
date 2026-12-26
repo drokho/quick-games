@@ -18,6 +18,8 @@ import { catchWho } from '../party/losses.js';
 import { monsterNear, partyEdge } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { ferrying } from '../sled/ferry.js';
+import { cutAcross, riding } from '../sled/ride.js';
 
 export const TR = {
   speedFresh: 1.3,   // on a trail just laid it moves this many times your walking speed...
@@ -40,7 +42,12 @@ export const TR = {
   near: 150, far: 380, // searching, it circles this far from you
   comeBack: 640,     // farther off than this it comes straight back
   catchR: 17,        // how close its head has to get, in the burst, to grab you
-  turn: 3.1          // radians a second on a trail
+  turn: 3.1,         // radians a second on a trail
+  // after the snowmobile (its track is a trail like any other: G.prints with `m`)
+  sledFresh: 206, sledOld: 150,   // how fast it follows the track, just laid and about to go cold (the machine does 240, 211 with someone behind you)
+  loop: 260,         // a track that crosses itself after at least this much riding sends it round in circles...
+  cross: 30,         // ...where the two parts of it are this close...
+  dizzy: 3.6         // ...for this many seconds, and then it has to look for you again
 };
 export const TR_TRAIL_LIFE = 3.2;   // seconds its furrow stays on the snow
 
@@ -69,6 +76,19 @@ function loseTrail(m) {
   if (F.playing) G.pops.push({ x: m.x, y: m.y - 26, t: G.t, text: 'TRAIL LOST', gold: true });
 }
 
+// After the snowmobile it takes the track in the order it was laid. Where the track crosses itself it cannot tell which way you
+// went last: round and round it goes.
+function followTrack(m, P) {
+  let i = P.findIndex(q => q.t > m.lastT); if (i < 0) return;
+  for (let n = 0; n < 6 && i < P.length; n++, i++) {
+    const q = P[i]; if (Math.hypot(q.x - m.x, q.y - m.y) >= TR.nose) { if (!m.joining) return; continue; }
+    m.lastT = q.t; m.joining = false;
+    for (let j = i + Math.ceil(TR.loop / 26); j < P.length; j++) if (q.m && P[j].m && Math.hypot(P[j].x - q.x, P[j].y - q.y) < TR.cross) {
+      m.state = 'circle'; m.st = 0; m.dizzy = G.t + TR.dizzy; m.lost = { x: q.x, y: q.y }; m.wp = null; m.lastT = G.t; m.loops = (m.loops || 0) + 1;
+      G.pops.push({ x: m.x, y: m.y - 26, t: G.t, text: 'GOING IN CIRCLES', gold: true, long: true }); return;
+    }
+  }
+}
 // A trail sweeper has wiped your prints (world/devices.js): it loses the trail where it is and smells nothing for a while.
 function loseScent(m, blind) {
   if (m.state === 'trail' && !m.prey) loseTrail(m);
@@ -101,24 +121,26 @@ function update(m, dt) {
   }
   else if (m.state === 'trail' && playing) {
     // everything within a nose of its head is behind it now
-    const P = G.prints;
+    const P = G.prints, sled = P.length && P[P.length - 1].m;
+    if (sled) followTrack(m, P); else
     for (let i = P.length - 1; i >= 0 && P[i].t > m.lastT; i--) if (Math.hypot(P[i].x - m.x, P[i].y - m.y) < TR.nose) { m.lastT = P[i].t; m.joining = false; break; }
     const next = printAfter(m.lastT);
-    if (!G.inside && dp < TR.reach && G.safe <= 0) { m.state = 'burst'; m.st = 0; m.leapt = false; m.aim = null; want = 0; sfx.growl(); }   // it has caught up with you
+    if (m.state === 'circle') { /* sent round in circles by a track that crosses itself */ want = 74; }
+    else if (!G.inside && dp < TR.reach && G.safe <= 0) { m.state = 'burst'; m.st = 0; m.leapt = false; m.aim = null; want = 0; sfx.growl(); }   // it has caught up with you
     else if (!next) {
       // the end of the trail. If you're standing at it, it has you; if you've gone (inside, or over bare ice), it hasn't.
       if (!G.inside && dp < TR.gap && !(G.sweep > 0)) {   // (a trail sweeper running: there is nothing to follow)
-        steer(m, p.x, p.y, TR.turn, dt); want = PLAYER_SPEED * TR.speedFresh * partyEdge();
+        steer(m, p.x, p.y, TR.turn, dt); want = riding() ? TR.sledFresh : PLAYER_SPEED * TR.speedFresh * partyEdge();
       } else loseTrail(m);
     } else if (m.joining && G.t - next.t <= TR.cold) {
       // it has smelled a print some way off and is making for it: the trail starts there
-      steer(m, next.x, next.y, TR.turn, dt); want = PLAYER_SPEED * TR.speedFresh * partyEdge(); grip = 4;
+      steer(m, next.x, next.y, TR.turn, dt); want = next.m ? TR.sledFresh : PLAYER_SPEED * TR.speedFresh * partyEdge(); grip = 4;
       if (Math.hypot(next.x - m.x, next.y - m.y) < TR.nose) m.joining = false;
     } else if (Math.hypot(next.x - m.x, next.y - m.y) > TR.gap || G.t - next.t > TR.cold) loseTrail(m);
     else {
       steer(m, next.x, next.y, TR.turn, dt);
       const age = G.t - next.t, k = clamp((age - TR.fresh) / (TR.cold - TR.fresh), 0, 1);
-      want = PLAYER_SPEED * (TR.speedFresh + (TR.speedOld - TR.speedFresh) * k) * partyEdge(); grip = 4;
+      want = next.m ? TR.sledFresh + (TR.sledOld - TR.sledFresh) * k : PLAYER_SPEED * (TR.speedFresh + (TR.speedOld - TR.speedFresh) * k) * partyEdge(); grip = 4;
     }
   }
   else {
@@ -126,13 +148,13 @@ function update(m, dt) {
     // searching: circling where the trail ended, or prowling the snow around you. Either way it's
     // sniffing for prints: the freshest one close enough puts it back on a trail.
     const circling = m.state === 'circle';
-    const q = playing && m.blind <= 0 ? freshestNear(m, circling ? TR.find : TR.sense, circling ? m.lastT : -1) : null;
+    const q = playing && m.blind <= 0 && !(circling && G.t < (m.dizzy || 0)) ? freshestNear(m, circling ? TR.find : TR.sense, circling ? m.lastT : -1) : null;
     if (q) {
       m.state = 'trail'; m.st = 0; m.lastT = q.t - 0.001; m.joining = true; sfx.growl();
       G.pops.push({ x: m.x, y: m.y - 26, t: G.t, text: 'ON YOUR TRAIL' });
-      if (!G.trackerTold) { G.trackerTold = true; note("The tracker has found your footprints. Standing still won't shake it. Break your trail: cross bare ice, or go into a building and wait."); }
+      if (!G.trackerTold) { G.trackerTold = true; note(ferrying() ? 'The tracker is on your trail. It follows the marks the snowmobile leaves, not the noise, and it is nearly as fast as you are.\n\nRide a loop and cross your own track: the tracker goes round in circles. It loses you on bare ice too, and in a building.' : "The tracker has found your footprints. Standing still won't shake it. Break your trail: cross bare ice, or go into a building and wait."); }
     } else if (circling) {
-      if (m.st > TR.circle) { m.state = 'seek'; m.st = 0; m.blind = TR.blind; m.wp = null; }
+      if (m.st > (m.dizzy > G.t - 1 ? TR.dizzy : TR.circle)) { m.state = 'seek'; m.st = 0; m.blind = TR.blind; m.wp = null; }
       else {
         m.wt -= dt;
         if (!m.wp || m.wt <= 0 || Math.hypot(m.wp.x - m.x, m.wp.y - m.y) < 14) { const a = rand(0, 6.283), r = rand(20, 60); m.wp = { x: m.lost.x + Math.cos(a) * r, y: m.lost.y + Math.sin(a) * r }; m.wt = rand(0.8, 1.6); }
@@ -141,7 +163,8 @@ function update(m, dt) {
     } else {
       const e = 46;
       m.wt -= dt;
-      if (dp > TR.comeBack) { steer(m, p.x, p.y, 1.6, dt); want = dp > 1100 ? 170 : 120; m.wp = null; }
+      if (ferrying() && dp > 1400 && playing) cutAcross(m);
+      if (dp > TR.comeBack) { steer(m, p.x, p.y, 1.6, dt); want = riding() ? TR.sledFresh : dp > 1100 ? 170 : 120; m.wp = null; }
       else {
         if (!m.wp || m.wt <= 0 || Math.hypot(m.wp.x - m.x, m.wp.y - m.y) < 20 || Math.hypot(m.wp.x - p.x, m.wp.y - p.y) > TR.far + 140) {
           const a = rand(0, 6.283), r = rand(TR.near, TR.far);

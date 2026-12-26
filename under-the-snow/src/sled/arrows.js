@@ -11,7 +11,7 @@ import { HUT_D } from '../world/buildings.js';
 import { dist } from '../core/util.js';
 import { MONSTERS } from '../registry.js';
 import { tutSign } from '../core/tutorial.js';
-import { homeWord, rider } from './ferry.js';
+import { homeSign, rider } from './ferry.js';
 import { gateAt } from './ride.js';
 
 const $ = id => document.getElementById(id);
@@ -43,7 +43,8 @@ function edgeAt(px, py, a) {
 function ferryTargets() {
   const p = G.player, s = G.sled, out = [], f = rider(), g = G.garage, T = tutSign;
   const add = q => { const t = T(q); if (t !== 'hide') out.push({ ...q, d: dist(q, p), pulse: t === 'pulse' || q.pulse }); };
-  if (s.locked) { out.push({ id: 'garage', kind: 'garage', x: g.x, y: g.y + 14, up: 84, d: dist(g, p), pulse: true }); }
+  if (s.locked && g.kind !== 'garage') out.push({ id: 'sled', kind: 'sled', x: g.x, y: g.y, up: 44, d: dist(g, p), pulse: true });
+  else if (s.locked) { out.push({ id: 'garage', kind: 'garage', x: g.x, y: g.y + 14, up: 84, d: dist(g, p), pulse: true }); }
   else {
     add({ id: 'home', kind: 'home', x: G.pad.x, y: G.pad.y, up: 74, pulse: !!f || (G.fix.ready && !G.radio) });
     if (!s.on && !s.fall && !s.over) out.push({ id: 'sled', kind: 'sled', x: s.x, y: s.y, up: 34, d: dist(s, p) });
@@ -100,7 +101,7 @@ export function drawSigns() {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const q of list.slice().reverse()) {
     const a = q.on ? Math.PI / 2 : q.ang, base = q.kind === 'base' || q.kind === 'home' || q.kind === 'garage', beast = q.kind === 'beast';
-    const word = q.kind === 'garage' ? 'GARAGE' : q.kind === 'home' ? homeWord().slice(0, 4).toUpperCase() : 'BASE', wide = word.length > 5 ? 34 : 25;
+    const word = q.kind === 'garage' ? 'GARAGE' : q.kind === 'home' ? homeSign() : 'BASE', wide = word.length > 5 ? 34 : 25;
     const col = base ? '#f7b733' : beast ? '#c8322b' : q.kind === 'sled' ? '#d65c1c' : q.kind === 'who' ? q.col : '#1d7f8c', R = beast ? 10 : 14, bob = q.on ? Math.sin(performance.now() / 260) * 3 : 0;
     ctx.save(); ctx.translate(q.x, q.y + bob); ctx.globalAlpha = beast ? (q.hunting ? 0.7 + 0.3 * Math.sin(performance.now() / 90) : 0.5) : 1;
     if (q.pulse) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 170); ctx.save(); ctx.globalAlpha = 0.55 - 0.4 * k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 30 + 12 * k, 0, 7); ctx.fill(); ctx.restore(); ctx.scale(1.08 + 0.12 * k, 1.08 + 0.12 * k); }

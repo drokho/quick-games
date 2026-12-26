@@ -16,6 +16,7 @@ import { allFound, has, member } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { hunters, theName } from '../monsters/names.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { FERRY, ferryOff, ferrying } from '../sled/ferry.js';
 
 export const EXIT_R = 60;            // how close you have to come for it to count as being there
 
@@ -36,8 +37,8 @@ export function exitPlace(start, spread = 1500, edge = 300) {
 export function exitUpdate(dt, o) {
   const p = G.player, playing = F.playing, fx = G.fix, pd = G.pad;
   const all = allFound();
-  G.atPad = playing && dist(p, pd) < EXIT_R;
-  if (G.atPad && !all && G.t > G.padNote) {
+  G.atPad = playing && dist(p, pd) < (ferrying() ? FERRY.homeR : EXIT_R);
+  if (G.atPad && !all && G.t > G.padNote && !ferrying()) {
     const missing = G.roles.filter(r => !has(r.id) && !lost(r.id)).map(r => r.the);
     // a card the first time (and whenever the list has changed); after that just a passing line
     const text = 'Still missing: ' + missing.join(', ');
@@ -72,6 +73,7 @@ export function exitUpdate(dt, o) {
 
 // The start of any ending: nothing can hurt you from here on.
 export function beginEnding(fields, words) {
+  ferryOff();
   G.mode = 'ending'; G.fix.on = false; G.fix.paused = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
   G.end = { t: 0, bit: false, snap: false, eng: false, ...fields };
   for (const b of G.beasts) MONSTERS[b.type].standDown(b);

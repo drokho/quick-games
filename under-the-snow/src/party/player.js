@@ -205,7 +205,7 @@ export function grab(b, who) {
   G.shake = 12; puff(who.x, who.y, 30, 170, 0.8); crack(who.x, who.y, 14, 150);
   G.pops.push({ x: who.x, y: who.y - 18, t: G.t, text: '-' + hurt + ' HEALTH' });
   sfx.grab(); buzz('heavy'); hud();
-  if (riding()) { G.sled.hits++; throwRider('monster'); }        // it hit the snowmobile: you come off (sled/ride.js)
+  if (riding()) { G.sled.hits++; throwRider('monster', b); }        // it hit the snowmobile: you come off (sled/ride.js)
 }
 // It went right past you and missed: a beat of slow motion and some warmth back.
 export function closeCall() {
@@ -274,6 +274,7 @@ export function drawPlayer(p) {
 
 export function drawPrints() {
   for (const q of G.prints) {
+    if (q.m) continue;                 // (a mark in the snowmobile's track: the track itself is drawn, sled/ride.js)
     const k = 1 - (G.t - q.t) / PRINT_LIFE;
     ctx.fillStyle = `rgba(92,120,158,${0.55 * k})`;
     ctx.beginPath(); ctx.ellipse(q.x, q.y, 3.6, 2.1, q.a, 0, 7); ctx.fill();

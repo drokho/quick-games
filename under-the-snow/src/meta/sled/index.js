@@ -144,14 +144,16 @@ export function pickSledPreview(fresh, onBase) {
     b('Supply run', 'mTrySled', openSledBriefing), b('Free ride with no monsters', 'mTryFree', () => playSled(null, true)), b('Base', 'mTryBase', onBase),
     el('p', { class: 'raidSmall', style: 'color:#c9d6e6', text: 'Free ride is for getting the feel of it: nothing hunts you and nothing you find is kept. The first two keep the parts you bring home for as long as this page remembers them.' }))));
 }
-// The same for level 1 on the snowmobile (sled/ferry.js): `?ferry`, or a build made with VITE_FERRY_PREVIEW=1.
+// The same for the mountain on the snowmobile (sled/ferry.js): `?ferry`, or a build made with VITE_FERRY_PREVIEW=1.
 export const ferryPreview = () => RAID_DEV && (/[?&]ferry\b/.test(location.search) || !!import.meta.env.VITE_FERRY_PREVIEW);
+const TRY = ['the pines', 'the old road', 'the open slopes', 'the frozen lake', 'the far shore'];
+// go: { first(), level(n), free() }
 export function pickFerryPreview(go) {
   showScreen();
-  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: () => { hideSled(); fn(); } });
+  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: () => { hideSled(); fn(); } }), ready = levels().filter(l => l.ferry);
   root.append(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
-    el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'Level 1 on the snowmobile' }),
-    el('p', { class: 'raidPlateText', text: 'You land near a garage, take the snowmobile, and bring people back to the helicopter one at a time. Pick how to play it.' }),
-    b('Level 1, first time', 'mTryFirst', go.first), b('Level 1, no guide', 'mTryPlain', go.plain), b('Ride with no monsters', 'mTryRide', go.free),
-    el('p', { class: 'raidSmall', style: 'color:#c9d6e6', text: 'The first one starts a new made-up save, with the guide on. Only level 1 has changed.' }))));
+    el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'The mountain on the snowmobile' }),
+    el('p', { class: 'raidPlateText', text: 'You drop in, take the snowmobile, and bring people back one at a time. Pick a level.' }),
+    b('Level 1, first time', 'mTryFirst', go.first), ...ready.map((l, i) => b(`Level ${i + 1}: ${TRY[i]}`, 'mTry' + (i + 1), () => go.level(i))), b('Ride with no monsters', 'mTryRide', go.free),
+    el('p', { class: 'raidSmall', style: 'color:#c9d6e6', text: 'The first one starts a new made-up save, with the guide on. The others have no guide.' }))));
 }

@@ -28,7 +28,7 @@ export const BONK = {
 // every solid footprint on the map: { x, y, hw, hd } (centre and half sizes), plus `hut` for a hut
 export function solids() {
   const out = G.huts.map(h => ({ x: h.x, y: h.y, hw: HUT_W / 2, hd: HUT_D / 2, hut: h, top: HUT_H }));
-  if (G.garage) out.push(garageSolid());
+  const g = G.garage && garageSolid(); if (g) out.push(g);
   const s = G.escape && G.escape.solid && G.pad ? G.escape.solid() : null;
   if (s) out.push(s);
   return out;

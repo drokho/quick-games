@@ -176,7 +176,7 @@ export function updateDevices(dt) {
     G.sweep = Math.max(0, G.sweep - dt);
     // the sweeper drags behind the last of the line: a little snow thrown up where prints would be
     sweepT -= dt;
-    if (sweepT <= 0 && G.player.moving && !G.inside) { sweepT = 0.22; const last = G.party[G.party.length - 1] || G.player; puff(last.x, last.y + 4, 2, 26, 0.35); }
+    if (sweepT <= 0 && (G.player.moving || (G.sled && G.sled.on && G.sled.v > 30)) && !G.inside) { sweepT = 0.22; const last = G.party[G.party.length - 1] || G.player; puff(last.x, last.y + 4, 2, 26, 0.35); }
     if (G.sweep <= 0) pop('SWEEPER DONE');
   }
 }

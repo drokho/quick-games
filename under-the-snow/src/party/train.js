@@ -11,7 +11,7 @@ import { wakeIfDue } from '../monsters/index.js';
 import { bareName, capName } from '../monsters/names.js';
 import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 import { hutAt } from '../world/buildings.js';
-import { backCount, boarding, ferrying, joinWords, seatAt } from '../sled/ferry.js';
+import { FERRY, backCount, boarding, ferrying, joinWords, seatAt } from '../sled/ferry.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 
 export const FOLLOW_GAP = 16;        // space between people in the train (kept tight so the tail stays near you; 22 before people were drawn 30% smaller)
@@ -83,7 +83,7 @@ export function updateTrain(dt) {
     if (f.seized || f.decoy || f.solo) return;   // held by a monster, out as a decoy, or running on their own on the descent (raid/descent.js)
     const want = f.atJob ? G.escape.workSpot() : f.safe ? f.home : ferrying() && boarding() ? seatAt() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
-    const step = Math.min(d, 150 * dt);
+    const step = Math.min(d, (ferrying() && f.role.id === 'injured' && !f.safe ? FERRY.limp : 150) * dt);
     // Walking or not is judged by speed, held for a moment, never by how far this one frame went: at a
     // walk a frame covers about 1.5 units, so the old test (`d > 1.5`) flipped every frame (see walkOf).
     const v = dt > 0 ? step / dt : 0;

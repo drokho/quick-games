@@ -11,8 +11,10 @@ import './lake.js';
 
 const here = () => (G.level && TERRAINS[G.level.terrain]) || null;
 
+// (a level on the snowmobile lays its people out round the lake, so the lake's shape comes first: sled/ferry.js)
+export function terrainShape(start) { G.lake = null; const t = here(); if (t && t.shape) t.shape(start); }
 export function terrainLayout(start) {
-  G.lake = null;
+  if (!(G.lake && G.lake.fresh)) G.lake = null;
   const t = here(); if (t && t.layout) t.layout(start);
 }
 export function terrainUpdate(dt) {

@@ -16,11 +16,13 @@ import { HUT_LOOK } from '../buildings.js';
 import { MAP_H, MAP_W } from '../map.js';
 import { TERRAINS } from './registry.js';
 
+export const CREEP_V = 62;           // a snowmobile slower than this does not crack thin ice, or wake a lurker
 export const LAKE = {
   top: 1000, bottom: 1250,   // the ice starts this far below the top of the map and ends this far above the bottom
   side: 330,                 // snowy shore left at each side
   iceSlow: 0.85,             // a leviathan under bare ice moves at this share of its speed (you can out-walk it out there, but not for long: see chill)
   chill: 1.5,                // warmth lost a second out on the ice, on top of everything else
+  engine: 0.25,              // ...of which this share gets to you on a running snowmobile
   crackHear: 520,            // thin ice cracking is heard this much farther off than a walk
   crackTime: 0.9,            // ...for this long after the last crack
   drifts: 34,                // drifts of snow lying on the ice (footprints show on those)
@@ -43,23 +45,30 @@ export const bareIce = (x, y) => onIce(x, y) && !onDrift(x, y);          // no f
 export const thinAt = (x, y) => (G.lake && G.lake.thin.find(o => inOval(o, x, y))) || null;
 
 // ---- laying it out (after makeMap has placed the buildings, bumps and trees) ----
-function layout(start) {
+function shape() {
   const o = { ...LAKE, ...(G.level.terrainOpts || {}) };
   const top = o.top, bot = MAP_H - o.bottom, cx = MAP_W / 2, cy = (top + bot) / 2, RX = MAP_W / 2 - o.side, RY = (bot - top) / 2;
   const blob = (x, y, rx, ry) => ({ cx: x, cy: y, rx, ry, ph: rand(0, 6.283), amp: 0.05, pts: [] });
   const L = G.lake = { blobs: [blob(cx, cy, RX * 0.9, RY * 0.93), blob(cx - RX * 0.42, cy - RY * 0.4, RX * 0.56, RY * 0.56), blob(cx + RX * 0.4, cy + RY * 0.42, RX * 0.58, RY * 0.54)],
-    drifts: [], thin: [], holes: [], cracks: [], reeds: [], crackT: 0, crackSfx: 0, told: false, opts: o };
+    drifts: [], thin: [], holes: [], cracks: [], reeds: [], crackT: 0, crackSfx: 0, told: false, opts: o, fresh: true };
   for (const b of L.blobs) for (let i = 0; i < 96; i++) { const a = i / 96 * 6.2832, r = edge(b, a); b.pts.push([b.cx + Math.cos(a) * b.rx * r, b.cy + Math.sin(a) * b.ry * r]); }
+  return L;
+}
+function layout(start) {
+  const L = G.lake || shape(), o = L.opts, top = o.top, bot = MAP_H - o.bottom; L.fresh = false;
+  const awayFrom = (x, y, d) => !G.garage || (Math.hypot(x - G.pad.x, y - G.pad.y) > d && Math.hypot(x - G.garage.x, y - G.garage.y) > d);
   const spot = (ok) => { for (let i = 0; i < 300; i++) { const x = rand(o.side, MAP_W - o.side), y = rand(top, bot); if (onIce(x, y) && ok(x, y)) return { x, y }; } return null; };
 
   // drifts of snow on the ice: one under every building that's out there, and the rest scattered
   HUT_LOOK.fishing = { wall: '#2f7f86', dark: '#22636a', roof: '#c9463a', trim: '#173f44' };
+  // (on the snowmobile the way out stands on snow too: an island, or the drift round a helicopter that came down)
+  if (o.island && onIce(G.pad.x, G.pad.y)) L.drifts.push({ x: G.pad.x, y: G.pad.y, rx: o.island[0], ry: o.island[1], rot: rand(-0.2, 0.2) });
   for (const h of G.huts) if (onIce(h.x, h.y)) { L.drifts.push({ x: h.x, y: h.y + 14, rx: rand(120, 150), ry: rand(105, 130), rot: rand(-0.3, 0.3) }); if (h.chest) h.kind = 'fishing'; }
   for (let i = 0; i < o.drifts; i++) { const s = spot(() => true); if (s) L.drifts.push({ ...s, rx: rand(110, 250), ry: rand(90, 200), rot: rand(0, 3.14) }); }
   // thin ice: on bare ice, clear of the buildings
   const clearOfHuts = (x, y, d) => G.huts.every(h => Math.hypot(h.x - x, h.y - y) > d);
   for (let i = 0; i < o.thin; i++) {
-    const s = spot((x, y) => !onDrift(x, y) && clearOfHuts(x, y, 170) && L.thin.every(q => Math.hypot(q.x - x, q.y - y) > 260));
+    const s = spot((x, y) => !onDrift(x, y) && clearOfHuts(x, y, 170) && awayFrom(x, y, 360) && L.thin.every(q => Math.hypot(q.x - x, q.y - y) > 260));
     if (!s) continue;
     const t = { ...s, rx: rand(70, 125), ry: rand(55, 95), rot: rand(-0.5, 0.5), lines: [], hit: -9 };
     for (let k = 0; k < 7; k++) { const a = rand(0, 6.283), r = rand(0.45, 0.95); t.lines.push([a, r, rand(-0.5, 0.5)]); }
@@ -102,11 +111,12 @@ function update(dt) {
   L.crackT = Math.max(0, L.crackT - dt); L.crackSfx -= dt;
   if (!F.playing || dropping()) return;
   if (out && G.started) {
-    G.warm = Math.max(0, G.warm - L.opts.chill * dt);
-    if (!L.told) { L.told = true; note('The frozen lake. Bare ice takes no footprints. The dark patches are thin ice: WALK on one and it cracks loudly. Creep across them.'); }
+    G.warm = Math.max(0, G.warm - L.opts.chill * (G.sled && G.sled.on ? LAKE.engine : 1) * dt);
+    if (!L.told && !G.sled) { L.told = true; note('The frozen lake. Bare ice takes no footprints. The dark patches are thin ice: WALK on one and it cracks loudly. Creep across them.'); }
   }
   // thin ice: walking on it (not creeping) cracks it, and that carries a long way
-  const t = bare && p.moving && F.moved && G.loud > 0 ? thinAt(p.x, p.y) : null;
+  // (and riding over it, unless you go very slowly)
+  const t = bare && (G.sled && G.sled.on ? G.sled.v > CREEP_V : p.moving && F.moved && G.loud > 0) ? thinAt(p.x, p.y) : null;
   if (t) {
     L.crackT = L.opts.crackTime; t.hit = G.t;
     if (L.crackSfx <= 0) {
@@ -190,5 +200,5 @@ function drawUpright(put) {
   for (const r of L.reeds) if (vis(r.x, r.y, 30)) put(r.y, () => drawReed(r));
 }
 
-export const lake = { id: 'lake', name: 'The frozen lake', layout, update, drawFlat, drawUpright };
+export const lake = { id: 'lake', name: 'The frozen lake', shape, layout, update, drawFlat, drawUpright };
 TERRAINS.lake = lake;
