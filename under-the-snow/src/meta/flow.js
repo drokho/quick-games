@@ -16,6 +16,7 @@ import { uiOpen } from '../core/settings.js';
 import { baseOpen, basePanelOpen, hideBase, initBase, pauseBase, showBase } from './base.js';
 import { closeMetaMenu, initMetaMenu, metaMenuKey, metaMenuOpen } from './metamenu.js';
 import { briefingOpen, hideBriefing, initBriefing, showBriefing } from './briefing.js';
+import { sayNow, saidNow, syncSaid } from './campsay.js';
 import { cardText, cardsOpen, initCards, showCards } from './cards.js';
 import { belt, build, buyUpgrade, inventAfter, inventBefore, journal, kitCap, loadoutFor, markMet, owned, pageFor, parts, slots, syncOldSave, toggleBelt } from './gear.js';
 import { askResume, initMenu } from './menu.js';
@@ -45,11 +46,15 @@ export function openMap(at, more) {
 }
 export function openBase() {
   // THE RAID (meta/raid/): the first time you are back at camp with the mountain behind you and Ansel home
-  if (!fake && !(RAID_DEV && window.__campOnly) && raidDue(levels)) { startRaid(); return; }      // (__campOnly: the preview's look at the camp by itself)
+  // (its last day has a line too: the camp comes up as it always does, someone says it, and then the raid begins)
+  const due = !fake && !(RAID_DEV && window.__campOnly) && raidDue(levels), say = sayNow(levels);
+  if (due && !say) { startRaid(); return; }      // (__campOnly: the preview's look at the camp by itself)
   if (raidActive()) { runRaid(waitingMission()); return; }
   enterMeta(); hideAll();
   // (after the raid the airstrip is where the map was; with the mountain lost it has nowhere to fly yet)
-  showBase(levels, { onBack: () => { if (mountainClosed()) showCards([CHAPTER_2]); else openMap(null); } });
+  const heard = () => { if (say) saidNow(levels, say); };
+  showBase(levels, { say: say && { ...say, last: due }, busy: () => cardsOpen() || reunionOpen() || metaMenuOpen() || uiOpen(), onSaid: () => { heard(); if (due) openBase(); },
+    onBack: () => { if (due) { heard(); openBase(); } else if (mountainClosed()) showCards([CHAPTER_2]); else openMap(null); } });
   if (raidWaitsForAnsel(levels) && !save().seen.anselNudge) { save().seen.anselNudge = 1; persist(); showCards([{ kicker: 'At camp', title: 'One of the first four is missing', text: 'Ansel, the scientist from the research team, is still in a cocoon on the pine slopes. The camp is not whole without him. Go back to "The research team" and cut him out.' }]); }
 }
 export function openBriefing(lv) {
@@ -212,6 +217,7 @@ export function initMeta() {
   levels = LEVELS;
   initSave(); initMidsave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
   track('game_open', { has_save: !!save().played });
+  syncSaid(levels);
   syncOldSave(levels);     // a save from before devices: which monsters it has met
   if (save().tut && save().tut.practice) endIntro();   // (a practice run of the intro that was closed half way)
   setTutorialHooks({ skip: endIntro, replay: replayIntro });

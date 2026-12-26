@@ -28,6 +28,7 @@ const blank = () => ({
   camp: { pages: 0, known: [...START_KNOWN], people: '0/0' },   // what the camp's buildings held when last opened (meta/base.js: a "!" shows for anything newer)
   reunions: [],                 // family pairs already brought together ("idA|idB", ids sorted)
   seen: {},                     // messages already shown once, by key
+  said: [],                     // levels whose day at camp has had its line (meta/campsay.js)
   settings: {},                 // anything a settings screen wants kept
   at: null,                     // the level last picked on the map, or played
   played: false,                // a mission has been started at least once
@@ -57,6 +58,7 @@ function migrate(d) {
   const out = { ...blank(), ...d, v: SAVE_VERSION };
   out.stock = { ...blank().stock, ...(d.stock || {}) };
   if (fresh) out.fromV2 = true;
+  if (!Array.isArray(d.said)) out.said = null;      // (from before anyone spoke at camp: meta/campsay.js works out which days are over)
   // a save from before the guided first play: anyone who has started a mission or has anything on a level has had their intro
   if (!d.tut || typeof d.tut !== 'object') out.tut = { done: !!d.played || Object.keys(d.levels || {}).length > 0, seen: {} };
   if (!out.tut.seen) out.tut.seen = {};

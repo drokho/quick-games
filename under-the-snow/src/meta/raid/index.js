@@ -17,7 +17,7 @@ import { setZoom } from '../../core/view.js';
 import { RAID_LEVEL } from '../../levels/raid.js';
 import { showCards } from '../cards.js';
 import { bankGear, belt, kitCap, known, owned } from '../gear.js';
-import { bonusesNow, everyone } from '../progress.js';
+import { bonusesNow, everyone, freedHome } from '../progress.js';
 import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
@@ -51,7 +51,7 @@ export function runRaid(snap) {
 // no HUD (body.cine), behind letterbox bars. Its words, Skip (once it has been seen) and the Run button at the end are
 // put over it here. When it ends the mission is over and nothing of it is left.
 async function playCine(cast, crowd, skippable) {
-  const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, camp: {}, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, escape: { type: 'helicopter' },
+  const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, camp: { tracks: freedHome() }, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, escape: { type: 'helicopter' },
     cineCast: ['mech', 'pilot', 'medic', 'sci'].filter(k => cast.ids[k]), cineCrowd: crowd, cineNames: cast.names,
     loot: { ...RAID_LEVEL.loot, stock: { boosts: 0, lures: 0, sticks: 0, kits: 0, dev: {} }, belt: [] }, bonuses: [], tuning: {} };
   let skipped = false;

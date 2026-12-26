@@ -18,6 +18,9 @@ import { RAID_LEVEL } from '../levels/raid.js';
 import { paintGiant } from '../meta/raid/scenes.js';
 import { spawnMonster } from '../monsters/index.js';
 import { SEIZE_TIME, seize } from '../party/losses.js';
+import { noiseHit, sfx } from '../core/audio.js';
+import { puff as dust } from '../core/fx.js';
+import { drawCan } from '../world/items.js';
 import { PACE } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { placeCocoons } from '../world/cocoons.js';
@@ -107,6 +110,7 @@ export function campSetup() {
   const mob = G.party.filter(f => f.crowd), half = Math.ceil(mob.length / 2);
   R.order = mob.map((_, i) => mob[i % 2 ? half + (i >> 1) : i >> 1]).filter(Boolean);
   R.gap = Math.min(T.gap, T.span / Math.max(1, R.order.length));
+  R.cans = []; R.thrown = 0; R.landed = 0;
   R.left = 1 + cast.length; R.rnd = rng(5); G.hauls = []; R.hunt = []; R.paths = [];
   frame(R, 0, 0, 1);
 }
@@ -215,9 +219,40 @@ function destroy(R) {
   R.wreck = true; R.fireK = 0; R.mastOn = false; R.fly.length = 0;
   for (const h of G.huts) R.wrecks.push({ n: h.kind === 'lab' ? 'wreck-lab' : 'wreck-cabin', x: h.x + (h.x - c.x) * 0.12, y: h.y + 10, w: 118 });
   for (const q of R.props) if (q.tent) R.wrecks.push({ n: 'wreck-tent', x: q.x + (q.x - c.x) * 0.2, y: q.y + (q.y - c.y) * 0.15, w: 84 });
-  G.huts = []; R.props = []; R.paths = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.scuffs = []; G.furrows = []; G.prints = [];
+  G.huts = []; R.props = []; R.paths = []; R.cans = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.scuffs = []; G.furrows = []; G.prints = [];
   G.scenery = G.scenery.filter(o => Math.hypot(o.x - c.x, (o.y - c.y) * 0.8) > 290);
   G.party = []; G.player.gone = true;                     // the five of you have gone: down the mountain
+}
+// THE DEVICES DO NOTHING (the owner: "people throw a bunch of devices but they don't work"). As the leviathans come in,
+// whoever is nearest throws a noisemaker down right beside one's way, ahead of it. The can lands, rattles and rings as it
+// does in a level, and the leviathan goes on past to the person it has come for. The cans are the scene's own (R.cans),
+// not G.lure: the rules of noise are not touched, and on the way down the mountain noise still works.
+const THROWS = [[7.0, 0], [7.3, 1], [7.6, 2], [7.9, 3], [8.5, 1], [9.2, 0], [10.0, 3], [10.9, 2]];      // [when, at which of the four that come first]
+const CAN_LIFE = 5.5;
+function throwCans(R, dt) {
+  const c = R.fire, p = G.player;
+  while (R.thrown < THROWS.length && R.t >= THROWS[R.thrown][0]) {
+    const k = R.thrown++, [, i] = THROWS[k], m = R.hunt[i] || R.hunt.find(Boolean); if (!m || R.tG != null) continue;
+    // (early ones land on its way in; later ones, once it is among them, beside its way back)
+    const lane = m.lane, to = m.mine && !m.mine.seized && !m.mine.taken ? m.mine : c, u = k < 4 ? clamp(0.3 + (dist(m, lane) + 70) / Math.max(1, dist(lane, to)) * 0.5, 0.35, 0.72) : 0.5, side = k % 2 ? 1 : -1;
+    const dx = to.x - lane.x, dy = to.y - lane.y, d = Math.hypot(dx, dy) || 1, q = { x: lane.x + dx * u - dy / d * 24 * side, y: lane.y + dy * u + dx / d * 24 * side };
+    const next = R.order[R.n], who = [...G.party.filter(f => !f.seized && !f.gone && f !== next && f.cast !== 'sci'), ...(p.gone ? [] : [p])].filter(f => f !== m.mine && dist(f, q) > 40 && R.t - (f.threw || -9) > 1.4).sort((a, b) => dist(a, q) - dist(b, q))[0];
+    if (!who) continue;
+    who.threw = R.t; if (who !== p) { who.hx = (q.x - who.x) / 60; who.hy = (q.y - who.y) / 60; who.fx = q.x < who.x ? -1 : 1; } else { p.fx = Math.sign(q.x - p.x) || 1; p.fy = Math.sign(q.y - p.y); }
+    R.cans.push({ x0: who.x, y0: who.y, x: q.x, y: q.y, t: 0, land: 0.55, tick: 0, rings: [] }); sfx.throw();
+  }
+  for (const q of R.cans) {
+    const was = q.t; q.t += dt;
+    if (was < q.land && q.t >= q.land) { dust(q.x, q.y, 7, 60, 0.4); noiseHit(1800, 2, 0.12, 0.08); R.landed = R.landed || R.t; }
+    if (q.t < q.land || q.t > q.land + CAN_LIFE || R.tB != null) continue;
+    q.tick -= dt; if (q.tick <= 0) { q.tick = 0.3; q.rings.push(q.t); if (R.t - (R.rattleAt || -9) > 0.14) { R.rattleAt = R.t; sfx.rattle(); } }
+    q.rings = q.rings.filter(r => q.t - r < 0.8);
+  }
+  if (R.tB != null) R.cans = R.cans.filter(q => q.t < q.land ? false : Math.hypot(q.x - c.x, q.y - c.y) > 40 + (R.t - R.tB) * 190);      // (the snow the giant throws buries them)
+}
+function drawCansFlat(R) {
+  const x = ctx;
+  for (const q of R.cans || []) if (q.t >= q.land) { x.fillStyle = 'rgba(52,74,108,.35)'; x.beginPath(); x.arc(q.x + 2, q.y + 3, 6, 0, 7); x.fill(); }
 }
 // (every frame, from updateRaid in descent.js)
 export function updateCamp(dt) {
@@ -228,7 +263,9 @@ export function updateCamp(dt) {
   // ---- what is said
   if (R.t > 0.8 && R.t < 4.0) say('The camp. Everyone you brought home.');
   else if (R.t > T.sci && R.t < T.come + 1.4) say(`${G.level.cineNames && G.level.cineNames.sci || 'Ansel'} is listening to something.`);
+  else if (R.landed && R.t > R.landed + 0.4 && R.t < R.landed + 3.6) say('The leviathans do not turn for the noise.');
   else if (!R.wreck) say('');
+  throwCans(R, dt);
   // ---- the camera
   if (R.phase === 'idle') { const up = ease(span(R.t, T.signs, T.signs + 2)) * (1 - ease(span(R.t, T.come, T.first - 0.3))); frame(R, 0, -150 * up, 1); }
   else if (R.phase === 'panic') { const q = (G.seize && G.seize.f) || (G.haul && G.haul.f) || p; frame(R, (q.x - c.x) * 0.25, 40 + (q.y - c.y) * 0.25, 1.18); }
@@ -377,6 +414,23 @@ function drawBreak(R, tt) {
 }
 // flat on the snow (ground units, squashed by the caller): the trodden way up into the trees, shadows, and after
 // the giant the crater and what is left of the buildings
+// THE TREELINE. For every person who has come home out of a cocoon there is one more furrow at the edge of the trees: something
+// came as far as that, turned, and went back. They are the same marks a leviathan leaves in a level. Nobody at camp ever
+// mentions them, and nothing in the game explains them (story plan, CLAUDE.md). [from, bend, turn, bend, back], world units.
+const TRACKS = [
+  [[-212, -372], [-176, -306], [-138, -290], [-96, -300], [-92, -384]], [[196, -384], [178, -318], [146, -282], [98, -300], [70, -384]],
+  [[-330, 168], [-200, 176], [-142, 204], [-150, 262], [-330, 286]], [[330, 296], [220, 300], [146, 330], [160, 384], [330, 410]],
+  [[-20, 430], [22, 330], [-14, 262], [-72, 306], [-96, 430]], [[58, -384], [66, -320], [44, -284], [18, -304], [14, -384]],
+  [[-330, -196], [-216, -212], [-168, -240], [-196, -282], [-330, -300]], [[330, -206], [220, -200], [172, -232], [196, -276], [330, -290]],
+  [[150, 440], [120, 372], [70, 300], [40, 350], [46, 440]]
+];
+function drawTracks(n) {
+  const x = ctx;
+  for (const P of TRACKS.slice(0, n)) {
+    const [a, b, c, d, e] = P.map(at), line = () => { x.beginPath(); x.moveTo(a.x, a.y); x.quadraticCurveTo(b.x, b.y, c.x, c.y); x.quadraticCurveTo(d.x, d.y, e.x, e.y); };
+    x.strokeStyle = 'rgba(250,253,255,.62)'; x.lineWidth = 18; line(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.42)'; x.lineWidth = 11; line(); x.stroke(); x.strokeStyle = 'rgba(58,80,116,.34)'; x.lineWidth = 4.5; line(); x.stroke();
+  }
+}
 export function drawCampFlat() {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, x = ctx;
@@ -391,6 +445,8 @@ export function drawCampFlat() {
     x.fillStyle = 'rgba(232,238,246,.7)'; for (let i = -18; i <= 18; i++) x.fillRect(c.x + i * 60 - 14, sy - 1.6, 28, 3.2);
   }
   else { x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke(); }
+  if (!R.base) drawTracks((G.level.camp && G.level.camp.tracks) || 0);
+  drawCansFlat(R);
   for (const q of R.paths || []) {
     const P = q.pts; if (P.length < 2) continue;
     const line = () => { x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); };
@@ -461,6 +517,10 @@ export function drawCampUp(put) {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast);
   for (const q of R.props) if (!q.gone) put(q.y, () => drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
+  for (const q of R.cans || []) {
+    const k = clamp(q.t / q.land, 0, 1), px = q.x0 + (q.x - q.x0) * k, py = q.y0 + (q.y - q.y0) * k, on = k >= 1 && q.t < q.land + CAN_LIFE;
+    put(py, () => drawCan(px + (on ? Math.sin(q.t * 61) * 1.3 : 0), py, k < 1 ? Math.sin(k * Math.PI) * 48 : on ? Math.abs(Math.sin(q.t * 47)) * 1.6 : 0));
+  }
   if (!R.base) put(m.y, () => drawMast(R));
   // window panes: the lab's are teal, and a building whose light has died has dark ones
   for (const h of G.huts) if (h.dark || h.kind === 'lab') put(h.y + HUT_D / 2 + 0.6, () => {
@@ -508,6 +568,8 @@ export function campLights(pool) {
 export function drawCampGlow() {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast), x = ctx;
+  // the noise of the cans: the ring a noisemaker sends out in a level
+  for (const q of R.cans || []) for (const r of q.rings) { const k = (q.t - r) / 0.8; x.strokeStyle = `rgba(110,232,218,${0.75 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.ellipse(q.x, Y(q.y), 8 + k * 44, (8 + k * 44) * K, 0, 0, 7); x.stroke(); }
   x.globalCompositeOperation = 'lighter';
   // the fire's light is warm: orange close in, falling away fast
   if (R.fireK > 0.02 && !R.still) { const rr = 210 * (0.6 + 0.4 * R.fireK) * (1 + Math.sin(G.t * 9) * 0.02); x.save(); x.translate(c.x, Y(c.y)); x.scale(1, K); const g = x.createRadialGradient(0, 0, 4, 0, 0, rr); g.addColorStop(0, `rgba(255,150,60,${0.34 * R.fireK})`); g.addColorStop(0.35, `rgba(255,120,40,${0.14 * R.fireK})`); g.addColorStop(1, 'rgba(255,110,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, rr, 0, 7); x.fill(); x.restore(); }

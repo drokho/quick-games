@@ -13,7 +13,7 @@ import { LORE, heardLine } from '../monsters/lore.js';
 import { DEVICES, SUPPLIES } from '../world/devices.js';
 import { beltPicker, journal as deskJournal, partsTrays, photoBoard, workshopList } from './camp/desk.js';
 import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journal, kitCap, known, owned, parts, setBelt, slots, upLevel, upgradeCost } from './gear.js';
-import { everyone, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
+import { everyone, freedHome, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
 import { allSaved, levelRec, save } from './save.js';
 import { el } from './ui.js';
 import { ANSEL, mountainClosed, raid, raidDone } from './raid/state.js';
@@ -170,7 +170,7 @@ export function campData(levels, seen = {}) {
       board: { hasNew: peopleMark(people) !== (seen.people || '0/0') },
       helipad: { label: raidDone() ? 'Airstrip' : 'Map' }
     },
-    upgrades: ups,
+    upgrades: ups, tracks: freedHome(),
     parts: deskParts(parts()),
     belt: Array.from({ length: slots() }, (_, i) => (b[i] ? { id: b[i], name: SHORT[b[i]] || DEVICES[b[i]].name, count: owned(b[i]), color: DEVICES[b[i]].color } : null)),
     boosts: owned('boost'), health: kitsCarried(), canFly: true, flyLabel: mountainClosed() ? 'Airstrip' : 'Map'

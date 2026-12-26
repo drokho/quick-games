@@ -52,5 +52,5 @@ export function fakeFinished(levels) {
   const s = save();
   s.played = true; s.tut = { done: true, seen: {} };
   for (const lv of levels) { const r = levelRec(lv.id); r.saved = lv.people.map(q => q.id); r.taken = []; r.tries = Math.max(1, r.tries); r.escapes = Math.max(1, r.escapes); }
-  s.raid = null;
+  s.raid = null; s.said = levels.map(l => l.id);      // (nobody has anything left to say at camp: meta/campsay.js)
 }

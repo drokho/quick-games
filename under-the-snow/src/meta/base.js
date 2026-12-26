@@ -14,8 +14,9 @@ import { RAID_DEV, raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
 import { known } from './gear.js';
 import { menuButton } from './metamenu.js';
+import { photoImg } from './photos.js';
+import { el, screen } from './ui.js';
 import { persist, save } from './save.js';
-import { screen } from './ui.js';
 import { beltView, boardView, campData, journalView, labView, peopleMark, peopleNow, workshopView } from './workshop.js';
 
 let root = null, camp = null, campA = null, campB = null, campP = null, open = null, levels = [], opts = {};
@@ -83,7 +84,26 @@ export function initBase() {
   if (window.__test) window.__test.camp = { scene: camp, panel: () => (open ? open.dataset.panel : null), tap: onTap, close: closePanel, data: () => campData(levels, seenNow()) };
 }
 
-// o: { onBack() }
+// SOMEONE SAYS SOMETHING (meta/campsay.js): a strip over the foot of the camp with their photo, the day, and the line. It
+// is not a card: everything behind it still works. It goes by itself, or with a tap. Time only passes while nothing lies
+// over it, and it counts as heard once it could have been read (a moment, or a tap).
+let sayEl = null, sayTimer = 0;
+function hush() { if (sayEl) sayEl.remove(); sayEl = null; clearInterval(sayTimer); sayTimer = 0; }
+function speak() {
+  hush(); const s = opts.say; if (!s) return;
+  let t = 0, told = false; const hold = s.last ? 4.5 : Math.max(8, s.text.length * 0.075), tell = () => { if (!told) { told = true; if (opts.onSaid) opts.onSaid(); } };
+  const over = () => { hush(); tell(); };
+  sayEl = el('button', { class: 'campSay', id: 'mCampSay', type: 'button', onclick: over }, photoImg(s.who.id, false, 'campSayFace') || el('i', { class: 'campSayFace' }),
+    el('span', { class: 'campSayWords', role: 'status' }, el('b', { text: `Day ${s.day} \u00b7 ${s.who.name}` }), el('span', { text: `\u201c${s.text}\u201d` })));
+  camp.el.querySelector('.campView').append(sayEl);
+  sayTimer = setInterval(() => {
+    if (!baseOpen()) { hush(); return; }
+    if (open || document.hidden || (opts.busy && opts.busy())) return;
+    t += 0.25; if (t >= 2.5 && !s.last) tell(); if (t >= hold) over();
+  }, 250);
+}
+
+// o: { onBack(), say: { day, who, text, last (the raid follows it) } or null, onSaid(), busy(): something lies over the camp }
 export function showBase(lv, o) {
   levels = lv; opts = o || {};
   if (open) { open.remove(); open = null; }
@@ -91,7 +111,8 @@ export function showBase(lv, o) {
   pickScene();
   camp.set(campData(levels, seenNow()));
   camp.start();
+  speak();
 }
-export function hideBase() { if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); if (campP) campP.stop(); root.classList.remove('on'); }
+export function hideBase() { hush(); if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); if (campP) campP.stop(); root.classList.remove('on'); }
 export const baseOpen = () => root.classList.contains('on');
 export const basePanelOpen = () => !!open;

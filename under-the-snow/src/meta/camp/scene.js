@@ -178,7 +178,7 @@ export function createCamp(opts = {}) {
       const r = view.getBoundingClientRect(), nT = Math.min(L.tentAll.length, 1 + st);
       L.tents = L.tentAll.slice(0, nT);
       x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0b0f16'; x.fillRect(0, 0, back.width, back.height);
-      const ok = campStill({ s: u, cx: r.left + L.cx * u, cy: r.top + L.cy * u, camp: { site: SITE.baseDrawn ? 'base' : 'camp', tents: nT, lit: Math.min(nT, Math.ceil(n / 2)), crates: st >= 2 || !!SITE.baseDrawn, fire: n > 0, labDark: !!(B.lab && B.lab.built === false) } },
+      const ok = campStill({ s: u, cx: r.left + L.cx * u, cy: r.top + L.cy * u, camp: { site: SITE.baseDrawn ? 'base' : 'camp', tracks: SITE.baseDrawn ? 0 : data.tracks || 0, tents: nT, lit: Math.min(nT, Math.ceil(n / 2)), crates: st >= 2 || !!SITE.baseDrawn, fire: n > 0, labDark: !!(B.lab && B.lab.built === false) } },
         (gcv, gd) => x.drawImage(gcv, r.left * gd, r.top * gd, w * gd, h * gd, 0, 0, back.width, back.height));
       if (!ok && stillTries++ < 20) setTimeout(() => { built = false; if (!running && L && data) drawBack(); }, 350);      // (the pictures were not all in: again shortly)
       x.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, 0);
