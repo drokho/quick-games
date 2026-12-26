@@ -120,6 +120,7 @@ export function updateRadio(dt) {
   r.here = dist(p, r) < PICK_R && !G.inside;
   // the signal: every monster knows where you are (unless you've just been grabbed)
   for (const b of G.beasts) {
+    if (G.sled && G.sled.raid) continue;           // (on the snowmobiles: they come at you as they did on the way down, sled/ride.js sledHunt, and tire as they did)
     if (G.safe <= 0 && !b.fed) { b.prey = p; b.preyBy = 'radio'; b.preyEdge = RADIO_EDGE; b.preyTurn = RADIO_TURN; }
     else if (b.preyBy === 'radio') { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; }
   }

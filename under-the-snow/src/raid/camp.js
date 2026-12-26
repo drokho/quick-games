@@ -35,7 +35,7 @@ import { dressMate } from './sleds.js';
 export const PLAN = {
   wide: 400, deep: 640, look: [0, 4],          // what has to be in view, and the point in the middle of it
   fire: [0, 40], lab: [-104, -150], shop: [108, -104], mast: [6, -232], board: [-150, 26], crates: [168, -24],
-  tents: [[-128, 112], [-106, 204], [152, 80]], pad: [112, 200], sleds: [[-68, 170, 1.42], [-37, 178, 1.57], [-6, 170, 1.72]],      // the camp's three snowmobiles, facing down the mountain
+  tents: [[-128, 112], [-106, 204], [152, 80]], pad: [112, 200], sleds: [[-62, 170, 1.42], [-31, 178, 1.57], [0, 170, 1.72]],      // the camp's three snowmobiles, facing down the mountain
   sci: [-82, -98], mech: [82, -52], pilot: [50, 152], bench: [70, -62], pipe: [142, -150]
 };
 // THE MILITARY BASE, after the raid: the same kind of place, laid out the same way (the lab and the workshop stand where
@@ -74,7 +74,7 @@ export function makeCampMap() {
     const x = r(c.x - 820, c.x + 820), y = i < 1500 ? r(c.y + HORIZON + 8, c.y - 246) : r(c.y + HORIZON + 8, c.y + 800), e = Math.hypot((x - c.x) / 204, (y - c.y - 10) / 356);
     if (e < 1 || (y > c.y + 180 && R() < 0.72) || (y > c.y - 240 && y <= c.y + 180 && R() < 0.4)) continue;
     if (Math.abs(x - c.x + 30) < 26 && y < c.y) continue;                 // the way up into the trees
-    if (!PL.base && Math.abs(x - c.x + 37) < 130 && y > c.y + 212) continue;      // the way the snowmobiles go out
+    if (!PL.base && Math.abs(x - c.x + 31) < 130 && y > c.y + 212) continue;      // the way the snowmobiles go out
     if (PL.base && y > c.y + PL.wallY - 10 && (Math.abs(x - c.x) < 330 || y > c.y + PL.strip - 70)) continue;      // the base: nothing grows inside the wall or on the strip
     const q = G.scenery.length % 7 === 0 ? { x, y, rock: true, s: r(0.7, 1.4), v: R() } : { x, y, s: r(0.8, 1.35), v: R() };
     if (sceneryFits(q)) G.scenery.push(q);
