@@ -49,7 +49,8 @@ export const LK = {
   farTime: 5,        // ...for this long, it moves ahead of you again
   stale: 70,         // and it moves anyway after lying this long with nobody near
   apart: 150,        // two of them never lie closer together than this
-  rideWind: 0.55, rideSeen: 1.1,     // how long it rears for the snowmobile, and for one a ground pinger is showing
+  rideWind: 0.85, rideSeen: 1.45, rideAim: 0.3, rideCatch: 13,   // how long it rears for the snowmobile (and one a ground pinger is showing), when it stops taking aim, and how near its head has to get
+  rideOff: 58, rideFor: 0.86,        // it feels the machine coming: headed to pass this near it within this many seconds
   rideAhead: [900, 1500],            // how far ahead of the snowmobile it lies in wait (out of sight: it is put there)
   reach: 60,         // going for a decoy or a radio call, it strikes from this close
   breath: 3.4,       // seconds for one breath: the tell (a real bump is perfectly still)
@@ -110,8 +111,13 @@ function go(m) {
   m.state = 'move'; m.st = 0; m.spot = ambushSpot(m); m.lay = 0; m.farT = 0;
   if (ferrying() && !vis(m.x, m.y, 60) && !vis(m.spot.x, m.spot.y, 30)) { m.x = m.spot.x; m.y = m.spot.y; m.spot = null; m.state = 'wait'; m.sp = 0; m.hist = []; m.trail = []; m.rise = 0; }     // (out of sight, it is simply there: nothing under the snow keeps up with the machine)
 }
+// the snowmobile, not creeping, headed past close by (it is felt from further off than feet are: there has to be time to turn aside)
+function passing(m) {
+  const s = G.sled, dx = m.x - s.x, dy = m.y - s.y, c = Math.cos(s.a), n = Math.sin(s.a), on = dx * c + dy * n;
+  return s.v > CREEP_V && on > 0 && on < 20 + s.v * LK.rideFor && Math.abs(dy * c - dx * n) < LK.rideOff;
+}
 function rear(m, aim) {
-  m.state = 'strike'; m.st = 0; m.leapt = false; m.aim = aim; m.high = 0; m.windT = riding() && !aim ? (m.seen > 0 ? LK.rideSeen : LK.rideWind) : m.seen > 0 ? LK.windSeen : LK.wind; m.aimT = riding() && !aim ? 0.22 : LK.aimFor;
+  m.state = 'strike'; m.st = 0; m.leapt = false; m.aim = aim; m.high = 0; m.windT = riding() && !aim ? (m.seen > 0 ? LK.rideSeen : LK.rideWind) : m.seen > 0 ? LK.windSeen : LK.wind; m.aimT = riding() && !aim ? LK.rideAim : LK.aimFor;
   m.a = Math.atan2((aim || G.player).y - m.y, (aim || G.player).x - m.x);
   m.strikes = (m.strikes || 0) + 1;      // (counted for tests)
   m.hist = []; sfx.growl(); crack(m.x, m.y, 8, 110); puff(m.x, m.y, 10, 90, 0.5); G.shake = Math.max(G.shake, 3);
@@ -166,10 +172,10 @@ function update(m, dt) {
     m.lay += dt;
     m.farT = dp > LK.far ? m.farT + dt : 0;
     const lure = G.lure, dl = lure ? Math.hypot(lure.x - m.x, lure.y - m.y) : 1e9;
-    const walking = (riding() ? G.sled.v > CREEP_V : F.pace > PACE.quiet + 0.004) || (G.digging && !G.inside);
+    const walking = F.pace > PACE.quiet + 0.004 || (G.digging && !G.inside);
     if (!playing || m.calmed > 0) { /* nothing wakes it */ }
     else if (dl < LK.lureR) rear(m, { x: lure.x, y: lure.y });                                     // sprung by something thrown
-    else if (!G.inside && G.safe <= 0 && (dp < LK.touch || (dp < LK.wake && walking && G.started))) rear(m, null);
+    else if (!G.inside && G.safe <= 0 && (dp < LK.touch || (riding() ? passing(m) : dp < LK.wake && walking && G.started))) rear(m, null);
     else if (m.farT > LK.farTime || (m.lay > LK.stale && dp > 420)) go(m);                          // you went another way: it moves ahead of you again
     // steam: a wisp from the crack now and then
     m.steamT -= dt;
@@ -192,7 +198,7 @@ function update(m, dt) {
   if (awake && dp < F.near) { F.near = dp; F.nearHunting = lurker.isAttacking(m); }
   if (!F.playing) return;
   if (awake) monsterNear(m, dp, lurker);
-  if (m.state === 'strike' && m.st >= W && G.safe <= 0 && !m.fed) { const who = catchWho(m, LK.catchR); if (who) { m.hits = (m.hits || 0) + 1; grab(m, who); return; } }
+  if (m.state === 'strike' && m.st >= W && G.safe <= 0 && !m.fed) { const who = catchWho(m, riding() ? LK.rideCatch : LK.catchR); if (who) { m.hits = (m.hits || 0) + 1; grab(m, who); return; } }
   if (dp < NEAR_R && m.sp > 150 && m.closeCd <= 0 && !G.inside) m.close = true;
   else if (m.close && dp > NEAR_R + 12) { m.close = false; m.closeCd = 1.5; closeCall(); }
 }
