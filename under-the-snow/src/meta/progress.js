@@ -40,6 +40,8 @@ export function relativeOf(levels, q) {
 
 // has this person been brought home out of a cocoon?
 export const wasCocooned = q => ((save().levels[(q.level && q.level.id) || q.levelId] || {}).heard || []).includes(q.id);
+// how many people came home out of a cocoon (the camp's treeline shows it, and nobody says so: raid/camp.js TRACKS)
+export const freedHome = () => { const got = allSaved(); return Object.values(save().levels).reduce((n, r) => n + (r.heard || []).filter(id => got.has(id)).length, 0); };
 export const totalSaved = () => allSaved().size;
 // A level is open when you've saved enough people in all, and you've got out of the one before it at least once.
 export function lockOf(levels, lv) {

@@ -94,7 +94,10 @@ export function playArrival(root, o) {
     { kicker: 'The mountain', body: report, button: 'Continue' },
     { art: arrivalArt, kicker: 'The flight out', text: `A military helicopter lifts the two of you off the mountain. Below, at its foot, there is a base: walls, floodlights, an airstrip. Out across the dark plain, fires are burning.` },
     { art: baseArt, kicker: 'The commanding officer', text: `"You are the rescue lead the energy company sent up there. I am told the two of you are the only ones they did not take. Your employers hold the drilling rights to that whole mountain. Their people are on their way here, and they want to talk to you."` },
-    { art: worldArt, kicker: 'The commanding officer', text: `"This is not only your mountain. Every pin is a place where the leviathans have come up through the snow in the last nine days. They take people, and they do not stop. We are losing ground everywhere."` },
+    // (two questions nobody answers, and Ansel in the room: see the story plan in CLAUDE.md. Only ever about the attack on
+    // the camp: noise does turn the leviathans on the way down.)
+    { art: baseArt, kicker: 'The commanding officer', text: `"Five days on that mountain, and they never touched your camp. Then every one of them came at once. What changed?" An engineer turns one of your noisemakers over. "These worked every time before. That night, at your camp, not one leviathan turned for them. Why not?" ${sci} says nothing.` },
+    { art: worldArt, kicker: 'The commanding officer', text: `"This is not only your mountain. Every pin is a place where the leviathans have come up through the snow since the storm began. They take people, and they do not stop. We are losing ground everywhere."` },
     { art: worldArt, kicker: sci, text: `${sci} looks at the map for a long time. "I can still hear them," he says. Nobody asks him what he means.` },
     { art: baseArt, kicker: 'The base', text: `This is home now. The field lab, the workshop and the board are here, as they were at camp. The airstrip will take you to the other places the leviathans have reached.`, button: 'To the base' }
   ];

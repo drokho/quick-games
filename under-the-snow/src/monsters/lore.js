@@ -38,7 +38,7 @@ export const STORY = {
   'level-4': 'The things under the snow do not come up through the ice. I have watched for two nights. The leviathan slows down under the ice, as if it cannot hear well through it. The lake is the safest place on this mountain, and the coldest.',
   'level-5': 'Last entry. The things in the cocoons are alive. Warm. Breathing. They are not being eaten. They are being kept. I do not want to think about what for. If you find this, get them out.',
   more: [
-    'The weather service says the storm will not move. It has sat on this mountain for nine days. Storms do not do that.',
+    'The weather service says the storm will not move. It has sat on this mountain for four days. Storms do not do that.',
     'Count your people at every door. Count them again when you leave.'
   ]
 };
