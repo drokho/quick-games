@@ -64,7 +64,7 @@ export function resetLosses() {
 }
 
 // the people walking in the line right now (not at the job, not held, not out as a decoy)
-export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy && !f.solo);
+export const inLine = () => G.party.filter(f => !f.atJob && !f.seized && !f.decoy && !f.solo && !f.safe && !f.aboard && !f.fall);
 export const tail = () => { const l = inLine(); return l.length ? l[l.length - 1] : null; };
 export const lost = id => !!G.lost && G.lost.includes(id);
 // everyone who hasn't been taken has been found

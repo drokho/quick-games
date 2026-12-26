@@ -10,6 +10,7 @@ import { figureOf, join } from '../party/train.js';
 import { DEVICES, chestPage, gainDevice, gainKit, gainParts, gained, hutParts, onBelt, takeGains } from './devices.js';
 import { drawGenBand, genHas, genMeta, genNumbers } from './gen.js';
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
+import { mustWait } from '../sled/ferry.js';
 import { sledBlocks } from '../sled/ride.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
@@ -100,7 +101,7 @@ export function updateBuildings(dt) {
   for (const h of G.huts) h.see += ((h === G.inside ? 1 : 0) - h.see) * Math.min(1, dt * 8);
   if (playing && G.inside) {
     const h = G.inside;
-    if (h.role && !h.found) join(h);
+    if (h.role && !h.found && !mustWait(h, h.role)) join(h);
     if (h.chest && !h.open && Math.hypot(h.x - 24 - p.x, h.y - 14 - p.y) < 26) openChest(h);
   }
 }

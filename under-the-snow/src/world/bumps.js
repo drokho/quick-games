@@ -12,6 +12,7 @@ import { dropping } from '../party/player.js';
 import { giveLoot, hutAt, pickLoot } from './buildings.js';
 import { BUMP_PARTS, gainParts, gained, onBelt, takeGains } from './devices.js';
 import { MAP_H, MAP_W } from './map.js';
+import { riding } from '../sled/ride.js';
 
 export const DIG_TIME = 1.5;         // seconds of standing still on one to dig it up
 export const DIG_R = 18;             // how close to its middle you have to stand
@@ -63,7 +64,7 @@ export function digUp(b) {
 export function updateDig(dt) {
   const p = G.player, playing = F.playing, dir = F.dir;
   G.digging = false;
-  if (playing && !dropping() && !dir && G.started) {
+  if (playing && !dropping() && !dir && G.started && !riding()) {
     const bmp = G.bumps.find(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < DIG_R);
     if (bmp) {
       if (!G.dig || G.dig.b !== bmp) G.dig = { b: bmp, t: 0, tick: 0 };
@@ -76,7 +77,7 @@ export function updateDig(dt) {
       if (dg.t >= DIG_TIME) digUp(bmp);
     } else G.dig = null;
   } else G.dig = null;
-  if (playing && !G.digHint && G.started && !tutHides('dig') && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
+  if (playing && !riding() && !G.digHint && G.started && !tutHides('dig') && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
     G.digHint = true; note('A bump in the snow. Stand on it and keep still to dig it up');
   }
 }

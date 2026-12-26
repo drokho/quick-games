@@ -24,7 +24,7 @@ import { attemptFor, bank, bonusesNow, isOpen, sorted, statusOf } from './progre
 import { hideResult, initResult, resultOpen, reunionOpen, showResult, showReunions } from './result.js';
 import { initSave, levelRec, persist, save, wipeSave } from './save.js';
 import { CHAPTER_2, goPreview, hideRaid, initRaid, raidOpen, raidPreview, runRaid, startRaid } from './raid/index.js';
-import { hideSled, initSled, isSledSnap, openSledBriefing, pickSledPreview, playSled, sledKey, sledOpen, sledPreview } from './sled/index.js';
+import { hideSled, initSled, isSledSnap, openSledBriefing, ferryPreview, pickFerryPreview, pickSledPreview, playSled, sledKey, sledOpen, sledPreview } from './sled/index.js';
 import { RAID_DEV, castFor, fakeFinished, mountainClosed, raidActive, raidDone, raidDue, raidWaitsForAnsel } from './raid/state.js';
 
 let levels = [], fake = null, runNo = 0, lastChange = null, inRun = false;
@@ -107,6 +107,7 @@ export async function play(lv, resume) {
   } else {
     gear = loadoutFor(levels, lv);
     def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+    if (lv.ferry) def.toldCards = { ...(s.seen.ferry || {}) };      // (the snowmobile's own cards already shown: sled/ride.js)
     if (tut) def = introDef(def, lv, tut);
     markMet(lv); persist();
   }
@@ -126,6 +127,7 @@ export async function play(lv, resume) {
   }
   const res = await run;
   inRun = false;
+  if (lv.ferry && G.sled) s.seen.ferry = { ...(s.seen.ferry || {}), ...G.sled.told };
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
   const used = res.used || {}, devUsed = {}; for (const k in used) if (k !== 'boost' && k !== 'kit') devUsed[k] = used[k];
@@ -164,6 +166,13 @@ export async function play(lv, resume) {
   showCards(ch.built);     // a device a scientist built because of this mission
 }
 
+// (the test build: the snowmobile level with nothing hunting you and nothing kept)
+async function freeRide(lv) {
+  hideAll(); inRun = true;
+  await startMission({ ...lv, free: true, monsters: [], attempt: { cocoons: [lv.cocooned], found: [lv.cocooned] }, loot: { ...lv.loot, belt: ['noise'], stock: { boosts: 5, lures: 5, kits: 3, sticks: 0, dev: {} } } }, { showResult: false });
+  inRun = false; toTitle();
+}
+
 // Start on the title screen: a first-time player goes straight to the first level's briefing.
 // A new player is dropped straight onto level 1 (the guided first play); so is one who left before getting out of it.
 // A mission in progress from last time comes first: Continue goes back into it, Abandon is the pause menu's
@@ -174,6 +183,7 @@ function titleStart() {
   if (RAID_DEV && raidPreview()) { goPreview(raidPreview() === 'pick' ? null : raidPreview()); return; }                      // (a way in for trying the raid: meta/raid/index.js)
   if (RAID_DEV && sledPreview() && !isSledSnap(waitingMission())) { pickSledPreview(() => { if (!save().raid || save().raid.stage !== 'done') { fakeFinished(levels); save().raid = { stage: 'done', cp: 3, tries: 0, cut: true, cast: castFor(levels), lost: ['mech', 'pilot', 'medic'] }; } persist(); dropMission(); }, () => openBase()); return; }
   if (raidActive()) { runRaid(fake ? null : waitingMission()); return; }   // the raid, from wherever it had got to (the descent half way included)
+  if (RAID_DEV && ferryPreview()) { pickFerryPreview({ first: () => { wipeSave(); dropMission(); play(firstLevel()); }, plain: () => { endIntro(); dropMission(); play(firstLevel()); }, free: () => { endIntro(); dropMission(); freeRide(firstLevel()); } }); return; }
   // a supply run in progress: carry on, or give it up (nothing found on it is kept)
   const out = fake ? null : waitingMission();
   if (raidDone() && isSledSnap(out)) {

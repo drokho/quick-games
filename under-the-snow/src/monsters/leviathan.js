@@ -182,7 +182,7 @@ function update(b, dt, heard) {
     const gx = chase ? chase.x : p.x, gy = chase ? chase.y : p.y;
     b.a += clamp(angDiff(b.a, Math.atan2(gy - b.y, gx - b.x)), -ht * dt, ht * dt);
     want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
-    if (G.party.length >= lungeFrom() && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
+    if (!chase && G.party.length >= lungeFrom() && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
         Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
       b.state = 'lunge'; b.st = 0; b.leapt = false; sfx.growl();
     }

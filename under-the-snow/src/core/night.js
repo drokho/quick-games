@@ -106,7 +106,8 @@ export function drawNight(shx, shy) {
   const lamp = sledLamp(); if (lamp) beam(lamp.x, lamp.y, lamp.a, lamp.o, lamp.lv);         // the snowmobile's headlight (sled/ride.js)
   if (G.sled && G.sled.fall) pool(p.x, p.y, 70, 0.8);
   for (const f of G.party) {
-    if (f.gone) continue;
+    if (f.gone || f.aboard) continue;
+    if (f.fall) { pool(f.x, f.y, 60, 0.8); continue; }
     if (f.seized || f.atJob) { pool(f.x, f.y, 60, G.raid && G.raid.cine ? 0.5 : 0.85); continue; }
     if (G.inside) continue;
     beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them, G.raid && G.raid.cine ? 0.34 : 1);      // (dimmer in the raid's scene: a dozen lamps would wash the snow white)
@@ -118,7 +119,8 @@ export function drawNight(shx, shy) {
   // what shows in the dark without your light
   for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
-  if (G.sled) gateLights(pool);                                    // the floodlights by the base gate
+  if (G.garage) { pool(G.garage.x, G.garage.y + 16, 120, 0.75); pool(G.pad.x, G.pad.y, 190, 0.6); }     // a lamp over the garage door, and the way out
+  else if (G.sled) gateLights(pool);                                    // the floodlights by the base gate
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
   else if (G.raid && G.raid.cine) campLights(pool);                // the camp: its fire and lamps (raid/camp.js)
   else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range

@@ -27,6 +27,7 @@ import { MONSTERS } from '../registry.js';
 import { HUT_D, HUT_W } from '../world/buildings.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { bareIce, thinAt } from '../world/terrain/lake.js';
+import { ferryOff, ferryPick, ferrying, homeWord } from '../sled/ferry.js';
 import { raidPick } from '../raid/descent.js';
 
 export const RADIO_TIME = 60;        // seconds from the call to the helicopter being over the point (always: any party, indoors or out)
@@ -79,16 +80,17 @@ export function pickPoint(from) {
 export function askRadio() {
   if (!canCall()) return false;
   if (G.raid) { ask(`Call the base for a pickup? The helicopter will come to this marker in ${RADIO_TIME} seconds. Every leviathan will hear the call and come for you. Hold out here until it arrives.`, 'Call for pickup', 'Not yet', startRadio); return true; }
+  if (ferrying()) { ask(`Radio for pickup? A helicopter will come to the ${homeWord()} in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
     'Call for pickup', 'Not yet', startRadio);
   return true;
 }
 export function startRadio() {
   if (!canCall()) return false;
-  const at = G.raid ? raidPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
+  const at = G.raid ? raidPick() : ferrying() ? ferryPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
   track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
   G.radio = { t: 0, total: RADIO_TIME, tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
-  toast(G.raid ? 'Pickup called. Hold out at the marker!' : 'Pickup called. Get to the flare!');
+  toast(ferrying() ? 'Pickup called. Get back to the ' + homeWord() + '!' : G.raid ? 'Pickup called. Hold out at the marker!' : 'Pickup called. Get to the flare!');
   tone(1200, 0, 0.14, 0.1, 'square'); tone(1600, 0, 0.14, 0.14, 'square', 0.12); buzz('medium');
   hud();
   return true;
@@ -134,6 +136,7 @@ export function updateRadio(dt) {
 // monster comes up under it and just misses. Nothing can hurt you now.
 export function startRadioEnding() {
   const r = G.radio;
+  ferryOff();
   G.mode = 'ending'; G.method = 'radio'; G.lure = null; G.shot = null; G.slow = 0; G.seize = null; inp.active = false; inp.keys.clear();
   // (it is already hovering over the point if you were late: then the ladder is down at once)
   const waiting = !!(r && r.heli && r.heli.t > 1.5);

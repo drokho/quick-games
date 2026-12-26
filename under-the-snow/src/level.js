@@ -12,7 +12,7 @@ import { msgs, toast } from './core/messages.js';
 import { decode, dropMission, keepAgain, keepEnding, keepMission, keepTick, stopKeeping } from './core/midsave.js';
 import { F, G } from './core/state.js';
 import { $, clock, show } from './core/util.js';
-import { aimCamera } from './core/view.js';
+import { aimCamera, setZoom } from './core/view.js';
 import { resetTutorial, tutHold, tutResumed, updateTutorial } from './core/tutorial.js';
 import { makeJob } from './escapes/job.js';
 import { RADIO_WIN, resetRadio, updateRadio, updateRadioEnding } from './escapes/radio.js';
@@ -24,7 +24,7 @@ import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
 import { prewarmMission } from './party/figure.js';
 import { raidSetup, updateRaid } from './raid/descent.js';
-import { sledSetup, sledStep } from './sled/ride.js';
+import { SLED, sledSetup, sledStep } from './sled/ride.js';
 import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
@@ -68,6 +68,7 @@ export function reset() {
   if (!current) applyLevel(next);
   G.t = 0; G.time = 0; G.warm = 100; G.hp = HP_MAX; G.started = false; G.shake = 0; G.dieT = 0; G.overT = 0; G.safe = 0;
   clearWaves();
+  G.garage = null;
   const start = makeMap();
   G.player = { x: start.x, y: start.y, fx: 0, fy: -1, moving: false, stepT: 0, printT: 0, foot: 1, walk: 0 };
   G.party = []; G.path = [{ x: start.x, y: start.y }]; G.inside = null; G.medicCd = 0; G.mechCd = 0; G.padNote = 0; G.missTold = null;
@@ -93,7 +94,7 @@ export function reset() {
   if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
   G.raid = null;
   G.sled = null;
-  if (G.level.sled) sledSetup();   // a supply run: you start on the snowmobile (sled/ride.js)
+  if (G.level.sled || G.level.ferry) sledSetup();   // a supply run: you start on the snowmobile (sled/ride.js)
   if (G.level.raid) raidSetup();   // the descent: everyone is with you already, and a retry starts from its checkpoint (raid/descent.js)
   spawnMonsters();
   resetTutorial();               // the first play (a level carrying `tutorial`): holds the monster back, picks the one arrow to show
@@ -116,6 +117,7 @@ function launch(opts = {}) {
   if (resolveResult) endMission('quit');
   lastOpts = opts;
   showResult = opts.showResult !== false;
+  if (current.ferry) setZoom(SLED.zoom);     // (a level on the snowmobile is seen from a little further back, on foot too)
   G.mode = 'play'; show('title', false); show('over', false);
   if (opts.drop !== false) startDrop();
   // a mission started from the map is kept as it goes (core/midsave.js): opts.keep is what the map wants back with it
@@ -137,7 +139,7 @@ function keepSource(meta) {
     take: () => ({ state: G }),
     scenery: () => G.scenery,
     sig: () => [G.hp | 0, G.party.length, G.lost.length, G.huts.reduce((n, h) => n + (h.open ? 1 : 0) + (h.found ? 1 : 0), 0), G.seize ? 1 : 0, G.haul ? 1 : 0, G.dug, G.kits, G.boosts, G.lures, G.sticks,
-      (G.cocoons || []).filter(c => c.freed).length, G.sled ? (G.sled.on ? 1 : 0) + G.sled.crashes * 2 : 0, G.radio ? 1 : 0, G.fix && G.fix.started ? 1 : 0, G.fix && G.fix.ready ? 1 : 0, G.inside ? 1 : 0, Object.values(G.dev).join('.'), G.page && G.page.found ? 1 : 0].join('|')
+      (G.cocoons || []).filter(c => c.freed).length, G.sled ? (G.sled.on ? 1 : 0) + G.sled.crashes * 2 : 0, G.party.filter(f => f.safe).length, G.garage && G.garage.open ? 1 : 0, G.radio ? 1 : 0, G.fix && G.fix.started ? 1 : 0, G.fix && G.fix.ready ? 1 : 0, G.inside ? 1 : 0, Object.values(G.dev).join('.'), G.page && G.page.found ? 1 : 0].join('|')
   };
 }
 // Picks up a mission from its picture (`snap`, from waitingMission() in core/midsave.js; `def` is its level as it
@@ -184,11 +186,12 @@ function endMission(outcome, extra) {
     used: { ...G.used },
     by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
-    sled: G.sled ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)
+    sled: G.sled && !G.sled.ferry ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)
     raid: G.raid ? { stage: G.raid.stage } : undefined,   // the descent: the checkpoint reached (meta/raid/index.js starts a retry from it)
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
+  if (current.ferry) setZoom(1);
   if (kept) { kept = false; dropMission(); }         // over: there is nothing to pick up again
   if (r) r(result);
   return result;
@@ -228,7 +231,7 @@ export function finish(won) {
   const n = G.party.length;
   if (won) {
     const best = store.get('bestTime', 0);
-    if ((!best || G.time < best) && G.method !== 'radio' && !G.sled) store.set('bestTime', Math.round(G.time));
+    if ((!best || G.time < best) && G.method !== 'radio' && !(G.sled && !G.sled.ferry)) store.set('bestTime', Math.round(G.time));
     $('overTitle').textContent = 'You got out';
     $('overStats').textContent = `${G.method === 'radio' ? RADIO_WIN : G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '') + lostLine();
     sfx.win();

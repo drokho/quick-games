@@ -22,6 +22,8 @@ import { SPRITE_H, SPRITE_W, sprite } from '../meta/sprites.js';
 import { dropping } from '../party/player.js';
 import { joinParty } from '../party/train.js';
 import { tutCocoon } from '../core/tutorial.js';
+import { mustWait } from '../sled/ferry.js';
+import { riding } from '../sled/ride.js';
 import { heardLine } from '../monsters/lore.js';
 import { PEOPLE } from '../registry.js';
 import { HUT_D, HUT_W } from './buildings.js';
@@ -75,8 +77,9 @@ export function updateCocoons(dt) {
   const p = G.player;
   if (!F.playing || dropping() || !G.started) return;
   for (const c of G.cocoons) {
-    if (c.freed) continue;
+    if (c.freed || riding()) continue;
     const d = dist(c, p);
+    if (d < COCOON_HINT && mustWait(c, c.role)) continue;                     // (on the snowmobile: one passenger at a time)
     if (!G.cocoonTold && d < COCOON_HINT) {
       G.cocoonTold = true;
       const first = tutCocoon(c);            // the first play explains what a cocoon is (core/tutorial.js)
@@ -105,7 +108,7 @@ function breakOut(c) {
   noiseHit(1800, 3, 0.4, 0.3); tone(300, 90, 0.25, 0.3, 'sawtooth');
   (G.freed || (G.freed = [])).push(c.role.id);
   const said = heardLine(c.role.id);
-  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon${c.start ? '' : ' and with you again'}.\n\n"${said}"\n\n${c.role.joinText.charAt(0).toUpperCase() + c.role.joinText.slice(1)}`, c.role.name.toUpperCase() + ' IS FREE', 'cocoon', c.start ? { start: true } : null);
+  joinParty(c.role, c.x + 16, c.y + 8, `${c.role.name} is out of the cocoon${c.start ? '' : ' and with you again'}.\n\n"${said}"\n\n${c.role.joinText.charAt(0).toUpperCase() + c.role.joinText.slice(1)}`, c.role.name.toUpperCase() + ' IS FREE', 'cocoon', { start: c.start, said });
   hud();
 }
 // (tests) break one open now

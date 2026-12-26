@@ -16,6 +16,7 @@ import { finish } from '../level.js';
 import { allFound, has, member } from '../party/train.js';
 import { ESCAPES, MONSTERS } from '../registry.js';
 import { hunters, theName } from '../monsters/names.js';
+import { FERRY, ferryOff, ferrying } from '../sled/ferry.js';
 import { MAP_W } from '../world/map.js';
 import { tutFixText, tutGrounded } from '../core/tutorial.js';
 
@@ -36,8 +37,8 @@ export const heliSpot = () => ({ x: G.pad.x + 22, y: G.pad.y - 2 });
 function update(dt) {
   const p = G.player, playing = F.playing;
   const all = allFound(), fx = G.fix;
-  G.atPad = playing && dist(p, G.pad) < PAD_R;
-  if (G.atPad && !all && G.t > G.padNote) {
+  G.atPad = playing && dist(p, G.pad) < (ferrying() ? FERRY.homeR : PAD_R);
+  if (G.atPad && !all && G.t > G.padNote && !ferrying()) {
     const missing = G.roles.filter(r => !has(r.id) && !lost(r.id)).map(r => r.the);
     // a card the first time (and whenever the list has changed); after that just a passing line
     const text = 'Still missing: ' + missing.join(', ');
@@ -90,6 +91,7 @@ function update(dt) {
 // The helicopter is fixed. Everyone runs for it and climbs in, the rotor winds up, it lifts off,
 // and a leviathan bursts out of the snow, snaps at it and just misses. Nothing can hurt you now.
 export function startEnding() {
+  ferryOff();
   G.mode = 'ending'; G.fix.on = false; G.fix.paused = false; G.lure = null; G.shot = null; G.slow = 0; inp.active = false; inp.keys.clear();
   G.end = { t: 0, spin: 0, rot: 0, z: 0, dx: 0, eng: false, bit: false, snap: false };
   for (const b of G.beasts) MONSTERS[b.type].standDown(b);

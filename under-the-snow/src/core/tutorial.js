@@ -20,6 +20,7 @@ import { F, G } from './state.js';
 import { $, clamp, dist } from './util.js';
 import { H, W, onScreen } from './view.js';
 import { spawnMonster, wakeIfDue } from '../monsters/index.js';
+import { homeWord } from '../sled/ferry.js';
 import { HP_MAX, dropping, lampLevel } from '../party/player.js';
 import { allFound } from '../party/train.js';
 import { hutAt } from '../world/buildings.js';
@@ -62,6 +63,20 @@ const TEXT = {
   indoors: "You're indoors. Nothing can hear you or grab you in a building, so it is a place to hide. You warm up in here too, even standing still.\n\nA chest opens when you walk up to it.",
   controls: 'You can change the size and position of the joystick and buttons at any time.\n\nPress the pause button at the top of the screen, then Settings, then Edit layout.',
   controlsFloat: 'You can change the size and position of the buttons at any time, and swap to a joystick that stays in one place.\n\nPress the pause button at the top of the screen, then Settings.',
+  // ---- the same, on the snowmobile (a level with `ferry`: sled/ferry.js) ----
+  ferry: {
+    land: n => `You have parachuted onto a mountainside to rescue ${NUM[n] || n} member${n === 1 ? '' : 's'} of a drilling company's research team.\n\nThe company says there is a snowmobile in the garage close by. Follow the flashing sign to it, and go quietly: something out here hunts by sound.`,
+    monster: "BE QUIET! That is the leviathan. The leviathan can't see, but it can feel every loud step.\n\nKeep your thumb close to where you touched and you creep. Creeping is slow, and silent.",
+    monsterFixed: "BE QUIET! That is the leviathan. The leviathan can't see, but it can feel every loud step.\n\nPush the joystick only a little and you creep. Creeping is slow, and silent.",
+    garage: "The snowmobile! Walk up to it to get on.\n\nPush the way you want to go, and further to go faster. It takes time to turn, so look ahead in the headlight.\n\nThe engine is LOUD. The leviathan will come, but flat out on open snow you are faster than it is.\n\nFollow the flashing sign to the first person. Stop by the door to get off.",
+    rescue: (name, the, home) => `Well done! You found ${name}, ${the}.\n\nThe snowmobile takes ONE passenger. Walk back to it and ${name} gets on behind you.\n\nThen follow the yellow sign to the ${home}. With two of you the snowmobile is slower and heavier.`,
+    back: (name, home) => `Everyone you bring back waits here, and nothing can reach them.`,
+    everyone: second => `Everyone is back! Now get them out.` + (second ? '\n\nCareful: a second leviathan has woken up.' : ''),
+    fix: (secs, who) => `The helicopter won't start, so ${who} is fixing it. That takes ${secs} seconds of work, and the work is LOUD: the leviathans come for the helicopter.\n\nWhile a leviathan is inside the dashed ring the work stops. Get on the snowmobile and ride past: the engine draws the leviathan after you. A noisemaker works too.\n\nWhen the repair bar at the top is full, get back to the helicopter.`,
+    radio: (lead, home) => `${lead}\n\nCall for a pickup and a rescue helicopter comes to the ${home} 60 seconds later. Every monster hears the call and hunts you the whole time, indoors too. It takes everyone who is back, and whoever is with you. Anyone else stays out here for another try.`,
+    noise: 'Throw a noisemaker! The leviathan goes for the rattle, and leaves you alone for a few seconds.',
+    hintWalk: 'Drag the joystick to walk. Follow the flashing sign.', hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing sign.'
+  },
   hintWalk: 'Drag the joystick to walk. Follow the flashing arrow.',
   hintWalkFloat: 'Touch and drag anywhere to walk. Follow the flashing arrow.',
   hintCreep: 'Keep the joystick inside its inner ring to creep. Creeping is silent. A leviathan that hears you comes to the exact spot: creep away from it, do not just stop.',
@@ -78,6 +93,7 @@ export const tutActive = on;
 const seen = k => !!G.tut.seen[k];
 // which steps of the first play are steps of the analytics funnel (noise and boost only when the button was really pressed)
 const FUNNEL = { land: 'intro_start', monster: 'intro_monster_seen', rescue: 'intro_first_rescue', everyone: 'intro_everyone_found', fix: 'intro_helipad_reached' };
+const fer = () => !!(G.level && G.level.ferry);
 const practice = () => !!(G.level.tutorial && G.level.tutorial.practice);
 function mark(k) {
   const t = G.tut; if (!t || t.seen[k]) return;
@@ -110,7 +126,7 @@ export function resetTutorial() {
     // (someone in a hut: the cocoon has its own lesson, when you first come near it)
     let list = G.huts.filter(h => h.role && !h.found);
     if (!list.length) list = (G.cocoons || []).filter(c => !c.freed);
-    list.sort((a, b) => dist(a, p) - dist(b, p));
+    const from = G.garage || p; list.sort((a, b) => dist(a, from) - dist(b, from));
     t.first = list[0] || null;
   }
   t.padShown = !!t.seen.everyone; t.kitShown = !!t.seen.heal; t.radioShown = !!t.seen.radio;
@@ -127,6 +143,17 @@ export function tutTrack(tg) {
   if (!t.seen.rescue) return t.first && tg.x === t.first.x && tg.y === t.first.y ? 'pulse' : 'hide';
   return now() < t.pulseAll ? 'pulse' : null;
 }
+// the signs of a level on the snowmobile (sled/arrows.js): 'hide', 'pulse' or nothing
+export function tutSign(q) {
+  const t = G.tut; if (!t || t.seen.rescue) return null;
+  if (q.kind === 'home' || q.kind === 'cabin') return 'hide';
+  if (q.kind === 'who') return t.first && t.first.role.id === q.id.slice(4) ? 'pulse' : 'hide';
+  return null;
+}
+// the garage door is up (sled/ferry.js)
+export function tutGarage() { const t = G.tut; if (!t || t.seen.garage) return null; mark('garage'); hint(null); return { text: TEXT.ferry.garage, opts: { spot: G.sled, at: 'top' } }; }
+// the first person brought in
+export function tutBack(name, home) { const t = G.tut; if (!t || t.seen.back) return ''; mark('back'); t.backAt = G.time; return TEXT.ferry.back(name, home); }
 // things kept off the screen until they are explained: 'kit' (the Heal button), 'radio', 'dig' (the bump hint), 'woke'
 export function tutHides(what) {
   const t = G.tut; if (!t) return false;
@@ -142,6 +169,8 @@ export function tutJoin(role) {
   const q = (G.level.people || []).find(x => x.type === role.id), name = (q && q.name) || role.name;
   const last = allFound();
   mark('rescue'); t.first = null;
+  if (G.sled) G.sled.told.pick = 1;
+  if (fer()) return { text: TEXT.ferry.rescue(name, role.the, homeWord()), opts: { at: 'bottom' } };
   return { text: (last ? TEXT.rescueLast : TEXT.rescue)(name, role.the, role.joinText), opts: { live: true, onOpen() { t.pulseAll = now() + 1e9; }, onClose() { if (G.tut) G.tut.pulseAll = now() + TUT.pulse; } } };
 }
 // the card the first time you come near a cocoon (world/cocoons.js): what a cocoon is, with the cocoon ringed
@@ -155,14 +184,14 @@ export function tutCocoon(c) {
 export function tutEveryone() {
   const t = G.tut; if (!t || t.seen.everyone || G.escape.id !== 'helicopter') { if (t) t.padShown = true; return null; }
   mark('everyone');
-  return { text: TEXT.everyone(G.beasts.length > 1), opts: { live: true, onOpen() { t.padShown = true; t.padPulse = true; }, at: awayFrom(G.pad) } };
+  return { text: (fer() ? TEXT.ferry : TEXT).everyone(G.beasts.length > 1), opts: { live: true, onOpen() { t.padShown = true; t.padPulse = true; }, at: awayFrom(G.pad) } };
 }
 // the card when the mechanic starts on the helicopter (escapes/helicopter.js)
 export function tutFixText() {
   const t = G.tut; if (!t || t.seen.fix) return null;
   mark('fix'); mark('fightBegun');
   const q = (G.level.people || []).find(x => x.type === 'mech');
-  return TEXT.fix(Math.round(G.fix.total), q && q.name ? `${q.name} the mechanic` : 'the mechanic');
+  return (fer() ? TEXT.ferry : TEXT).fix(Math.round(G.fix.total), q && q.name ? `${q.name} the mechanic` : 'the mechanic');
 }
 // the card when nobody can fly it (escapes/helicopter.js): the radio, with its button lit
 export function tutGrounded(who) {
@@ -171,7 +200,7 @@ export function tutGrounded(who) {
 }
 function radioCard(lead) {
   mark('radio');
-  return { text: TEXT.radio(lead), opts: { hi: ['radio'], onOpen() { if (G.tut) G.tut.radioShown = true; const b = $('radio'); if (G.mode === 'play' && !G.radio) b.hidden = false; } } };
+  return { text: fer() ? TEXT.ferry.radio(lead, homeWord()) : TEXT.radio(lead), opts: { hi: ['radio'], onOpen() { if (G.tut) G.tut.radioShown = true; const b = $('radio'); if (G.mode === 'play' && !G.radio) b.hidden = false; } } };
 }
 const say = c => note(c.text, c.opts);
 
@@ -195,8 +224,8 @@ export function updateTutorial(dt) {
     t.settle = G.shake > 0 ? 0 : (t.settle || 0) + dt; t.waited = (t.waited || 0) + dt;
     if ((t.settle < LAND_BEAT || lampLevel() < 1) && t.waited < 1.5) return;   // and not until your flashlight is on
     mark('land');
-    note(TEXT.land(G.roles.length), { live: true, at: t.first ? awayFrom(t.first) : 'bottom' });
-    hint(fixedStick() ? TEXT.hintWalk : TEXT.hintWalkFloat, 1e9);
+    note((fer() ? TEXT.ferry : TEXT).land(G.roles.length), { live: true, at: fer() ? awayFrom(G.garage) : t.first ? awayFrom(t.first) : 'bottom' });
+    const W2 = fer() ? TEXT.ferry : TEXT; hint(fixedStick() ? W2.hintWalk : W2.hintWalkFloat, 1e9);
     return;
   }
   // (a second try after the last fight went wrong: the radio is explained on landing)
@@ -208,23 +237,23 @@ export function updateTutorial(dt) {
   // 2. the monster shows up, once you have walked a little and well before the first person
   if (!t.seen.monster) {
     if (!t.intro) {
-      const nearFirst = t.first && dist(p, t.first) < TUT.monsterBy;
-      if ((t.walked > TUT.monsterAfter || nearFirst) && !G.inside && !msgs.open && !msgs.queue.length) bringMonster();
+      const nearFirst = !fer() && t.first && dist(p, t.first) < TUT.monsterBy;
+      if ((t.walked > (fer() ? 120 : TUT.monsterAfter) || nearFirst || (fer() && G.garage.t > 0 && !G.sled.on)) && !G.inside && !msgs.open && !msgs.queue.length) bringMonster();
     } else {
       const m = t.intro.m; t.intro.t += dt;
       G.safe = Math.max(G.safe, 0.6);                // nothing is caught while it makes its entrance
       if (!m || (m.state === 'listen' && m.st > 0.45) || t.intro.t > 4) {
         mark('monster'); t.intro = null;
         const [sx, sy] = m ? onScreen(m.x, m.y) : [0, 0];
-        note(TEXT.monster, { clear: !!m, at: (sy < H * 0.5 ? 'bottom' : 'top') + (!m ? '' : sx < W / 2 ? ' clear-left' : ' clear-right'), spot: m,
-          onClose() { G.safe = Math.max(G.safe, TUT.grace); startHold('tools', m); } });
+        note(fer() ? (fixedStick() ? TEXT.ferry.monsterFixed : TEXT.ferry.monster) : TEXT.monster, { clear: !!m, at: (sy < H * 0.5 ? 'bottom' : 'top') + (!m ? '' : sx < W / 2 ? ' clear-left' : ' clear-right'), spot: m,
+          onClose() { G.safe = Math.max(G.safe, TUT.grace); if (fer()) toolsDone(m); else startHold('tools', m); } });
       }
     }
   } else {
     // 3 and 4. the first two times it gets close: the noisemaker, then the speed boost
     const close = F.nearHunting && F.near < TUT.closeAt && G.safe <= 0 && !G.inside && !G.seize && !msgs.open && !msgs.queue.length;
     if (close && !t.seen.noise && G.time - t.toolsAt > 1.5 && !G.lure && !G.shot) { startHold('noise'); return; }
-    if (close && t.seen.noise && !t.seen.boost && G.time - t.noiseAt > TUT.closeGap && G.boost <= 0 && !G.lure && !G.shot) { startHold('boost'); return; }
+    if (!fer() && close && t.seen.noise && !t.seen.boost && G.time - t.noiseAt > TUT.closeGap && G.boost <= 0 && !G.lure && !G.shot) { startHold('boost'); return; }
   }
 
   // things explained the first time they matter (one card each, never on top of another)
@@ -237,8 +266,8 @@ export function updateTutorial(dt) {
   if (quiet && !t.seen.cold && G.warm <= TUT.coldAt && G.started) { mark('cold'); note(TEXT.cold); return; }
   // every button has been introduced (the boost lesson was the last): say the controls can be moved and resized.
   // Once, at a calm moment, and never straight after another card.
-  if (quiet && t.seen.boost && !t.seen.controls && G.started && !t.hold && G.boost <= 0 && !G.seize && !(F.nearHunting && F.near < TUT.calmAt)
-    && G.time - (t.boostAt || 0) > TUT.controlsAfter && now() - (t.cardAt || 0) > TUT.cardGap) {
+  if (quiet && (fer() ? t.seen.back && t.seen.noise && !(G.sled.on && G.sled.v > 30) : t.seen.boost) && !t.seen.controls && G.started && !t.hold && G.boost <= 0 && !G.seize && !(F.nearHunting && F.near < TUT.calmAt)
+    && G.time - (t.boostAt || t.backAt || 0) > TUT.controlsAfter && now() - (t.cardAt || 0) > TUT.cardGap) {
     mark('controls'); note(fixedStick() ? TEXT.controls : TEXT.controlsFloat, { hi: ['pauseBtn'] }); return;
   }
   const inside = G.inside;
@@ -316,10 +345,15 @@ function endHold(used) {
   if (h.kind === 'boost') { mark('boost'); t.boostAt = G.time; }
   if ((h.kind === 'noise' || h.kind === 'boost') && !practice()) { if (used) introStep(h.kind === 'noise' ? 'intro_noisemaker_used' : 'intro_boost_used'); else if (!t.skipping) track('intro_skipped', { where: 'step_link', step: h.kind }); }
   // (the monster has finished listening: a beat from now it can hear you again)
-  if (h.kind === 'tools') { mark('tools'); t.toolsAt = G.time; hint(fixedStick() ? TEXT.hintCreep : TEXT.hintCreepFloat, G.time + TUT.creepHint); if (h.m) { h.m.state = 'wander'; h.m.st = 0; h.m.rest = 1.1; h.m.wp = null; } }
+  if (h.kind === 'tools') toolsDone(h.m);
   G.safe = Math.max(G.safe, TUT.grace);
   inp.active = false; inp.keys.clear();
   clearHold(); resetClock();
+}
+function toolsDone(m) {
+  const t = G.tut; if (!t) return;
+  mark('tools'); t.toolsAt = G.time; hint(fixedStick() ? TEXT.hintCreep : TEXT.hintCreepFloat, G.time + TUT.creepHint);
+  if (m) { m.state = 'wander'; m.st = 0; m.rest = 1.1; m.wp = null; }
 }
 export const tutHold = () => !!(G.tut && G.tut.hold);
 // A mission picked up again from its picture (level.js resumeMission): the first play carries on from where the
@@ -381,7 +415,7 @@ function paintHold() {
     skipBtn.hidden = true;
   } else {
     light([BTN[h.kind]], false);
-    const e = document.createElement('b'); e.textContent = TEXT[h.kind]; coachText.append(e);
+    const e = document.createElement('b'); e.textContent = h.kind === 'noise' && fer() ? TEXT.ferry.noise : TEXT[h.kind]; coachText.append(e);
     const go = document.createElement('small'); go.textContent = `Tap the flashing ${h.kind === 'noise' ? $('throwLbl').textContent || 'Throw' : 'Boost'} button.`; coachText.append(go);
     skipBtn.hidden = false;
   }

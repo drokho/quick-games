@@ -11,6 +11,7 @@ import { wakeIfDue } from '../monsters/index.js';
 import { bareName, capName } from '../monsters/names.js';
 import { tutEveryone, tutHides, tutJoin } from '../core/tutorial.js';
 import { hutAt } from '../world/buildings.js';
+import { backCount, boarding, ferrying, joinWords, seatAt } from '../sled/ferry.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 
 export const FOLLOW_GAP = 16;        // space between people in the train (kept tight so the tail stays near you; 22 before people were drawn 30% smaller)
@@ -26,11 +27,12 @@ export const has = id => G.party.some(f => f.role.id === id);
 
 export const member = id => G.party.find(f => f.role.id === id);
 // everyone out there this attempt who hasn't been taken has been found (see party/losses.js)
-export const allFound = () => G.party.length === G.roles.length - (G.lost ? G.lost.length : 0);
+export const allFound = () => (ferrying() ? backCount() : G.party.length) === G.roles.length - (G.lost ? G.lost.length : 0);   // (on the snowmobile: everyone is BACK)
 // what the people with you add up to (see the fields in party/people)
-export const partySpeed = () => G.party.reduce((k, f) => k * (f.role.speed || 1), 1);
-export const partyEdge = () => G.party.reduce((k, f) => k * (f.role.monsterEdge || 1), 1);
-export const partyShows = what => !!G.bonus.shows[what] || G.party.some(f => f.role.shows && f.role.shows[what]);
+// (on a level on the snowmobile what a person does starts once they are back, and is sled/ferry.js HELP; only the scientist's ring is this one)
+export const partySpeed = () => ferrying() ? 1 : G.party.reduce((k, f) => k * (f.role.speed || 1), 1);
+export const partyEdge = () => ferrying() ? 1 : G.party.reduce((k, f) => k * (f.role.monsterEdge || 1), 1);
+export const partyShows = what => !!G.bonus.shows[what] || G.party.some(f => f.role.shows && f.role.shows[what] && (f.safe || !ferrying()));
 
 // The point `back` units behind you along the way you came.
 export function pathBack(back) {
@@ -51,9 +53,9 @@ export function join(h) {
 }
 export function joinParty(role, x, y, text, pop, from, more) {
   G.party.push({ role, x, y, fx: 0 });
-  if (G.level && G.level.id) track('person_rescued', { level: G.level.id, from: from || 'hut', ...(more || {}) });
+  if (G.level && G.level.id) track('person_rescued', { level: G.level.id, from: from || 'hut', ...(more && more.start ? { start: true } : {}) });
   const first = tutJoin(role);          // the first play explains the first rescue (core/tutorial.js)
-  if (first) note(first.text, first.opts); else note(text);
+  if (first) note(first.text, first.opts); else if (ferrying()) joinWords(role, more && more.said); else note(text);
   G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });
   sfx.join(); buzz('medium');
   if (role.onJoin) role.onJoin(G.party[G.party.length - 1]);
@@ -77,8 +79,9 @@ export function updateTrain(dt) {
   let place = 0;
   if (G.mode !== 'ending') G.party.forEach(f => {
     // (once the repair has started the mechanic leaves the train and stays at the helicopter)
+    if (f.aboard || f.fall) return;                // on the snowmobile, or thrown off it (sled/ferry.js)
     if (f.seized || f.decoy || f.solo) return;   // held by a monster, out as a decoy, or running on their own on the descent (raid/descent.js)
-    const want = f.atJob ? G.escape.workSpot() : pathBack(++place * FOLLOW_GAP);
+    const want = f.atJob ? G.escape.workSpot() : f.safe ? f.home : ferrying() && boarding() ? seatAt() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, 150 * dt);
     // Walking or not is judged by speed, held for a moment, never by how far this one frame went: at a
@@ -100,6 +103,7 @@ export function updateTrain(dt) {
 // people's skills recharging, and anything else a person does every frame (see party/people)
 export function updatePeople(dt) {
   const playing = F.playing;
+  if (ferrying()) return;
   for (const r of G.roles) {
     if (r.recharge) {
       const key = r.recharge.cd, before = G[key]; G[key] = Math.max(0, before - dt);
@@ -113,10 +117,11 @@ export function updatePeople(dt) {
 }
 // a monster is at distance dp from you this frame: the people with a skill for that get their turn
 export function monsterNear(b, dp, kind) {
+  if (ferrying()) return;
   for (const f of G.party) if (f.role.onMonsterNear) f.role.onMonsterNear(f, b, dp, kind);
 }
 // what a grab costs, after anyone who softens it (nobody does yet)
-export const grabHurt = base => G.party.reduce((h, f) => f.role.onGrabModifier ? f.role.onGrabModifier(h, f) : h, base);
+export const grabHurt = base => ferrying() ? base : G.party.reduce((h, f) => f.role.onGrabModifier ? f.role.onGrabModifier(h, f) : h, base);
 
 // A small standing figure: coat, scarf, hat. You wear a dark coat and a red hat; the team wear their own colours.
 // People are drawn by party/figure.js. `drawFigure` is the old call (a coat and a hat colour).

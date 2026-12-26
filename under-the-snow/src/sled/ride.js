@@ -29,6 +29,7 @@ import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { BODY_R, solidR } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
+import { FERRY, aboard, boarding, drawFerryFlat, drawFerryUp, ferryPlate, ferrySetup, ferryStep, ferrying, garageStops, gotOff, gotOn, inGarage, passengerThrown, rider } from './ferry.js';
 import { drawFall, drawSledAt, drawSledKnocked, drawSledShadow, fallHeight, lampAt } from './art.js';
 
 export const SLED = {
@@ -58,6 +59,8 @@ export const SLED = {
 export const HAUL = [2, 4, 6];
 const RING = [[1000, 1900], [2300, 3500], [4300, 6200]], COUNT = [2, 3, 3];
 export const gateAt = () => ({ x: MAP_W / 2, y: MAP_H - 560 });
+// the south edge of where you can go: the base's wall on a supply run, the map's own edge on the mountain
+const southY = () => (G.garage ? MAP_H - 30 : gateAt().y);
 const kindParts = (kind, n) => (kind === 'radio' ? { elec: Math.ceil(n * 0.7), scrap: Math.floor(n * 0.3) } : kind === 'shed' ? { engine: Math.ceil(n * 0.7), scrap: Math.floor(n * 0.3) } : { elec: Math.floor(n * 0.3), engine: Math.floor(n * 0.2), scrap: n - Math.floor(n * 0.3) - Math.floor(n * 0.2) });
 
 // ---------- the map ----------
@@ -83,7 +86,18 @@ export function makeSledMap() {
       G.huts.push({ ...best, kind, chest: true, open: false, see: 0, tier: t, haul: kindParts(kind, HAUL[t]) });
     }
   }
-  // Trees and rocks: wide apart on the open snow, closer in groves you can thread or go round. A grid keeps the checks quick.
+  strew((x, y) => {
+    if (y > gate.y - 90) return false;
+    if (Math.abs(x - gate.x) < 230 && y > gate.y - 620) return false;                                  // the way out of the gate
+    if (Math.abs(x - gate.x) < 420 && y > gate.y - 260) return false;
+    return !G.huts.some(h => Math.hypot(h.x - x, h.y - y) < 150 || (Math.abs(x - h.x) < 110 && y > h.y && y < h.y + 300));     // round a cabin, and the run up to its door
+  }, { bottom: MAP_H - 20, n: 760, groves: 46, groveTo: gate.y - 700 });
+  terrainLayout(start);
+  return start;
+}
+// Trees and rocks for riding among: wide apart on the open snow, closer in groves you can thread or go round. `ok(x, y)`:
+// may one stand here? A grid keeps the checks quick.
+export function strew(ok, { bottom, n, groves, groveTo }) {
   const cell = 160, grid = new Map(), key = (x, y) => Math.floor(x / cell) + '|' + Math.floor(y / cell);
   const fits = (o, gap) => {
     const cx = Math.floor(o.x / cell), cy = Math.floor(o.y / cell);
@@ -91,21 +105,16 @@ export function makeSledMap() {
     return true;
   };
   const put = (x, y, gap, rocks) => {
-    if (x < 20 || x > MAP_W - 20 || y < 40 || y > gate.y - 90) return;
-    if (Math.abs(x - gate.x) < 230 && y > gate.y - 620) return;                                  // the way out of the gate
-    if (Math.abs(x - gate.x) < 420 && y > gate.y - 260) return;
-    if (G.huts.some(h => Math.hypot(h.x - x, h.y - y) < 150 || (Math.abs(x - h.x) < 110 && y > h.y && y < h.y + 300))) return;     // round a cabin, and the run up to its door
+    if (x < 20 || x > MAP_W - 20 || y < 40 || !ok(x, y)) return;
     const o = Math.random() < rocks ? { x, y, rock: true, s: rand(0.9, 1.7), v: Math.random() } : { x, y, s: rand(0.85, 1.4), v: Math.random() };
     if (!fits(o, gap)) return;
     G.scenery.push(o); const k = key(x, y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o);
   };
-  for (let i = 0; i < 760; i++) put(rand(20, MAP_W - 20), rand(40, MAP_H - 20), 120, 0.24);
-  for (let g = 0; g < 46; g++) {
-    const gx = rand(100, MAP_W - 100), gy = rand(200, gate.y - 700), gr = rand(130, 300);
+  for (let i = 0; i < n; i++) put(rand(20, MAP_W - 20), rand(40, bottom), 120, 0.24);
+  for (let g = 0; g < groves; g++) {
+    const gx = rand(100, MAP_W - 100), gy = rand(200, groveTo), gr = rand(130, 300);
     for (let i = 0, n = gr / 8; i < n; i++) { const a = rand(0, 6.283), r = gr * Math.sqrt(Math.random()); put(gx + Math.cos(a) * r, gy + Math.sin(a) * r * 1.15, 58, 0.12); }
   }
-  terrainLayout(start);
-  return start;
 }
 
 // (from reset() in level.js)
@@ -113,6 +122,7 @@ export function sledSetup() {
   const p = G.player;
   G.sled = { x: p.x, y: p.y, a: -Math.PI / 2, vx: 0, vy: 0, v: 0, lean: 0, on: true, armed: false, still: 0, throwT: 0, fall: null, track: [], crashes: 0, bumpT: 0, out: false, joined: 0, hits: 0, far: 0, told: {}, cabins: 0, look: { x: 0, y: 0 }, free: !!G.level.free };
   p.fx = 0; p.fy = -1;
+  if (G.level.ferry) ferrySetup(G.sled);
 }
 export const riding = () => !!G.sled && G.sled.on;
 export const sledBusy = () => !!G.sled && (G.sled.on || !!G.sled.fall);          // you are not on your own feet
@@ -133,17 +143,19 @@ export function sledMove(dt) {
   return true;
 }
 function ride(dt, dir) {
-  const s = G.sled, p = G.player, boosted = G.boost > 0 ? BOOST_SPEED * 0.9 : 1, top = SLED.top * boosted;
+  const s = G.sled, p = G.player, boosted = G.boost > 0 ? BOOST_SPEED * 0.9 : 1, two = !!aboard(), top = SLED.top * boosted * (s.tune || 1) * (two ? FERRY.top : 1);
   s.bumpT = Math.max(0, s.bumpT - dt);
   let want = 0, turn = 0;
-  if (s.stop) { dir = null; if (s.v < 16) { s.stop = false; getOff(); return; } }
+  if (boarding()) { s.v = s.vx = s.vy = 0; dir = null; }                // someone is climbing on behind you
+  if (s.stop === 'home') { dir = null; if (s.v < 40 || !two) s.stop = false; }     // bringing someone in: it pulls up by itself (sled/ferry.js)
+  else if (s.stop) { dir = null; if (s.v < 16) { s.stop = false; getOff(); return; } }
   if (dir) {
-    const d = angDiff(s.a, Math.atan2(dir[1], dir[0])), k = clamp(s.v / SLED.top, 0, 1), rate = SLED.turnSlow + (SLED.turnFast - SLED.turnSlow) * k;
+    const d = angDiff(s.a, Math.atan2(dir[1], dir[0])), k = clamp(s.v / SLED.top, 0, 1), rate = (SLED.turnSlow + (SLED.turnFast - SLED.turnSlow) * k) * (two ? FERRY.turn : 1);
     turn = clamp(d, -rate * dt, rate * dt); s.a += turn;
     // (pointed well away from where it is going it eases off by itself, so a turn is tighter: one thumb is enough)
     want = top * dir[2] * (Math.abs(d) > 2 ? 0.22 : 1 - 0.42 * Math.min(1, Math.abs(d) / 1.6));
   }
-  const rate = want > s.v ? SLED.accel * (G.boost > 0 ? 2 : 1) : s.stop ? SLED.brake * 1.3 : dir ? SLED.brake * 0.55 : SLED.coast;
+  const rate = want > s.v ? SLED.accel * (two ? FERRY.accel : 1) * (G.boost > 0 ? 2 : 1) : s.stop ? SLED.brake * 1.3 : dir ? SLED.brake * 0.55 : SLED.coast;
   s.v += clamp(want - s.v, -rate * dt, rate * dt);
   if (s.v < 1 && !want) s.v = 0;
   s.lean += (clamp(turn / Math.max(dt, 0.001) / 1.7, -1, 1) * Math.min(1, s.v / 90) - s.lean) * Math.min(1, dt * 9);
@@ -152,8 +164,7 @@ function ride(dt, dir) {
   s.vx += (Math.cos(s.a) * s.v - s.vx) * g; s.vy += (Math.sin(s.a) * s.v - s.vy) * g;
   const ox = s.x, oy = s.y;
   s.x += s.vx * dt; s.y += s.vy * dt;
-  const gate = gateAt();
-  const cx = clamp(s.x, 40, MAP_W - 40), cy = clamp(s.y, 70, gate.y - 18);
+  const cx = clamp(s.x, 40, MAP_W - 40), cy = clamp(s.y, 70, southY() - 18);
   if (cx !== s.x || cy !== s.y) { s.x = cx; s.y = cy; s.v = Math.min(s.v, 90); }
   const hit = strikes();
   if (hit) { s.x = ox; s.y = oy; collide(hit); if (s.fall) return; }
@@ -168,7 +179,7 @@ function ride(dt, dir) {
   }
   // stopped by a cabin's door that has not been opened: off you get
   s.still = !dir && s.v < 10 ? s.still + dt : 0;
-  if (s.still > 0.25 && !s.stayed && F.playing) { const h = doorNear(); if (h) getOff(h); }
+  if (s.still > 0.25 && !s.stayed && F.playing) { const h = doorNear(), c = h ? null : cocoonNear(); if (h) getOff(h); else if (c) getOff(null, c); }
   s.stayT = Math.max(0, (s.stayT || 0) - dt); if (s.v > 25 || s.stayT <= 0) s.stayed = false;
 }
 // what the machine has run into, if anything: { x, y, r } a tree or rock, or { wall, nx, ny }
@@ -184,6 +195,13 @@ function strikes() {
     if (Math.abs(dx) >= ex || Math.abs(dy) >= ey) continue;
     return ex - Math.abs(dx) < ey - Math.abs(dy) ? { h, nx: Math.sign(dx) || 1, ny: 0 } : { h, nx: 0, ny: Math.sign(dy) || 1 };
   }
+  if (G.garage) {
+    if (inGarage(s.x, s.y, SLED.r)) { const g = G.garage, dx = s.x - g.x, dy = s.y - (g.y - FERRY.gd / 2), ex = FERRY.gw / 2 + SLED.r, ey = FERRY.gd / 2 + SLED.r; return ex - Math.abs(dx) < ey - Math.abs(dy) ? { h: g, nx: Math.sign(dx) || 1, ny: 0 } : { h: g, nx: 0, ny: Math.sign(dy) || 1 }; }
+    // a cocoon, and the helicopter on its pad
+    const round = (o, r) => { const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1; return d < r + SLED.r ? { nx: dx / d, ny: dy / d } : null; };
+    for (const c of G.cocoons || []) if (!c.freed) { const q = round(c, 13); if (q) return q; }
+    if (G.escape.id === 'helicopter') return round({ x: G.pad.x, y: G.pad.y - 14 }, 24);
+  }
   return null;
 }
 function collide(q) {
@@ -196,24 +214,30 @@ function collide(q) {
   s.x += q.nx * 1.6; s.y += q.ny * 1.6;
   const along = Math.atan2(s.vy, s.vx); if (s.v > 24) s.a += clamp(angDiff(s.a, along), -0.12, 0.12);
 }
+// Somewhere to land, thrown the way `a`: clear of everything, over what was hit or round the side of it (`not`: a spot already taken)
+export function landing(a, side, fars, not) {
+  const s = G.sled;
+  for (const off of [0.55 * side, -0.55 * side, 0.95 * side, -0.95 * side, 1.4 * side, -1.4 * side, 1.9 * side, -1.9 * side, 2.5 * side, -2.5 * side, Math.PI]) {
+    for (const far of fars) {
+      const x = clamp(s.x + Math.cos(a + off) * far, 50, MAP_W - 50), y = clamp(s.y + Math.sin(a + off) * far, 90, southY() - 24);
+      if (not && Math.hypot(not.x - x, not.y - y) < 26) continue;
+      if (G.scenery.some(o => Math.hypot(o.x - x, o.y - y) < solidR(o) + 12) || G.huts.some(h => [0.2, 0.4, 0.6, 0.8, 1].some(k => Math.abs(h.x - s.x - (x - s.x) * k) < HUT_W / 2 + 9 && Math.abs(h.y - s.y - (y - s.y) * k) < HUT_D / 2 + 9))) continue;      // (never over a building)
+      if (G.garage && [0.25, 0.5, 0.75, 1].some(k => inGarage(s.x + (x - s.x) * k, s.y + (y - s.y) * k, 9))) continue;
+      return { x, y };
+    }
+  }
+  return null;
+}
 // You come off: the machine stops where it is, you land ahead of it in the snow. (why: tree, rock, building, or a monster)
 export function throwRider(why) {
   const s = G.sled, p = G.player; if (!s || !s.on) return;
   const caught = why === 'monster', a = caught ? s.a + rand(-0.5, 0.5) : s.a, side = Math.random() < 0.5 ? 1 : -1;
   s.on = false; s.stop = false; s.armed = false; s.crashes++;
-  // land clear of everything: over it, or round the side of what was hit
-  let to = null;
-  for (const off of [0.55 * side, -0.55 * side, 0.95 * side, -0.95 * side, 1.4 * side, -1.4 * side, 1.9 * side, -1.9 * side, 2.5 * side, -2.5 * side, Math.PI]) {
-    for (const far of [SLED.tossed, 52, 100]) {
-      const x = clamp(s.x + Math.cos(a + off) * far, 50, MAP_W - 50), y = clamp(s.y + Math.sin(a + off) * far, 90, gateAt().y - 24);
-      if (G.scenery.some(o => Math.hypot(o.x - x, o.y - y) < solidR(o) + 12) || G.huts.some(h => [0.2, 0.4, 0.6, 0.8, 1].some(k => Math.abs(h.x - s.x - (x - s.x) * k) < HUT_W / 2 + 9 && Math.abs(h.y - s.y - (y - s.y) * k) < HUT_D / 2 + 9))) continue;      // (never over a building)
-      to = { x, y }; break;
-    }
-    if (to) break;
-  }
+  let to = landing(a, side, [SLED.tossed, 52, 100]);
   if (!to) to = { x: s.x, y: s.y + 30 };
   s.fall = { t: 0, x0: s.x, y0: s.y, x1: to.x, y1: to.y, a: Math.atan2(to.y - s.y, to.x - s.x), kind: Math.random() < 0.55 ? 0 : 1, side, landed: false, why, a0: s.a, slew: side * -rand(0.35, 0.7), hard: caught ? 1 : 0.8 };
   s.v = s.vx = s.vy = 0; s.lean = 0; s.still = 0;
+  if (s.ferry) passengerThrown(why, a, side);
   G.boost = 0; prewarm('player');
   // whatever hit you needs a while to come round again, and the others lose you for a moment: time to get back on
   for (const b of G.beasts) { const d = dist(b, s); b.run = 0; b.daze = Math.max(b.daze || 0, SLED.daze + (caught && d < 110 ? 2.5 : 0)); b.state = 'wander'; b.st = 0; b.strikeT = 0; if (d < 420) { const g = Math.atan2(b.y - s.y, b.x - s.x); b.wp = { x: clamp(s.x + Math.cos(g) * 280, 60, MAP_W - 60), y: clamp(s.y + Math.sin(g) * 280, 60, MAP_H - 60) }; b.wt = 4; } }
@@ -234,20 +258,22 @@ function tumble(dt) {
   if (f.t > 1.18 && f.t < 1.32 && Math.random() < dt * 60) G.parts.push({ x: p.x + c * 8, y: p.y + n * 8, vx: rand(-45, 45), vy: rand(-45, 45), life: 0.35, max: 0.35, r: rand(0.8, 1.7), z: rand(8, 13) });       // shaking it off
   if (f.t < SLED.tumble + SLED.up) return;
   s.fall = null; s.armT = 0; G.path = [{ x: p.x, y: p.y }];
-  if (f.why !== 'monster') first('thrown', 'You hit something and came off. Nothing is broken. Walk back to the snowmobile to get on again. Ride slower among the trees, and look ahead in the headlight.');
+  if (f.why !== 'monster') first('thrown', 'You hit something and came off. ' + (rider() ? 'You are both fine.' : 'Nothing is broken.') + ' Walk back to the snowmobile to get on again. Ride slower among the trees, and look ahead in the headlight.');
   else first('knocked', 'The leviathan hit the snowmobile and threw you off. Get back on before the leviathan comes round again, or creep away and let it lose you.');
 }
 // ---------- on and off ----------
 const doorSpot = h => ({ x: h.x + doorOf(h.kind).off, y: h.y + HUT_D / 2 + 20 });
-export const doorNear = (R = SLED.doorR) => { const s = G.sled; return G.huts.find(h => !h.open && dist(doorSpot(h), s) < R) || null; };
-function clearSpot(x, y) { return x > 34 && x < MAP_W - 34 && y > 64 && y < gateAt().y - 20 && !G.scenery.some(o => Math.hypot(o.x - x, o.y - y) < solidR(o) + BODY_R + 1) && !G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + 4 && Math.abs(h.y - y) < HUT_D / 2 + 4); }
-function getOff(h) {
-  const s = G.sled, p = G.player, toward = h ? Math.atan2(doorSpot(h).y - s.y, doorSpot(h).x - s.x) : s.a + Math.PI / 2;
+export const doorNear = (R = SLED.doorR) => { const s = G.sled; return G.huts.find(h => (h.role ? !h.found && !rider() : !h.open) && dist(doorSpot(h), s) < R) || null; };
+const cocoonNear = () => (ferrying() && !rider() ? (G.cocoons || []).find(c => !c.freed && dist(c, G.sled) < 74) || null : null);
+function clearSpot(x, y) { return x > 34 && x < MAP_W - 34 && y > 64 && y < southY() - 20 && !inGarage(x, y, 5) && !G.scenery.some(o => Math.hypot(o.x - x, o.y - y) < solidR(o) + BODY_R + 1) && !G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + 4 && Math.abs(h.y - y) < HUT_D / 2 + 4); }
+function getOff(h, at) {
+  const s = G.sled, p = G.player, toward = at ? Math.atan2(at.y - s.y, at.x - s.x) : h ? Math.atan2(doorSpot(h).y - s.y, doorSpot(h).x - s.x) : s.a + Math.PI / 2;
   let to = null;
   for (const d of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const x = s.x + Math.cos(toward + d) * 19, y = s.y + Math.sin(toward + d) * 19; if (clearSpot(x, y)) { to = { x, y }; break; } }
   if (!to) return;
   s.on = false; s.v = s.vx = s.vy = 0; s.armed = false; s.armT = 0; s.still = 0; s.lean = 0;
   p.x = to.x; p.y = to.y; p.fx = Math.cos(toward); p.fy = Math.sin(toward); G.path = [{ x: p.x, y: p.y }];
+  if (s.ferry) gotOff();
   sfx.door(); buzz('light');
 }
 function getOn() {
@@ -255,16 +281,17 @@ function getOn() {
   s.on = true; s.v = s.vx = s.vy = 0; s.still = 0; s.stayed = true; s.stayT = 3;       // (stayed: do not get straight off again beside the door)
   p.x = s.x; p.y = s.y; p.fx = Math.cos(s.a); p.fy = Math.sin(s.a);
   tone(60, 110, 0.3, 0.3, 'sawtooth'); buzz('light');
+  if (s.ferry) gotOn();
 }
 export function sledButton() {
   const s = G.sled; if (!s || G.mode !== 'play' || s.fall) return;
   if (s.on) s.stop = true; else if (nearSled()) getOn();
 }
-const nearSled = () => !G.sled.on && !G.sled.fall && !G.inside && dist(G.player, G.sled) < 46;
+const nearSled = () => !G.sled.locked && !G.sled.over && !G.sled.on && !G.sled.fall && !G.inside && dist(G.player, G.sled) < 46;
 // what the button says now, or null for none
 export const sledButtonText = () => (!G.sled || G.mode !== 'play' || G.sled.fall ? null : G.sled.on ? 'Get off' : nearSled() ? 'Get on' : null);
 // On foot the machine is something you walk round, and into (that is how you get on); and nothing goes through the base's wall.
-export function sledBlocks(ox, oy, nx, ny) { return ny > gateAt().y - 16; }
+export function sledBlocks(ox, oy, nx, ny) { return G.garage ? garageStops(ox, oy, nx, ny) : ny > gateAt().y - 16; }
 
 // ---------- every frame, after the ground has had its say (level.js) ----------
 export function sledStep(dt) {
@@ -280,9 +307,10 @@ export function sledStep(dt) {
   } else {
     s.armT = (s.armT || 0) + dt;
     const m = dist(p, s);
-    if (m > SLED.arm || (s.armT > 1.6 && m > SLED.on + 5)) s.armed = true;
-    if (s.armed && !G.inside && m < SLED.on) getOn();
+    if (m > SLED.arm || (s.armT > 1.6 && m > SLED.on + 5) || s.armT > 2.4) s.armed = true;
+    if (s.armed && !s.locked && !G.inside && m < SLED.on) getOn();
   }
+  if (s.ferry) { ferryStep(dt); return; }
   // cards, each once: how to ride, and, with the first thing found, that it counts only at home
   if (G.time > 0.4 || G.t > 0.8) first('ride', 'Push the stick the way you want to go, and further to ride faster. The snowmobile takes time to turn, so look ahead in the headlight. The signs with a crate point to cabins: stop at a door to get off. The engine is loud, and the leviathans can hear it from a long way off.');
   const n = G.huts.reduce((k, h) => k + (h.open ? 1 : 0), 0);
@@ -300,7 +328,7 @@ function place(b, far) {
   const s = G.sled, p = G.player;
   for (let i = 0; i < 24; i++) {
     const a = s.a + (i % 2 ? 1 : -1) * rand(0.8, 2.4), x = p.x + Math.cos(a) * far, y = p.y + Math.sin(a) * far;
-    if (x < 80 || x > MAP_W - 80 || y < 80 || y > gateAt().y - 200) continue;
+    if (x < 80 || x > MAP_W - 80 || y < 80 || y > (G.garage ? MAP_H - 80 : gateAt().y - 200)) continue;
     b.x = x; b.y = y; b.a = Math.atan2(p.y - y, p.x - x); b.hist = []; b.trail = []; b.state = 'wander'; b.st = 0; b.wp = null; return true;
   }
   return false;
@@ -311,13 +339,13 @@ function place(b, far) {
 // now, how fast it goes, how sharply it turns and the point it heads for.
 export function sledHunt(b, dt, dp) {
   const s = G.sled; if (!s || s.free) return s && s.free ? { deaf: true } : null;
-  if (G.time < SLED.quiet) return { deaf: true };
+  if (s.ferry ? s.on && G.time < s.from : G.time < SLED.quiet) return { deaf: true };
   b.tired = Math.max(0, (b.tired || 0) - dt); b.daze = Math.max(0, (b.daze || 0) - dt);
   if (b.daze > 0) return { deaf: true };                               // you have just been thrown: time to get up and back on
   if (!s.on) { b.run = 0; return b.tired > 0 && dp > 170 ? { deaf: true } : null; }
   if (dp > 1300 && b.state !== 'hunt') place(b, 760);
   if (b.tired > 0) return { deaf: true };
-  const late = clamp(G.time / 210, 0, 1);
+  const late = s.ferry ? 0.7 * G.party.length / (G.roles.length || 4) : clamp(G.time / 210, 0, 1);
   if (b.state === 'hunt') {
     b.run = (b.run || 0) + dt;
     if (b.run > SLED.tire[0] + (SLED.tire[1] - SLED.tire[0]) * late) { b.run = 0; b.tired = SLED.rest[0] + (SLED.rest[1] - SLED.rest[0]) * late; return { deaf: true }; }
@@ -341,44 +369,48 @@ export function sledHunt(b, dt, dp) {
 export function drawSledHud(top) {
   const s = G.sled; if (!s || G.mode !== 'play') return;
   const got = Object.keys(PART_NAMES).reduce((n, k) => n + (G.partsGot[k] || 0), 0), m = Math.round(Math.hypot(G.player.x - gateAt().x, G.player.y - gateAt().y) / 10);
-  const text = `${got} part${got === 1 ? '' : 's'}  ·  Base ${m} m`;
+  const text = s.ferry ? ferryPlate() : `${got} part${got === 1 ? '' : 's'}  ·  Base ${m} m`;
+  if (!text) return;
   ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(text).width + 24, x = ctx.canvas.clientWidth / 2 - w / 2, y = top;
+  const w = ctx.measureText(text).width + 24, x = ctx.canvas.clientWidth / 2 - w / 2, y = s.ferry ? 101 : top;      // (under the row of people, where a level has one)
   ctx.fillStyle = 'rgba(22,32,44,.8)'; ctx.beginPath(); ctx.roundRect(x, y - 12, w, 24, 12); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.fillText(text, x + 12, y + 0.5); ctx.textBaseline = 'alphabetic';
 }
 
 // ---------- drawing ----------
-const loadNow = () => { const n = haulCount(); return n >= 12 ? 2 : n >= 1 ? 1 : 0; };
+const loadNow = () => { if (ferrying()) return 0; const n = haulCount(); return n >= 12 ? 2 : n >= 1 ? 1 : 0; };
 export function drawSledFlat() {
   const s = G.sled; if (!s) return;
+  if (s.ferry) drawFerryFlat();
   // the track: a packed band with a groove either side
   strokeTrail(s.track, 60, '104,130,166', 0.34, 11, 0, 0, false); strokeTrail(s.track, 60, '244,248,252', 0.4, 4.5, 0, 0, false);
   if (G.end && G.end.gone) return;
   // the groove where you slid, and your shadow while you are in the air
   for (const g of s.groove || []) if (vis(g.x1, g.y1, 60)) { ctx.lineCap = 'round'; for (const [w, col] of [[14, 'rgba(244,249,254,.6)'], [8.5, 'rgba(84,108,146,.6)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke(); } }
   if (s.fall) { const f = s.fall, h = fallHeight(f.kind, f.side, f.t), k = 1 - Math.min(0.5, h / 60); ctx.save(); ctx.translate(G.player.x, G.player.y); ctx.rotate(f.a); ctx.fillStyle = `rgba(30,44,70,${0.32 * k})`; ctx.beginPath(); ctx.ellipse(0, 0, 13 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
-  if (vis(s.x, s.y, 60)) drawSledShadow(s.x, s.y, s.a);
-  if (!s.on && !s.fall && G.mode === 'play' && vis(s.x, s.y, 80)) { const k = (G.t * 0.7) % 1; ctx.strokeStyle = `rgba(236,130,60,${0.7 * (1 - k)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, 18 + k * 20, 0, 7); ctx.stroke(); }
+  if (!s.locked && vis(s.x, s.y, 60)) drawSledShadow(s.x, s.y, s.a);
+  if (!s.on && !s.fall && !s.locked && G.mode === 'play' && vis(s.x, s.y, 80)) { const k = (G.t * 0.7) % 1; ctx.strokeStyle = `rgba(236,130,60,${0.7 * (1 - k)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, 18 + k * 20, 0, 7); ctx.stroke(); }
 }
 export function drawSledUp(put, psc) {
   const s = G.sled; if (!s || (G.end && G.end.gone)) return;
+  if (s.ferry) drawFerryUp(put);
+  if (s.locked) return;
   const shake = s.on && s.v > 20 ? Math.sin(G.t * 47) * 0.35 * s.v / SLED.top : s.on ? Math.sin(G.t * 38) * 0.18 : 0;
   const w = s.fall && s.fall.t < 0.85 ? s.fall : null;
   if (w && vis(s.x, s.y, 80)) {
     // it digs its nose in, goes up on one ski and drops back
     const q = Math.round(w.t * 40) / 40, tip = -Math.sign(w.slew) * 0.62 * w.hard * (q < 0.55 ? Math.sin(q / 0.55 * Math.PI) : -0.12 * Math.sin((q - 0.55) / 0.3 * Math.PI)), dip = 0.3 * w.hard * Math.exp(-7 * q) * Math.min(1, q * 25);
     put(s.y, () => drawSledKnocked(s.x, s.y, s.a, tip, dip, loadNow()));
-  } else if (vis(s.x, s.y, 80)) put(s.y, () => drawSledAt(s.x, s.y, s.a, { lean: s.lean, load: loadNow(), on: s.on && psc > 0.02, lift: shake }));
+  } else if (vis(s.x, s.y, 80)) put(s.y, () => drawSledAt(s.x, s.y, s.a, { lean: s.lean, load: loadNow(), on: s.on && psc > 0.02, lift: shake, who: aboard() ? aboard().role.id : null }));
   const f = s.fall;
   if (f) put(G.player.y + 0.5, () => drawFall(G.player.x, G.player.y, f.a, f.kind, f.side, f.t));
 }
 // the headlight, for core/night.js: where it is, which way, and how strong (dimmer once you are off it)
 export const SLED_BEAM = { reach: 700, half: 0.56, pool: 78 };
 export const SLED_PARKED = { reach: 330, half: 0.5, pool: 60 };
-export function sledLamp() { const s = G.sled; if (!s || (G.end && G.end.gone)) return null; return { x: s.x + Math.cos(s.a) * 14, y: s.y + Math.sin(s.a) * 14, a: s.a, o: s.on ? SLED_BEAM : SLED_PARKED, lv: s.on ? 1 : 0.7 }; }
+export function sledLamp() { const s = G.sled; if (!s || s.locked || (G.end && G.end.gone)) return null; return { x: s.x + Math.cos(s.a) * 14, y: s.y + Math.sin(s.a) * 14, a: s.a, o: s.on ? SLED_BEAM : SLED_PARKED, lv: s.on ? 1 : 0.7 }; }
 export function drawSledGlow() {
-  const s = G.sled; if (!s || (G.end && G.end.gone) || !vis(s.x, s.y, 80)) return;
+  const s = G.sled; if (!s || s.locked || (G.end && G.end.gone) || !vis(s.x, s.y, 80)) return;
   const q = lampAt(s.x, s.y, s.a), away = Math.sin(s.a) < -0.35;
   if (away) { ctx.fillStyle = 'rgba(255,60,44,.75)'; ctx.beginPath(); ctx.arc(s.x - Math.cos(s.a) * 16, Y(s.y - Math.sin(s.a) * 16) - 6, 1.5, 0, 7); ctx.fill(); return; }
   ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(q.x, q.y, 0.5, q.x, q.y, 13); g.addColorStop(0, 'rgba(255,246,214,.9)'); g.addColorStop(0.3, 'rgba(255,236,180,.35)'); g.addColorStop(1, 'rgba(255,226,160,0)');

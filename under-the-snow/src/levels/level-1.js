@@ -34,6 +34,15 @@ export const LEVEL_1 = {
   // where it sits on the mountain map (src/meta/overworld.js): order along the path, the zone it's drawn
   // in, and how many people you must have saved in all before it opens
   overworld: { order: 1, zone: 'pines', needs: 0 },
+  // PLAYED ON THE SNOWMOBILE (the owner, 2026-12-26: "you get dropped in, you get the ski, you pick up an person at a time and
+  // bring them back to a central location"): sled/ferry.js. `on: false` puts the walking level above back, unchanged. What is
+  // listed here replaces the same fields above.
+  ferry: {
+    on: true,
+    mapSize: [6800, 8000],
+    loot: { supplyHuts: 11, bumps: 26 },
+    briefing: { text: 'A drilling company\'s research team went quiet on the pine slopes two nights ago. You will be dropped near their garage, where the company says a snowmobile is waiting. It carries one passenger: find all four and bring them back to the helicopter, one at a time. The helicopter won\'t start until someone fixes it. The leviathan has already taken one of them: Ansel is alive in a cocoon out on the snow.' }
+  },
   // what the briefing card says before you drop in
   briefing: { text: 'A research team went quiet on the pine slopes two nights ago. Their helicopter is still on its pad, but it won\'t start. Find all four and get them to the helicopter. The leviathan has already taken one of them: Ansel is alive in a cocoon out on the snow.' }
 };

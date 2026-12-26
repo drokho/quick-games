@@ -8,11 +8,13 @@ import { sceneryFits } from './props.js';
 import { terrainLayout } from './terrain/index.js';
 import { makeRaidMap } from '../raid/descent.js';
 import { makeSledMap } from '../sled/ride.js';
+import { makeFerryMap } from '../sled/ferry.js';
 
 export let MAP_W = 4400, MAP_H = 5800;   // the snowfield, in world units (a phone screen shows about 470 x 1500 of it)
 export function setMapSize(w, h) { MAP_W = w; MAP_H = h; }
 
 export function makeMap() {
+  if (G.level.ferry) return makeFerryMap();                     // a mountain level on the snowmobile (sled/ferry.js)
   if (G.level.sled) return makeSledMap();                       // a supply run on the snowmobile (sled/ride.js)
   if (G.level.raid) return makeRaidMap();                       // the descent is laid out by hand (raid/descent.js)
   const sx = Math.max(0, Math.min(800, MAP_W / 2 - 300));       // (a narrow map keeps you off its edges)

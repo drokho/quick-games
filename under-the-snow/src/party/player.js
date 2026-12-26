@@ -18,6 +18,7 @@ import { canStep, doorPull, hutAt } from '../world/buildings.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { ferrying, takesPassenger } from '../sled/ferry.js';
 import { drawSledFlat, drawSledUp, riding, sledBusy, sledMove, throwRider } from '../sled/ride.js';
 
 export const PLAYER_SPEED = 95;      // world units a second
@@ -189,6 +190,7 @@ export function die(cause, by) {
 // grabbed again for SAFE_TIME. At zero health the run ends.
 export function grab(b, who) {
   if (who !== G.player) { seize(b, who); return; }   // one of your people: it drags them off (party/losses.js)
+  if (riding() && takesPassenger(b)) return;         // someone was riding behind you: it goes for them (sled/ferry.js)
   G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
   const hurt = grabHurt(grabCost());
   G.hp -= hurt;
@@ -290,12 +292,12 @@ export function drawPartyFlat(psc) {
     ctx.beginPath(); ctx.ellipse(p.x + 7 * dk * PS, p.y + 5 * dk * PS, 11 * psc * big * PS, 7 * psc * big * PS, 0.4, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(52,74,108,.4)';
   }
-  for (const f of G.party) { if (f.gone) continue; ctx.beginPath(); ctx.ellipse(f.x + 7 * PS, f.y + 5 * PS, 11 * PS, 7 * PS, 0.4, 0, 7); ctx.fill(); }
+  for (const f of G.party) { if (f.gone || f.aboard || f.fall) continue; ctx.beginPath(); ctx.ellipse(f.x + 7 * PS, f.y + 5 * PS, 11 * PS, 7 * PS, 0.4, 0, 7); ctx.fill(); }
   if (G.mode === 'play' && G.boost > 0) {
     // a speed boost: a yellow ring under everyone, counting down
     ctx.strokeStyle = 'rgba(242,165,22,.95)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
     for (const f of [p, ...G.party]) {
-      if (f.atJob || f.gone) continue;
+      if (f.atJob || f.gone || f.aboard || f.safe) continue;
       ctx.beginPath(); ctx.arc(f.x, f.y, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(G.boost / G.boostOf, 0, 1)); ctx.stroke();
     }
   }
@@ -310,7 +312,7 @@ export function drawPartyFlat(psc) {
 export function drawParty(put, psc) {
   const p = G.player;
   const flash = G.safe > 0 && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2;      // (not in the raid's scene: every take in it would set everybody blinking)
-  G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? walkOf(f, i) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
+  G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone && !f.aboard && !f.fall) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? walkOf(f, i) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge && !ferrying()) drawCharge(f); }); });
   if (G.sled) drawSledUp(put, psc);
   if (!p.gone && !(G.sled && sledBusy())) put(p.y, () => drawPlayer(p));
 }

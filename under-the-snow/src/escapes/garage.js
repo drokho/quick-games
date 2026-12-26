@@ -117,9 +117,10 @@ function drawSled(q, riders) {
 
 // The garage, seen from the front. (pad.x, pad.y) is the middle of the door's sill.
 // (`empty`: the door up and nothing inside, for an attempt after the snowmobiles have gone: escapes/gone.js)
-export function drawGarage(empty) {
-  const pd = G.pad, e = G.end, x = pd.x, gy = Y(pd.y);
-  const k = e || empty === true ? 1 : forced(), jolt = empty === true ? 0 : (G.fix.jolt || 0) * (G.fix.on ? 1 : 0);
+// (`at`: another garage somewhere else, { x, y, k (how far its door is up), jolt }: the one with your snowmobile, sled/ferry.js)
+export function drawGarage(empty, at) {
+  const pd = at || G.pad, e = at ? null : G.end, x = pd.x, gy = Y(pd.y);
+  const k = at ? at.k : e || empty === true ? 1 : forced(), jolt = at ? at.jolt : empty === true ? 0 : (G.fix.jolt || 0) * (G.fix.on ? 1 : 0);
   ctx.save(); ctx.translate(x, gy);
   // The photographed garage: its front wall in three pieces (left of the door, the door's own
   // width, right of it), so the wall is the real width and the doorway is exactly the real one.

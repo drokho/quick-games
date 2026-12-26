@@ -48,6 +48,16 @@ function cargo(n) {
   if (n > 1) f.push(...box(-23.4, -17.4, 4.4, 14.8, 18.6, 'tarp'));
   return f;
 }
+// Somebody else on it, or coming off it: the same body with their own colours. Their shapes are the materials with a 2 in front.
+const DRESS = {};
+let dress = null;
+const second = (faces, who) => faces.filter(f => f.m !== 'bob' || LOOKS[who].hat[0] === 'knit').map(f => ({ ...f, m: '2' + f.m }));
+function wear(who) {
+  if (!who || DRESS[who]) return dress = who ? DRESS[who] : null;
+  const L = LOOKS[who] || LOOKS.player, lift = (h, n) => hex(h).map(v => Math.min(255, v + n));
+  return dress = DRESS[who] = { '2legs': hex(L.trousers), '2boots': hex(L.boots), '2coat': lift(L.coat, 8), '2gloves': lift(L.gloves, 16), '2pack': hex(L.packColor || L.coat), '2scarf': hex(L.scarf), '2skin': hex(L.skin), '2hat': hex(L.hat[1]), '2bob': hex(L.hat[2] || '#ffffff') };
+}
+const behind = who => parts['b' + who] || (parts['b' + who] = second(riderFaces(true), who));
 const rider = () => parts.rider || (parts.rider = riderFaces());
 const Lk = () => LOOKS.player;
 let COL = null;
@@ -58,7 +68,7 @@ function colours() {
 }
 export const shadeOf = (f, light, up) => shade(f, light, up);
 const shade = (f, light, up) => {
-  const c = colours()[f.m] || [200, 0, 200];
+  const c = (dress && dress[f.m]) || colours()[f.m] || [200, 0, 200];
   if (f.m === 'lamp') return c;
   // a little snow lying where a flat top faces the sky, so it belongs in the weather
   const grain = 0.94 + 0.12 * hash(Math.round(f.c0[0] * 3), Math.round(f.c0[1] * 3 + f.c0[2] * 7), 3);
@@ -69,34 +79,37 @@ const shade = (f, light, up) => {
 const pics = new Map();
 export const sledStats = { made: 0, ms: 0, worst: 0 };
 const pxNow = () => Math.max(0.4, Math.round(S * dpr * 8) / 8);
-function make(h, lean, load, on, px) {
+function make(h, lean, load, on, px, who) {
   const t0 = performance.now(), side = Math.ceil(BOX * px), big = document.createElement('canvas'); big.width = big.height = side * OVER;
   const x = big.getContext('2d'), k = px * OVER * SIZE, tilt = lean * 0.17;
   const faces = [...machine(), ...(load ? cargo(load) : [])].map(q => q), list = lean ? moved(faces, roll(tilt)) : faces;
   if (on) list.push(...(lean ? moved(rider(), roll(tilt * 1.7, 4)) : rider()));
+  if (on && who) list.push(...(lean ? moved(behind(who), roll(tilt * 1.7, 4)) : behind(who)));
+  wear(who);
   paint(x, list, { yaw: h / HEADINGS * Math.PI * 2 }, BOX / 2 * px * OVER, FOOT * px * OVER, k, shade);
   const c = document.createElement('canvas'); c.width = c.height = side;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, side, side);
   const ms = performance.now() - t0; sledStats.made++; sledStats.ms += ms; sledStats.worst = Math.max(sledStats.worst, ms);
   return { c, px };
 }
-const keyOf = (h, lean, load, on) => h + '|' + lean + '|' + load + '|' + (on ? 1 : 0);
-function pic(h, lean, load, on) {
-  const id = keyOf(h, lean, load, on), px = pxNow(); let p = pics.get(id);
-  if (!p || Math.abs(p.px - px) > 0.26) { p = make(h, lean, load, on, px); pics.set(id, p); }
+const keyOf = (h, lean, load, on, who) => h + '|' + lean + '|' + load + '|' + (on ? 1 : 0) + (who || '');
+function pic(h, lean, load, on, who) {
+  const id = keyOf(h, lean, load, on, who), px = pxNow(); let p = pics.get(id);
+  if (!p || Math.abs(p.px - px) > 0.26) { p = make(h, lean, load, on, px, who); pics.set(id, p); }
   return p;
 }
 // gets the common ones ready a few at a time, so the first turn doesn't stop to paint (call while a card or the briefing is up)
-export function prewarmSled() {
-  const want = []; for (let h = 0; h < HEADINGS; h++) for (const l of [0, -1, 1]) want.push([h, l, 0, true]);
+export function prewarmSled(who) {
+  const want = []; for (const l of [0, -1, 1]) for (let h = 0; h < HEADINGS; h++) want.push([h, l, 0, true, who]);
+  if (!who)
   for (let h = 0; h < HEADINGS; h++) want.push([h, 0, 0, false]);
   const step = () => { const t = performance.now(); while (want.length && performance.now() - t < 6) pic(...want.shift()); if (want.length) setTimeout(step, 20); };
   setTimeout(step, 30);
 }
 export const headingOf = a => ((Math.round(a / (Math.PI * 2) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 // The machine with its ground point at (x, y): a = heading, lean -1..1, load 0..2, on = you are on it.
-export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1 } = {}) {
-  const p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on), w = BOX * sc;
+export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1, who = null } = {}) {
+  const p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on, who), w = BOX * sc;
   ctx.drawImage(p.c, x - w / 2, Y(y) - lift - FOOT * sc, w, w);
 }
 // its shadow, flat on the snow (the squashed ground pass)
@@ -109,19 +122,20 @@ export const lampAt = (x, y, a) => ({ x: x + Math.cos(a) * 19 * SIZE, y: (y + Ma
 
 // ---- live pictures, for the second and a half after a crash ---- (too many poses to keep; painted at most 40 times a second)
 const live = {};
-function livePic(slot, id, faces, yaw, side0, foot) {
+function livePic(slot, id, faces, yaw, side0, foot, who) {
   const px = pxNow(), side = Math.ceil(side0 * px); let q = live[slot]; if (!q) q = live[slot] = { big: document.createElement('canvas'), c: document.createElement('canvas'), id: '' };
   if (q.id === id + '|' + px) return q.c;
   const t0 = performance.now(), n = 2; q.id = id + '|' + px; q.big.width = q.big.height = side * n; q.c.width = q.c.height = side;
+  wear(who);
   paint(q.big.getContext('2d'), faces(), { yaw }, side0 / 2 * px * n, foot * px * n, px * n * SIZE, shade);
   const g = q.c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(q.big, 0, 0, side, side);
   sledStats.live = Math.max(sledStats.live || 0, performance.now() - t0); return q.c;
 }
 const beat = t => Math.round(t * 40) / 40;
 // you, coming off: `t` seconds into fall number `kind` over shoulder `side`, thrown the way `a`
-export function drawFall(x, y, a, kind, side, t) {
+export function drawFall(x, y, a, kind, side, t, who) {
   const q = beat(t), po = fallPose(kind, side, q), B = 60, F = 40, back = 8.5 * Math.max(0, 1 - t / 0.2), X = x - Math.cos(a) * back, yy = y - Math.sin(a) * back;      // (it begins on the seat)
-  const c = livePic('body', [q, kind, side, a.toFixed(3)].join(), () => bodyFaces(po), a, B, F);
+  const c = livePic(who ? 'body2' : 'body', [who, q, kind, side, a.toFixed(3)].join(), () => (who ? second(bodyFaces(po), who) : bodyFaces(po)), a, B, F, who);
   ctx.drawImage(c, X - B / 2, Y(yy) - po.h * SIZE * 0.9 - F, B, B);
 }
 export const fallHeight = (kind, side, t) => fallPose(kind, side, t).h * SIZE;

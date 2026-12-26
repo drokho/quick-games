@@ -19,7 +19,7 @@ const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], 
 
 // the party slots at the top: one for each person this mission has to find
 export function buildSlots() {
-  $('party').innerHTML = G.roles.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}${r.recharge ? `<u><b id="charge-${r.id}"></b></u>` : ''}</i>`).join('');
+  $('party').innerHTML = G.roles.map(r => `<i id="slot-${r.id}" style="--c:${r.color}" title="${r.name}">${r.letter}${r.recharge && !(G.level && G.level.ferry) ? `<u><b id="charge-${r.id}"></b></u>` : ''}</i>`).join('');
 }
 
 // how far a person's skill has recharged, 0 to 1 (1 = ready); see `recharge` in party/people
@@ -44,9 +44,10 @@ export function hud() {
   $('hp').classList.toggle('low', G.hp <= grabCost());
   wide('warmBar', clamp(G.warm, 0, 100));
   $('warm').classList.toggle('low', G.warm < 35);
-  for (const r of G.roles) $('slot-' + r.id).classList.toggle('on', has(r.id));
+  const fer = !!(G.sled && G.sled.ferry), me = id => G.party.find(f => f.role.id === id);
+  for (const r of G.roles) { const f = me(r.id), e = $('slot-' + r.id); e.classList.toggle('on', !!f && (!fer || !!f.safe)); if (fer) e.classList.toggle('along', !!f && !f.safe); }     // (on the snowmobile: lit once they are back, ringed while they are with you)
   for (const r of G.roles) {
-    if (!r.recharge) continue;
+    if (!r.recharge || fer) continue;
     const id = r.id, k = charge(id);
     wide('charge-' + id, k * 100);
     $('slot-' + id).classList.toggle('ready', has(id) && k >= 1);
@@ -97,7 +98,7 @@ export let trackerTop = 116;       // where the arrows' area starts under the ba
 export function drawTracker() {
   lastArrows = [];
   if (G.mode !== 'play') return;
-  if (G.sled) { trackerTop = 116; lastArrows = drawSigns(); return; }      // a supply run has signs of its own
+  if (G.sled) { trackerTop = 116 + (G.sled.ferry ? ($('fixbar').classList.contains('on') ? 60 : 0) + ($('radiobar').classList.contains('on') ? 60 : 0) : 0); lastArrows = drawSigns(); return; }      // a supply run has signs of its own
   const p = G.player, targets = [];
   for (const h of G.huts) if (h.role && !h.found) targets.push({ x: h.x, y: h.y, color: h.role.color, letter: h.role.letter, id: h.role.id });
   // someone taken on an earlier attempt, in their cocoon: their own colour and letter, with a cocoon badge

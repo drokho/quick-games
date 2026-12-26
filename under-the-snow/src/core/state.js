@@ -31,6 +31,7 @@ export const G = {
   sweep: 0, heat: 0, ping: 0 /* seconds a ground pinger's finds stay shown */, used: {}, page: null,
   raid: null,           // the descent after the raid (raid/descent.js): its stage, the gate, who is called what; null on every other level
   sled: null,           // a supply run on the snowmobile (sled/ride.js): the machine, whether you are on it; null on every other level
+  garage: null,         // the garage the snowmobile starts in on a level played on it: { x, y, k (door, 0 to 1), open } (sled/ferry.js)
   tut: null,            // the first play (core/tutorial.js): its state while level 1 is being played as the guided intro, else null
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],

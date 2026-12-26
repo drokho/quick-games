@@ -10,14 +10,16 @@ export const HEAR_BOOST = 90;        // ...and this much farther still while a s
 export const PULL = { base: 0.55, loud: 0.65 };
 export const HEAR_PER = 10;          // how much farther it hears you for each person following you
 
+// how many are with you (on a level on the snowmobile, not the ones already back at the way out)
+const withYou = () => G.party.reduce((n, f) => n + (f.safe ? 0 : 1), 0);
 // how far off a leviathan hears you at that loudness (0 = it can't)
-export const hearRange = loud => loud <= 0 ? 0 : HEAR_MIN + (HEAR_MAX - HEAR_MIN) * loud + HEAR_PER * G.party.length + (G.boost > 0 ? HEAR_BOOST : 0) + (G.noiseBoost || 0);
+export const hearRange = loud => loud <= 0 ? 0 : HEAR_MIN + (HEAR_MAX - HEAR_MIN) * loud + HEAR_PER * withYou() + (G.boost > 0 ? HEAR_BOOST : 0) + (G.noiseBoost || 0);
 
 // you: how loud (0 = silent), from how far you can be heard, and whether you're digging
 export const playerNoise = () => ({ x: G.player.x, y: G.player.y, loud: G.loud, range: hearRange(G.loud), digging: G.digging && !G.inside });
 // a thrown noisemaker, stick or a squirrel, if one is making a noise: where, and from how far it draws them
 export const lureNoise = () => G.lure ? { x: G.lure.x, y: G.lure.y, range: G.lure.r || lureRange() } : null;
-export const lureRange = () => 500 + HEAR_PER * G.party.length;
+export const lureRange = () => 500 + HEAR_PER * withYou();
 // the escape's loud job (the helicopter repair), if it's making a noise right now
 export const jobNoise = () => G.fix && G.fix.started && !G.fix.ready && G.fix.on ? { x: G.fix.x, y: G.fix.y, range: G.fix.hear } : null;
 // with both to hear, a monster dPlayer from you and dJob from the job goes for you only if you're the nearer, louder noise

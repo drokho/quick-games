@@ -41,7 +41,16 @@ function skin(J) {
   return f;
 }
 // sitting on the machine: hands on the bars, feet on the boards
-export function riderFaces() {
+// `behind`: someone sitting behind you, holding on round your middle, knees either side
+export function riderFaces(behind) {
+  if (behind) {
+    const hip = [-18.2, 0, 14.6], F = frame(0.24, 0), C = frame(0.4, 0), H = frame(0.1, 0, 0.5), top = add(add(hip, F.u, SPINE * 0.5), C.u, SPINE * 0.4), arms = [], legs = [], toes = [];
+    for (const s of [-1, 1]) {
+      const a = add(top, C.l, s * SHO), h = [-10.2, s * 3.6, 17.6]; arms.push([a, bent(a, h, UPPER, FORE, [-0.2, s, -0.5]), h]);
+      const r = add(hip, F.l, s * HIP), b = [-11.5, s * 7.2, 7.4]; legs.push([r, bent(r, b, THIGH, SHIN, [1, s * 0.6, 0.8]), b]); toes.push([1, 0, 0]);
+    }
+    return skin({ hip, F, C, H, arms, legs, toes });
+  }
   const hip = [-9.2, 0, 14.4], F = frame(0.3, 0), C = frame(0.52, 0), H = frame(0.16, 0), top = add(add(hip, F.u, SPINE * 0.5), C.u, SPINE * 0.4), arms = [], legs = [], toes = [];
   for (const s of [-1, 1]) {
     const a = add(top, C.l, s * SHO), h = [-0.9, s * 5.9, 17.4]; arms.push([a, bent(a, h, UPPER, FORE, [-0.4, s, -0.8]), h]);
