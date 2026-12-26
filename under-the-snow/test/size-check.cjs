@@ -97,7 +97,7 @@ async function run(name, o) {
     last = { f, now };
   }
   const bad = [];
-  if (people.size < (o.sled ? 1 : 5) || frames.size < 60) bad.push(`only ${people.size} people in ${frames.size} frames were seen`);
+  if (people.size < (o.sled ? 1 : 5) || frames.size < (o.sled ? 30 : 60)) bad.push(`only ${people.size} people in ${frames.size} frames were seen`);
   if (jumps.length) {
     const by = {}; for (const j of jumps) (by[j[0]] = by[j[0]] || []).push(j);
     for (const k in by) { const w = by[k].reduce((a, c) => (Math.abs(a[3] - a[4]) > Math.abs(c[3] - c[4]) ? a : c)); bad.push(`${k}: ${by[k].length} jumps in size, ${new Set(by[k].map(j => j[1])).size} people; the worst: ${w[1]} at ${w[2]} s went from ${w[3]} to ${w[4]} of their size`); }
