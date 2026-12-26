@@ -57,7 +57,7 @@ const COVER = { drift: ['drift', paintDrift], chute: ['chute', x => paintCloth(x
 // (every frame until it is off, from ferryStep) you are near enough: it comes off
 export function coverOff(dt) {
   const g = G.garage, s = G.sled, p = G.player, d = dist(p, g);
-  if (g.kind === 'left') { if (d < 230) ready(); return; }
+  if (g.kind === 'left') { if (d < 170) ready(); return; }
   if (g.t <= 0 && d < FERRY.coverR) { g.t = 0.001; sfx.whoosh(); }
   if (g.t <= 0) return;
   g.t += dt; g.k = clamp(g.t / FERRY.coverTime, 0, 1);
