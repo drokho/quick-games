@@ -123,8 +123,9 @@ const subOf = q => `${q.typeName} \u00b7 ${q.kind === 'useful' ? 'useful' : 'a r
 const NO_ANSWER = 'One of the monsters on the mountain never got its answer. The notes about that monster are still up there.';
 const LAST = {
   mech: q => `Taken at the gate on the way down. "When it opens, go. Do not wait for me."`,
-  pilot: (q, c) => `Taken on the way down, leading the leviathans away from you. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
-  medic: (q, c) => `Went back up the slope for ${c.kid || 'someone calling in the dark'}, and was taken too.`
+  mate: () => `Taken on the way down, off the second snowmobile. "Do not slow down for me."`,
+  pilot: (q, c) => `Taken on the way down${c.names.medic ? ` with ${c.names.medic}` : ''}, off the last of the other snowmobiles. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
+  medic: (q, c) => `Taken on the way down${c.names.pilot ? ` with ${c.names.pilot}` : ''}, off the last of the other snowmobiles.`
 };
 function peopleAfterRaid(levels) {
   const got = allSaved(), cast = (raid() && raid().cast) || { ids: {}, names: {} };
@@ -172,6 +173,7 @@ export function campData(levels, seen = {}) {
       sled: { hasNew: !(s.sled && s.sled.runs) }
     },
     upgrades: ups, tracks: freedHome(),
+    sleds: Math.min(3, levels.filter(lv => levelRec(lv.id).escapes > 0).length),      // the camp's snowmobiles: one for each level got out of, three in the end (the raid needs them)
     parts: deskParts(parts()),
     belt: Array.from({ length: slots() }, (_, i) => (b[i] ? { id: b[i], name: SHORT[b[i]] || DEVICES[b[i]].name, count: owned(b[i]), color: DEVICES[b[i]].color } : null)),
     boosts: owned('boost'), health: kitsCarried(), canFly: true, flyLabel: mountainClosed() ? 'Airstrip' : 'Map'

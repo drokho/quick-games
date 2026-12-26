@@ -21,3 +21,12 @@ export const RAID_LEVEL = {
   // the leviathans of the squadron hunt the same from start to finish (the tables are read by how many people are with you)
   tuning: { CURVE: { speed: [1.15, 1.15, 1.15, 1.15, 1.15], turn: [1.5, 1.5, 1.5, 1.5, 1.5], react: [0.56, 0.56, 0.56, 0.56, 0.56], listen: [1.5, 1.5, 1.5, 1.5, 1.5], rest: [2.1, 2.1, 2.1, 2.1, 2.1] } }
 };
+
+// THE SAME, ON THE CAMP'S THREE SNOWMOBILES (the owner, 26 Dec 2026): raid/sleds.js. The run on foot above is kept behind a switch
+// in the test build until the owner has approved this one.
+export const RAID_RIDE = {
+  ...RAID_LEVEL, ride: true,
+  mapSize: [2600, 20600],
+  monsters: [{ type: 'leviathan', count: 3, wakeAtPeople: 0, far: 1300 }, { type: 'giant', count: 1, wakeAtPeople: 0 }],
+  people: [{ type: 'sci' }, { type: 'mech' }, { type: 'mate' }, { type: 'pilot' }, { type: 'medic' }]
+};

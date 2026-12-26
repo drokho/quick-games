@@ -20,6 +20,7 @@ export const LOOKS = {
   sci:      { coat: '#8e5bd0', trousers: '#39324a', boots: '#3a2a22', gloves: '#2c2440', scarf: '#f0e4c8', skin: '#c68a5e', hair: '#2a1a12', hat: ['beanie', '#f0e4c8', '#cdbf9c'], long: true, glasses: true, longHair: true, pack: 'satchel', packColor: '#5a4630', build: 0.92, tall: 0.97 },
   mech:     { coat: '#e08a1e', trousers: '#2f3a48', boots: '#221a14', gloves: '#3a3a3a', scarf: '#2f3a48', skin: '#f0cfae', hair: '#5b3a22', hat: ['hardhat', '#f6d21f', '#fff3a0'], stripes: true, belt: true, beard: true, build: 1.14 },
   pilot:    { coat: '#2f7fd6', trousers: '#7a6a4a', boots: '#2a1d14', gloves: '#3a2416', scarf: '#f4f6f8', skin: '#8d5a3b', hair: '#1a120c', hat: ['aviator', '#5a3a20', '#bfe6ff'], furCollar: '#e6d2a8', quilt: true, tall: 1.04 },
+  mate:     { coat: '#27405f', trousers: '#4a4f58', boots: '#2a1d14', gloves: '#3a2416', scarf: '#e0a52a', skin: '#e2b48c', hair: '#17130f', hat: ['aviator', '#2c2622', '#d8dee6'], furCollar: '#d9c9a6', quilt: true },      // the sixth of you in the raid: Captain Ito, or whoever goes instead (raid/sleds.js)
   medic:    { coat: '#f4f6f8', trousers: '#3d4c5e', boots: '#2a2a30', gloves: '#3d4c5e', scarf: '#b9c6d6', skin: '#e2b48c', hair: '#3a2416', hat: ['knit', '#d2262b', '#ffffff'], long: true, cross: true, longHair: true, pack: 'medbag', packColor: '#d2262b', build: 0.94, tall: 0.98 },
   driver:   { coat: '#9a5b1e', trousers: '#3b5578', boots: '#1f1712', gloves: '#2a1d14', scarf: '#b3261e', skin: '#d9a67c', hair: '#3a2a1c', hat: ['ushanka', '#3a2e26', '#8a7868'], moustache: true, build: 1.18, furCollar: '#6b4a2a' },
   lock:     { coat: '#5f8f1f', trousers: '#4b4032', boots: '#2a1d14', gloves: '#2c3a14', scarf: '#e8dcc0', skin: '#f0cfae', hair: '#8a5a2a', hat: ['hood', '#5f8f1f', '#e8dcc0'], pack: 'satchel', packColor: '#3a3024', keys: true, build: 0.95 },
@@ -554,6 +555,8 @@ function warm(type, role, pose, stand) {
   const sp = type === 'player' ? LOOKS.player : lookOf(role || type), px = guessPx(), pk = poseKey(pose);
   for (let f = 0; f < FACINGS; f++) for (const q of stand ? ['s', ...Array(PHASES).keys()] : [...Array(PHASES).keys()]) { const face = type + '|' + f + '|' + pk, id = face + '|' + q; if (!pics.has(id)) ask(id, face, sp, f, q, pose, px); }
 }
+// (raid/sleds.js dressMate: the pictures of someone whose clothes have changed)
+export function forgetLook(id) { for (const k of pics.keys()) if (k.startsWith(id + '|')) pics.delete(k); }
 export function prewarm(type, role) {
   warm(type, role, type === 'injured' ? { limp: 1 } : {}, true);
   if (type !== 'injured') warm(type, role, { gait: 'run' });

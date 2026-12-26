@@ -24,3 +24,4 @@ import './neighbor.js';
 import './child.js';
 import './panicker.js';
 import './injured.js';
+import './mate.js';

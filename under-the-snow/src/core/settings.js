@@ -67,7 +67,7 @@ function halt() { inp.active = false; inp.keys.clear(); inp.shift = false; setKn
 function go() { resetClock(); if (AC && !msgs.open && !document.hidden) AC.resume().catch(() => {}); }
 export function openPause() {
   if (G.mode !== 'play' || msgs.open || uiOpen()) return false;
-  $('restart').textContent = G.sled && !G.sled.ferry ? 'Start the run again' : 'Restart mission'; $('quit').textContent = G.sled && !G.sled.ferry ? 'Give up and go to the base' : 'Quit to map';
+  const run = G.sled && !G.sled.ferry && !G.sled.raid; $('restart').textContent = run ? 'Start the run again' : 'Restart mission'; $('quit').textContent = run ? 'Give up and go to the base' : 'Quit to map';
   $('skipIntro').hidden = !tutActive();          // (only while the guided first play is on)
   screen = 'pause'; halt(); show('pause', true); $('resume').focus({ preventScroll: true });
   return true;

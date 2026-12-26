@@ -51,7 +51,18 @@ function cargo(n) {
 // Somebody else on it, or coming off it: the same body with their own colours. Their shapes are the materials with a 2 in front.
 const DRESS = {};
 let dress = null;
-const second = (faces, who) => faces.filter(f => f.m !== 'bob' || LOOKS[who].hat[0] === 'knit').map(f => ({ ...f, m: '2' + f.m }));
+const second = (faces, who, n = '2') => faces.filter(f => f.m !== 'bob' || LOOKS[who].hat[0] === 'knit').map(f => ({ ...f, m: n + f.m }));
+// (the raid's other two machines have a driver who is not you: their shapes have a 3 in front)
+const FRONT = {};
+function wearBoth(by, who) {
+  wear(who); if (!by) return;
+  const back = dress; wear(by);
+  const f = FRONT[by] || (FRONT[by] = Object.fromEntries(Object.entries(DRESS[by]).map(([k, v]) => ['3' + k.slice(1), v])));
+  dress = { ...(back || {}), ...f };
+}
+const inFront = by => parts['f' + by] || (parts['f' + by] = second(riderFaces(), by, '3'));
+// someone's clothes are not what they were (raid/sleds.js dressMate)
+export function forgetSledLook(id) { delete DRESS[id]; delete FRONT[id]; delete parts['b' + id]; delete parts['f' + id]; for (const k of pics.keys()) if (k.includes(id)) pics.delete(k); }
 function wear(who) {
   if (!who || DRESS[who]) return dress = who ? DRESS[who] : null;
   const L = LOOKS[who] || LOOKS.player, lift = (h, n) => hex(h).map(v => Math.min(255, v + n));
@@ -79,37 +90,37 @@ const shade = (f, light, up) => {
 const pics = new Map();
 export const sledStats = { made: 0, ms: 0, worst: 0 };
 const pxNow = () => Math.max(0.4, Math.round(S * dpr * 8) / 8);
-function make(h, lean, load, on, px, who) {
+function make(h, lean, load, on, px, who, by) {
   const t0 = performance.now(), side = Math.ceil(BOX * px), big = document.createElement('canvas'); big.width = big.height = side * OVER;
   const x = big.getContext('2d'), k = px * OVER * SIZE, tilt = lean * 0.17;
   const faces = [...machine(), ...(load ? cargo(load) : [])].map(q => q), list = lean ? moved(faces, roll(tilt)) : faces;
-  if (on) list.push(...(lean ? moved(rider(), roll(tilt * 1.7, 4)) : rider()));
+  if (on) { const d = by ? inFront(by) : rider(); list.push(...(lean ? moved(d, roll(tilt * 1.7, 4)) : d)); }
   if (on && who) list.push(...(lean ? moved(behind(who), roll(tilt * 1.7, 4)) : behind(who)));
-  wear(who);
+  wearBoth(by, who);
   paint(x, list, { yaw: h / HEADINGS * Math.PI * 2 }, BOX / 2 * px * OVER, FOOT * px * OVER, k, shade);
   const c = document.createElement('canvas'); c.width = c.height = side;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, side, side);
   const ms = performance.now() - t0; sledStats.made++; sledStats.ms += ms; sledStats.worst = Math.max(sledStats.worst, ms);
   return { c, px };
 }
-const keyOf = (h, lean, load, on, who) => h + '|' + lean + '|' + load + '|' + (on ? 1 : 0) + (who || '');
-function pic(h, lean, load, on, who) {
-  const id = keyOf(h, lean, load, on, who), px = pxNow(); let p = pics.get(id);
-  if (!p || Math.abs(p.px - px) > 0.26) { p = make(h, lean, load, on, px, who); pics.set(id, p); }
+const keyOf = (h, lean, load, on, who, by) => h + '|' + lean + '|' + load + '|' + (on ? 1 : 0) + (who || '') + (by ? '<' + by : '');
+function pic(h, lean, load, on, who, by) {
+  const id = keyOf(h, lean, load, on, who, by), px = pxNow(); let p = pics.get(id);
+  if (!p || Math.abs(p.px - px) > 0.26) { p = make(h, lean, load, on, px, who, by); pics.set(id, p); }
   return p;
 }
 // gets the common ones ready a few at a time, so the first turn doesn't stop to paint (call while a card or the briefing is up)
-export function prewarmSled(who) {
-  const want = []; for (const l of [0, -1, 1]) for (let h = 0; h < HEADINGS; h++) want.push([h, l, 0, true, who]);
-  if (!who)
+export function prewarmSled(who, by) {
+  const want = []; for (const l of [0, -1, 1]) for (let h = 0; h < HEADINGS; h++) want.push([h, l, 0, true, who, by]);
+  if (!who && !by)
   for (let h = 0; h < HEADINGS; h++) want.push([h, 0, 0, false]);
   const step = () => { const t = performance.now(); while (want.length && performance.now() - t < 6) pic(...want.shift()); if (want.length) setTimeout(step, 20); };
   setTimeout(step, 30);
 }
 export const headingOf = a => ((Math.round(a / (Math.PI * 2) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 // The machine with its ground point at (x, y): a = heading, lean -1..1, load 0..2, on = you are on it.
-export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1, who = null } = {}) {
-  const p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on, who), w = BOX * sc;
+export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1, who = null, by = null } = {}) {
+  const p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on, who, by), w = BOX * sc;
   ctx.drawImage(p.c, x - w / 2, Y(y) - lift - FOOT * sc, w, w);
 }
 // its shadow, flat on the snow (the squashed ground pass)
@@ -140,8 +151,8 @@ export function drawFall(x, y, a, kind, side, t, who) {
 }
 export const fallHeight = (kind, side, t) => fallPose(kind, side, t).h * SIZE;
 // the machine while it is knocked about: tip = over on its side, dip = nose down (radians)
-export function drawSledKnocked(x, y, a, tip, dip, load) {
-  const c = livePic('sled', [a.toFixed(2), tip.toFixed(2), dip.toFixed(2), load].join(), () => {
+export function drawSledKnocked(x, y, a, tip, dip, load, slot = 'sled') {
+  const c = livePic(slot, [a.toFixed(2), tip.toFixed(2), dip.toFixed(2), load].join(), () => {
     const r = roll(tip, 0), cs = Math.cos(dip), sn = Math.sin(dip), f = [...machine(), ...(load ? cargo(load) : [])]; let low = 1e9;
     const m = moved(f, p => { const q = r(p), dx = q[0] - 8; const v = [8 + dx * cs + q[2] * sn, q[1], q[2] * cs - dx * sn]; if (v[2] < low) low = v[2]; return v; });
     return moved(m, p => [p[0], p[1], p[2] - low]);

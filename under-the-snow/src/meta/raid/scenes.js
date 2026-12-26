@@ -77,8 +77,9 @@ export function playArrival(root, o) {
   const cast = o.cast || { names: {}, ids: {} }, N = cast.names, sci = N.sci || 'Ansel';
   const HOW = {
     mech: 'held the gate open, and was taken at the wheel',
-    pilot: 'drew the leviathans away, and was taken',
-    medic: cast.kid ? `went back for ${cast.kid}, and was taken` : 'went back for someone calling for help, and was taken'
+    mate: 'was taken off the second snowmobile, riding alone',
+    pilot: N.medic ? `was taken with ${N.medic}, off the last of the other snowmobiles` : 'was taken off the last of the other snowmobiles',
+    medic: N.pilot ? `was taken with ${N.pilot}` : 'was taken off the last of the other snowmobiles'
   };
   const face = id => { const im = id && photoImg(id, false, 'raidFace'); return im || el('i', { class: 'raidFace none' }); };
   const row = (id, name, text, cls) => el('li', { class: 'raidRow ' + (cls || '') }, face(id), el('div', {}, el('b', { text: name }), el('span', { text })));

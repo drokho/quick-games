@@ -16,6 +16,7 @@ import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { genHas, genMeta } from '../world/gen.js';
 import { raidPick } from '../raid/descent.js';
 import { campLights } from '../raid/camp.js';
+import { rideLights } from '../raid/sleds.js';
 import { sledLamp } from '../sled/ride.js';
 import { gateLights } from '../escapes/sledgate.js';
 
@@ -104,6 +105,7 @@ export function drawNight(shx, shy) {
     else if (!(G.sled && (G.sled.on || G.sled.fall))) beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel() * (G.raid && G.raid.cine ? 0.6 : 1));   // off under the parachute; it clicks on a beat after you land
   }
   const lamp = sledLamp(); if (lamp) beam(lamp.x, lamp.y, lamp.a, lamp.o, lamp.lv);         // the snowmobile's headlight (sled/ride.js)
+  if (G.raid) rideLights(beam, pool);                                                       // the raid: the other two machines, one lying in the snow, and the camp's as they leave (raid/sleds.js)
   if (G.sled && G.sled.fall) pool(p.x, p.y, 70, 0.8);
   for (const f of G.party) {
     if (f.gone || f.aboard) continue;
@@ -120,7 +122,7 @@ export function drawNight(shx, shy) {
   for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
   if (G.garage) { pool(G.garage.x, G.garage.y + 16, 120, 0.75); pool(G.pad.x, G.pad.y, 190, 0.6); }     // a lamp over the garage door, and the way out
-  else if (G.sled) gateLights(pool);                                    // the floodlights by the base gate
+  else if (G.sled && !G.sled.raid) gateLights(pool);                                    // the floodlights by the base gate
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
   else if (G.raid && G.raid.cine) campLights(pool);                // the camp: its fire and lamps (raid/camp.js)
   else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range

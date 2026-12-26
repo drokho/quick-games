@@ -13,6 +13,7 @@ import { MONSTERS } from '../registry.js';
 import { tutSign } from '../core/tutorial.js';
 import { homeSign, rider } from './ferry.js';
 import { gateAt } from './ride.js';
+import { raidPick } from '../raid/descent.js';
 
 const $ = id => document.getElementById(id);
 export const EDGE = { side: 34, top: 122, foot: 40, near: 84, dx: 56, dy: 46, turn: 5, most: 75 };     // pixels, and degrees
@@ -60,7 +61,19 @@ function ferryTargets() {
   bad.forEach(b => out.push({ id: 'beast' + G.beasts.indexOf(b), kind: 'beast', x: b.x, y: b.y, d: dist(b, p), hunting: b.state === 'hunt' }));
   return out;
 }
+// the escape from the raided camp: where the radio reaches the base (then where the pickup lands), the gate while it is shut,
+// your machine when you are off it, the giant, and the two nearest of the others
+function raidTargets() {
+  const p = G.player, s = G.sled, R = G.raid, out = [], q = G.radio || raidPick();
+  out.push({ id: 'home', kind: 'home', word: G.radio ? 'PICKUP' : 'RADIO', x: q.x, y: q.y, up: 74, d: dist(q, p) });
+  if (!R.gate.open && dist(R.gate, p) < 2600) out.push({ id: 'gate', kind: 'garage', word: 'GATE', x: R.gate.x, y: R.gate.y, up: 60, d: dist(R.gate, p) });
+  if (!s.on && !s.fall && !s.over) out.push({ id: 'sled', kind: 'sled', x: s.x, y: s.y, up: 34, d: dist(s, p) });
+  const bad = G.beasts.filter(b => MONSTERS[b.type].marker(b) && dist(b, p) < 1200).sort((a, b) => (b.type === 'giant') - (a.type === 'giant') || dist(a, p) - dist(b, p)).slice(0, 3);
+  bad.forEach(b => { const m = MONSTERS[b.type].marker(b); out.push({ id: 'beast' + G.beasts.indexOf(b), kind: 'beast', x: m.x, y: m.y, d: dist(m, p), hunting: b.type === 'giant' || b.state === 'hunt' }); });
+  return out;
+}
 function targets() {
+  if (G.sled.raid) return raidTargets();
   if (G.sled.ferry) return ferryTargets();
   const p = G.player, s = G.sled, out = [], g = gateAt(), shut = G.huts.filter(h => h.chest && !h.open);
   out.push({ id: 'base', kind: 'base', x: g.x, y: g.y, up: 58, d: dist(g, p) });
@@ -76,13 +89,13 @@ function targets() {
 // where every sign goes this frame: [{ id, kind, x, y, ang (the true way), off (how far round it was turned, radians), on (standing on the place), metres }]
 const up = id => { const e = $(id); return !!e && e.classList.contains('on'); };
 export function placeSigns() {
-  buttons(); topNow = EDGE.top + (G.sled.ferry ? 6 : 0) + (G.sled.ferry ? (up('fixbar') ? 60 : 0) + (up('radiobar') ? 60 : 0) : 0);
+  buttons(); topNow = EDGE.top + (G.sled.ferry ? 6 : G.sled.raid ? 28 : 0) + (G.sled.ferry || G.sled.raid ? (up('fixbar') ? 60 : 0) + (up('radiobar') ? 60 : 0) : 0);
   let [px, py] = onScreen(G.player.x, G.player.y); py -= 8;
   px = Math.max(EDGE.side + 2, Math.min(W - EDGE.side - 2, px)); py = Math.max(topNow + 2, Math.min(H - EDGE.foot - 2, py));
   const out = [], was = signs; signs = {};
   const clear = (x, y) => out.every(o => Math.abs(o.x - x) >= EDGE.dx || Math.abs(o.y - y) >= EDGE.dy);
   for (const t of targets()) {
-    const [sx, sy] = onScreen(t.x, t.y), ang = Math.atan2(sy - py, sx - px), q = { id: t.id, kind: t.kind, ang, off: 0, metres: Math.round(t.d / 10), hunting: t.hunting, col: t.col, letter: t.letter, cocoon: t.cocoon, pulse: t.pulse };
+    const [sx, sy] = onScreen(t.x, t.y), ang = Math.atan2(sy - py, sx - px), q = { id: t.id, kind: t.kind, ang, off: 0, metres: Math.round(t.d / 10), hunting: t.hunting, col: t.col, letter: t.letter, cocoon: t.cocoon, pulse: t.pulse, word: t.word };
     if (sx >= EDGE.side && sx <= W - EDGE.side && sy >= topNow && sy <= H - EDGE.foot) {
       if (t.kind === 'beast') continue;                       // (you can see it)
       q.on = true; q.x = sx; q.y = Math.max(topNow, sy - t.up); for (let n = 0; n < 30 && inBox(q.x, q.y) && q.y > topNow; n++) q.y -= 8; if (clear(q.x, q.y)) out.push(q); continue;
@@ -101,7 +114,7 @@ export function drawSigns() {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const q of list.slice().reverse()) {
     const a = q.on ? Math.PI / 2 : q.ang, base = q.kind === 'base' || q.kind === 'home' || q.kind === 'garage', beast = q.kind === 'beast';
-    const word = q.kind === 'garage' ? 'GARAGE' : q.kind === 'home' ? homeSign() : 'BASE', wide = word.length > 5 ? 34 : 25;
+    const word = q.word || (q.kind === 'garage' ? 'GARAGE' : q.kind === 'home' ? homeSign() : 'BASE'), wide = word.length > 5 ? 34 : 25;
     const col = base ? '#f7b733' : beast ? '#c8322b' : q.kind === 'sled' ? '#d65c1c' : q.kind === 'who' ? q.col : '#1d7f8c', R = beast ? 10 : 14, bob = q.on ? Math.sin(performance.now() / 260) * 3 : 0;
     ctx.save(); ctx.translate(q.x, q.y + bob); ctx.globalAlpha = beast ? (q.hunting ? 0.7 + 0.3 * Math.sin(performance.now() / 90) : 0.5) : 1;
     if (q.pulse) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 170); ctx.save(); ctx.globalAlpha = 0.55 - 0.4 * k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 30 + 12 * k, 0, 7); ctx.fill(); ctx.restore(); ctx.scale(1.08 + 0.12 * k, 1.08 + 0.12 * k); }

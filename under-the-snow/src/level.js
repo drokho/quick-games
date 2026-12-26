@@ -94,7 +94,7 @@ export function reset() {
   if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
   G.raid = null;
   G.sled = null;
-  if (G.level.sled || G.level.ferry) sledSetup();   // a supply run: you start on the snowmobile (sled/ride.js)
+  if (G.level.sled || G.level.ferry || G.level.ride) sledSetup();   // a supply run: you start on the snowmobile (sled/ride.js)
   if (G.level.raid) raidSetup();   // the descent: everyone is with you already, and a retry starts from its checkpoint (raid/descent.js)
   spawnMonsters();
   resetTutorial();               // the first play (a level carrying `tutorial`): holds the monster back, picks the one arrow to show
@@ -117,7 +117,7 @@ function launch(opts = {}) {
   if (resolveResult) endMission('quit');
   lastOpts = opts;
   showResult = opts.showResult !== false;
-  if (current.ferry) setZoom(SLED.zoom);     // (a level on the snowmobile is seen from a little further back, on foot too)
+  if (current.ferry || current.ride) setZoom(SLED.zoom);     // (a level on the snowmobile is seen from a little further back, on foot too)
   G.mode = 'play'; show('title', false); show('over', false);
   if (opts.drop !== false) startDrop();
   // a mission started from the map is kept as it goes (core/midsave.js): opts.keep is what the map wants back with it
@@ -186,12 +186,12 @@ function endMission(outcome, extra) {
     used: { ...G.used },
     by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
-    sled: G.sled && !G.sled.ferry ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)
+    sled: G.sled && !G.sled.ferry && !G.sled.raid ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)
     raid: G.raid ? { stage: G.raid.stage } : undefined,   // the descent: the checkpoint reached (meta/raid/index.js starts a retry from it)
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
   const r = resolveResult; resolveResult = null;
-  if (current.ferry) setZoom(1);
+  if (current.ferry || current.ride) setZoom(1);
   if (kept) { kept = false; dropMission(); }         // over: there is nothing to pick up again
   if (r) r(result);
   return result;

@@ -31,6 +31,7 @@ import { placeCocoons } from '../world/cocoons.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
+import { RIDE, drawRideFlat, drawRideUp, makeRideMap, rideLane, rideSetup, updateRide } from './sleds.js';
 import { campSetup, drawCampFlat, drawCampUp, makeCampMap, updateCamp } from './camp.js';
 
 export const RAID = {
@@ -54,14 +55,16 @@ export const RAID = {
 export const laneX = y => MAP_W / 2 + Math.sin(y / 620) * 290 + Math.sin(y / 233) * 55;
 // where a retry from each checkpoint puts you: the start, just past the gate, where the pilot ran, where the medic turned back
 const startY = stage => [MAP_H - 760, RAID.gateY - 130, RAID.beat2Y - 120, RAID.beat3Y - 120][stage] || MAP_H - 760;
-export const raidPick = () => ({ x: laneX(RAID.pickY), y: RAID.pickY });
-export const gateSite = () => ({ x: laneX(RAID.gateY) + RAID.gateHalf + 34, y: RAID.gateY + 16 });
+const rides = () => !!(G.level && G.level.ride);
+export const raidPick = () => (rides() ? { x: rideLane(RIDE.pickY), y: RIDE.pickY } : { x: laneX(RAID.pickY), y: RAID.pickY });
+export const gateSite = () => (rides() ? { x: rideLane(RIDE.gateY) - RIDE.gateHalf - 34, y: RIDE.gateY + 16 } : { x: laneX(RAID.gateY) + RAID.gateHalf + 34, y: RAID.gateY + 16 });
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // The corridor. The same every time, so a retry from a checkpoint is the same slope.
 export function makeRaidMap() {
   if (G.level.cine) return makeCampMap();
+  if (rides()) return makeRideMap();
   const rng = mulberry(RAID.seed), R = (a, b) => a + rng() * (b - a);
   const start = { x: laneX(MAP_H - 760), y: MAP_H - 760 };
   G.pad = G.escape.place(start);
@@ -95,6 +98,7 @@ export function makeRaidMap() {
 // and a retry starts from the checkpoint the level was handed (`attempt.stage`)
 export function raidSetup() {
   if (G.level.cine) { campSetup(); return; }
+  if (rides()) { rideSetup(); return; }
   const at = G.attempt || {}, stage = clamp(at.stage | 0, 0, 3), info = G.level.raidInfo || {}, p = G.player;
   G.raid = {
     stage, beat: null, t: 0, told: {},
@@ -179,6 +183,7 @@ export function updateRaid(dt) {
   const R = G.raid;
   if (!R) return;
   if (R.cine) { if (G.mode === 'play') updateCamp(dt); return; }
+  if (R.ride) { updateRide(dt); return; }
   const p = G.player, fx = G.fix, g = R.gate;
   G.level.loot.radio = !!R.inRange;                  // the radio is no use until you are far enough down to reach the base
   g.k += ((g.open ? 1 : 0) - g.k) * Math.min(1, dt * 3);
@@ -280,7 +285,8 @@ export function raidBlocks(ox, oy, nx, ny) {
   const R = G.raid; if (!R || R.cine) return false;
   const gy = R.gate.y;
   if ((oy >= gy) === (ny >= gy)) return false;
-  return !(R.gate.open && Math.abs(nx - R.gate.x) < RAID.gateHalf - 4 && Math.abs(ox - R.gate.x) < RAID.gateHalf - 4);
+  const w = (R.gate.half || RAID.gateHalf) - 4;
+  return !(R.gate.open && Math.abs(nx - R.gate.x) < w && Math.abs(ox - R.gate.x) < w);
 }
 // the arrow to where you are going next (the way out's `marker`)
 export function raidMarker() {
@@ -296,7 +302,7 @@ export function raidGateMarker() {
 // how far there is to go, and how much signal: a small plate under the bars (screen pixels; from draw() in core/render.js)
 export function drawRaidHud(top) {
   const R = G.raid; if (!R || R.cine || G.mode !== 'play' || G.radio) return;
-  const p = G.player, q = raidPick(), d = Math.max(0, Math.hypot(p.x - q.x, p.y - q.y) - RAID.rangeR), total = MAP_H - 760 - RAID.pickY;
+  const p = G.player, q = raidPick(), d = Math.max(0, Math.hypot(p.x - q.x, p.y - q.y) - (R.ride ? RIDE : RAID).rangeR), total = MAP_H - 760 - q.y;
   const k = R.inRange ? 1 : clamp(1 - d / total, 0, 0.99), bars = R.inRange ? 4 : Math.floor(k * 4);
   const text = R.inRange ? 'In range: use the Radio' : `Radio range in ${Math.round(d / 10)} m`;
   ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -352,16 +358,16 @@ function build() {
 // flat on the snow: the fence's shadow, and the worn snow through the gateway
 // the marker where the radio is in range: a ring on the snow and a lit beacon pole (it shows in the dark: core/night.js)
 export function drawRaidGoalFlat() {
-  drawCampFlat();
+  drawCampFlat(); drawRideFlat();
   const R = G.raid; if (!R || R.cine || G.radio || G.rend) return;
   const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
-  ctx.fillStyle = 'rgba(255,170,90,.14)'; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,170,90,.14)'; const rr = (R.ride ? RIDE : RAID).rangeR; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fill();
   ctx.strokeStyle = R.inRange ? '#1f9d55' : `rgba(224,83,31,${0.7 + 0.3 * Math.sin(G.t * 5)})`; ctx.lineWidth = 5; ctx.setLineDash([18, 12]); ctx.lineDashOffset = -G.t * 16;
-  ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-  const k = (G.t * 0.6) % 1; ctx.strokeStyle = `rgba(224,83,31,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, RAID.rangeR + k * 90, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  const k = (G.t * 0.6) % 1; ctx.strokeStyle = `rgba(224,83,31,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, rr + k * 90, 0, 7); ctx.stroke();
 }
 export function drawRaidGoalUp(put) {
-  drawCampUp(put);
+  drawCampUp(put); drawRideUp(put);
   const R = G.raid; if (!R || R.cine || G.radio || G.rend) return;
   const q = raidPick(); if (!vis(q.x, q.y, 320)) return;
   put(q.y - 30, () => {
@@ -376,27 +382,28 @@ export function drawRaidFlat() {
   const R = G.raid; if (!R || R.cine) return;
   const g = R.gate;
   ctx.fillStyle = 'rgba(52,74,108,.3)'; ctx.fillRect(cam.x - 20, g.y + 1, VW + 40, 9);
-  ctx.fillStyle = 'rgba(92,120,158,.28)'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, RAID.gateHalf + 6, 60, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(92,120,158,.28)'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, (g.half || RAID.gateHalf) + 6, 60, 0, 0, 7); ctx.fill();
 }
 export function drawRaidUp(put) {
   const R = G.raid; if (!R || R.cine) return;
   if (!spanPic) build();
-  const g = R.gate, gy = Y(g.y), h = spanPic.height / PX, top = gy - h + 6;
+  const g = R.gate, GH = g.half || RAID.gateHalf, gy = Y(g.y), h = spanPic.height / PX, top = gy - h + 6;
   put(g.y, () => {
     const x0 = Math.floor((cam.x - SPAN) / SPAN) * SPAN, x1 = cam.x + VW + SPAN;
     for (let x = x0; x < x1; x += SPAN) {
-      if (x + SPAN > g.x - RAID.gateHalf && x < g.x + RAID.gateHalf) continue;       // the gateway
+      if (x + SPAN > g.x - GH && x < g.x + GH) continue;       // the gateway
+      if (g.broken && x + SPAN > g.x - GH - 150 && x < g.x - GH + 20) continue;       // (where the giant came up under the wheel)
       ctx.drawImage(spanPic, x, top, SPAN, h);
     }
     // the gateway's own posts, and its two leaves: shut across it, or swung back flat against the fence
-    const lw = RAID.gateHalf * (1 - 0.86 * g.k), lh = leafPic.height / PX;
-    ctx.drawImage(leafPic, g.x - RAID.gateHalf, gy - lh + 4, lw, lh);
-    ctx.save(); ctx.translate(g.x + RAID.gateHalf, 0); ctx.scale(-1, 1); ctx.drawImage(leafPic, 0, gy - lh + 4, lw, lh); ctx.restore();
+    const lw = GH * (1 - 0.86 * g.k), lh = leafPic.height / PX;
+    ctx.drawImage(leafPic, g.x - GH, gy - lh + 4, lw, lh);
+    ctx.save(); ctx.translate(g.x + GH, 0); ctx.scale(-1, 1); ctx.drawImage(leafPic, 0, gy - lh + 4, lw, lh); ctx.restore();
     ctx.fillStyle = '#2f2720';
-    for (const sx of [-RAID.gateHalf - 3, RAID.gateHalf - 1]) ctx.fillRect(g.x + sx, gy - POST_H - 4, 4.5, POST_H + 4);
-    ctx.fillStyle = '#eef4fa'; for (const sx of [-RAID.gateHalf - 1, RAID.gateHalf + 1]) { ctx.beginPath(); ctx.ellipse(g.x + sx, gy - POST_H - 4, 4.2, 2.2, 0, 0, 7); ctx.fill(); }
+    for (const sx of [-GH - 3, GH - 1]) ctx.fillRect(g.x + sx, gy - POST_H - 4, 4.5, POST_H + 4);
+    ctx.fillStyle = '#eef4fa'; for (const sx of [-GH - 1, GH + 1]) { ctx.beginPath(); ctx.ellipse(g.x + sx, gy - POST_H - 4, 4.2, 2.2, 0, 0, 7); ctx.fill(); }
   });
-  put(G.pad.y - 6, () => {
+  if (!g.broken) put(G.pad.y - 6, () => {
     const w = winchPic.width / PX, hh = winchPic.height / PX;
     ctx.drawImage(winchPic, G.pad.x - w / 2, Y(G.pad.y - 8) - hh + 4, w, hh);
   });

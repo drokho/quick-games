@@ -18,7 +18,7 @@ import { RAID_LEVEL } from '../levels/raid.js';
 import { paintGiant } from '../meta/raid/scenes.js';
 import { spawnMonster } from '../monsters/index.js';
 import { SEIZE_TIME, seize } from '../party/losses.js';
-import { noiseHit, sfx } from '../core/audio.js';
+import { noiseHit, sfx, sledEngine } from '../core/audio.js';
 import { puff as dust } from '../core/fx.js';
 import { drawCan } from '../world/items.js';
 import { PACE } from '../party/player.js';
@@ -29,12 +29,13 @@ import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
 import { runSolo, scriptTake } from './descent.js';
-import { drawSledAt } from '../sled/art.js';
+import { drawSledAt, drawSledShadow, prewarmSled } from '../sled/art.js';
+import { dressMate } from './sleds.js';
 
 export const PLAN = {
   wide: 400, deep: 640, look: [0, 4],          // what has to be in view, and the point in the middle of it
   fire: [0, 40], lab: [-104, -150], shop: [108, -104], mast: [6, -232], board: [-150, 26], crates: [168, -24],
-  tents: [[-128, 112], [-106, 204], [152, 80]], pad: [112, 200],
+  tents: [[-128, 112], [-106, 204], [152, 80]], pad: [112, 200], sleds: [[-68, 170, 1.42], [-37, 178, 1.57], [-6, 170, 1.72]],      // the camp's three snowmobiles, facing down the mountain
   sci: [-82, -98], mech: [82, -52], pilot: [50, 152], bench: [70, -62], pipe: [142, -150]
 };
 // THE MILITARY BASE, after the raid: the same kind of place, laid out the same way (the lab and the workshop stand where
@@ -73,6 +74,7 @@ export function makeCampMap() {
     const x = r(c.x - 820, c.x + 820), y = i < 1500 ? r(c.y + HORIZON + 8, c.y - 246) : r(c.y + HORIZON + 8, c.y + 800), e = Math.hypot((x - c.x) / 204, (y - c.y - 10) / 356);
     if (e < 1 || (y > c.y + 180 && R() < 0.72) || (y > c.y - 240 && y <= c.y + 180 && R() < 0.4)) continue;
     if (Math.abs(x - c.x + 30) < 26 && y < c.y) continue;                 // the way up into the trees
+    if (!PL.base && Math.abs(x - c.x + 37) < 130 && y > c.y + 212) continue;      // the way the snowmobiles go out
     if (PL.base && y > c.y + PL.wallY - 10 && (Math.abs(x - c.x) < 330 || y > c.y + PL.strip - 70)) continue;      // the base: nothing grows inside the wall or on the strip
     const q = G.scenery.length % 7 === 0 ? { x, y, rock: true, s: r(0.7, 1.4), v: R() } : { x, y, s: r(0.8, 1.35), v: R() };
     if (sceneryFits(q)) G.scenery.push(q);
@@ -89,6 +91,8 @@ function propsFor(o) {
     for (const q of PL.towers) list.push({ n: 'tower', ...at(q), w: TOWER_W, tower: true });
   }
   [['tent1', 86], ['tent2', 68], ['tent1', 78, true]].slice(0, n).forEach(([name, w, flip], i) => list.push({ n: name, ...at(PL.tents[i]), w, flip: !!flip, tent: true, lit: i < (o.lit == null ? 3 : o.lit) }));
+  // (on the camp screen they are part of the picture; in the raid they are R.sleds, and somebody rides them)
+  if (PL.sleds && G.level.still) PL.sleds.slice(0, o.sleds || 0).forEach(q => list.push({ n: 'sled', ...at(q), w: 40, sled: true, a: q[2] }));
   if (o.crates !== false) list.push({ n: 'crates', ...at(PL.crates), w: 52 });
   return list;
 }
@@ -113,6 +117,11 @@ export function campSetup() {
   R.order = mob.map((_, i) => mob[i % 2 ? half + (i >> 1) : i >> 1]).filter(Boolean);
   R.gap = Math.min(T.gap, T.span / Math.max(1, R.order.length));
   R.cans = []; R.thrown = 0; R.landed = 0;
+  // who rides what: the mechanic with the sixth of you, you with the scientist, the pilot with the medic
+  dressMate(lv.cineMate);
+  const inCast = (...k) => k.filter(id => cast.includes(id));
+  R.sleds = PL.sleds.map((q, i) => ({ ...at(q), a: q[2], v: 0, lean: 0, lamp: false, front: null, back: null, crew: [inCast('mech', 'mate'), ['you', ...inCast('sci')], inCast('pilot', 'medic')][i], w: i }));
+  prewarmSled('sci'); for (const q of R.sleds) if (q.crew.length && q.crew[0] !== 'you') prewarmSled(q.crew[1] || null, q.crew[0]);
   R.left = 1 + cast.length; R.rnd = rng(5); G.hauls = []; R.hunt = []; R.paths = [];
   frame(R, 0, 0, 1);
 }
@@ -138,12 +147,12 @@ export function campStill(o, use) {
 // ---------- the script ----------
 // Seconds on the scene's clock. The attack is timed, not hunted: every take happens on its beat, so every run shows
 // the same thing. The breach and what follows are timed from when it starts (tB).
-const T = { signs: 2.2, sci: 4.4, come: 6.0, first: 9.5, lead: 3.1, gap: 1.15, span: 9, gather: 1.7, flee: 1.5, w0: 5.2, w1: 5.9, w2: 6.6, w3: 7.8, run: 8.1 };
+const T = { signs: 2.2, sci: 4.4, come: 6.0, first: 9.5, lead: 3.1, gap: 1.15, span: 9, gather: 2.2, flee: 1.7, w0: 5.2, w1: 5.9, w2: 6.6, w3: 7.8, run: 8.1 };
 const SPAWN = [[-110, -292], [132, -300], [-236, 300]], FROM = [[-420, -330], [430, -332], [-700, 380]];
 // THE WAYS IN: they come under the snow the way they do in a level (the moving mound, the furrow behind it), down
 // the trodden way out of the trees and in from the open sides, clear of the buildings, the tents and the mast.
-const LANES = [[-28, -344], [-344, -72], [344, 28], [-20, 424]];
-const WORD = ['None', 'One', 'Two', 'Three', 'Four', 'Five'];
+const LANES = [[-28, -344], [-344, -72], [344, 28], [58, 424]];
+const WORD = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 export const CINE_LEN = 34;                                   // about how long it runs to the Run button with a full camp
 function say(text) { const R = G.raid; if (R.cap === text) return; R.cap = text; const h = G.level.cineOn; if (h && h.cap) h.cap(text); }
 // the camera: where it looks and how close, eased (a change of scale is a cut)
@@ -154,7 +163,7 @@ function frame(R, dx, dy, zoom, snap) {
   aim(R, R.camP.x, R.camP.y, W / 2, H / 2);
 }
 // (inside the camp, clear of the buildings' doors and off the helipad)
-const inCamp = (x, y, c) => { const q = { x: clamp(x, c.x - 172, c.x + 172), y: clamp(y, c.y - 14, c.y + 200) }; if (G.pad && dist(q, G.pad) < 84) q.x = G.pad.x - 84; return q; };
+const inCamp = (x, y, c) => { const q = { x: clamp(x, c.x - 172, c.x + 172), y: clamp(y, c.y - 14, c.y + 200) }; if (G.pad && dist(q, G.pad) < 84) q.x = G.pad.x - 84; if (q.y > c.y + 92 && q.x < c.x + 24) q.y = c.y + 92; return q; };      // (nor through the snowmobiles)
 function nearestBeast(q) { let b = null, d = 1e9; for (const m of G.beasts) { const dd = dist(m, q); if (dd < d) { d = dd; b = m; } } return b; }
 // somewhere to run: away from the nearest of them, never far, never the same way for long
 function bolt(R, q, c) {
@@ -162,11 +171,35 @@ function bolt(R, q, c) {
   return inCamp(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, c);
 }
 const FORM = [[-36, 18], [32, 4], [-14, -26], [24, 34]];
+// everyone who is left runs for the machines, gets on, and goes: out of the bottom of the camp with the lamps on
+function machines(R, dt) {
+  const p = G.player, late = R.tB != null && R.t - R.tB > T.flee - 0.35, go = R.phase === 'flee';
+  for (const q of R.sleds) {
+    q.crew.forEach((id, i) => {
+      if (q.front === id || q.back === id) return;
+      const f = id === 'you' ? p : G.party.find(o => o.cast === id); if (!f) return;
+      const seat = { x: q.x - Math.cos(q.a) * (i ? 12 : 2) + (i ? 9 : -9), y: q.y - Math.sin(q.a) * (i ? 12 : 2) };
+      if (dist(f, seat) > 9 && !late) { if (f !== p) { f.solo = { tx: seat.x, ty: seat.y }; runSolo(f, dt); } return; }
+      if (i) q.back = id; else { q.front = id; q.lamp = true; }
+      if (f === p) p.gone = true; else f.aboard = true;
+      sfx.door();
+    });
+    if (go && q.crew.length) {
+      const lead = q.w === 1 ? 0 : 1, out = (q.w - 1) * 44, want = Math.PI / 2 - clamp((G.player.x0 + (q.w - 1) * 31 + out * Math.min(1, (R.t - R.tB - T.flee) * 0.9) + Math.sin(R.t * 1.9 + q.w) * 13 - q.x) / 90, -0.5, 0.5);
+      q.v = Math.min(262 + lead * 22, q.v + (lead ? 270 : 235) * dt); const was = q.a; q.a += clamp(want - q.a, -2 * dt, 2 * dt); q.lean += (clamp((q.a - was) / Math.max(dt, 0.001), -1, 1) - q.lean) * Math.min(1, dt * 8);
+      q.x += Math.cos(q.a) * q.v * dt; q.y += Math.sin(q.a) * q.v * dt;
+      if (Math.random() < dt * 40) { const sd = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 70; G.parts.push({ x: q.x - Math.cos(q.a) * 17, y: q.y - Math.sin(q.a) * 17, vx: -Math.sin(q.a) * sd * v, vy: Math.cos(q.a) * sd * v, life: 0.55, max: 0.55, r: 1.4 + Math.random() * 2.2, z: Math.random() * 5 }); }
+      const l = R.tracks[q.w] || (R.tracks[q.w] = [{ x: q.x, y: q.y }]), e = l[l.length - 1]; if (Math.hypot(e.x - q.x, e.y - q.y) > 12) l.push({ x: q.x, y: q.y });
+    }
+    for (const id of [q.front, q.back]) { const f = id === 'you' ? p : id && G.party.find(o => o.cast === id); if (f) { f.x = q.x; f.y = q.y; } }
+  }
+  if (p.gone) sledEngine(go ? 0.2 + 0.8 * R.sleds[1].v / 262 : 0.15, true);
+}
 function people(R, dt) {
   const c = R.fire, p = G.player, g = { x: c.x - 6, y: c.y + 176 };
   let gi = 0;
   for (const f of G.party) {
-    if (f.seized || f.gone) continue;
+    if (f.seized || f.gone || f.aboard || (f.cast && R.tG != null)) continue;      // (the ones who are left are at the machines: `machines`)
     const idx = f.cast ? gi++ : 0, o = FORM[idx % 4];
     if (R.phase === 'flee') {
       // the five of you run: out of the bottom of the camp and down the slope, together
@@ -212,13 +245,12 @@ function you(R, dt) {
     to(R.pq, PACE.walk);
     return;
   }
-  if (R.phase === 'flee') { R.dir = [Math.sin(R.t * 1.7) * 0.16, 1, PACE.walk]; return; }
-  const g = { x: c.x + 8, y: c.y + 186 };
-  if (to(g, PACE.walk) <= 4) { p.fx = (c.x - p.x) / 200; p.fy = (c.y - p.y) / 200; }
+  if (p.gone) return;
+  const q = R.sleds[1]; to({ x: q.x - 9, y: q.y }, PACE.walk);
 }
 function destroy(R) {
   const c = R.fire;
-  R.wreck = true; R.fireK = 0; R.mastOn = false; R.fly.length = 0;
+  R.wreck = true; R.sleds = []; R.tracks = []; sledEngine(0, false); R.fireK = 0; R.mastOn = false; R.fly.length = 0;
   for (const h of G.huts) R.wrecks.push({ n: h.kind === 'lab' ? 'wreck-lab' : 'wreck-cabin', x: h.x + (h.x - c.x) * 0.12, y: h.y + 10, w: 118 });
   for (const q of R.props) if (q.tent) R.wrecks.push({ n: 'wreck-tent', x: q.x + (q.x - c.x) * 0.2, y: q.y + (q.y - c.y) * 0.15, w: 84 });
   G.huts = []; R.props = []; R.paths = []; R.cans = []; G.beasts = []; G.seize = null; G.haul = null; G.hauls = []; G.scuffs = []; G.furrows = []; G.prints = [];
@@ -271,7 +303,7 @@ export function updateCamp(dt) {
   // ---- the camera
   if (R.phase === 'idle') { const up = ease(span(R.t, T.signs, T.signs + 2)) * (1 - ease(span(R.t, T.come, T.first - 0.3))); frame(R, 0, -150 * up, 1); }
   else if (R.phase === 'panic') { const q = (G.seize && G.seize.f) || (G.haul && G.haul.f) || p; frame(R, (q.x - c.x) * 0.25, 40 + (q.y - c.y) * 0.25, 1.18); }
-  else if (R.phase === 'gather') frame(R, 0, 60, 1);
+  else if (R.phase === 'gather') frame(R, 0, 90, 1.12);
   else if (R.phase === 'breach') frame(R, 0, -250, 0.8);
   else if (R.phase === 'flee') frame(R, (p.x - c.x) * 0.5, (p.y - c.y) * 0.86 - 96, 1.08);
   else frame(R, 0, 0, 1);
@@ -303,10 +335,10 @@ export function updateCamp(dt) {
       // each one that goes puts a light out
       if (R.n === 2 && G.huts[0]) G.huts[0].dark = true; else if (R.n === 4 && G.huts[1]) G.huts[1].dark = true; else if (R.n === 5) R.mastOn = false; else if (R.n >= 3) { const q = R.props.find(k => k.tent && k.lit); if (q) q.lit = false; }
     }
-    if (!f && !G.seize && R.t > T.first + R.order.length * R.gap + 0.6) { R.phase = 'gather'; R.tG = R.t; }
+    if (!f && !G.seize && R.t > T.first + R.order.length * R.gap + 0.6) { R.phase = 'gather'; R.tG = R.t; R.tracks = []; p.x0 = R.sleds[1].x; }
   }
   // (whoever has just been taken is dragged straight out of the camp, away from the fire)
-  if (G.haul && !G.haul.set) { const h = G.haul, a = h.b.lane ? Math.atan2(h.b.lane.y - h.f.y, h.b.lane.x - h.f.x) : Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; /* back the way it came */ h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; const q = G.scuffs[G.scuffs.length - 1]; if (q) q.a = a; }
+  if (G.haul && !G.haul.set) { const h = G.haul, low = h.b.lane && h.b.lane.y > c.y + 300 && h.f.x < c.x + 34, to = low ? at(LANES[h.f.x < c.x ? 1 : 2]) : h.b.lane, a = to ? Math.atan2(to.y - h.f.y, to.x - h.f.x) : Math.atan2(h.f.y - c.y, h.f.x - c.x); h.set = true; /* back the way it came */ h.ux = Math.cos(a); h.uy = Math.sin(a); h.turn = 0; const q = G.scuffs[G.scuffs.length - 1]; if (q) q.a = a; }
   if (R.tG != null && !R.wreck) {
     const g = R.t - R.tG;
     G.shake = Math.max(G.shake, 1.5 + g * 2.6);
@@ -327,10 +359,12 @@ export function updateCamp(dt) {
       if (tt > T.w1 + 0.15) { destroy(R); R.phase = 'wreck'; }
     }
     R.white = tt < T.w0 ? 0 : tt < T.w1 ? ease(span(tt, T.w0, T.w1)) : tt < T.w2 ? 1 : 1 - ease(span(tt, T.w2, T.w3));
-    if (R.wreck) { G.shake = 0; if (tt > T.w2 + 0.4) say(`The camp is gone, and everyone else has been taken. There are ${(WORD[R.left] || String(R.left)).toLowerCase()} of you left. Run.`); }
+    if (R.wreck) { G.shake = 0; if (tt > T.w2 + 0.4) say(`The camp is gone, and everyone else has been taken. There are ${(WORD[R.left] || String(R.left)).toLowerCase()} of you left. Ride.`); }
     if (tt > T.run && !R.told.end) { R.told.end = true; const h = G.level.cineOn; if (h && h.end) h.end(); }
   }
-  if (!R.wreck) { people(R, dt); you(R, dt); }
+  // (whoever comes in from below goes round the snowmobiles)
+  for (const m of G.beasts) if (m.mine && m.lane && m.lane.y > c.y + 300 && !m.fed && !m.past && m.prey === m.mine) { const q = { x: c.x + 26, y: c.y + 118 }; m.wayT = (m.wayT || 0) + dt; if (dist(m, q) < 46 || m.y < q.y || m.wayT > 2) m.past = true; else m.prey = q; }
+  if (!R.wreck) { people(R, dt); you(R, dt); if (R.tG != null) machines(R, dt); }
 }
 // (tests, and Skip-to-the-end) straight to the camp destroyed
 export function campJump() { const R = G.raid; if (!R || !R.cine || R.still || R.wreck) return; R.tG = R.t - T.gather - T.run; R.tB = R.t - T.run; destroy(R); R.phase = 'wreck'; }
@@ -449,6 +483,8 @@ export function drawCampFlat() {
   else { x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke(); }
   if (!R.base) drawTracks((G.level.camp && G.level.camp.tracks) || 0);
   drawCansFlat(R);
+  for (const P of R.tracks || []) if (P && P.length > 1) for (const [w, col] of [[11, 'rgba(104,130,166,.34)'], [4.5, 'rgba(244,248,252,.45)']]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); x.stroke(); }
+  for (const q of R.sleds || []) drawSledShadow(q.x, q.y, q.a);
   for (const q of R.paths || []) {
     const P = q.pts; if (P.length < 2) continue;
     const line = () => { x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); };
@@ -481,11 +517,16 @@ function drawFire(R) {
 // THE GIANT (the picture is meta/raid/scenes.js paintGiant): head first out of ONE hole, the rest following through the
 // same hole. Each slice of the picture sits on a curve that leaves the hole going up, leans over and whips, so the
 // body bends; a geyser of snow at the hole hides the join for as long as it is coming.
-function drawGiant(R) {
-  const x = ctx, t = R.t, tt = t - R.tB, hole = { x: R.fire.x, y: Y(R.fire.y) }, Lw = 540, N = 30;
+// (o: x, y the hole on the ground; tt seconds since it broke out; size its length; down 0..1 how far back under it has gone;
+// lean which way it falls, 1 as in the cutscene; mouth(scale) draws whoever is in its mouth, there. The descent has it too: sleds.js.)
+export function drawGiant(o) {
+  ctx.save(); ctx.translate(o.x, Y(o.y)); const z = (o.size || 540) / 540; ctx.scale(z * (o.lean < 0 ? -1 : 1), z); giantAt(o, z); ctx.restore();
+}
+function giantAt(o, z) {
+  const x = ctx, t = o.t, tt = o.tt, hole = { x: 0, y: 0 }, Lw = 540, N = 30, still = 1 - (o.down || 0);
   const need = Math.max(700, Math.round(Lw * S * dpr));
   if (!giantPic || Math.abs(giantFor - need) > 40) { giantPic = paintGiant(need); giantFor = need; }
-  const E = Lw * 0.86 * (1 - Math.exp(-tt * 1.9) * Math.cos(tt * 2.6)) * Math.min(1, tt * 3);
+  const E = Lw * 0.86 * (1 - Math.exp(-tt * 1.9) * Math.cos(tt * 2.6)) * Math.min(1, tt * 3) * still;
   const lean = -0.34 * Math.min(1, tt * 0.7) + Math.sin(tt * 2.3) * 0.13 * Math.exp(-tt * 0.35), whip = Math.sin(tt * 4.2 - 0.6) * 0.5 * Math.exp(-tt * 0.7);
   const sc = Lw / giantPic.body.width, hgt = giantPic.body.height * sc, sw = giantPic.body.width / N;
   const on = d => { let px = hole.x, py = hole.y, an = -Math.PI / 2; const n = 12; for (let i = 1; i <= n; i++) { const dd = d * i / n, k = dd / Lw; an = -Math.PI / 2 + lean * k * 1.6 + whip * k * k * 1.4 + Math.sin(k * 5 - tt * 3.4) * 0.09 * k; px += Math.cos(an) * d / n; py += Math.sin(an) * d / n; } return { x: px, y: py, an }; };
@@ -502,11 +543,12 @@ function drawGiant(R) {
     x.save(); x.translate(q.x, q.y); x.rotate(q.an + Math.sin(tt * 3.1) * 0.05);
     const J = giantPic.jaw; x.save(); x.translate(J.hx * sc - x0, (J.hy - giantPic.body.height / 2) * sc); x.rotate(open); x.drawImage(J.c, -J.ox * sc, -J.oy * sc, J.c.width * sc, J.c.height * sc); x.restore();
     x.drawImage(giantPic.body, (N - headN) * sw, 0, headN * sw, giantPic.body.height, 0, -hgt / 2, hw, hgt);
+    if (o.mouth && E > Lw * 0.2) { x.save(); x.translate(hw * 0.6, hgt * 0.17); x.rotate(-q.an); x.scale(o.lean < 0 ? -1 : 1, 1); o.mouth(1 / z); x.restore(); }
     x.restore();
   } }
   x.restore();
   x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 80; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), q = on(Math.max(0, E * (0.15 + ((i * 13) % 80) / 100))); x.globalAlpha = 0.7 * (1 - k); x.fillRect(q.x + ((i * 29) % 76) - 38, q.y + k * k * 210, 1.6, 6 + k * 11); } x.globalAlpha = 1;
-  const gush = Math.min(1, tt * 4) * (1 - 0.35 * span(tt, 1.6, 2.6));
+  const gush = Math.min(1, tt * 4) * (1 - 0.35 * span(tt, 1.6, 2.6)) * (o.down != null ? Math.min(1, still * 1.6 + 0.12) : 1);
   for (let i = 0; i < 46; i++) { const k = ((t * (1.1 + (i % 7) * 0.13) + i * 0.071) % 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 0.95, v = 116 + (i % 6) * 44, px = hole.x + Math.cos(an) * v * k * 1.25, py = hole.y - 8 + Math.sin(an) * v * k * 1.5 + k * k * 150; puff(px, py, 70 + k * 90, 56 + k * 66, 0.42 * (1 - k * k) * gush); }
   for (let i = 0; i < 26; i++) { const k = ((t * (0.9 + (i % 5) * 0.15) + i * 0.19) % 1), an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * 1.15, v = 150 + (i % 7) * 38, px = hole.x + Math.cos(an) * v * k * 1.4, py = hole.y - 10 + Math.sin(an) * v * k * 1.7 + k * k * 260, sz = 4 + (i % 4) * 2.8;
     x.save(); x.translate(px, py); x.rotate(i + k * 6); x.globalAlpha = (1 - k) * gush; x.fillStyle = i % 4 ? '#c9d8ea' : '#8fa6c2'; x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.8, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.6, sz * 0.7); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1;
@@ -518,11 +560,12 @@ function drawGiant(R) {
 export function drawCampUp(put) {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast);
-  for (const q of R.props) if (!q.gone) put(q.y, () => q.sled ? drawSledAt(q.x, q.y, 0.5) : drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
+  for (const q of R.props) if (!q.gone) put(q.y, () => q.sled ? drawSledAt(q.x, q.y, q.a == null ? 0.5 : q.a) : drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
   for (const q of R.cans || []) {
     const k = clamp(q.t / q.land, 0, 1), px = q.x0 + (q.x - q.x0) * k, py = q.y0 + (q.y - q.y0) * k, on = k >= 1 && q.t < q.land + CAN_LIFE;
     put(py, () => drawCan(px + (on ? Math.sin(q.t * 61) * 1.3 : 0), py, k < 1 ? Math.sin(k * Math.PI) * 48 : on ? Math.abs(Math.sin(q.t * 47)) * 1.6 : 0));
   }
+  for (const q of R.sleds || []) put(q.y, () => drawSledAt(q.x, q.y, q.a, { lean: q.lean, on: !!q.front, by: q.front === 'you' ? null : q.front, who: q.back, lift: q.front ? Math.sin(G.t * 40 + q.w * 2) * 0.3 : 0 }));
   if (!R.base) put(m.y, () => drawMast(R));
   // window panes: the lab's are teal, and a building whose light has died has dark ones
   for (const h of G.huts) if (h.dark || h.kind === 'lab') put(h.y + HUT_D / 2 + 0.6, () => {
@@ -541,7 +584,7 @@ export function drawCampUp(put) {
     const k = ease(span(R.t, R.tG + 0.6, R.tG + T.gather)), gy = Y(c.y);
     for (let i = 0; i < 10; i++) puff(c.x + Math.cos(i * 1.9) * 84 * k, gy - 8 * k + Math.sin(i * 1.9) * 18 * k, 150 * k + 10, 50 * k + 4, 0.2 * k);
   });
-  if (R.tB != null && !R.wreck) put(c.y + 900, () => drawGiant(R));
+  if (R.tB != null && !R.wreck) put(c.y + 900, () => drawGiant({ x: c.x, y: c.y, t: R.t, tt: R.t - R.tB }));
 }
 // what shows in the dark (core/night.js): the fire, lamps in the tents, the mast's lamp; the giant in its own snow;
 // and afterwards a grey light over what is left

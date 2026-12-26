@@ -10,6 +10,7 @@ import { F, G } from '../core/state.js';
 import { clamp } from '../core/util.js';
 import { Y, cam, ctx, VH, VW } from '../core/view.js';
 import { die } from '../party/player.js';
+import { CHASE, RIDE, rideSpeed } from '../raid/sleds.js';
 import { RAID, raidCrush } from '../raid/descent.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H } from '../world/map.js';
@@ -30,17 +31,21 @@ export const GIANT = {
 
 function spawn() {
   const p = G.player;
-  return { x: p.x, y: Math.min(MAP_H - 30, p.y + GIANT.start), a: -Math.PI / 2, fed: false, t: 0, wob: 0, crushT: 0, told: false, hist: [], trail: [] };
+  return { x: p.x, y: Math.min(MAP_H - 30, p.y + (G.level.ride ? CHASE.start : GIANT.start)), a: -Math.PI / 2, fed: false, t: 0, wob: 0, crushT: 0, told: false, hist: [], trail: [] };
 }
 function update(m, dt) {
   const p = G.player;
   m.wob += dt;
   if (!F.playing) return;
   m.t += dt;
+  const R = G.raid, ride = !!(R && R.ride);
+  // it has gone under to take someone (raid/sleds.js draws that); it comes up again behind you
+  if (ride && R.strike) { m.under = 1; m.y = Math.min(MAP_H - 30, p.y + CHASE.lag); m.x = p.x; return; }
+  if (ride) m.under = Math.max(0, (m.under || 0) - dt * 0.7);
   const d = m.y - p.y;
-  if (G.started && m.t > GIANT.wait && !G.rend) {
-    const sp = d > GIANT.lag ? GIANT.catchUp : GIANT.speed;
-    m.y = Math.max(RAID.pickY + GIANT.stop, m.y - sp * dt);
+  if (G.started && m.t > (ride ? CHASE.wait : GIANT.wait) && !G.rend) {
+    const sp = ride ? rideSpeed(m, d) : d > GIANT.lag ? GIANT.catchUp : GIANT.speed;
+    m.y = Math.max(ride ? RIDE.pickY + CHASE.stop : RAID.pickY + GIANT.stop, m.y - sp * dt);
   }
   m.x += (p.x - m.x) * Math.min(1, dt * 0.5);
   m.crushT -= dt;
@@ -95,6 +100,7 @@ function build() {
 }
 // flat on the snow: everything behind it is torn up, from one edge of the screen to the other
 function drawFlat(m) {
+  if (m.under > 0.5) return;
   const top = m.y - 6, bottom = cam.y + VH + 40; if (top > bottom) return;
   ctx.fillStyle = 'rgba(46,62,88,.62)'; ctx.fillRect(cam.x - 30, top, VW + 60, bottom - top);
   ctx.fillStyle = 'rgba(226,236,246,.5)';
@@ -109,10 +115,10 @@ function drawFlat(m) {
   ctx.lineTo(cam.x + VW + 30, top + 12); ctx.closePath(); ctx.fill();
 }
 function drawUpright(m, shape, put) {
-  if (m.y - 200 > cam.y + VH) return;
+  if (m.y - 200 > cam.y + VH || m.under >= 1) return;
   if (!pic) build();
   put(m.y, () => {
-    const rise = 0.92 + Math.sin(m.wob * 2.4) * 0.05, w = pic.w, h = pic.h * rise;
+    const rise = (0.92 + Math.sin(m.wob * 2.4) * 0.05) * (1 - 0.95 * (m.under || 0)), w = pic.w, h = pic.h * rise;
     ctx.drawImage(pic.c, m.x - w / 2 + Math.sin(m.wob * 1.3) * 3, Y(m.y) - pic.foot * rise, w, h);
   });
 }
@@ -122,7 +128,7 @@ export const giant = {
   isAttacking: () => true, isChasing: () => false, isAfterYou: () => true,
   headR: 1, noWalls: true,          // buildings do not stop it (monsters/index.js): it flattens them (raidCrush)
   daze() {}, calm() {}, standDown() {}, snapAt() {},
-  marker: m => ({ x: clamp(G.player.x, m.x - GIANT.wide / 2, m.x + GIANT.wide / 2), y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true }),
+  marker: m => G.raid && G.raid.strike ? { x: G.raid.strike.wx, y: G.raid.strike.wy, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true } : ({ x: clamp(G.player.x, m.x - GIANT.wide / 2, m.x + GIANT.wide / 2), y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true }),
   shape: () => null, drawTrail() {}, drawFlat, drawUpright, drawTag() {},
   drawCatch: j => MONSTERS.leviathan.drawCatch(j)
 };

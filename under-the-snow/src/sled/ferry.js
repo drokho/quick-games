@@ -57,7 +57,7 @@ export const PLAN = { home: [0.5, 0.45, 350, 150], start: 'garage', side: [250, 
 export const plan = () => ({ ...PLAN, ...((G.level && G.level.plan) || {}) });
 export const ferrying = () => !!G.sled && !!G.sled.ferry;
 // the one person who is with you: walking, riding or in the air (not one a leviathan has hold of)
-export const rider = () => (ferrying() ? G.party.find(f => !f.safe && !f.atJob) || null : null);
+export const rider = () => (G.sled && G.sled.raid ? G.party.find(f => f.role.id === 'sci') || null : ferrying() ? G.party.find(f => !f.safe && !f.atJob) || null : null);
 export const aboard = () => { const f = rider(); return f && f.aboard ? f : null; };
 export const backCount = () => G.party.filter(f => f.safe).length;
 const nameOf = role => { const q = ((G.level && G.level.people) || []).find(x => x.type === role.id); return (q && q.name) || role.name; };
@@ -215,7 +215,7 @@ export function passengerThrown(why, a, side) {
 }
 // A leviathan has caught the machine with someone behind you: it goes for them. False = it has you, as when you are alone.
 export function takesPassenger(b) {
-  const f = aboard(); if (!f || G.seize || G.time - G.seizeAt <= SEIZE_GAP) return false;
+  const f = aboard(); if (!f || G.sled.raid || G.seize || G.time - G.seizeAt <= SEIZE_GAP) return false;
   throwRider('monster', b); f.fall = null; f.aboard = false; f.x = b.x; f.y = b.y;
   seize(b, f);
   if (G.seize) G.seize.t = -FERRY.hold;                   // (you have to get up first)
@@ -250,6 +250,20 @@ function deliver(f) {
 }
 
 // ---------- every frame (from sledStep in ride.js) ----------
+// the person with you: in the air, sitting behind you, or climbing on
+export function passengerStep(f, dt) {
+  const s = G.sled;
+  if (f && f.fall) {
+    const q = f.fall; q.t += dt; const k = clamp(q.t / SLED.tumble, 0, 1), e = 1 - (1 - k) * (1 - k);
+    f.x = q.x0 + (q.x1 - q.x0) * e; f.y = q.y0 + (q.y1 - q.y0) * e; f.moving = false; f.hx = Math.cos(q.a); f.hy = Math.sin(q.a);
+    if (!q.landed && q.t > 0.45) { q.landed = true; puff(f.x, f.y, 6, 90, 0.4); crack(f.x, f.y, 3, 70); }
+    if (q.t > SLED.tumble + SLED.up) f.fall = null;
+  } else if (f && f.aboard) { const q = seatAt(); f.x = q.x; f.y = q.y; f.moving = false; f.hx = Math.cos(s.a); f.hy = Math.sin(s.a); }
+  else if (boarding()) {
+    s.waitT += dt; const q = seatAt();
+    if (dist(f, q) < FERRY.boardR || s.waitT > FERRY.boardMost * (f.role.id === 'injured' ? 2.5 : 1)) { f.aboard = true; s.waitT = 0; sfx.door(); buzz('light'); }
+  }
+}
 export function ferryStep(dt) {
   const s = G.sled, p = G.player, g = G.garage;
   // the garage: come up to its door and it rolls up, with the snowmobile behind it
@@ -265,16 +279,7 @@ export function ferryStep(dt) {
     }
   }
   const f = rider();
-  if (f && f.fall) {
-    const q = f.fall; q.t += dt; const k = clamp(q.t / SLED.tumble, 0, 1), e = 1 - (1 - k) * (1 - k);
-    f.x = q.x0 + (q.x1 - q.x0) * e; f.y = q.y0 + (q.y1 - q.y0) * e; f.moving = false; f.hx = Math.cos(q.a); f.hy = Math.sin(q.a);
-    if (!q.landed && q.t > 0.45) { q.landed = true; puff(f.x, f.y, 6, 90, 0.4); crack(f.x, f.y, 3, 70); }
-    if (q.t > SLED.tumble + SLED.up) f.fall = null;
-  } else if (f && f.aboard) { const q = seatAt(); f.x = q.x; f.y = q.y; f.moving = false; f.hx = Math.cos(s.a); f.hy = Math.sin(s.a); }
-  else if (boarding()) {
-    s.waitT += dt; const q = seatAt();
-    if (dist(f, q) < FERRY.boardR || s.waitT > FERRY.boardMost * (f.role.id === 'injured' ? 2.5 : 1)) { f.aboard = true; s.waitT = 0; sfx.door(); buzz('light'); }
-  }
+  passengerStep(f, dt);
   if (f && f.aboard) {
     const q = f.role.id;
     if (q === 'child' && s.v > SLED.top * 0.93 && G.t > (s.cheer || 0)) { s.cheer = G.t + 14; G.pops.push({ x: s.x, y: s.y - 30, t: G.t, text: 'FASTER!', gold: true, long: true }); tone(880, 1320, 0.12, 0.22, 'triangle'); }
@@ -300,7 +305,7 @@ export function ferryStep(dt) {
 }
 // Everybody off: an ending is starting (the helicopter, or the radio's)
 export function ferryOff() {
-  const s = G.sled; if (!s || !s.ferry) return;
+  const s = G.sled; if (!s || !(s.ferry || s.raid)) return;
   const f = rider(); if (f) { f.fall = null; if (f.aboard) { f.aboard = false; f.x = s.x - 14; f.y = s.y + 8; } }
   if (s.on) { s.on = false; G.player.x = s.x + 12; G.player.y = s.y + 6; }
   s.fall = null; s.v = s.vx = s.vy = 0; s.armed = false; s.over = true;

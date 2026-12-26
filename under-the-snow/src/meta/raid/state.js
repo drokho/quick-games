@@ -20,6 +20,8 @@ export const ANSEL = 'l1-sci';          // the first scientist: the raid does no
 // the test build and the dev server: RAID_DEV is false in the RUN and F12 builds, and the bundler drops what hangs on it.
 export const RAID_DEV = import.meta.env.MODE === 'demo' || import.meta.env.DEV;
 export const raid = () => save().raid || null;
+// (the test build only: the escape as it was, on foot. `?raidfoot`, or its button in the raid preview)
+export const onFoot = () => RAID_DEV && (/[?&]raidfoot\b/.test(location.search) || !!window.__raidFoot);
 export const raidDone = () => { const r = raid(); return !!r && r.stage === 'done'; };
 export const raidActive = () => { const r = raid(); return !!r && r.stage !== 'done'; };
 export const mountainClosed = () => raidDone() && MOUNTAIN_AFTER_RAID === 'closed';
@@ -43,6 +45,10 @@ export function castFor(levels) {
     const q = all.find(o => o.type === type && got.has(o.id) && o.level === sorted(levels)[0]) || (type === 'sci' ? null : all.find(o => o.type === type && got.has(o.id)));
     if (q) { out.ids[type] = q.id; out.names[type] = q.name; }
   }
+  // the sixth of you, behind the mechanic: Captain Ito, who spoke up at camp after the fourth level. Without him another pilot, then
+  // whoever else is home and can ride (not a child, nor someone who can barely walk).
+  const free = all.filter(o => got.has(o.id) && !Object.values(out.ids).includes(o.id)), m = free.find(o => o.id === 'l3-pilot') || ['pilot', 'mech', 'medic', 'driver', 'lock', 'sci', 'panicker', 'neighbor'].map(k => free.find(o => o.type === k)).find(Boolean);
+  if (m) { out.ids.mate = m.id; out.names.mate = m.name; out.mate = m.type; }
   const medic = out.ids.medic && all.find(o => o.id === out.ids.medic), kid = medic && relativeOf(levels, medic);
   if (kid && got.has(kid.id) && PEOPLE[kid.type] && kid.type === 'child') out.kid = kid.name;
   return out;

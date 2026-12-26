@@ -14,7 +14,7 @@ import { dropMission, waitingMission } from '../../core/midsave.js';
 import { quitMission, resumeMission, startMission } from '../../level.js';
 import { G } from '../../core/state.js';
 import { setZoom } from '../../core/view.js';
-import { RAID_LEVEL } from '../../levels/raid.js';
+import { RAID_LEVEL, RAID_RIDE } from '../../levels/raid.js';
 import { showCards } from '../cards.js';
 import { bankGear, belt, kitCap, known, owned } from '../gear.js';
 import { bonusesNow, everyone, freedHome } from '../progress.js';
@@ -22,7 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump } from '../../raid/camp.js';
-import { RAID_DEV, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
+import { RAID_DEV, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
 const levels = () => hooks.levels();
@@ -52,10 +52,10 @@ export function runRaid(snap) {
 // put over it here. When it ends the mission is over and nothing of it is left.
 async function playCine(cast, crowd, skippable) {
   const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, camp: { tracks: freedHome() }, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, escape: { type: 'helicopter' },
-    cineCast: ['mech', 'pilot', 'medic', 'sci'].filter(k => cast.ids[k]), cineCrowd: crowd, cineNames: cast.names,
+    cineCast: ['mech', 'mate', 'pilot', 'medic', 'sci'].filter(k => cast.ids[k]), cineMate: cast.mate, cineCrowd: crowd, cineNames: cast.names,
     loot: { ...RAID_LEVEL.loot, stock: { boosts: 0, lures: 0, sticks: 0, kits: 0, dev: {} }, belt: [] }, bonuses: [], tuning: {} };
   let skipped = false;
-  const cap = el('p', { class: 'cineCap', 'aria-live': 'polite' }), run = el('button', { class: 'mBtn cineRun', id: 'mRaidNext', type: 'button', text: 'Run', hidden: true, onclick: () => quitMission(false) });
+  const cap = el('p', { class: 'cineCap', 'aria-live': 'polite' }), run = el('button', { class: 'mBtn cineRun', id: 'mRaidNext', type: 'button', text: 'Ride', hidden: true, onclick: () => quitMission(false) });
   const skip = skippable ? el('button', { class: 'raidSkip cineSkip', id: 'mRaidSkip', type: 'button', text: 'Skip', onclick: () => { skipped = true; quitMission(false); } }) : null;
   const over = el('div', { class: 'cineOver' }, cap, run, skip);
   def.cineOn = { cap: text => { cap.textContent = text; cap.classList.toggle('on', !!text); }, end: () => { run.hidden = false; if (skip) skip.hidden = true; } };
@@ -79,7 +79,9 @@ function cutscene() {
   });
 }
 // the checkpoint in words, for the card after you are caught
-const CP = ['the wreck of the camp', 'the far side of the gate', 'where the leviathans were led away', 'the last stretch'];
+const CP = () => ['the wreck of the camp', 'the far side of the gate', onFoot() ? 'where the leviathans were led away' : 'where the second snowmobile was lost', 'the last stretch'];
+// everyone who is taken on the way down, in that order
+const TAKEN = ['mech', 'mate', 'pilot', 'medic'];
 async function descent(snap) {
   const r = raid(), cast = r.cast || castFor(levels());
   hideRaid(); hooks.hideAll();
@@ -89,8 +91,8 @@ async function descent(snap) {
     const s = save(), b = belt(), dev = {};
     for (const id of b) if (id !== 'noise') dev[id] = owned(id);
     // who is with you from this checkpoint: the scientist always; the others until the stage each is taken at
-    const away = ['mech', 'pilot', 'medic'].filter((k, i) => !cast.ids[k] || r.cp > i);
-    def = { ...RAID_LEVEL, attempt: { stage: r.cp, away }, raidInfo: { names: cast.names, kid: cast.kid },
+    const L = onFoot() ? RAID_LEVEL : RAID_RIDE, away = onFoot() ? ['mech', 'pilot', 'medic'].filter((k, i) => !cast.ids[k] || r.cp > i) : ['mech', 'mate', 'pilot', 'medic'].filter((k, i) => !cast.ids[k] || r.cp > Math.min(2, i));
+    def = { ...L, attempt: { stage: r.cp, away }, raidInfo: { names: cast.names, kid: cast.kid, mate: cast.mate },
       loot: { ...RAID_LEVEL.loot, stock: { boosts: s.stock.boosts, lures: s.stock.lures, sticks: s.stock.sticks, kits: s.stock.kits || 0, dev }, belt: b, kitCap: kit, known: known(), page: null },
       bonuses: bonusesNow(levels()).map(q => ({ type: q.type, count: q.count })) };
   }
@@ -107,7 +109,7 @@ async function descent(snap) {
   track('raid_descent_end', { outcome: res.outcome, checkpoint: cp, seconds: Math.round(res.time || 0), tries: r.tries });
   if (res.outcome === 'escaped') {
     bankGear(levels(), RAID_LEVEL, res, { escaped: true, firstEscape: false, wasComplete: false, fresh: [], page: null, kitCap: kit });
-    r.lost = ['mech', 'pilot', 'medic'].filter(k => cast.ids[k]);
+    r.lost = TAKEN.filter(k => cast.ids[k]);
     r.stage = 'arrival'; persist();
     track('raid_escape_complete', { tries: r.tries, seconds: Math.round(res.time || 0) });
     arrival();
@@ -120,13 +122,13 @@ async function descent(snap) {
   showScreen();
   showCards([{ kicker: 'The descent', icon: null,
     title: res.outcome === 'froze' ? 'You froze' : res.by === 'giant' ? 'The giant leviathan got you' : 'The leviathan got you',
-    text: `You go again from ${CP[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began. Get down to the marker and call the base.' }], () => descent(null));
+    text: `You go again from ${CP()[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began. Get down to the marker and call the base.' }], () => descent(null));
 }
 function arrival() {
   const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), ids = Object.values(cast.ids);
   showScreen();
   playArrival(root, {
-    cast, lost: r.lost || ['mech', 'pilot', 'medic'].filter(k => cast.ids[k]),
+    cast, lost: r.lost || TAKEN.filter(k => cast.ids[k]),
     others: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).length,
     onDone() {
       r.stage = 'done'; persist();
@@ -174,14 +176,15 @@ export function goPreview(at) {
     root.replaceChildren(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
       el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'The raid' }),
       el('p', { class: 'raidPlateText', text: 'The end of the first mountain, on a made-up save with all five levels beaten and everyone home. Pick where to start.' }),
-      b('Camp (new drawn view)', 'camp'), b('Camp (photo)', 'campphoto'), b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('Go to the base', 'arrival'),
+      b('Camp (new drawn view)', 'camp'), b('Camp (photo)', 'campphoto'), b('Watch the raid', 'start', 'mRaidNext'), b('Play the escape', 'descent'), b('The old escape, on foot', 'foot'), b('Go to the base', 'arrival'),
       raidActive() || raidDone() ? b('Carry on where I was', 'resume') : null,
-      el('p', { class: 'raidSmall', text: 'Unfinished: the difficulty of the escape has not been tuned by hand, nothing has been tried on a real phone, and the base has nothing new to do yet (the airstrip says Chapter 2 is coming). Each choice above starts over with a fresh made-up save.' }))));
+      el('p', { class: 'raidSmall', text: 'New: the escape is on three snowmobiles, two to a machine. Unfinished: nobody has tuned how hard it is by hand, nothing has been tried on a real phone, and the base has nothing new to do yet (the airstrip says Chapter 2 is coming). Each choice above starts over with a fresh made-up save.' }))));
     return;
   }
   // (the camp itself, before any of it: the drawn view, or the photograph it replaces; the raid does not start from here)
   if (at === 'camp' || at === 'campphoto') { window.__campPhoto = at === 'campphoto'; window.__campOnly = true; fakeFinished(levels()); save().raid = null; persist(); dropMission(); hooks.toBase(); return; }
   window.__campOnly = false;
+  if (at !== 'resume') window.__raidFoot = at === 'foot'; if (at === 'foot') at = 'descent';
   if (at !== 'resume') {
     fakeFinished(levels());
     const m = /^descent(\d)?$/.exec(at || '');

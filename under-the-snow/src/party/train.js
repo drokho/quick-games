@@ -81,7 +81,7 @@ export function updateTrain(dt) {
     // (once the repair has started the mechanic leaves the train and stays at the helicopter)
     if (f.aboard || f.fall) return;                // on the snowmobile, or thrown off it (sled/ferry.js)
     if (f.seized || f.decoy || f.solo) return;   // held by a monster, out as a decoy, or running on their own on the descent (raid/descent.js)
-    const want = f.atJob ? G.escape.workSpot() : f.safe ? f.home : ferrying() && boarding() ? seatAt() : pathBack(++place * FOLLOW_GAP);
+    const want = f.atJob ? G.escape.workSpot() : f.safe ? f.home : boarding() ? seatAt() : pathBack(++place * FOLLOW_GAP);
     const dx = want.x - f.x, dy = want.y - f.y, d = Math.hypot(dx, dy);
     const step = Math.min(d, (ferrying() && f.role.id === 'injured' && !f.safe ? FERRY.limp : 150) * dt);
     // Walking or not is judged by speed, held for a moment, never by how far this one frame went: at a
@@ -103,7 +103,7 @@ export function updateTrain(dt) {
 // people's skills recharging, and anything else a person does every frame (see party/people)
 export function updatePeople(dt) {
   const playing = F.playing;
-  if (ferrying()) return;
+  if (ferrying() || (G.sled && G.sled.raid)) return;
   for (const r of G.roles) {
     if (r.recharge) {
       const key = r.recharge.cd, before = G[key]; G[key] = Math.max(0, before - dt);
@@ -117,7 +117,7 @@ export function updatePeople(dt) {
 }
 // a monster is at distance dp from you this frame: the people with a skill for that get their turn
 export function monsterNear(b, dp, kind) {
-  if (ferrying()) return;
+  if (ferrying() || (G.sled && G.sled.raid)) return;
   for (const f of G.party) if (f.role.onMonsterNear) f.role.onMonsterNear(f, b, dp, kind);
 }
 // what a grab costs, after anyone who softens it (nobody does yet)
