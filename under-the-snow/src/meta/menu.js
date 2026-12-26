@@ -31,7 +31,7 @@ export function paintMenu() {
 function openPanel(p) {
   panel = p; show(p, true);
   (p === 'how' ? $('howClose') : p === 'introAsk' ? $('introPlay') : p === 'resumeAsk' ? $('resumeYes') : $('startOverNo')).focus({ preventScroll: true });   // (No is the default answer; Play the intro is)
-  if (p === 'how') { $('howLost').hidden = !mountainClosed(); $('howText').scrollTop = 0; }
+  if (p === 'how') { $('howLost').hidden = $('howSled').hidden = !mountainClosed(); $('howText').scrollTop = 0; }
 }
 function closePanel() {
   if (!panel) return;

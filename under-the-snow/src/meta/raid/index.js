@@ -137,7 +137,7 @@ function arrival() {
     }
   });
 }
-export const CHAPTER_2 = { kicker: 'The airstrip', title: 'Chapter 2 is coming', text: 'The mountain is lost: nothing flies up there now. From this airstrip you will fly to the other places the leviathans have reached. That part of the game is still being built.' };
+export const CHAPTER_2 = { kicker: 'The airstrip', title: 'Chapter 2 is coming', text: 'The mountain is lost: nothing flies up there now. From this airstrip you will fly to the other places the leviathans have reached. That part of the game is still being built. Until then, the snowmobile by the gate is yours: ride out for supplies.' };
 
 // keys while the cutscene or a plate is up: Enter / Space press its button (a card over it is the flow's)
 function onKey(e) {

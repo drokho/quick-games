@@ -64,7 +64,7 @@ export function workshopView(onChange) {
     const locked = Object.keys(LORE).filter(m => DEVICES[LORE[m].device] && !known().includes(LORE[m].device));
     box.replaceChildren(...[
       partsTrays(have),
-      el('p', { class: 'deskSmall', text: mountainClosed() ? 'What you have is what you brought down from the mountain. It is kept for the next chapter.' : 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
+      el('p', { class: 'deskSmall', text: mountainClosed() ? 'Parts come from supply runs on the snowmobile. They only count once you are back through the gate.' : 'Parts come out of chests and bumps, and everyone you bring home hands some over. They only count if you get out.' }),
       el('h3', { class: 'deskH', text: 'Build' }),
       workshopList(items, it => { if (build(it.id)) { paint(); if (onChange) onChange(); } }, have),
       locked.length ? el('p', { class: 'deskSmall', id: 'mShopLocked', text: mountainClosed() ? NO_ANSWER : 'A monster out there has no answer yet. Find the field notes about that monster in a chest and a scientist will build a device against it.' }) : null,

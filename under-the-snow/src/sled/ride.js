@@ -45,11 +45,11 @@ export const SLED = {
   noise: 300,          // how much further the engine is heard flat out, on top of a full walk
   idle: 0.16,          // how loud it is ticking over (1 = a full walk)
   catchR: 21,          // how near a leviathan has to get to the machine to hit it
-  quiet: 14,           // seconds before the first one comes
-  join: [45, 95, 150, 210],        // seconds out at which another one joins
+  quiet: 18,           // seconds before the first one comes
+  join: [55, 100, 150, 210],        // seconds out at which another one joins
   most: 5,
-  tire: [9, 15],       // seconds one can chase the machine before it falls back...
-  rest: [9, 6],        // ...and seconds it rests then (first number at the start of a run, second after five minutes)
+  tire: [7, 18],       // seconds one can chase the machine before it falls back...
+  rest: [9, 4],        // ...and seconds it rests then (first number at the start of a run, second after three and a half minutes)
   gateR: 96, away: 520 // you are home this near the gate, once you have been this far from it
 };
 // what a cabin holds in parts, by how far out it is (0 near, 1 further, 2 far), split by the kind of building
@@ -167,7 +167,7 @@ function ride(dt, dir) {
   // stopped by a cabin's door that has not been opened: off you get
   s.still = !dir && s.v < 10 ? s.still + dt : 0;
   if (s.still > 0.25 && !s.stayed && F.playing) { const h = doorNear(); if (h) getOff(h); }
-  if (s.v > 25) s.stayed = false;
+  s.stayT = Math.max(0, (s.stayT || 0) - dt); if (s.v > 25 || s.stayT <= 0) s.stayed = false;
 }
 // what the machine has run into, if anything: { x, y, r } a tree or rock, or { wall, nx, ny }
 function strikes() {
@@ -213,6 +213,8 @@ export function throwRider(why) {
   s.fall = { t: 0, x0: s.x, y0: s.y, x1: to.x, y1: to.y, spin: (Math.random() < 0.5 ? -1 : 1) * 6.283 * 1.5, landed: false, why };
   s.v = s.vx = s.vy = 0; s.lean = 0; s.still = 0;
   G.boost = 0;
+  // whatever hit you needs a while to come round again, and the others lose you for a moment: time to get back on
+  if (caught) for (const b of G.beasts) { const d = dist(b, s); b.run = 0; if (d < 420) b.tired = Math.max(b.tired || 0, d < 110 ? 8 : 5); }
   // (nothing can catch you while you are in the air and finding your feet)
   G.safe = Math.max(G.safe, SLED.tumble + SLED.up + (caught ? SAFE_TIME : 0.8));
   G.shake = 11; puff(s.x, s.y, 24, 160, 0.7); crack(s.x, s.y, 10, 140); if (!caught) sfx.thud(); noiseHit(1400, 1, 0.3, 0.25, 'lowpass'); buzz('heavy');
@@ -244,7 +246,7 @@ function getOff(h) {
 }
 function getOn() {
   const s = G.sled, p = G.player;
-  s.on = true; s.v = s.vx = s.vy = 0; s.still = 0; s.stayed = true;       // (stayed: do not get straight off again beside the door)
+  s.on = true; s.v = s.vx = s.vy = 0; s.still = 0; s.stayed = true; s.stayT = 3;       // (stayed: do not get straight off again beside the door)
   p.x = s.x; p.y = s.y; p.fx = Math.cos(s.a); p.fy = Math.sin(s.a);
   tone(60, 110, 0.3, 0.3, 'sawtooth'); buzz('light');
 }
@@ -308,13 +310,13 @@ export function sledHunt(b, dt, dp) {
   if (!s.on) { b.run = 0; return b.tired > 0 && dp > 170 ? { deaf: true } : null; }
   if (dp > 1300 && b.state !== 'hunt') place(b, 760);
   if (b.tired > 0) return { deaf: true };
-  const late = clamp(G.time / 300, 0, 1);
+  const late = clamp(G.time / 210, 0, 1);
   if (b.state === 'hunt') {
     b.run = (b.run || 0) + dt;
     if (b.run > SLED.tire[0] + (SLED.tire[1] - SLED.tire[0]) * late) { b.run = 0; b.tired = SLED.rest[0] + (SLED.rest[1] - SLED.rest[0]) * late; return { deaf: true }; }
   } else b.run = Math.max(0, (b.run || 0) - dt);
   // it is always a little faster than you, whatever you are doing, and much faster from far back; a speed boost leaves it behind
-  let speed = clamp(s.v * 1.08 + 20 + (dp > 300 ? 105 : dp > 170 ? 30 : 0), 150, SLED.top * 1.13 + (dp > 300 ? 90 : 0));
+  let speed = clamp(s.v * 1.05 + 8 + 25 * late + (dp > 300 ? 105 : dp > 170 ? 32 : 0), 130, SLED.top * (1.13 + 0.09 * late) + (dp > 300 ? 90 : 0));
   // roots and rock slow it: weave, and it falls back
   for (const o of G.scenery) { const dx = o.x - b.x, dy = o.y - b.y, R = solidR(o) + 8; if (dx < R && dx > -R && dy < R && dy > -R) { b.snag = 0.45; if (Math.random() < dt * 12) crack(b.x, b.y, 2, 90); break; } }
   b.snag = Math.max(0, (b.snag || 0) - dt);
