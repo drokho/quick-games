@@ -7,7 +7,7 @@
 //   - Hit something fast and you are thrown (throwRider): you tumble, get up, and walk back to it. Slowly, it just stops.
 //   - Stop by a cabin's door and you get off by yourself; walk back to the machine and you get on. There is a
 //     button for both (#sledBtn).
-//   - The engine is loud, and the leviathans it brings can keep up with it (sledHunt): they come from behind or
+//   - The engine is loud, and the leviathans it brings are a little slower than you flat out (sledHunt): they come from behind or
 //     from the side, never head on; they cannot turn as tightly, trees and rocks slow them, they tire. More of them
 //     join the longer you are out.
 //   - What you find counts only when you are back through the gate (escapes/sledgate.js draws it).

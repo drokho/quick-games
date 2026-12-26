@@ -45,7 +45,7 @@ export function openSledBriefing() {
     ].filter(Boolean), { tilt: true }),
     section('What is out there', paper('', [
       'The two cabins near the base hold a little. The three beyond them hold more. The three furthest out hold the most.',
-      el('p', { text: 'The leviathans hear the engine from a long way off, and they can keep up with it. They cannot turn as sharply as you, and trees and rocks slow them. The longer you are out, the more of them come.' })])),
+      el('p', { text: 'The leviathans hear the engine from a long way off, and they come from any side. Flat out on open snow you are faster than they are. They gain on you when you slow down, and trees and rocks slow them. The longer you are out, the more of them come.' })])),
     section('Your belt', beltView(levels(), null), el('p', { class: 'deskSmall', text: 'If a leviathan catches you, a crew from the base brings you in. You lose what you found on that run, and nothing you already own.' }))
   ], null, { foot: [back, start] });
   p.dataset.panel = 'sled-briefing';

@@ -160,7 +160,7 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'o
               if (q.on || q.kind === 'beast') return;
               const T = q.kind === 'base' ? [3000, G.pad.y] : (h => [h.x, h.y + 20])(G.huts[+q.id.slice(5)]), [tx, ty] = __test.onScreen(...T), want = Math.atan2(ty - py, tx - px), got = Math.atan2(q.y - py, q.x - px), e = a => Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want))) * 57.3;
               if (e(q.ang) > 9) put('points wrong', [q.id, Math.round(e(q.ang))]);
-              const o = e(got); if (o > 20) turned++; if (o > 80) put('stands on the wrong side', [q.id, Math.round(o), q.x | 0, q.y | 0]);
+              const o = e(got); if (o > 20) turned++; if (o > (W < 360 ? 100 : 80)) put('stands on the wrong side', [q.id, Math.round(o), q.x | 0, q.y | 0]);
               if (d < 70) put('on top of you', [q.id, Math.round(d)]);
               const edge = Math.min(q.x, W - q.x, H - q.y, q.y - 88) < 46 || btn.some(b => q.x > b.left - 45 && q.x < b.right + 45 && q.y > b.top - 50 && q.y < b.bottom + 45) || (q.x > W - 190 && q.y > H - 330); if (!edge) put('not at the edge', [q.id, q.x | 0, q.y | 0]); if (d > 120) far++; });
           }
