@@ -112,7 +112,7 @@ export function drawTracker() {
     const mk = MONSTERS[b.type].marker(b);     // (none: a lurker lying hidden)
     if (mk) targets.push(mk);
   }
-  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - (G.sled ? 276 : $('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
+  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - (G.sled ? 60 : $('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
@@ -132,9 +132,11 @@ export function drawTracker() {
     const ax = px + dx * k, ay = py + dy * k, ang = Math.atan2(dy, dx);
     const metres = Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 10);
     let ax2 = ax, ay2 = ay;
+    // riding, home and the cabins can be straight below you, so arrows go nearly to the bottom, kept left of the thumb buttons (or above them, if that is still below you)
+    if (G.sled && ax2 > W - 200 && ay2 > H - 286) { if (H - 286 > py + 20 && ay2 - H + 286 < ax2 - W + 200) ay2 = H - 286; else ax2 = W - 200; }
     // two arrows landing on the same spot: slide the later one along the edge
     for (let n = 0; n < 6 && lastArrows.some(o => Math.hypot(o.x - ax2, o.y - ay2) < 40); n++) {
-      if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) ax2 = clamp(ax2 + (ax2 < W / 2 ? 42 : -42), left, right);
+      if (Math.abs(ay2 - top) < 2 || Math.abs(ay2 - bottom) < 2) { const end = G.sled && ay2 > H - 286 ? W - 200 : right; ax2 = clamp(ax2 + (ax2 < W / 2 && ax2 + 42 <= end ? 42 : -42), left, right); }
       else ay2 = clamp(ay2 + (ay2 < H / 2 ? 42 : -42), top, bottom);
     }
     lastArrows.push({ id: t.id, x: ax2, y: ay2, ang, metres, color: t.color, alert: t.alert, pad: t.pad, cocoon: !!t.cocoon, pickup: !!t.pickup, pulse: tv === 'pulse' });
