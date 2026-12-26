@@ -202,7 +202,6 @@ export function ferryStep(dt) {
     if (g.k >= 1) {
       g.open = true; s.locked = false; s.armed = true; s.y = g.y + 14; sfx.thump(); puff(g.x, g.y + 20, 8, 70, 0.4);
       const c = tutGarage(); if (c) { note(c.text, c.opts); for (const b of G.beasts) b.rest = Math.max(b.rest || 0, 7); }
-      else if (!s.told.ride) { s.told.ride = 1; toast('Walk up to the snowmobile to get on'); }
     }
   }
   const f = rider();

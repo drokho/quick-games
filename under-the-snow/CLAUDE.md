@@ -929,3 +929,16 @@ The owner: "go out from the base and collect materials from cabins on a snow mob
 - **Analytics (RUN only):** `sled_run_start` (run, belt, boosts, health), `sled_run_end` (outcome, seconds, parts by kind, cabins, crashes, far), `sled_crash` (into, out); `parts_banked` as for a level.
 - **Trying it (demo build only):** `?sled`, or build with `VITE_SLED_PREVIEW=1`: Start offers a run, a free ride with no monsters, or the base.
 - **Test:** `node test/sled-check.cjs http://localhost:4260/ [part]` (parts: ride, caught, save, pause, chase, signs, maps) on a freshly started demo dev server; `test/size-check.cjs` has two supply runs.
+
+## A mountain level on the snowmobile (`src/sled/ferry.js`; 2026-12-26, the owner's ask; level 1 only, a preview, not released)
+The owner, after playing the supply runs: "I think the snow mobile needs to be included in the main mechanic. We will need to change the story to you being dropped near a garage where you get the snow mobile right off the bat." and then the rule: "you get dropped in, you get the ski, you pick up [one] person at a time and bring them back to a central location which it the helicopter the truck, the garage full of skis, etc."
+
+- **The switch is on the level:** `ferry: { on, ...fields laid over the level }` in `levels/level-1.js`; `levels/index.js` turns it into the level that is played (`ferry: true`). `on: false` puts the walking level 1 back, unchanged. `?walk` in the address (demo build, dev server), or a dev server started with `VITE_WALK=1`, plays it on foot: the older test scripts need that for level 1. `?ferry` (or a build with `VITE_FERRY_PREVIEW=1`) shows a card to pick from.
+- **State:** `G.sled` with `ferry: true` (so everything in `sled/ride.js` applies: riding, crashes, the chase, the headlight), `G.garage`, and flags on the people in `G.party`: `aboard`, `fall`, `safe` (back, waiting at `home`), or none (walking behind you). `rider()` is the one person with you. `allFound()` means everyone is BACK on such a level.
+- **The map** (`makeFerryMap`): the way out in the middle, the garage 1350 to 1600 below it, your landing about 450 from the garage, people 1350 to 2800 from the middle.
+- **What people do for you starts when they are back** (`HELP`): scientist, the hearing rings; mechanic, the machine 7% faster; pilot, the repair 25% shorter; medic, 40 health each time you come in. Their walking-level skills are off.
+- **A catch** with a passenger takes the passenger (`takesPassenger`), not health: you get up first (`FERRY.hold`), then the usual 3 seconds. The usual 70 seconds must pass before another can be taken; until then a catch is a grab.
+- **The radio's pickup** comes to the way out, and takes everyone who is back and whoever is with you.
+- **The first play** has its own words (`TEXT.ferry` in `core/tutorial.js`) and leaves out the speed boost lesson and the line of followers.
+- **Saved missions:** a mission saved on the walking level 1 carries its own level with it and goes on as it was.
+- **Checks:** `node test/ferry-check.cjs` (needs the dev server); `test/ferry-bot.js` is the scripted player.

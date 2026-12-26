@@ -7,8 +7,8 @@ import { LEVEL_3 } from './level3.js';
 import { LEVEL_4 } from './level4.js';
 import { LEVEL_5 } from './level5.js';
 // A level with `ferry.on` is played on the snowmobile (sled/ferry.js): the same level with what its `ferry` lists laid over it,
-// and `ferry: true`. `?walk` in the address (the test build and the dev server only) plays them all on foot, as they were.
-const dev = import.meta.env.MODE === 'demo' || import.meta.env.DEV, onFoot = dev && typeof location !== 'undefined' && /[?&]walk\b/.test(location.search);
+// and `ferry: true`. `?walk` in the address (the test build and the dev server only; or VITE_WALK=1 for a server) plays them all on foot, as they were.
+const dev = import.meta.env.MODE === 'demo' || import.meta.env.DEV, onFoot = dev && (!!import.meta.env.VITE_WALK || (typeof location !== 'undefined' && /[?&]walk\b/.test(location.search)));
 const asPlayed = lv => { if (!lv.ferry) return lv; const { on, ...over } = lv.ferry; const { ferry, ...base } = lv; return on && !onFoot ? { ...base, ...over, ferry: true } : base; };
 const LEVEL_1 = asPlayed(WALKED_1);
 export { WALKED_1, LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5 };
