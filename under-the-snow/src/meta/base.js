@@ -52,6 +52,7 @@ function show(id, p) {
 }
 function onTap(id, detail) {
   const seen = seenNow();
+  if (id === 'sled') { if (opts.onSled) opts.onSled(); return; }          // the base: out on the snowmobile (meta/sled/index.js)
   if (id === 'fly' || id === 'helipad') { if (opts.onBack) opts.onBack(); return; }
   if (id === 'lab') {
     const newFrom = seen.pages, newDevices = known().filter(d => !seen.known.includes(d));

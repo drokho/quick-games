@@ -13,6 +13,7 @@ import { MONSTERS } from '../registry.js';
 import { DIG_HEAR } from '../world/bumps.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { LAKE, bareIce } from '../world/terrain/lake.js';
+import { SLED, sledHunt } from '../sled/ride.js';
 
 export const CATCH_R = 14;           // how close its head has to get to grab someone
 export const TRAIL_LIFE = 5.5;       // seconds a tunnel ridge stays visible
@@ -105,7 +106,8 @@ function update(b, dt, heard) {
   // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
   b.rest = Math.max(0, (b.rest || 0) - dt);
   // (digging scrapes: one that's close hears that too)
-  const hearsYou = playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
+  const ride = G.sled ? sledHunt(b, dt, dp) : null;             // you are on the snowmobile: how it goes after that (sled/ride.js)
+  const hearsYou = !(ride && ride.deaf) && playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
   // The last fight. Fixing the helicopter is loud: it hears that from a long way off. If it can
   // hear you as well, it goes for you only if you're the nearer, louder noise (see PULL). Once it
   // has gone for the pad it stays on it (b.camp), fixing or not, until you pull it off.
@@ -119,7 +121,8 @@ function update(b, dt, heard) {
   if (b.chaseT > FIGHT.chase && b.state === 'hunt') { b.chaseT = 0; b.rest = FIGHT.rest; b.hunting = false; b.camp = true; b.state = 'pad'; }
   if (forPad) b.camp = true;
   if (b.hunting || !fight) b.camp = false;
-  const hs = huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = huntTurn();
+  const chase = ride && !ride.deaf && b.hunting ? ride : null;
+  const hs = chase ? chase.speed : huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = chase ? chase.turn : huntTurn();
   let want, grip = 3.2;
   b.lungeCd -= dt; b.closeCd -= dt;
   if (b.fed) { want = 0; grip = 9; }
@@ -176,7 +179,8 @@ function update(b, dt, heard) {
     // (after a beat to work out where the sound came from)
     if (b.state !== 'hunt') { b.state = 'hunt'; b.react = reactTime(); }
     b.react -= dt;
-    b.a += clamp(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x)), -ht * dt, ht * dt);
+    const gx = chase ? chase.x : p.x, gy = chase ? chase.y : p.y;
+    b.a += clamp(angDiff(b.a, Math.atan2(gy - b.y, gx - b.x)), -ht * dt, ht * dt);
     want = b.react > 0 ? b.sp : hs; grip = TUNE.grip;
     if (G.party.length >= lungeFrom() && b.react <= 0 && b.lungeCd <= 0 && dp > 50 && dp < 100 &&
         Math.abs(angDiff(b.a, Math.atan2(p.y - b.y, p.x - b.x))) < 0.35) {
@@ -279,7 +283,7 @@ function update(b, dt, heard) {
   // charging, lunging): one that's wandering or listening can pass right under you.
   if (G.safe <= 0 && !b.fed && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge')) {
     // (you, a decoy it was after, or the last person in the line: see catchWho in party/losses.js)
-    let who = catchWho(b, CATCH_R);
+    let who = catchWho(b, chase ? SLED.catchR : CATCH_R);
     // coming up at the spot it heard: anyone still standing near it is taken
     if (!who && b.state === 'charge' && b.strikeT > 0 && !G.inside && Math.hypot(p.x - b.sx, p.y - b.sy) < STRIKE.r) who = p;
     if (who) { grab(b, who); return; }

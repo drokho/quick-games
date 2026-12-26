@@ -10,6 +10,7 @@ import { Y, ctx } from '../core/view.js';
 import { dropping } from '../party/player.js';
 import { STICK_HEAR, STICK_RANGE, STICK_TIME, drawStick } from './bumps.js';
 import { MAP_H, MAP_W } from './map.js';
+import { riding } from '../sled/ride.js';
 
 export const LURE_TIME = 4.5;        // seconds a thrown noisemaker keeps them busy
 export const THROW_RANGE = 170;      // how far a noisemaker flies
@@ -28,7 +29,7 @@ export function throwLure() {
   if (G.mode !== 'play' || G.lures + G.sticks < 1 || G.shot || dropping()) return;
   const p = G.player;
   // a stick goes first if you have one: it's a weaker noisemaker (shorter throw, shorter clatter, heard from less far)
-  const stick = G.sticks > 0, far = stick ? STICK_RANGE : THROW_RANGE;
+  const stick = G.sticks > 0, far = riding() ? -70 : stick ? STICK_RANGE : THROW_RANGE;      // (off the back of the snowmobile, into the path of whatever is behind you)
   if (stick) G.sticks--; else { G.lures--; if (G.used) G.used.noise = (G.used.noise || 0) + 1; }   // (noisemakers thrown, for the mission's summary)
   G.shot = { x0: p.x, y0: p.y, x1: clamp(p.x + p.fx * far, 16, MAP_W - 16), y1: clamp(p.y + p.fy * far, 16, MAP_H - 16), t: 0, stick };
   sfx.throw(); buzz('light'); hud();

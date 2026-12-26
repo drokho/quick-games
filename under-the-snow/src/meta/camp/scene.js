@@ -39,15 +39,14 @@ export const CAMP_SITE = {
 // still CAMP_SITE (`?campphoto`).
 export const CAMP_DRAWN = { ...CAMP_SITE, drawn: true, art: null };
 export const BASE_SITE = {
-  id: 'base', art: baseArt, names: { lab: 'Field lab', workshop: 'Workshop', board: 'The missing', helipad: 'Airstrip' },
+  id: 'base', art: baseArt, names: { lab: 'Field lab', workshop: 'Workshop', board: 'The missing', helipad: 'Airstrip', sled: 'Supply run' },
   lab: [0.22, 0.47], workshop: [0.82, 0.47], board: [0.33, 0.65], fire: [0.56, 0.69], pad: [0.80, 0.885], mast: [0.566, 0.381],
   labWin: [0.20, 0.432], shopWin: [0.80, 0.445], bench: [0.775, 0.462], pipe: null,
   at: { sci: [0.315, 0.492], mech: [0.70, 0.49], pilot: [0.62, 0.90] },
   tents: [[0.19, 0.675], [0.19, 0.765], [0.42, 0.775]],
-  boxes: { lab: [0.21, 0.43, 150, 84, 0.352], workshop: [0.82, 0.44, 140, 96, 0.352], board: [0.33, 0.622, 58, 52, 0.578], helipad: [0.80, 0.872, 150, 104, 0.782] },
+  boxes: { lab: [0.21, 0.43, 150, 84, 0.352], workshop: [0.82, 0.44, 140, 96, 0.352], board: [0.33, 0.622, 58, 52, 0.578], helipad: [0.80, 0.872, 150, 104, 0.782], sled: [0.47, 0.79, 90, 64, 0.735] },
   hasFire: false, stationsAlways: true, rowTitle: 'THE MISSING', more: n => `+${n} MORE`, moreOnly: n => `: ${n}`,
-  // (what is next is said here for as long as the base has nothing to fly to)
-  count: (n, all, taken) => `${taken} taken.` + (all - n - taken > 0 ? ` ${all - n - taken} still on the mountain.` : '') + '\nThe next chapter is still to come.'
+  count: (n, all, taken) => `${taken} taken.` + (all - n - taken > 0 ? ` ${all - n - taken} still on the mountain.` : '') + '\nSupply runs leave by the gate.'
 };
 
 // The base drawn the same way (the photograph base is BASE_SITE, `?basephoto`).
@@ -107,7 +106,7 @@ export function createCamp(opts = {}) {
       const PL = SITE.baseDrawn ? BASE_PLAN : PLAN, u = campScale(w, h), UH = h / u, UWd = w / u, cx = UWd / 2, cy = UH * 0.5 + 8;
       const Wp = (a, lift) => (a ? { x: cx + a[0] - PL.look[0], y: cy + (a[1] - PL.look[1]) * K - (lift || 0) } : null);
       return { w, h, dpr, u, UH, UW: UWd, ox: 0, oy: 0, cx, cy, rowY: UH - 50 - (SITE.baseDrawn ? 16 / u : 0), figPx: Math.max(0.5, Math.round(1.2 * u * dpr * 8) / 8),
-        lab: Wp(PL.lab, 12), workshop: Wp(PL.shop, 12), board: Wp(PL.board, 4), fire: Wp(PL.fire), pad: Wp(PL.pad), mast: Wp(PL.mast, 78),
+        lab: Wp(PL.lab, 12), workshop: Wp(PL.shop, 12), board: Wp(PL.board, 4), fire: Wp(PL.fire), pad: Wp(PL.pad), sled: Wp(PL.sled), mast: Wp(PL.mast, 78),
         labWin: Wp([PL.lab[0], PL.lab[1] + 38], 18), shopWin: Wp([PL.shop[0], PL.shop[1] + 38], 18), bench: Wp(PL.bench), pipe: Wp(PL.pipe, 46),
         at: { sci: Wp(PL.sci), mech: Wp(PL.mech), pilot: Wp(PL.pilot) }, tentAll: PL.tents.map(a => Wp(a, 6)), tents: PL.tents.map(a => Wp(a, 6)), guards: (PL.guards || []).map(g => ({ ...Wp(g), facing: g[2] })) };
     }
@@ -199,7 +198,7 @@ export function createCamp(opts = {}) {
     // buttons over the buildings: never smaller than 64 CSS pixels either way
     const top = chips.offsetTop + chips.offsetHeight + 6;   // a label that would sit under the parts chips goes on its building instead
     const box = (id, c, bw, bh, lf, at) => { const W2 = Math.max(64, bw * u), H2 = Math.max(64, bh * u), b = spotBtn[id], want = at != null ? at : oy + lf * IH, under = want < top / u + 14, ly = under ? c.y + 10 : want; b.style.left = ox + c.x * u - W2 / 2 + 'px'; b.style.top = c.y * u - H2 / 2 + 'px'; b.style.width = W2 + 'px'; b.style.height = H2 + 'px'; label[id].style.top = (ly - c.y) * u + H2 / 2 + 'px'; };
-    if (SITE.drawn) for (const [id, c, lift, bw, bh, up] of [['lab', L.lab, 14, 104, 84, 62], ['workshop', L.workshop, 14, 104, 84, 66], ['board', L.board, 12, 58, 52, 40], ['helipad', L.pad, 4, 128, 88, 46]]) box(id, { x: c.x, y: c.y - lift }, bw, bh, 0, c.y - lift - up);
+    if (SITE.drawn) for (const [id, c, lift, bw, bh, up] of [['lab', L.lab, 14, 104, 84, 62], ['workshop', L.workshop, 14, 104, 84, 66], ['board', L.board, 12, 58, 52, 40], ['helipad', L.pad, 4, 128, 88, 46], ...(L.sled ? [['sled', L.sled, 8, 84, 60, 38]] : [])]) box(id, { x: c.x, y: c.y - lift }, bw, bh, 0, c.y - lift - up);
     else for (const id of Object.keys(SITE.boxes)) { const [fx, fy, bw, bh, lf] = SITE.boxes[id]; box(id, L.P(fx, fy), bw, bh, lf); }
   }
 

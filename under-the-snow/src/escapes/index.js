@@ -17,3 +17,4 @@ import './truck.js';
 import './garage.js';
 import './gone.js';
 import './descent.js';
+import './sledgate.js';

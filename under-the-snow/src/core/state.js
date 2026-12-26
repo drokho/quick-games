@@ -30,6 +30,7 @@ export const G = {
   belt: ['noise'], dev: {}, kits: 0, kitCap: 3, kitCd: 0, toCamp: { dev: {}, kits: 0 }, partsGot: { elec: 0, engine: 0, scrap: 0 },
   sweep: 0, heat: 0, ping: 0 /* seconds a ground pinger's finds stay shown */, used: {}, page: null,
   raid: null,           // the descent after the raid (raid/descent.js): its stage, the gate, who is called what; null on every other level
+  sled: null,           // a supply run on the snowmobile (sled/ride.js): the machine, whether you are on it; null on every other level
   tut: null,            // the first play (core/tutorial.js): its state while level 1 is being played as the guided intro, else null
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],

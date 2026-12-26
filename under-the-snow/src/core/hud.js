@@ -11,6 +11,7 @@ import { MONSTERS, PEOPLE } from '../registry.js';
 import { DEVICES, devCount, devGoing, devSecs } from '../world/devices.js';
 import { tutHides, tutTrack } from './tutorial.js';
 import { raidGateMarker } from '../raid/descent.js';
+import { sledButtonText, sledMarkers } from '../sled/ride.js';
 
 // the belt's buttons: [button id, count id, label id] for each place
 const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], ['dev3', 'dev3N', 'dev3Lbl']];
@@ -79,6 +80,7 @@ export function hud() {
     txt(lbl, twig ? 'Stick' : left > 0 ? Math.ceil(devSecs(id)) + 's' : d.short); txt(n, have);
   });
   txt('lureBadge', G.lures); hide('lureBadge', !sticksShown || G.belt[0] !== 'noise');
+  const sb = sledButtonText(); hide('sledBtn', !sb); if (sb) { txt('sledTxt', sb); $('sledBtn').classList.toggle('on', !!(G.sled && G.sled.on)); }      // a supply run: get on or off
   $('boost').classList.toggle('going', G.boost > 0);
   txt('boosts', G.boosts);
   document.body.classList.toggle('belt3', play && G.belt.length > 2);
@@ -101,6 +103,7 @@ export function drawTracker() {
   const way = G.escape.marker();          // (none on a replay: the vehicle has gone)
   if (way) targets.push(way);
   const gate = raidGateMarker(); if (gate) targets.push(gate);   // the descent: the way through the fence (raid/descent.js)
+  for (const q of sledMarkers()) targets.push(q);                // a supply run: cabins, and the snowmobile when you are off it (sled/ride.js)
   const pick = radioMarker();             // the extraction point of a radio call (escapes/radio.js)
   if (pick) targets.push(pick);
   // every leviathan that's off the screen, always. With the scientist you can also tell whether
@@ -109,7 +112,7 @@ export function drawTracker() {
     const mk = MONSTERS[b.type].marker(b);     // (none: a lurker lying hidden)
     if (mk) targets.push(mk);
   }
-  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
+  const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - (G.sled ? 276 : $('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
   const [px, py] = onScreen(p.x, p.y);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const t of targets) {
@@ -149,6 +152,10 @@ export function drawTracker() {
     ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.font = '900 14px system-ui, sans-serif'; ctx.fillText(t.letter, 0, 1);
+    if (t.crate) {
+      // a cabin with a chest in it: a small crate
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.strokeRect(-6.5, -4, 13, 9.5); ctx.beginPath(); ctx.moveTo(-6.5, -0.5); ctx.lineTo(6.5, -0.5); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(-1.6, -2, 3.2, 3.4);
+    }
     if (t.pickup) {
       // the pickup's own icon: a small helicopter, seen from the side
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = 'round';

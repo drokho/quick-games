@@ -168,7 +168,8 @@ export function campData(levels, seen = {}) {
       lab: { built: anySci || s.pages.length > 0 || known().length > 2, hasNew: newDevice || newPage },
       workshop: { built: true, hasNew: wantBuild },
       board: { hasNew: peopleMark(people) !== (seen.people || '0/0') },
-      helipad: { label: raidDone() ? 'Airstrip' : 'Map' }
+      helipad: { label: raidDone() ? 'Airstrip' : 'Map' },
+      sled: { hasNew: !(s.sled && s.sled.runs) }
     },
     upgrades: ups,
     parts: deskParts(parts()),

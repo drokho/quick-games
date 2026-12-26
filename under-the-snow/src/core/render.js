@@ -17,6 +17,7 @@ import { MONSTERS } from '../registry.js';
 import { drawWaves } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
 import { drawCampFar, drawCampGlow, drawCampOver } from '../raid/camp.js';
+import { drawSledGlow, drawSledHud } from '../sled/ride.js';
 import { drawHutFloor, drawHuts } from '../world/buildings.js';
 import { drawBumps, drawBumpsFlat, drawFind } from '../world/bumps.js';
 import { drawThrown, drawThrownShadows } from '../world/items.js';
@@ -106,6 +107,7 @@ export function draw(quiet) {
   ctx.restore();
   ctx.scale(S, S); ctx.translate(-cam.x, -cam.y * K);
   drawNightGlows();
+  drawSledGlow();                 // the snowmobile's lamp (sled/ride.js)
   drawCampGlow();                 // the camp in the game's view (raid/camp.js): what shows over the dark
   // which noise each monster is after while the escape's job is going on
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
@@ -115,5 +117,6 @@ export function draw(quiet) {
   drawTracker();
   drawAwayCue(trackerTop);
   drawRaidHud(trackerTop - 34);   // the descent: how far to radio range
+  drawSledHud(trackerTop - 46);   // a supply run: what you carry and how far home is
   if (inp.active && G.mode === 'play') drawStickUI();
 }

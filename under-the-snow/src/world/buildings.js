@@ -10,6 +10,7 @@ import { figureOf, join } from '../party/train.js';
 import { DEVICES, chestPage, gainDevice, gainKit, gainParts, gained, hutParts, onBelt, takeGains } from './devices.js';
 import { drawGenBand, genHas, genMeta, genNumbers } from './gen.js';
 import { MAX_BOOSTS, SHORT_OF } from './items.js';
+import { sledBlocks } from '../sled/ride.js';
 
 export const KIT_HEAL = 40;          // (old: chests used to heal on the spot. A health pack is carried now: PACK_HEAL in devices.js)
 export const HUT_W = 96, HUT_D = 76, HUT_H = 37.4, DOOR = 8;   // a building's footprint, wall height and half the door's width (a kind without a picture)
@@ -37,6 +38,7 @@ export const hutAt = (x, y) => G.huts.find(h => insideHut(h, x, y)) || null;
 // You can only cross a building's walls at the door, in the middle of its front (the side facing down the screen).
 export function canStep(ox, oy, nx, ny) {
   if (G.raid && raidBlocks(ox, oy, nx, ny)) return false;       // the descent's snow fence: only through its gate, once it is open
+  if (G.sled && sledBlocks(ox, oy, nx, ny)) return false;       // a supply run: the base's wall
   for (const h of G.huts) {
     if (Math.abs(nx - h.x) > HUT_W && Math.abs(ox - h.x) > HUT_W) continue;
     const was = insideHut(h, ox, oy), now = insideHut(h, nx, ny);
@@ -85,7 +87,7 @@ export function openChest(h) {
   h.loot = kind;
   G.pops.push({ x: h.x - 24, y: h.y - 14, t: G.t, text, gold: true, long: true, items: takeGains() });
   // parts, by the kind of building: electronics in radio shacks and cabins, engine parts in sheds
-  h.parts = hutParts(h.kind);
+  h.parts = h.haul || hutParts(h.kind);        // (a supply run says what each cabin holds, by how far out it is: sled/ride.js)
   G.pops.push({ x: h.x - 24, y: h.y + 22, t: G.t, text: gainParts(h.parts), gold: true, long: true, items: takeGains() });
   sfx.pickup(); buzz('light');
   chestPage();                 // this level's page of field notes: likelier with every chest

@@ -32,6 +32,7 @@ const blank = () => ({
   at: null,                     // the level last picked on the map, or played
   played: false,                // a mission has been started at least once
   raid: null,                   // the raid on the camp and what follows (meta/raid/state.js): null until it happens
+  sled: null,                   // supply runs on the snowmobile (meta/sled/index.js): null until the first
   tut: { done: false, seen: {} }   // the first play (core/tutorial.js): over or not, and which of its steps have been shown
 });
 // Brings an older save up to this version. v1 is the first, so anything that isn't a v1+ blob starts fresh.

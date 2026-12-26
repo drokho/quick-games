@@ -67,6 +67,7 @@ function halt() { inp.active = false; inp.keys.clear(); inp.shift = false; setKn
 function go() { resetClock(); if (AC && !msgs.open && !document.hidden) AC.resume().catch(() => {}); }
 export function openPause() {
   if (G.mode !== 'play' || msgs.open || uiOpen()) return false;
+  $('restart').textContent = G.sled ? 'Start the run again' : 'Restart mission'; $('quit').textContent = G.sled ? 'Give up and go to the base' : 'Quit to map';
   $('skipIntro').hidden = !tutActive();          // (only while the guided first play is on)
   screen = 'pause'; halt(); show('pause', true); $('resume').focus({ preventScroll: true });
   return true;

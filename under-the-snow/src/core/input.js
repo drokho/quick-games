@@ -10,6 +10,7 @@ import { begin } from '../level.js';
 import { PACE } from '../party/player.js';
 import { useDevice, useKit } from '../world/devices.js';
 import { useBoost } from '../world/items.js';
+import { sledButton } from '../sled/ride.js';
 import { STICK_REACH } from './settings.js';
 import { buzz } from '../run.js';
 
@@ -72,6 +73,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'q' || k === '2') { if (G.mode === 'play') useDevice(1); }    // belt device 2
   else if (k === '3') { if (G.mode === 'play') useDevice(2); }                 // belt device 3 (a camp upgrade)
   else if (k === 'h') { if (G.mode === 'play') useKit(); }                      // health pack
+  else if (k === 'g') { if (G.mode === 'play') sledButton(); }                  // get on or off the snowmobile (a supply run)
   else if (k === 'f') { if (G.mode === 'play') useBoost(); }
   else if (k === 'Enter') begin();
 });
@@ -82,6 +84,7 @@ $('throw').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(
 $('dev2').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useDevice(1); });
 $('dev3').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useDevice(2); });
 $('kit').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useKit(); });
+$('sledBtn').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); sledButton(); });
 $('boost').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); useBoost(); });
 }
 

@@ -59,9 +59,38 @@ export function startEngine() {
   } catch (e) { engine = null; }
 }
 export function stopEngine() {
+  stopSled();
   if (!engine) return;
   const e = engine; engine = null;
   try { e.g.gain.setTargetAtTime(0, AC.currentTime, 0.35); for (const n of e.nodes) n.stop(AC.currentTime + 1.5); } catch (err) {}
+}
+// The snowmobile's engine: a rough two-stroke buzz whose pitch and loudness follow `k` (0 ticking over .. 1 flat out,
+// a little more on a boost). Called every frame of a supply run (sled/ride.js); `on` false lets it die away.
+let sled = null;
+export function sledEngine(k, on) {
+  if (!AC) return;
+  if (!on) { stopSled(); return; }
+  try {
+    const t = AC.currentTime;
+    if (!sled) {
+      const g = AC.createGain(), f = AC.createBiquadFilter(), trem = AC.createGain(), nodes = [], osc = [];
+      g.gain.value = 0; f.type = 'lowpass'; f.Q.value = 1.4; trem.gain.value = 0.75;
+      for (const [type, mul, vol] of [['sawtooth', 1, 0.5], ['square', 0.5, 0.42], ['sawtooth', 1.51, 0.16]]) { const o = AC.createOscillator(), og = AC.createGain(); o.type = type; o.frequency.value = 46 * mul; og.gain.value = vol; o.connect(og); og.connect(f); o.start(); osc.push([o, mul]); nodes.push(o); }
+      const n = AC.createBufferSource(), ng = AC.createGain(); n.buffer = noiseBuf; n.loop = true; ng.gain.value = 0.12; n.connect(ng); ng.connect(f); n.start(); nodes.push(n);
+      const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.type = 'square'; lfo.frequency.value = 13; lg.gain.value = 0.25; lfo.connect(lg); lg.connect(trem.gain); lfo.start(); nodes.push(lfo);
+      f.connect(trem); trem.connect(g); g.connect(master);
+      sled = { g, f, lfo, osc, nodes };
+    }
+    for (const [o, mul] of sled.osc) o.frequency.setTargetAtTime((44 + 92 * k) * mul, t, 0.09);
+    sled.lfo.frequency.setTargetAtTime(11 + 30 * k, t, 0.09);
+    sled.f.frequency.setTargetAtTime(320 + 1500 * k, t, 0.1);
+    sled.g.gain.setTargetAtTime(0.045 + 0.085 * k, t, 0.12);
+  } catch (e) { sled = null; }
+}
+function stopSled() {
+  if (!sled) return;
+  const e = sled; sled = null;
+  try { e.g.gain.setTargetAtTime(0, AC.currentTime, 0.16); for (const n of e.nodes) n.stop(AC.currentTime + 1); } catch (err) { /* already stopped */ }
 }
 export function noiseHit(freq, q, vol, dur, type) {
   if (!AC) return;

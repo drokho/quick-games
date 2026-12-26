@@ -34,7 +34,8 @@ export function resize() {
 // The camera keeps you a little below the middle of the screen (the HUD is at the top).
 export function aimCamera(k) {
   const p = G.raid && G.raid.cine ? G.raid.cam : G.player;       // (the raid's scene in the game's view has a scripted camera: raid/descent.js)
-  const tx = clamp(p.x - VW / 2, 0, Math.max(0, MAP_W - VW)), ty = clamp(p.y - VH * 0.56, 0, Math.max(0, MAP_H - VH));
+  const look = G.sled ? G.sled.look : null;                       // (on the snowmobile the camera looks ahead of you: sled/ride.js)
+  const tx = clamp(p.x + (look ? look.x : 0) - VW / 2, 0, Math.max(0, MAP_W - VW)), ty = clamp(p.y + (look ? look.y : 0) - VH * 0.56, 0, Math.max(0, MAP_H - VH));
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
 // where a ground point is on the screen, in CSS pixels

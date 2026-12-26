@@ -24,6 +24,7 @@ import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
 import { prewarmMission } from './party/figure.js';
 import { raidSetup, updateRaid } from './raid/descent.js';
+import { sledSetup, sledStep } from './sled/ride.js';
 import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
 import { updateBuildings } from './world/buildings.js';
@@ -91,6 +92,8 @@ export function reset() {
   resetDevices(G.level.loot);
   if (!G.belt.includes('noise')) { G.sticks = 0; if (bonusLures) G.toCamp.dev.noise = bonusLures; }
   G.raid = null;
+  G.sled = null;
+  if (G.level.sled) sledSetup();   // a supply run: you start on the snowmobile (sled/ride.js)
   if (G.level.raid) raidSetup();   // the descent: everyone is with you already, and a retry starts from its checkpoint (raid/descent.js)
   spawnMonsters();
   resetTutorial();               // the first play (a level carrying `tutorial`): holds the monster back, picks the one arrow to show
@@ -134,7 +137,7 @@ function keepSource(meta) {
     take: () => ({ state: G }),
     scenery: () => G.scenery,
     sig: () => [G.hp | 0, G.party.length, G.lost.length, G.huts.reduce((n, h) => n + (h.open ? 1 : 0) + (h.found ? 1 : 0), 0), G.seize ? 1 : 0, G.haul ? 1 : 0, G.dug, G.kits, G.boosts, G.lures, G.sticks,
-      (G.cocoons || []).filter(c => c.freed).length, G.radio ? 1 : 0, G.fix && G.fix.started ? 1 : 0, G.fix && G.fix.ready ? 1 : 0, G.inside ? 1 : 0, Object.values(G.dev).join('.'), G.page && G.page.found ? 1 : 0].join('|')
+      (G.cocoons || []).filter(c => c.freed).length, G.sled ? (G.sled.on ? 1 : 0) + G.sled.crashes * 2 : 0, G.radio ? 1 : 0, G.fix && G.fix.started ? 1 : 0, G.fix && G.fix.ready ? 1 : 0, G.inside ? 1 : 0, Object.values(G.dev).join('.'), G.page && G.page.found ? 1 : 0].join('|')
   };
 }
 // Picks up a mission from its picture (`snap`, from waitingMission() in core/midsave.js; `def` is its level as it
@@ -181,6 +184,7 @@ function endMission(outcome, extra) {
     used: { ...G.used },
     by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
+    sled: G.sled ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)
     raid: G.raid ? { stage: G.raid.stage } : undefined,   // the descent: the checkpoint reached (meta/raid/index.js starts a retry from it)
     ...extra                                          // restart: true when the player chose Restart in the pause menu
   };
@@ -224,7 +228,7 @@ export function finish(won) {
   const n = G.party.length;
   if (won) {
     const best = store.get('bestTime', 0);
-    if ((!best || G.time < best) && G.method !== 'radio') store.set('bestTime', Math.round(G.time));
+    if ((!best || G.time < best) && G.method !== 'radio' && !G.sled) store.set('bestTime', Math.round(G.time));
     $('overTitle').textContent = 'You got out';
     $('overStats').textContent = `${G.method === 'radio' ? RADIO_WIN : G.escape.winText} Time: ${clock(G.time)}` + (best ? `  ·  Best: ${clock(Math.min(best, G.time))}` : '') + lostLine();
     sfx.win();
@@ -262,6 +266,8 @@ function step(dt) {
   updateSquirrel(dt);
   updateSteps(dt);                // inside or out, how loud, footprints
   terrainUpdate(dt);              // what the ground does about it (thin ice, no prints on bare ice)
+  sledStep(dt);                   // the snowmobile: its noise, getting on, who joins the hunt, and home (sled/ride.js)
+  if (G.mode === 'ending' && F.playing) return;
   updateTrain(dt);                // the people following you
   if (G.mode === 'ending') (G.rend ? updateRadioEnding : G.escape.ending.update)(dt);
   aimCamera(Math.min(1, dt * 7));

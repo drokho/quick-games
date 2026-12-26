@@ -26,6 +26,7 @@ import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
 import { runSolo, scriptTake } from './descent.js';
+import { drawSledAt } from '../sled/art.js';
 
 export const PLAN = {
   wide: 400, deep: 640, look: [0, 4],          // what has to be in view, and the point in the middle of it
@@ -38,7 +39,7 @@ export const PLAN = {
 export const BASE_PLAN = {
   wide: 400, deep: 640, look: [0, 4], base: true,
   fire: [0, 40], lab: [-104, -150], shop: [108, -104], mast: null, board: [-138, 24], crates: [168, -24],
-  tents: [[152, 80]], pad: [112, 206], hangar: [-106, 176], towers: [[-178, -212], [178, -212], [190, 254]], wallY: -262, strip: 304,
+  tents: [[152, 80]], pad: [112, 206], sled: [2, 108], hangar: [-106, 176], towers: [[-178, -212], [178, -212], [190, 254]], wallY: -262, strip: 304,
   sci: [-30, 22], mech: [82, -52], pilot: [50, 160], bench: [70, -62], pipe: null,
   guards: [[-34, -238, 4], [36, -238, 4], [160, 150, 6], [-168, -60, 2], [-40, 200, 3]]
 };
@@ -81,6 +82,7 @@ function propsFor(o) {
   if (PL.base) {
     for (let wx = -505; wx <= 505; wx += 101) list.push(wx === 0 ? { n: 'gate', ...at([4, PL.wallY + 6]), w: 104, flat: true } : { n: 'wall', ...at([wx, PL.wallY]), w: 104, flat: true });
     list.push({ n: 'hangar', ...at(PL.hangar), w: 150 });
+    list.push({ n: 'sled', ...at(PL.sled), w: 40, sled: true });
     for (const q of PL.towers) list.push({ n: 'tower', ...at(q), w: TOWER_W, tower: true });
   }
   [['tent1', 86], ['tent2', 68], ['tent1', 78, true]].slice(0, n).forEach(([name, w, flip], i) => list.push({ n: name, ...at(PL.tents[i]), w, flip: !!flip, tent: true, lit: i < (o.lit == null ? 3 : o.lit) }));
@@ -460,7 +462,7 @@ function drawGiant(R) {
 export function drawCampUp(put) {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast);
-  for (const q of R.props) if (!q.gone) put(q.y, () => drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
+  for (const q of R.props) if (!q.gone) put(q.y, () => q.sled ? drawSledAt(q.x, q.y, 0.5) : drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
   if (!R.base) put(m.y, () => drawMast(R));
   // window panes: the lab's are teal, and a building whose light has died has dark ones
   for (const h of G.huts) if (h.dark || h.kind === 'lab') put(h.y + HUT_D / 2 + 0.6, () => {

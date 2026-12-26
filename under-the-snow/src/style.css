@@ -300,3 +300,12 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 .hud #pauseBtn, .hud .hudBtns button { background: rgba(255, 255, 255, .16); color: #eef3f9; }
 .hud #pauseBtn span { border-left-color: #eef3f9; border-right-color: #eef3f9; }
 .hud #pauseBtn:active:not(:disabled) { background: rgba(255, 255, 255, .32); }
+
+/* a supply run: get on or off the snowmobile, over the other thumb buttons */
+.sledbtn {
+  position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(212px + env(safe-area-inset-bottom)); width: 178px; min-height: 48px; border-radius: 24px; border: 3px solid #d65c1c; cursor: pointer;
+  background: rgba(223, 231, 239, .86); color: #16202c; font: inherit; font-size: 15px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; touch-action: none;
+}
+.sledbtn[hidden] { display: none; }
+.sledbtn:active { background: #ffd9b8; }
+.sledbtn.on { width: 104px; min-height: 44px; font-size: 12px; opacity: .82; }

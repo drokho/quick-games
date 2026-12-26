@@ -18,6 +18,7 @@ import { canStep, doorPull, hutAt } from '../world/buildings.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { drawSledFlat, drawSledUp, riding, sledBusy, sledMove, throwRider } from '../sled/ride.js';
 
 export const PLAYER_SPEED = 95;      // world units a second
 export const WARM_LOSS = 9;          // warmth lost a second while standing still outside
@@ -104,6 +105,7 @@ export function updateDrop(dt) {
 
 // you: where the stick (or the keys, or a test) says to go
 export function movePlayer(dt) {
+  if (G.sled && sledMove(dt)) return;            // on the snowmobile, or coming off it (sled/ride.js)
   const p = G.player, playing = F.playing;
   const dir = playing && !dropping() ? (G.raid && G.raid.cine ? G.raid.dir : moveDir()) : null;   // (nobody steers the raid's scene: its script does, raid/camp.js)
   p.moving = false;
@@ -162,6 +164,7 @@ export function updateWarmth(dt) {
     // warmth follows your pace (see PACE): still is coldest, a walk is warm, a boosted dash warmest
     // Inside a building you warm up whatever you do: at least INSIDE_GAIN a second, standing still included.
     let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
+    if (G.sled && sledBusy()) rate = G.sled.v > 20 || G.sled.fall ? 0 : -3;      // riding, the engine keeps you as warm as you are; sitting still on it you cool slowly
     if (G.inside) rate = Math.max(rate, INSIDE_GAIN);
     if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
     G.warm = clamp(G.warm + rate * dt, 0, 100);
@@ -200,11 +203,12 @@ export function grab(b, who) {
   G.shake = 12; puff(who.x, who.y, 30, 170, 0.8); crack(who.x, who.y, 14, 150);
   G.pops.push({ x: who.x, y: who.y - 18, t: G.t, text: '-' + hurt + ' HEALTH' });
   sfx.grab(); buzz('heavy'); hud();
+  if (riding()) { G.sled.hits++; throwRider('monster'); }        // it hit the snowmobile: you come off (sled/ride.js)
 }
 // It went right past you and missed: a beat of slow motion and some warmth back.
 export function closeCall() {
   const p = G.player;
-  G.closeCalls++; G.warm = Math.min(100, G.warm + NEAR_WARM); G.slow = 0.4; G.shake = Math.max(G.shake, 6);
+  G.closeCalls++; G.warm = Math.min(100, G.warm + NEAR_WARM); if (!riding()) G.slow = 0.4; G.shake = Math.max(G.shake, 6);
   G.pops.push({ x: p.x, y: p.y - 18, t: G.t, text: 'CLOSE!' });
   sfx.close(); buzz('medium');
 }
@@ -278,7 +282,8 @@ export function drawPrints() {
 export function drawPartyFlat(psc) {
   const p = G.player;
   ctx.fillStyle = 'rgba(52,74,108,.4)';
-  if (psc > 0.02 && !p.gone) {
+  if (G.sled) drawSledFlat();
+  if (psc > 0.02 && !p.gone && !(G.sled && G.sled.on)) {
     // (during the drop your shadow starts faint and wide and sharpens as you come down)
     const dk = dropAt().k, big = 1 + (1 - dk) * 1.2;
     ctx.fillStyle = `rgba(52,74,108,${0.4 * (0.2 + 0.8 * dk * dk)})`;
@@ -306,5 +311,6 @@ export function drawParty(put, psc) {
   const p = G.player;
   const flash = G.safe > 0 && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2;      // (not in the raid's scene: every take in it would set everybody blinking)
   G.party.forEach((f, i) => { if (!(flash && !f.seized) && !(f.shaken > 0 && Math.floor(G.t * 12) % 2) && psc > 0.02 && !f.gone) put(f.y, () => { const duck = f.atJob && G.fix.paused && G.mode === 'play'; figureOf(f.role, f.x, f.y, f.atJob && !f.moving ? -1 : f.fx || 1, f.moving ? walkOf(f, i) : f.atJob && G.fix.on ? Math.sin(G.t * 16) * 0.35 : 0, duck ? 0.66 : 1); if (G.mode === 'play' && !f.atJob && f.role.recharge) drawCharge(f); }); });
-  if (!p.gone) put(p.y, () => drawPlayer(p));
+  if (G.sled) drawSledUp(put, psc);
+  if (!p.gone && !(G.sled && sledBusy())) put(p.y, () => drawPlayer(p));
 }
