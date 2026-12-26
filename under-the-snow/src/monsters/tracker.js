@@ -83,7 +83,7 @@ function followTrack(m, P) {
   for (let n = 0; n < 6 && i < P.length; n++, i++) {
     const q = P[i]; if (Math.hypot(q.x - m.x, q.y - m.y) >= TR.nose) { if (!m.joining) return; continue; }
     m.lastT = q.t; m.joining = false;
-    for (let j = i + Math.ceil(TR.loop / 26); j < P.length; j++) if (q.m && P[j].m && Math.hypot(P[j].x - q.x, P[j].y - q.y) < TR.cross) {
+    for (let j = 0, far = Math.ceil(TR.loop / 26); j < P.length; j++) if (Math.abs(j - i) >= far && q.m && P[j].m && Math.hypot(P[j].x - q.x, P[j].y - q.y) < TR.cross) {
       m.state = 'circle'; m.st = 0; m.dizzy = G.t + TR.dizzy; m.lost = { x: q.x, y: q.y }; m.wp = null; m.lastT = G.t; m.loops = (m.loops || 0) + 1;
       G.pops.push({ x: m.x, y: m.y - 26, t: G.t, text: 'GOING IN CIRCLES', gold: true, long: true }); return;
     }

@@ -103,6 +103,7 @@ export function drawSigns() {
     const a = q.on ? Math.PI / 2 : q.ang, base = q.kind === 'base' || q.kind === 'home' || q.kind === 'garage', beast = q.kind === 'beast';
     const word = q.kind === 'garage' ? 'GARAGE' : q.kind === 'home' ? homeSign() : 'BASE', wide = word.length > 5 ? 34 : 25;
     const col = base ? '#f7b733' : beast ? '#c8322b' : q.kind === 'sled' ? '#d65c1c' : q.kind === 'who' ? q.col : '#1d7f8c', R = beast ? 10 : 14, bob = q.on ? Math.sin(performance.now() / 260) * 3 : 0;
+    if (base && !q.on) q.x = Math.max(wide + 8, Math.min(W - wide - 8, q.x));       // (a long word stays on the screen)
     ctx.save(); ctx.translate(q.x, q.y + bob); ctx.globalAlpha = beast ? (q.hunting ? 0.7 + 0.3 * Math.sin(performance.now() / 90) : 0.5) : 1;
     if (q.pulse) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 170); ctx.save(); ctx.globalAlpha = 0.55 - 0.4 * k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 30 + 12 * k, 0, 7); ctx.fill(); ctx.restore(); ctx.scale(1.08 + 0.12 * k, 1.08 + 0.12 * k); }
     // the point, on the side it points to
