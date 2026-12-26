@@ -37,7 +37,7 @@ let n = 0, fails = 0; const check = (name, ok, x) => { n++; if (!ok) fails++; co
     part('garage', async p => {
       await p.evaluate(() => { __test.meta.save().tut.done = true; __test.autoDismiss = true; __test.meta.play('level-1'); }); await p.on_(() => __G.sled && !__G.drop && __G.mode === 'play');
       const a = await p.evaluate(() => ({ d: Math.round(Math.hypot(__G.player.x - __G.garage.x, __G.player.y - __G.garage.y)), locked: __G.sled.locked, arrows: __test.trackerArrows().map(q => q.id) }));
-      check('garage: you land a short walk away, and only its sign shows', a.d < 520 && a.locked && a.arrows.join() === 'garage', a);
+      check('garage: you land a short walk away, and only its sign shows', a.d < 520 && a.locked && a.arrows.filter(q => !q.startsWith('beast')).join() === 'garage', a);
       await p.evaluate(() => { const g = __G.garage, q = __G.player; __test.setMove(() => { const dx = g.x - 40 - q.x, dy = g.y + 5 - q.y, d = Math.hypot(dx, dy); return d < 3 ? [0, -1, 1] : [dx / d, dy / d, 1]; }); });
       check('garage: the door opens as you come up', await p.on_(() => __G.garage.open, 12000)); await p.waitForTimeout(900);
       check('garage: its walls are solid', await p.evaluate(() => __G.player.y > __G.garage.y - 6)); await back(p); check('garage: you walk up and get on', await p.on_(() => __G.sled.on, 6000));

@@ -150,7 +150,7 @@ const TRY = ['the pines', 'the old road', 'the open slopes', 'the frozen lake', 
 // go: { first(), level(n), free() }
 export function pickFerryPreview(go) {
   showScreen();
-  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: () => { hideSled(); fn(); } }), ready = levels().filter(l => l.ferry);
+  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: () => { hideSled(); fn(); } }), ready = levels().filter(l => l.ferry).slice(0, +(import.meta.env.VITE_FERRY_UPTO || 5));
   root.append(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
     el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'The mountain on the snowmobile' }),
     el('p', { class: 'raidPlateText', text: 'You drop in, take the snowmobile, and bring people back one at a time. Pick a level.' }),
