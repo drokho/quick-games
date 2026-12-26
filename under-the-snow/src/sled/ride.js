@@ -21,7 +21,7 @@ import { angDiff, clamp, dist, rand } from '../core/util.js';
 import { K, Y, ctx, vis } from '../core/view.js';
 import { buzz } from '../run.js';
 import { spawnMonster } from '../monsters/index.js';
-import { drawFigure } from '../party/figure.js';
+import { prewarm } from '../party/figure.js';
 import { SAFE_TIME } from '../party/player.js';
 import { HUT_D, HUT_W, doorOf } from '../world/buildings.js';
 import { PART_NAMES } from '../world/devices.js';
@@ -29,7 +29,7 @@ import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { BODY_R, solidR } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
-import { drawSledAt, drawSledShadow, lampAt } from './art.js';
+import { drawFall, drawSledAt, drawSledKnocked, drawSledShadow, fallHeight, lampAt } from './art.js';
 
 export const SLED = {
   zoom: 0.86,          // the camera stands a little further back than on foot, for the whole run
@@ -44,6 +44,8 @@ export const SLED = {
   doorR: 78,           // stopping this near a cabin's door gets you off
   noise: 300,          // how much further the engine is heard flat out, on top of a full walk
   idle: 0.16,          // how loud it is ticking over (1 = a full walk)
+  chase: 185, creepUp: 150,        // how fast a leviathan goes after the machine, and after one that is nearly standing (yours is `top`)
+  daze: 5.5,           // seconds every leviathan leaves you be after you are thrown (getting up and back on takes about 3)
   catchR: 21,          // how near a leviathan has to get to the machine to hit it
   quiet: 18,           // seconds before the first one comes
   join: [55, 100, 150, 210],        // seconds out at which another one joins
@@ -210,11 +212,11 @@ export function throwRider(why) {
     if (to) break;
   }
   if (!to) to = { x: s.x, y: s.y + 30 };
-  s.fall = { t: 0, x0: s.x, y0: s.y, x1: to.x, y1: to.y, spin: (Math.random() < 0.5 ? -1 : 1) * 6.283 * 1.5, landed: false, why };
+  s.fall = { t: 0, x0: s.x, y0: s.y, x1: to.x, y1: to.y, a: Math.atan2(to.y - s.y, to.x - s.x), kind: Math.random() < 0.55 ? 0 : 1, side, landed: false, why, a0: s.a, slew: side * -rand(0.35, 0.7), hard: caught ? 1 : 0.8 };
   s.v = s.vx = s.vy = 0; s.lean = 0; s.still = 0;
-  G.boost = 0;
+  G.boost = 0; prewarm('player');
   // whatever hit you needs a while to come round again, and the others lose you for a moment: time to get back on
-  if (caught) for (const b of G.beasts) { const d = dist(b, s); b.run = 0; if (d < 420) b.tired = Math.max(b.tired || 0, d < 110 ? 8 : 5); }
+  for (const b of G.beasts) { const d = dist(b, s); b.run = 0; b.daze = Math.max(b.daze || 0, SLED.daze + (caught && d < 110 ? 2.5 : 0)); b.state = 'wander'; b.st = 0; b.strikeT = 0; if (d < 420) { const g = Math.atan2(b.y - s.y, b.x - s.x); b.wp = { x: clamp(s.x + Math.cos(g) * 280, 60, MAP_W - 60), y: clamp(s.y + Math.sin(g) * 280, 60, MAP_H - 60) }; b.wt = 4; } }
   // (nothing can catch you while you are in the air and finding your feet)
   G.safe = Math.max(G.safe, SLED.tumble + SLED.up + (caught ? SAFE_TIME : 0.8));
   G.shake = 11; puff(s.x, s.y, 24, 160, 0.7); crack(s.x, s.y, 10, 140); if (!caught) sfx.thud(); noiseHit(1400, 1, 0.3, 0.25, 'lowpass'); buzz('heavy');
@@ -222,10 +224,14 @@ export function throwRider(why) {
 }
 function tumble(dt) {
   const s = G.sled, p = G.player, f = s.fall; f.t += dt;
-  const k = clamp(f.t / SLED.tumble, 0, 1), e = 1 - (1 - k) * (1 - k);
+  const k = clamp(f.t / SLED.tumble, 0, 1), e = 1 - (1 - k) * (1 - k), w = clamp(f.t / 0.42, 0, 1);
+  s.a = f.a0 + f.slew * (1 - (1 - w) * (1 - w));                    // the machine slews round where it struck
   p.x = f.x0 + (f.x1 - f.x0) * e; p.y = f.y0 + (f.y1 - f.y0) * e; p.fx = Math.cos(Math.atan2(f.y1 - f.y0, f.x1 - f.x0)); p.fy = Math.sin(Math.atan2(f.y1 - f.y0, f.x1 - f.x0));
-  if (!f.landed && k > 0.5) { f.landed = true; puff(p.x, p.y, 16, 90, 0.6); sfx.thump(); G.shake = Math.max(G.shake, 4); }
-  if (f.landed && k < 1 && Math.random() < dt * 26) puff(p.x, p.y, 2, 40, 0.4);
+  const c = Math.cos(f.a), n = Math.sin(f.a), spray = (m, v, up) => { for (let i = 0; i < m; i++) { const o = rand(-1, 1); G.parts.push({ x: p.x + c * 9 - n * o * 9, y: p.y + n * 9 + c * o * 9, vx: c * rand(0.2, 1) * v - n * o * v, vy: n * rand(0.2, 1) * v + c * o * v, life: 0.5, max: 0.5, r: rand(0.9, 2.5), z: rand(0, up) }); } };
+  if (!f.landed && f.t > 0.45) { f.landed = true; f.gx = p.x; f.gy = p.y; puff(p.x + c * 10, p.y + n * 10, 4, 90, 0.4); spray(18, 130, 6); sfx.thump(); G.shake = Math.max(G.shake, 4); }
+  if (f.landed && k < 1 && Math.random() < dt * 45) spray(2, 95 * (1.25 - k), 3);                                                        // sliding: snow thrown ahead and to both sides
+  if (f.landed) { const g = s.groove || (s.groove = []); if (!f.dug) { f.dug = true; g.push({ x0: f.gx, y0: f.gy, x1: p.x, y1: p.y }); if (g.length > 6) g.shift(); } const q = g[g.length - 1]; q.x1 = p.x; q.y1 = p.y; }
+  if (f.t > 1.18 && f.t < 1.32 && Math.random() < dt * 60) G.parts.push({ x: p.x + c * 8, y: p.y + n * 8, vx: rand(-45, 45), vy: rand(-45, 45), life: 0.35, max: 0.35, r: rand(0.8, 1.7), z: rand(8, 13) });       // shaking it off
   if (f.t < SLED.tumble + SLED.up) return;
   s.fall = null; s.armT = 0; G.path = [{ x: p.x, y: p.y }];
   if (f.why !== 'monster') first('thrown', 'You hit something and came off. Nothing is broken. Walk back to the snowmobile to get on again. Ride slower among the trees, and look ahead in the headlight.');
@@ -278,9 +284,9 @@ export function sledStep(dt) {
     if (s.armed && !G.inside && m < SLED.on) getOn();
   }
   // cards, each once: how to ride, and, with the first thing found, that it counts only at home
-  if (G.time > 0.4 || G.t > 0.8) first('ride', 'Push the stick the way you want to go, and further to ride faster. The snowmobile takes time to turn, so look ahead in the headlight. The arrows marked with a crate point to cabins: stop at a door to get off. The engine is loud, and the leviathans can hear it from a long way off.');
+  if (G.time > 0.4 || G.t > 0.8) first('ride', 'Push the stick the way you want to go, and further to ride faster. The snowmobile takes time to turn, so look ahead in the headlight. The signs with a crate point to cabins: stop at a door to get off. The engine is loud, and the leviathans can hear it from a long way off.');
   const n = G.huts.reduce((k, h) => k + (h.open ? 1 : 0), 0);
-  if (n > s.cabins) { s.cabins = n; first('bank', 'What you find is yours only once you are back through the base gate. The arrow marked B points home. Cabins further out hold more, but more leviathans come the longer you stay out. Go home whenever you like.'); if (n === G.huts.length) toast('That is every cabin. Head home'); }
+  if (n > s.cabins) { s.cabins = n; first('bank', 'What you find is yours only once you are back through the base gate. The yellow BASE sign points home. Cabins further out hold more, but more leviathans come the longer you stay out. Go home whenever you like.'); if (n === G.huts.length) toast('That is every cabin. Head home'); }
   if (!s.free && s.joined < SLED.join.length && G.time > SLED.join[s.joined]) {
     s.joined++;
     if (G.beasts.length + (G.away || []).length < SLED.most) { place(spawnMonster('leviathan', 1500), 820); sfx.wake(); toast('Another leviathan has heard the engine'); }
@@ -293,7 +299,7 @@ export function sledStep(dt) {
 function place(b, far) {
   const s = G.sled, p = G.player;
   for (let i = 0; i < 24; i++) {
-    const a = s.a + (i % 2 ? 1 : -1) * rand(1.5, 2.9), x = p.x + Math.cos(a) * far, y = p.y + Math.sin(a) * far;
+    const a = s.a + (i % 2 ? 1 : -1) * rand(0.8, 2.4), x = p.x + Math.cos(a) * far, y = p.y + Math.sin(a) * far;
     if (x < 80 || x > MAP_W - 80 || y < 80 || y > gateAt().y - 200) continue;
     b.x = x; b.y = y; b.a = Math.atan2(p.y - y, p.x - x); b.hist = []; b.trail = []; b.state = 'wander'; b.st = 0; b.wp = null; return true;
   }
@@ -306,7 +312,8 @@ function place(b, far) {
 export function sledHunt(b, dt, dp) {
   const s = G.sled; if (!s || s.free) return s && s.free ? { deaf: true } : null;
   if (G.time < SLED.quiet) return { deaf: true };
-  b.tired = Math.max(0, (b.tired || 0) - dt);
+  b.tired = Math.max(0, (b.tired || 0) - dt); b.daze = Math.max(0, (b.daze || 0) - dt);
+  if (b.daze > 0) return { deaf: true };                               // you have just been thrown: time to get up and back on
   if (!s.on) { b.run = 0; return b.tired > 0 && dp > 170 ? { deaf: true } : null; }
   if (dp > 1300 && b.state !== 'hunt') place(b, 760);
   if (b.tired > 0) return { deaf: true };
@@ -315,30 +322,22 @@ export function sledHunt(b, dt, dp) {
     b.run = (b.run || 0) + dt;
     if (b.run > SLED.tire[0] + (SLED.tire[1] - SLED.tire[0]) * late) { b.run = 0; b.tired = SLED.rest[0] + (SLED.rest[1] - SLED.rest[0]) * late; return { deaf: true }; }
   } else b.run = Math.max(0, (b.run || 0) - dt);
-  // it is always a little faster than you, whatever you are doing, and much faster from far back; a speed boost leaves it behind
-  let speed = clamp(s.v * 1.05 + 8 + 25 * late + (dp > 300 ? 105 : dp > 170 ? 32 : 0), 130, SLED.top * (1.13 + 0.09 * late) + (dp > 300 ? 90 : 0));
+  // One speed, well under the machine's: flat out on open snow you leave it behind. It gains when you slow, turn hard, hit
+  // something or stop. Staying out longer brings more of them, from more sides; never faster ones.
+  let speed = s.v < 60 ? SLED.creepUp : SLED.chase;
   // roots and rock slow it: weave, and it falls back
   for (const o of G.scenery) { const dx = o.x - b.x, dy = o.y - b.y, R = solidR(o) + 8; if (dx < R && dx > -R && dy < R && dy > -R) { b.snag = 0.45; if (Math.random() < dt * 12) crack(b.x, b.y, 2, 90); break; } }
   b.snag = Math.max(0, (b.snag || 0) - dt);
   if (b.snag > 0) speed *= 0.66;
   // it never comes head on: one in front of you goes wide and swings in from the side
   const fx = Math.cos(s.a), fy = Math.sin(s.a), dx = b.x - s.x, dy = b.y - s.y, ahead = dx * fx + dy * fy, side = -dx * fy + dy * fx;
-  let x = s.x + s.vx * 0.32, y = s.y + s.vy * 0.32;
+  const lead = clamp(dp / 420, 0.32, 1.1) * (ahead > -60 ? 1 : 0.35);             // from the side it cuts across to where you will be
+  let x = s.x + s.vx * lead, y = s.y + s.vy * lead;
   if (ahead > 40 && ahead > Math.abs(side) * 0.8) { const sd = side >= 0 ? 1 : -1; x = s.x - fy * sd * 230 - fx * 40; y = s.y + fx * sd * 230 - fy * 40; b.wide = true; } else b.wide = false;
   return { deaf: false, speed, turn: 1.55, x, y };
 }
 
-// ---------- arrows and the plate ----------
-export function sledMarkers() {
-  const s = G.sled; if (!s) return [];
-  const out = [], p = G.player;
-  const shut = G.huts.filter(h => h.chest && !h.open).sort((a, c) => dist(a, p) - dist(c, p));
-  // the two nearest, and the nearest of the richest: never a ring of arrows
-  const show = shut.slice(0, 2), rich = shut.filter(h => h.tier === 2)[0]; if (rich && !show.includes(rich)) show.push(rich);
-  for (const h of show) out.push({ x: h.x, y: h.y + HUT_D / 2, color: ['#3f6fb5', '#12827a', '#b0782a'][h.tier], letter: '', id: 'cabin', crate: true });
-  if (!s.on && !s.fall) out.push({ x: s.x, y: s.y, color: '#d65c1c', letter: 'S', id: 'sled' });
-  return out;
-}
+// ---------- the plate at the top (the signs that show the way are sled/arrows.js) ----------
 export function drawSledHud(top) {
   const s = G.sled; if (!s || G.mode !== 'play') return;
   const got = Object.keys(PART_NAMES).reduce((n, k) => n + (G.partsGot[k] || 0), 0), m = Math.round(Math.hypot(G.player.x - gateAt().x, G.player.y - gateAt().y) / 10);
@@ -356,22 +355,23 @@ export function drawSledFlat() {
   // the track: a packed band with a groove either side
   strokeTrail(s.track, 60, '104,130,166', 0.34, 11, 0, 0, false); strokeTrail(s.track, 60, '244,248,252', 0.4, 4.5, 0, 0, false);
   if (G.end && G.end.gone) return;
+  // the groove where you slid, and your shadow while you are in the air
+  for (const g of s.groove || []) if (vis(g.x1, g.y1, 60)) { ctx.lineCap = 'round'; for (const [w, col] of [[14, 'rgba(244,249,254,.6)'], [8.5, 'rgba(84,108,146,.6)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke(); } }
+  if (s.fall) { const f = s.fall, h = fallHeight(f.kind, f.side, f.t), k = 1 - Math.min(0.5, h / 60); ctx.save(); ctx.translate(G.player.x, G.player.y); ctx.rotate(f.a); ctx.fillStyle = `rgba(30,44,70,${0.32 * k})`; ctx.beginPath(); ctx.ellipse(0, 0, 13 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
   if (vis(s.x, s.y, 60)) drawSledShadow(s.x, s.y, s.a);
   if (!s.on && !s.fall && G.mode === 'play' && vis(s.x, s.y, 80)) { const k = (G.t * 0.7) % 1; ctx.strokeStyle = `rgba(236,130,60,${0.7 * (1 - k)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, 18 + k * 20, 0, 7); ctx.stroke(); }
 }
 export function drawSledUp(put, psc) {
   const s = G.sled; if (!s || (G.end && G.end.gone)) return;
   const shake = s.on && s.v > 20 ? Math.sin(G.t * 47) * 0.35 * s.v / SLED.top : s.on ? Math.sin(G.t * 38) * 0.18 : 0;
-  if (vis(s.x, s.y, 80)) put(s.y, () => drawSledAt(s.x, s.y, s.a, { lean: s.lean, load: loadNow(), on: s.on && psc > 0.02, lift: shake }));
+  const w = s.fall && s.fall.t < 0.85 ? s.fall : null;
+  if (w && vis(s.x, s.y, 80)) {
+    // it digs its nose in, goes up on one ski and drops back
+    const q = Math.round(w.t * 40) / 40, tip = -Math.sign(w.slew) * 0.62 * w.hard * (q < 0.55 ? Math.sin(q / 0.55 * Math.PI) : -0.12 * Math.sin((q - 0.55) / 0.3 * Math.PI)), dip = 0.3 * w.hard * Math.exp(-7 * q) * Math.min(1, q * 25);
+    put(s.y, () => drawSledKnocked(s.x, s.y, s.a, tip, dip, loadNow()));
+  } else if (vis(s.x, s.y, 80)) put(s.y, () => drawSledAt(s.x, s.y, s.a, { lean: s.lean, load: loadNow(), on: s.on && psc > 0.02, lift: shake }));
   const f = s.fall;
-  if (f) put(G.player.y + 0.5, () => {
-    // over and over through the air, a roll in the snow, then up on your knees and your feet
-    const k = clamp(f.t / SLED.tumble, 0, 1), z = k < 0.5 ? Math.sin(k * 2 * Math.PI) * 30 : Math.abs(Math.sin((k - 0.5) * 2 * Math.PI)) * 7, up = f.t > SLED.tumble;
-    ctx.save(); ctx.translate(0, -z);
-    if (up) { const u = (f.t - SLED.tumble) / SLED.up; drawFigure('player', { x: G.player.x, y: G.player.y, pose: 'duck', facing: 1, tilt: (1 - u) * 0.9 }); }
-    else { const an = f.spin * k, x = G.player.x, my = Y(G.player.y) - 11; drawFigure('player', { x: x - Math.sin(an) * 11, y: (my + Math.cos(an) * 11) / K, pose: { up: 1, wide: 1 }, facing: 2, tilt: an }); }      // (turning about the middle, not the feet)
-    ctx.restore();
-  });
+  if (f) put(G.player.y + 0.5, () => drawFall(G.player.x, G.player.y, f.a, f.kind, f.side, f.t));
 }
 // the headlight, for core/night.js: where it is, which way, and how strong (dimmer once you are off it)
 export const SLED_BEAM = { reach: 700, half: 0.56, pool: 78 };

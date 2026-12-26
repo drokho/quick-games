@@ -83,7 +83,7 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'o
     part('caught', async p => {
       await toBase(p); await p.evaluate(() => { __test.autoDismiss = true; }); const before = await have(p); await out(p);
       const e = await p.evaluate(async () => { const G = __G, s = G.sled, w = ms => new Promise(r => setTimeout(r, ms)), o = {}; __test.speed = 2; __test.setMove(() => [0, 0, 0]); G.partsGot.scrap = 9; await w(500); G.time = 20; s.x = G.player.x = 3000; s.y = G.player.y = 4600; G.scenery.length = 0; G.huts.forEach((h, i) => { h.x = i % 2 ? 400 : 5600; });
-        const put = () => { const m = G.beasts[0]; m.x = s.x; m.y = s.y + 260; m.a = -Math.PI / 2; m.tired = 0; m.run = 0; m.state = 'hunt'; m.tx = s.x; m.ty = s.y; }; put(); __test.setMove(() => [Math.sin(G.t * 0.2) * 0.2, -1, 0.85]);
+        const put = () => { const m = G.beasts[0]; m.x = s.x; m.y = s.y + 260; m.a = -Math.PI / 2; m.tired = 0; m.run = 0; m.state = 'hunt'; m.tx = s.x; m.ty = s.y; }; put(); __test.setMove(() => [Math.sin(G.t * 0.2) * 0.2, -1, 0.45]);
         const t0 = G.t; let hits = 0; while (!__test.sledMeta.isOpen() && G.t - t0 < 150) { if (G.sled) { if (G.sled.hits > hits) { hits = G.sled.hits; o.first = o.first || +(G.t - t0).toFixed(1); o.off = !G.sled.on; } if (G.mode === 'play') { G.kits = 0; const m = G.beasts[0]; if (m && G.t - (o.p || 0) > 9 && G.sled.on) { o.p = G.t; put(); } } if (G.sled.y < 900 && G.sled.on) { G.sled.y = 5000; } } await w(20); } o.hits = hits; o.open = __test.sledMeta.isOpen(); return o; });
       await p.waitForFunction(() => __test.sledMeta.isOpen(), null, { timeout: 20000 }); await p.waitForTimeout(1500); await shot(p, 'lost');
       const rep = await report(p), after = await have(p);
@@ -126,8 +126,52 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'o
       await p.click('#pauseBtn'); await p.waitForTimeout(250); await press('^(Give up|Yes)'); await p.waitForTimeout(500);
       const after = await have(p); check('pause: giving up goes to the base; nothing kept, nothing lost', await p.evaluate(() => !__G.sled && !__test.sledMeta.isOpen()) && JSON.stringify([before.parts, before.stock]) === JSON.stringify([after.parts, after.stock]), after.sled);
     }),
-    part('maps', async p => {
+    part('chase', async p => {
       await toBase(p); await p.evaluate(() => { __test.autoDismiss = true; }); await out(p);
+      const r = await p.evaluate(async () => {
+        const G = __G, s = G.sled, w = ms => new Promise(r => setTimeout(r, ms)), o = {}; G.scenery.length = 0; s.joined = 9; G.huts.forEach((h, i) => { h.x = i % 2 ? 300 : 5700; });
+        const run = async (pace, back, secs) => { s.x = 3000; s.y = 6000; s.a = -Math.PI / 2; s.v = 240 * pace; s.vx = 0; s.vy = -s.v; s.on = true; s.fall = null; G.player.x = s.x; G.player.y = s.y; G.time = 60; G.safe = 0; __test.setMove(() => [0, -1, pace]); await w(60); const m = G.beasts[0]; G.beasts.length = 1; m.x = s.x + 30; m.y = s.y + back; m.a = -Math.PI / 2; m.state = 'hunt'; m.tired = m.daze = m.run = m.rest = 0; const t = G.t; let top = 0, px = m.x, py = m.y, pt = G.t; await w(700); px = m.x; py = m.y; pt = G.t; while (G.t - t < secs && s.on) await w(30); const v = Math.hypot(m.x - px, m.y - py) / (G.t - pt); return { gap: Math.round(Math.hypot(m.x - s.x, m.y - s.y)), its: Math.round(v), hit: !s.on }; };
+        o.flat = await run(1, 150, 4); o.half = await run(0.5, 260, 4);
+        // thrown with one right behind: walk straight back, get on, go. How near does it come?
+        s.on = true; s.fall = null; await run(1, 90, 1.2); G.scenery.push({ x: s.x, y: s.y - 60, s: 1, v: 0.5 }); const hp = G.hp; let t = G.t; while (!s.fall && G.t - t < 3) await w(10); o.fell = !!s.fall; o.why = s.fall && s.fall.why; t = G.t; __test.setMove(() => { if (s.on) return [1, 0.2, 1]; const dx = s.x - G.player.x, dy = s.y - G.player.y, d = Math.hypot(dx, dy) || 1, k = G.scenery[0], n = Math.hypot(k.x - G.player.x, k.y - G.player.y) < 26 ? 1 : 0, vx = dx / d + n * -dy / d, vy = dy / d + n * dx / d, l = Math.hypot(vx, vy); return [vx / l, vy / l, 1]; });
+        while (!s.on && G.t - t < 9) await w(15); o.backOn = +(G.t - t).toFixed(1); G.scenery.length = 0; while (s.on && s.v < 200 && G.t - t < 9) await w(15); o.v = Math.round(s.v); o.atSpeed = +(G.t - t).toFixed(1); o.hp = [Math.round(hp), Math.round(G.hp)]; o.unhurt = G.hp >= hp - 1; return o;
+      });
+      check('chase: flat out on open snow you pull away; at half speed the leviathan gains', r.flat.gap > 300 && !r.flat.hit && r.flat.its < 200 && (r.half.gap < 160 || r.half.hit), r);
+      check('chase: thrown with one right behind, there is time to get back on and away', r.fell && r.unhurt && r.v >= 200 && r.atSpeed < 7, r);
+    }),
+    part('signs', async p => {
+      // riding all over at full speed, a sample ten times a second: every sign points the true way, stands at the edge (or against a button), covers no other and no button
+      await toBase(p); await p.evaluate(() => { __test.autoDismiss = true; }); await out(p); await calm(p);
+      const r = await p.evaluate(async () => {
+        const G = __G, s = G.sled, bad = [], kinds = {}; let n = 0, frames = 0, turned = 0, noBase = 0, far = 0; const put = (k, v) => { kinds[k] = (kinds[k] || 0) + 1; if (bad.length < 8) bad.push([k, ...v]); };
+        G.scenery.length = 0; clearInterval(window.__calm); G.beasts.forEach(m => { m.daze = 1e9; }); s.joined = 9;
+        for (let leg = 0; leg < 16; leg++) {
+          s.x = 900 + Math.random() * (4200); s.y = 1200 + Math.random() * 4600; s.fall = null; s.on = true; s.a = leg * Math.PI / 8; s.v = 200; s.out = false; const a = s.a; if (leg % 5 === 4) G.huts[leg % 8].open = true; G.huts.forEach(h => { if (Math.hypot(h.x - s.x, h.y - s.y) < 300) s.y = h.y + 400; }); G.player.x = s.x; G.player.y = s.y;
+          __test.setMove(() => [Math.cos(a + Math.sin(G.t)), Math.sin(a + Math.sin(G.t)), 1]);
+          await new Promise(r => setTimeout(r, 450));
+          for (let i = 0; i < 9; i++) {
+            await new Promise(r => requestAnimationFrame(() => setTimeout(r, 90))); G.hp = G.warm = 100; const L = __test.trackerArrows(), W = innerWidth, H = innerHeight, [px, py] = __test.onScreen(G.player.x, G.player.y); frames++;
+            const btn = ['sledBtn', 'boost', 'throw', 'dev2', 'dev3', 'kit', 'pauseBtn'].map(id => document.getElementById(id).getBoundingClientRect()).filter(q => q.width);
+            if (!L.some(q => q.kind === 'base')) noBase++; if (L.filter(q => q.kind === 'cabin').length > 3) put('too many cabins', [L.length]);
+            L.forEach((q, k) => { n++; const d = Math.hypot(q.x - px, q.y - py);
+              L.slice(k + 1).forEach(o => { if (Math.abs(o.x - q.x) < 54 && Math.abs(o.y - q.y) < 44) put('overlap', [q.id, o.id, q.x | 0, q.y | 0, o.x | 0, o.y | 0]); });
+              if (btn.some(b => q.x > b.left - 10 && q.x < b.right + 10 && q.y > b.top - 10 && q.y < b.bottom + 10)) put('on a button', [q.id, q.x | 0, q.y | 0]);
+              if (q.kind === 'cabin' && G.huts[+q.id.slice(5)].open) put('an opened cabin', [q.id]);
+              if (q.on || q.kind === 'beast') return;
+              const T = q.kind === 'base' ? [3000, G.pad.y] : (h => [h.x, h.y + 20])(G.huts[+q.id.slice(5)]), [tx, ty] = __test.onScreen(...T), want = Math.atan2(ty - py, tx - px), got = Math.atan2(q.y - py, q.x - px), e = a => Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want))) * 57.3;
+              if (e(q.ang) > 9) put('points wrong', [q.id, Math.round(e(q.ang))]);
+              const o = e(got); if (o > 20) turned++; if (o > 80) put('stands on the wrong side', [q.id, Math.round(o), q.x | 0, q.y | 0]);
+              if (d < 70) put('on top of you', [q.id, Math.round(d)]);
+              const edge = Math.min(q.x, W - q.x, H - q.y, q.y - 88) < 46 || btn.some(b => q.x > b.left - 45 && q.x < b.right + 45 && q.y > b.top - 50 && q.y < b.bottom + 45) || (q.x > W - 190 && q.y > H - 330); if (!edge) put('not at the edge', [q.id, q.x | 0, q.y | 0]); if (d > 120) far++; });
+          }
+        }
+        return { frames, signs: n, turned, noBase, far, kinds, bad };
+      });
+      await shot(p, 'signs');
+      check('signs: they point the true way, at the edge, none over another or a button, BASE always there', !Object.keys(r.kinds).length && !r.noBase && r.frames > 100 && r.turned < r.signs * (SIZE[0] < 360 ? 0.55 : 0.2), r);
+    }),
+    part('maps', async p => {
+      await toBase(p); await p.evaluate(() => { __test.autoDismiss = true; }); await out(p); await calm(p);
       const r = await p.evaluate(async () => {
         const R = await import('/src/sled/ride.js'), { solidR, BODY_R } = await import('/src/world/props.js'), { MAP_W, MAP_H } = await import('/src/world/map.js'), { doorOf, HUT_W, HUT_D } = await import('/src/world/buildings.js');
         const G = __G, C = 10, W = Math.ceil(MAP_W / C), H = Math.ceil(MAP_H / C), bad = [], n = []; let crashes = 0, worst = 0;

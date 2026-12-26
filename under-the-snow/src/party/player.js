@@ -260,7 +260,7 @@ export function dropAt() {
 export function drawPlayer(p) {
   const sc = playerScale();
   if (sc <= 0.02) return;
-  if (G.safe > 0 && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
+  if (G.safe > 0 && !G.sled && G.mode === 'play' && !(G.raid && G.raid.cine) && Math.floor(G.t * 12) % 2) return;   // flashing: nobody can be grabbed
   let frozen = 0;
   if ((G.mode === 'dying' || G.mode === 'over') && G.cause === 'froze') frozen = G.mode === 'over' ? 1 : Math.min(1, G.dieT / 0.7);
   const d = dropAt();

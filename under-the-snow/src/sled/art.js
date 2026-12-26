@@ -6,36 +6,15 @@
 import { K, S, Y, ctx, dpr } from '../core/view.js';
 import { clamp } from '../core/util.js';
 import { LOOKS } from '../party/figure.js';
-import { hash, lit, loft, moved, paint } from '../monsters/art/mesh3d.js';
+import { hash, lit, moved, paint } from '../monsters/art/mesh3d.js';
+import { bodyFaces, fallPose, riderFaces } from './body.js';
+import { hull, tube } from './solids.js';
 
 export const HEADINGS = 32;
 const SIZE = 0.92;                   // model units to world units
 const BOX = 74, FOOT = 45;           // a picture's side in world units, and how far down it the ground point is
 const OVER = 3;                      // painted this many times larger, then shrunk
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-
-// a limb: a round tube through a row of points [x, y, z, radius]
-function tube(pts, m, n = 8) {
-  const rings = pts.map((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-    const u = unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = cross(d, u);
-    return Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2, c = Math.cos(t) * p[3], s = Math.sin(t) * p[3]; return [p[0] + u[0] * c + v[0] * s, p[1] + u[1] * c + v[1] * s, p[2] + u[2] * c + v[2] * s]; });
-  });
-  return loft(rings, () => m, { capStart: m, capEnd: m });
-}
-// a body made of slices along x: [x, half width, bottom, top], each a rounded box; `mat(i, j)` names the material
-function hull(sl, mat, n = 14, sq = 0.55) {
-  const p = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
-  const rings = sl.map(([x, w, z0, z1]) => Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n * Math.PI * 2; return [x, w * p(Math.cos(t), sq), (z0 + z1) / 2 + (z1 - z0) / 2 * p(Math.sin(t), sq)]; }));
-  return loft(rings, mat, { capStart: mat(0, 0), capEnd: mat(sl.length - 2, 0) });
-}
-function ball(c, r, m, z0 = -1, n = 10, h = 7) {
-  const rings = [];
-  for (let i = 0; i <= h; i++) { const s = z0 + (0.995 - z0) * i / h, rr = Math.sqrt(Math.max(0.01, 1 - s * s)) * r; rings.push(Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2; return [c[0] + Math.cos(t) * rr, c[1] + Math.sin(t) * rr, c[2] + s * r]; })); }
-  return loft(rings, () => m, { capStart: m, capEnd: m });
-}
 const roll = (k, z = 0) => { const c = Math.cos(k), s = Math.sin(k); return q => [q[0], q[1] * c - (q[2] - z) * s, z + q[1] * s + (q[2] - z) * c]; };
 
 const parts = {};
@@ -69,30 +48,15 @@ function cargo(n) {
   if (n > 1) f.push(...box(-23.4, -17.4, 4.4, 14.8, 18.6, 'tarp'));
   return f;
 }
-function rider() {
-  if (parts.rider) return parts.rider;
-  const f = [];
-  for (const s of [-1, 1]) {
-    f.push(...tube([[-9, s * 2.6, 14, 2.6], [-1.6, s * 5.6, 14.2, 2.2], [-2.6, s * 7, 6.6, 1.7]], 'legs', 8));       // thigh, knee, shin
-    f.push(...tube([[-3.4, s * 7.1, 6.4, 1.8], [0.8, s * 7.2, 6.2, 1.5]], 'boots', 7));
-    f.push(...tube([[-5, s * 4, 25, 2.3], [-3.2, s * 6.6, 20.4, 2], [0, s * 6, 17.4, 1.7]], 'coat', 8));             // arm
-    f.push(...ball([0.4, s * 6, 17.2], 1.9, 'gloves', -1, 7, 4));
-  }
-  f.push(...tube([[-9.4, 0, 13, 4.4], [-8.4, 0, 17.5, 4.7], [-6.4, 0, 23, 4.9], [-5.2, 0, 26.6, 3.2]], 'coat', 12));   // leaning into it
-  f.push(...tube([[-13.6, 0, 16.4, 2.6], [-12.4, 0, 20, 3.3], [-10.8, 0, 24.4, 2.4]], 'pack', 9));
-  f.push(...tube([[-5.4, 0, 26.2, 3.2], [-4.6, 0, 28.4, 3]], 'scarf', 9));
-  f.push(...ball([-3.6, 0, 31], 3.5, 'skin', -0.95, 11, 7));
-  f.push(...ball([-4, 0, 31.7], 3.95, 'hat', 0, 11, 5));
-  f.push(...ball([-4.4, 0, 36], 1.3, 'bob', -0.9, 7, 4));
-  return parts.rider = f;
-}
+const rider = () => parts.rider || (parts.rider = riderFaces());
 const Lk = () => LOOKS.player;
 let COL = null;
 function colours() {
   const L = Lk();
   return COL = COL || { track: [30, 33, 38], track2: [54, 59, 66], dark: [40, 44, 52], ski: [198, 206, 216], steel: [120, 130, 142], body: [214, 92, 28], stripe: [236, 232, 222], seat: [26, 28, 33], glass: [150, 188, 214], lamp: [255, 246, 214],
-    crate: [132, 98, 62], tarp: [82, 92, 66], legs: hex(L.trousers), boots: hex(L.boots), coat: hex(L.coat).map(v => v + 16), gloves: hex(L.gloves).map(v => v + 20), pack: hex(L.packCol || '#6b4a2c'), scarf: hex(L.scarf), skin: hex(L.skin), hat: hex(L.hat[1]), bob: [244, 246, 248] };
+    crate: [132, 98, 62], tarp: [82, 92, 66], legs: hex(L.trousers), boots: hex(L.boots), coat: hex(L.coat).map(v => v + 16), gloves: hex(L.gloves).map(v => v + 20), pack: hex(L.packColor || '#6b4a2c'), scarf: hex(L.scarf), skin: hex(L.skin), hat: hex(L.hat[1]), bob: [244, 246, 248] };
 }
+export const shadeOf = (f, light, up) => shade(f, light, up);
 const shade = (f, light, up) => {
   const c = colours()[f.m] || [200, 0, 200];
   if (f.m === 'lamp') return c;
@@ -142,3 +106,31 @@ export function drawSledShadow(x, y, a) {
 }
 // where its lamp is, on the screen (for the glow drawn over the dark)
 export const lampAt = (x, y, a) => ({ x: x + Math.cos(a) * 19 * SIZE, y: (y + Math.sin(a) * 19 * SIZE) * K - 7 * SIZE });
+
+// ---- live pictures, for the second and a half after a crash ---- (too many poses to keep; painted at most 40 times a second)
+const live = {};
+function livePic(slot, id, faces, yaw, side0, foot) {
+  const px = pxNow(), side = Math.ceil(side0 * px); let q = live[slot]; if (!q) q = live[slot] = { big: document.createElement('canvas'), c: document.createElement('canvas'), id: '' };
+  if (q.id === id + '|' + px) return q.c;
+  const t0 = performance.now(), n = 2; q.id = id + '|' + px; q.big.width = q.big.height = side * n; q.c.width = q.c.height = side;
+  paint(q.big.getContext('2d'), faces(), { yaw }, side0 / 2 * px * n, foot * px * n, px * n * SIZE, shade);
+  const g = q.c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(q.big, 0, 0, side, side);
+  sledStats.live = Math.max(sledStats.live || 0, performance.now() - t0); return q.c;
+}
+const beat = t => Math.round(t * 40) / 40;
+// you, coming off: `t` seconds into fall number `kind` over shoulder `side`, thrown the way `a`
+export function drawFall(x, y, a, kind, side, t) {
+  const q = beat(t), po = fallPose(kind, side, q), B = 60, F = 40, back = 8.5 * Math.max(0, 1 - t / 0.2), X = x - Math.cos(a) * back, yy = y - Math.sin(a) * back;      // (it begins on the seat)
+  const c = livePic('body', [q, kind, side, a.toFixed(3)].join(), () => bodyFaces(po), a, B, F);
+  ctx.drawImage(c, X - B / 2, Y(yy) - po.h * SIZE * 0.9 - F, B, B);
+}
+export const fallHeight = (kind, side, t) => fallPose(kind, side, t).h * SIZE;
+// the machine while it is knocked about: tip = over on its side, dip = nose down (radians)
+export function drawSledKnocked(x, y, a, tip, dip, load) {
+  const c = livePic('sled', [a.toFixed(2), tip.toFixed(2), dip.toFixed(2), load].join(), () => {
+    const r = roll(tip, 0), cs = Math.cos(dip), sn = Math.sin(dip), f = [...machine(), ...(load ? cargo(load) : [])]; let low = 1e9;
+    const m = moved(f, p => { const q = r(p), dx = q[0] - 8; const v = [8 + dx * cs + q[2] * sn, q[1], q[2] * cs - dx * sn]; if (v[2] < low) low = v[2]; return v; });
+    return moved(m, p => [p[0], p[1], p[2] - low]);
+  }, a, BOX, FOOT);
+  ctx.drawImage(c, x - BOX / 2, Y(y) - FOOT, BOX, BOX);
+}

@@ -7,7 +7,7 @@
 // from another zoom were drawn at the size they were made for.) Nothing in the game helps it or needs to know.
 // Runs: levels 1, 3 and 5, walking, creeping and boosting with everyone in the line, while the screen is turned and
 // resized or the picture is made less sharp under them (core/loop.js does that by itself on a slow phone); and the raid,
-// from the first frame of its cutscene into the descent. On an unsteady clock, always from a cold start, and once more
+// from the first frame of its cutscene into the descent; and a supply run, being thrown off the snowmobile again and again. On an unsteady clock, always from a cold start, and once more
 // each with the CPU slowed 4x. Needs the dev server (it imports a module).
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -58,6 +58,18 @@ async function run(name, o) {
     await p.waitForFunction(() => __G.mode === 'play' && __G.raid && !__G.raid.cine, null, { timeout: 30000 });
     await p.evaluate(() => { let n = 0; __test.setMove(() => { __G.hp = 100; if (++n === 120) { __G.boost = 3; __G.boostOf = 3; } return [Math.sin(__G.t) * 0.5, -1, 1]; }); });
     await p.waitForTimeout(o.throttle ? 16000 : 11000);
+  } else if (o.sled) {
+    // a supply run: ride into trees over and over, walk back and get on again (pictures of you are drawn only while you are off the machine)
+    if (!await p.evaluate(() => !!window.__test.sledMeta)) { await b.close(); console.log('skip ' + name + ' (no supply runs here)'); return true; }
+    await p.evaluate(() => {
+      __watchSizes(); __test.autoDismiss = true; __test.raid.meta.fakeFinished(); __test.sledMeta.play(null, true); let t = 0;
+      __test.setMove(() => {
+        const G = __G, s = G.sled, p = G.player; if (!s) return null; G.warm = 100;
+        if (s.on) { if (G.t - t > 2.5) { t = G.t; G.scenery.push({ x: s.x + Math.cos(s.a) * 60, y: s.y + Math.sin(s.a) * 60, s: 1, v: 0.5 }); s.v = 200; s.vx = Math.cos(s.a) * 200; s.vy = Math.sin(s.a) * 200; } return [Math.cos(s.a), Math.sin(s.a), 1]; }
+        t = G.t; const dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy) || 1; if (s.armed || d > 30) { G.scenery = G.scenery.filter(q => Math.hypot(q.x - p.x, q.y - p.y) > 120); } return [dx / d, dy / d, d > 40 ? 1 : 0.25];
+      });
+    });
+    await p.waitForTimeout(o.throttle ? 20000 : 14000);
   } else {
     await p.evaluate(level => {
       __watchSizes(); __test.autoDismiss = true; __test.startMission({ ...__test.LEVELS.find(l => l.id === level) }, { drop: false, showResult: false });
@@ -85,7 +97,7 @@ async function run(name, o) {
     last = { f, now };
   }
   const bad = [];
-  if (people.size < 5 || frames.size < 60) bad.push(`only ${people.size} people in ${frames.size} frames were seen`);
+  if (people.size < (o.sled ? 1 : 5) || frames.size < 60) bad.push(`only ${people.size} people in ${frames.size} frames were seen`);
   if (jumps.length) {
     const by = {}; for (const j of jumps) (by[j[0]] = by[j[0]] || []).push(j);
     for (const k in by) { const w = by[k].reduce((a, c) => (Math.abs(a[3] - a[4]) > Math.abs(c[3] - c[4]) ? a : c)); bad.push(`${k}: ${by[k].length} jumps in size, ${new Set(by[k].map(j => j[1])).size} people; the worst: ${w[1]} at ${w[2]} s went from ${w[3]} to ${w[4]} of their size`); }
@@ -106,7 +118,8 @@ async function run(name, o) {
     ['level 1, the screen turned and resized', { sizes: true }], ['level 1, the picture made less sharp', { sharp: true }],
     ['level 3, the screen turned and resized', { sizes: true, level: 'level-3' }], ['level 5, the picture made less sharp', { sharp: true, level: 'level-5' }],
     ['level 1, the screen turned and resized, CPU slowed 4x', { sizes: true, throttle: 4 }],
-    ['raid: cutscene into the descent', { raid: true }], ['raid: cutscene into the descent, CPU slowed 4x', { raid: true, throttle: 4 }]]) ok = await run(name, o) && ok;
+    ['raid: cutscene into the descent', { raid: true }], ['raid: cutscene into the descent, CPU slowed 4x', { raid: true, throttle: 4 }],
+    ['supply run: thrown off and back on', { sled: true }], ['supply run: thrown off and back on, CPU slowed 4x', { sled: true, throttle: 4 }]]) ok = await run(name, o) && ok;
   if (LOG) fs.writeFileSync(LOG, JSON.stringify(log));
   process.exit(ok ? 0 : 1);
 })();
