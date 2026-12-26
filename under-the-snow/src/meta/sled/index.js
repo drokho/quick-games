@@ -150,10 +150,9 @@ const TRY = ['the pines', 'the old road', 'the open slopes', 'the frozen lake', 
 // go: { first(), level(n), free() }
 export function pickFerryPreview(go) {
   showScreen();
-  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, onclick: () => { hideSled(); fn(); } }), ready = levels().filter(l => l.ferry);
+  const b = (text, id, fn) => el('button', { class: 'mBtn', type: 'button', id, text, style: 'min-height:40px;padding:8px 18px;font-size:14px;letter-spacing:.06em;margin:0 0 8px', onclick: () => { hideSled(); fn(); } }), ready = levels().filter(l => l.ferry).slice(0, +(import.meta.env.VITE_FERRY_UPTO || 5));
   root.append(el('div', { class: 'raidPlate plain' }, el('div', { class: 'raidPlateShade' }), el('div', { class: 'raidPlatePanel' },
     el('p', { class: 'raidKicker', text: 'For trying it' }), el('h2', { text: 'The mountain on the snowmobile' }),
-    el('p', { class: 'raidPlateText', text: 'You drop in, take the snowmobile, and bring people back one at a time. Pick a level.' }),
-    b('Level 1, first time', 'mTryFirst', go.first), ...ready.map((l, i) => b(`Level ${i + 1}: ${TRY[i]}`, 'mTry' + (i + 1), () => go.level(i))), b('Ride with no monsters', 'mTryRide', go.free),
+    b('Level 1, first time', 'mTryFirst', go.first), ...ready.map((l, i) => b(`Level ${i + 1}: ${TRY[i]}`, 'mTry' + (i + 1), () => go.level(i))), b('No monsters', 'mTryRide', go.free),
     el('p', { class: 'raidSmall', style: 'color:#c9d6e6', text: 'The first one starts a new made-up save, with the guide on. The others have no guide.' }))));
 }

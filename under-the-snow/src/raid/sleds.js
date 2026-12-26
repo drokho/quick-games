@@ -94,7 +94,7 @@ export function rideSetup() {
   p.y = rideStart(stage); p.x = rideLane(p.y); p.fx = 0; p.fy = -1; G.path = [{ x: p.x, y: p.y }];
   const a = Math.atan2(-60, rideLane(p.y - 60) - p.x);
   Object.assign(s, { raid: true, x: p.x, y: p.y, a, on: true, from: RIDE.quiet, waitT: 0 }); s.told.knocked = 1;
-  for (const role of G.roles) G.party.push({ role, x: p.x, y: p.y, fx: 0, hx: 0, hy: -1, aboard: true });
+  for (const role of G.roles) G.party.push({ role, x: p.x, y: p.y, fx: 0, hx: 0, hy: -1, aboard: true, ...(role.id === 'sci' ? { keep: true } : {}) });      // (keep: nothing ever takes him, sled/ferry.js)
   const has = id => G.roles.some(r => r.id === id), pair = (a1, b1) => [a1, b1].filter(has);
   // [who, how far ahead of you, how far to the side]
   for (const [who, ahead, side] of [[pair('mech', 'mate'), 165, -92], [pair('pilot', 'medic'), 85, 96]]) if (who.length) {

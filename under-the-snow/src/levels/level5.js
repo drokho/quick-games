@@ -28,6 +28,7 @@ export const LEVEL_5 = {
   // PLAYED ON THE SNOWMOBILE (sled/ferry.js). What makes this one different: the helicopter is on an island in the middle of the lake
   // and everybody is on the shore round it, so every trip crosses the ice both ways and ends among bumps, some of them alive.
   ferry: {
+    grabHurt: 24,
     on: true, bumpy: true,        // (bumps are something to hit: sled/ride.js)
     mapSize: [7600, 8400],
     terrainOpts: { top: 1900, bottom: 2100, side: 1050, thin: 34, drifts: 22, holes: 12, island: [430, 340] },

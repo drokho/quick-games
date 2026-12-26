@@ -357,7 +357,7 @@ export function sledStep(dt) {
   if (s.out && d < SLED.gateR && !s.fall) { G.escape.ending.start(); }
 }
 // (a tracker left a long way behind: it cuts across to somewhere nearer, out of sight)
-export const cutAcross = b => place(b, 900);
+export const cutAcross = b => { if (place(b, 900)) { b.state = 'seek'; b.lost = null; } };
 // (the first of them holds off for a while, and one left far behind comes round again closer)
 function place(b, far) {
   const s = G.sled, p = G.player;

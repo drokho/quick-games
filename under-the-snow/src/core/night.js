@@ -121,7 +121,7 @@ export function drawNight(shx, shy) {
   // what shows in the dark without your light
   for (const hh of G.huts) if (!hh.dark) pool(hh.x, hh.y + HUT_D / 2 + 6, 58, 0.5);                       // a lit window and the snow by the door
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
-  if (G.garage) { pool(G.garage.x, G.garage.y + 16, 120, 0.75); pool(G.pad.x, G.pad.y, 190, 0.6); }     // a lamp over the garage door, and the way out
+  if (G.garage) { if (G.garage.kind === 'garage' || !G.garage.open) pool(G.garage.x, G.garage.y + (G.garage.kind === 'garage' ? 16 : 0), 120, 0.75); pool(G.pad.x, G.pad.y, 190, 0.6); }     // a lamp over the garage door, and the way out
   else if (G.sled && !G.sled.raid) gateLights(pool);                                    // the floodlights by the base gate
   if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
   else if (G.raid && G.raid.cine) campLights(pool);                // the camp: its fire and lamps (raid/camp.js)

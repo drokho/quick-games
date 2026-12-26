@@ -215,7 +215,8 @@ export function passengerThrown(why, a, side) {
 }
 // A leviathan has caught the machine with someone behind you: it goes for them. False = it has you, as when you are alone.
 export function takesPassenger(b) {
-  const f = aboard(); if (!f || G.sled.raid || G.seize || G.time - G.seizeAt <= SEIZE_GAP) return false;
+  const f = aboard(); if (!f || f.keep || G.seize ||        // (`keep` on someone in G.party: nothing ever takes them; you are thrown off together)
+     G.time - G.seizeAt <= SEIZE_GAP) return false;
   throwRider('monster', b); f.fall = null; f.aboard = false; f.x = b.x; f.y = b.y;
   seize(b, f);
   if (G.seize) G.seize.t = -FERRY.hold;                   // (you have to get up first)

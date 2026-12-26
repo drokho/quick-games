@@ -50,7 +50,7 @@ export function placeCocoons(start) {
       const x = rand(200, MAP_W - 200), y = rand(460, MAP_H - 320);
       if (Math.hypot(x - start.x, y - start.y) < 1100 * e || Math.hypot(x - pd.x, y - pd.y) < (ferry ? 1300 : 800) * e) continue;       // away from where you land and the way out
       if (G.huts.some(h => Math.abs(h.x - x) < HUT_W / 2 + 90 && Math.abs(h.y - y) < HUT_D / 2 + 90)) continue;      // clear of every building
-      if (G.huts.some(h => h.role && Math.hypot(h.x - x, h.y - y) < 700 * e)) continue;                                // not beside someone's hut
+      if (G.huts.some(h => h.role && Math.hypot(h.x - x, h.y - y) < Math.max(700 * e, ferry ? 500 : 0))) continue;                                // not beside someone's hut
       if (G.cocoons.some(c => Math.hypot(c.x - x, c.y - y) < 900 * e)) continue;
       if (ferry && (Math.hypot(x - pd.x, y - pd.y) > plan().ring[1] || (G.road && Math.abs(x - roadAt(y)) < 200))) continue;        // (on the snowmobile: no further out than anyone else, and not on the road)
       // someone who was in one before you came lies within reach of a supply building: somewhere to get out of the
