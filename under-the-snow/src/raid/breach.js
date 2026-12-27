@@ -12,6 +12,7 @@ import { G } from '../core/state.js';
 import { angDiff, clamp } from '../core/util.js';
 import { S, Y, ctx, dpr, vis } from '../core/view.js';
 import { paintGiant } from '../meta/raid/scenes.js';
+import { rimOf } from './camp.js';
 
 export const AIR = { hang: 0.62, tip: 0.9, land: 1.3, took: 1.37, gone: 2.4, end: 3.1 };       // seconds from breaking out
 export const ARC = { span: 216, high: 186, size: 430, body: 1.3, fins: 0.66 };        // how far it leaps, how high; how big it is (the length of its picture), its body drawn out this much longer behind the head, its fins folded this low
@@ -161,10 +162,15 @@ export function drawBreach(k) {
   // the snow it bursts out of, behind it
   const gush = Math.min(1, t * 7) * (1 - span(t, 0.75, 1.5));
   for (let i = 0; i < 16; i++) { const q = clamp(t * 1.7 - (i % 4) * 0.12, 0, 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 1.05; puff(k.ax + Math.cos(an) * 150 * q, ga - 10 + Math.sin(an) * 170 * q + q * q * 90, 84 + q * 90, 66 + q * 74, 0.72 * (1 - q * q) * gush); }
+  // the broken rim of each hole, the far half behind it and the near half in front (raid/camp.js), going as the last of it goes
+  const RX = 74, RY = RX * 0.62, rimA = Math.min(1, t * 8) * (1 - span(t, 1.5, 2)), rimB = Math.min(1, Math.max(0, t - AIR.land - 0.01) * 14) * (1 - span(t, AIR.gone - 0.2, AIR.gone + 0.3)), jolt = Math.sin(G.t * 47) * 1.2;
+  const rim = near => { for (const [hx, hy, al] of [[k.ax, ga, rimA], [k.bx, gb, rimB]]) if (al > 0) { x.save(); x.translate(hx, hy); if (!near) { x.globalAlpha = al; x.fillStyle = '#0a111c'; x.beginPath(); x.ellipse(0, 0, RX, RY, 0, 0, 7); x.fill(); } rimOf(near, RX, al, jolt); x.restore(); } };
+  rim(0);
   if (nose - LONG < A.len + 30) {
     x.save();
     // only what is above the snow shows: at the way out and at the way in it is cut off at the ground
-    x.beginPath(); const lo = Math.min(k.ax, k.bx) - 600, midx = (k.ax + k.bx) / 2; if (dir > 0) { x.rect(lo, ga - 2000, midx - lo, 2000 + 6); x.rect(midx, gb - 2000, 1200, 2000 + 6); } else { x.rect(midx, ga - 2000, 1200, 2000 + 6); x.rect(lo, gb - 2000, midx - lo, 2000 + 6); } x.clip();
+    const mid = (k.ax + k.bx) / 2, edge = (hx, hy, from, to) => { x.moveTo(from, hy - 2000); x.lineTo(to, hy - 2000); x.lineTo(to, hy); x.lineTo(hx + RX, hy); x.ellipse(hx, hy, RX, RY, 0, 0, Math.PI); x.lineTo(from, hy); x.closePath(); };
+    x.beginPath(); if (dir > 0) { edge(k.ax, ga, k.ax - 600, mid); edge(k.bx, gb, mid, k.bx + 600); } else { edge(k.ax, ga, mid, k.ax + 600); edge(k.bx, gb, k.bx - 600, mid); } x.clip();
     // (the picture lies with its back up and its head to the right: over the arc from left to right its back is on the outside. The other way it is turned over)
     const sway = d => Math.sin(d / 70 - t * 9) * 2.6 * (1 - span(t, AIR.land, AIR.gone));
     const place = d => { const q = on(A, d), a = dirAt(A, d); return { x: q.x - Math.sin(a) * sway(d), y: q.y + Math.cos(a) * sway(d), a }; };
@@ -182,7 +188,7 @@ export function drawBreach(k) {
     });
     for (let i = 0; i < N; i++) {
       const d0 = (i + 0.5) * dw; if (d0 > headAt + dw) break;
-      const d = nose - (LONG - d0); if (d < -hg * 0.2 || d > A.len + hg * 0.2) continue;
+      const d = nose - (LONG - d0); if (d < -RY - 12 || d > A.len + RY + 12) continue;
       const q = place(d), bend = Math.abs(angDiff(dirAt(A, d - 6), dirAt(A, d + 6))) / 12, wide = dw * (1 + bend * hg * 0.62) + 0.8;       // (wider where it bends, so the outside of the curve has no gaps)
       const thin = thinAt((i + 0.5) / N);
       x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.scale(1, dir < 0 ? -thin : thin); x.drawImage(body.body, i * sw, 0, sw, back, -wide / 2, (back - H / 2) * sc - back * sc * ARC.fins, wide, back * sc * ARC.fins + 0.5); x.drawImage(body.body, i * sw, back, sw, H - back, -wide / 2, (back - H / 2) * sc, wide, (H - back) * sc); x.restore();
@@ -199,6 +205,7 @@ export function drawBreach(k) {
     for (let i = 0; i < 70; i++) { const c = (t * (1 + (i % 5) * 0.16) + i * 0.137) % 1, d = nose - LONG * (0.06 + ((i * 13) % 70) / 78); if (d < 0 || d > A.len) continue; const q = on(A, d); x.globalAlpha = 0.75 * (1 - c) * pour; x.fillRect(q.x + ((i * 29) % 90) - 45, q.y + 10 + c * c * 190, 1.8, 5 + c * 13); }
     x.globalAlpha = 1; x.restore();
   }
+  rim(1);
   // in front of it: the heap at the hole it came out of, the blocks it threw, and then the same, harder, where it lands
   const blocks = (px, py, u, n, v, wide) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * wide, sp = v * (0.45 + ((i * 31) % 60) / 60), bx = px + Math.cos(an) * sp * u, by = py + Math.sin(an) * sp * u * 1.25 + u * u * sp * 1.18; if (by > py + 46) continue; const sz = 4 + (i % 5) * 2.6; x.save(); x.translate(bx, by); x.rotate(i + u * (i % 2 ? 9 : -7)); x.fillStyle = i % 3 ? '#eaf2fa' : '#9fb4d0'; x.globalAlpha = Math.min(1, (1 - u) * 3); x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.7, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.5, sz * 0.75); x.closePath(); x.fill(); x.fillStyle = 'rgba(70,94,132,.45)'; x.beginPath(); x.moveTo(-sz * 0.5, sz * 0.75); x.lineTo(sz, sz * 0.5); x.lineTo(sz * 0.8, 0); x.lineTo(-sz * 0.6, sz * 0.3); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1; };
   for (let i = 0; i < 11; i++) puff(k.ax + ((i * 41) % 100 - 50) * 1.7, ga + 6 - Math.abs(Math.sin(i * 1.9 + t * 5)) * 22, 92, 56, 0.85 * Math.min(1, t * 6) * (1 - span(t, 1.0, 2.1)));
