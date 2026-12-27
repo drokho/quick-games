@@ -83,7 +83,7 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'ride';
   await go(hut.x, hut.y + 58, 4); await p.waitForTimeout(1000); await go(hut.x, hut.y + 18, 4); m = await T.waitMsg(/indoors/, 12000); T.check('indoors card in a supply building', !!m, m); await T.ok();
   // 6. the cocoon
   const c = await T.ev(() => ({ x: __G.cocoons[0].x, y: __G.cocoons[0].y }));
-  await T.ev(([x, y]) => { const G = __G, s = G.sled, q = G.player; s.on = false; s.x = x + 60; s.y = y + 300; q.x = x; q.y = y + 230; G.path = [{ x: q.x, y: q.y }]; G.inside = null; G.scenery.length = 0; G.shake = 0; }, [c.x, c.y]); await calm(); await p.waitForTimeout(500);
+  await T.ev(([x, y]) => { const G = __G, s = G.sled, q = G.player; s.on = false; s.x = x + 60; s.y = y + 300; q.x = x; q.y = y + 230; G.path = [{ x: q.x, y: q.y }]; G.inside = null; G.scenery.length = 0; G.huts = G.huts.filter(h => h.role || Math.hypot(h.x - x, h.y - y) > 400); G.shake = 0; }, [c.x, c.y]); await calm(); await p.waitForTimeout(500);
   await go(c.x, c.y + 4, 4); m = await T.waitMsg(/Someone is alive in there/, 15000);
   T.check('cocoon card, word for word', m === "Someone is alive in there. The leviathans don't eat people. They wrap them up and keep them.\n\nThat is Ansel, the scientist. Stand on the cocoon and keep still, 15 seconds in all, to break it open. It is loud, cold work.", m);
   const lay = await T.ev(() => { const c = __G.cocoons[0], s = __test.onScreen(c.x, c.y); return { x: s[0], y: s[1] - 30, spot: !!__test.tut.spot() }; });
