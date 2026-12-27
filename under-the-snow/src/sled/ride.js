@@ -32,6 +32,7 @@ import { terrainLayout } from '../world/terrain/index.js';
 import { bareIce, CREEP_V } from '../world/terrain/lake.js';
 import { MONSTERS } from '../registry.js';
 import { raidBlocks } from '../raid/descent.js';
+import { gateLean } from '../raid/sleds.js';
 import { capName, theName } from '../monsters/names.js';
 import { FERRY, aboard, boarding, drawFerryFlat, drawFerryUp, ferryPlate, ferrySetup, ferryStep, ferrying, garageStops, gotOff, gotOn, inGarage, passengerThrown, passengerStep, rider, within } from './ferry.js';
 import { drawFall, drawSledAt, drawSledKnocked, drawSledShadow, fallHeight, lampAt } from './art.js';
@@ -329,7 +330,7 @@ export function sledBlocks(ox, oy, nx, ny) { return raiding() ? false : G.garage
 export function sledStep(dt) {
   const s = G.sled; if (!s) return;
   const p = G.player, gate = gateAt();
-  s.look.x += ((s.on ? Math.cos(s.a) * s.v / SLED.top * 118 : 0) - s.look.x) * Math.min(1, dt * 2.2);
+  s.look.x += ((s.on ? Math.cos(s.a) * s.v / SLED.top * 118 : 0) + (s.raid ? gateLean() : 0) - s.look.x) * Math.min(1, dt * 2.2);
   s.look.y += ((s.on ? Math.sin(s.a) * s.v / SLED.top * 170 : 0) - s.look.y) * Math.min(1, dt * 2.2);
   sledEngine(G.mode === 'play' && !s.fall && s.on ? 0.12 + 0.88 * s.v / SLED.top : 0, s.on && G.mode === 'play');
   if (!F.playing) return;

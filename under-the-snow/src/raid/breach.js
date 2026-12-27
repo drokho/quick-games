@@ -176,7 +176,7 @@ export function drawBreach(k) {
     const place = d => { const q = on(A, d), a = dirAt(A, d); return { x: q.x - Math.sin(a) * sway(d), y: q.y + Math.cos(a) * sway(d), a }; };
     const headAt = hingeX, sw = J.hx / N, dw = hingeX / N;
     // the mouth goes first, so the back of the jaw is inside its neck
-    const dh = nose - (LONG - hingeX), open = gapeAt(t), up = open * 0.36, lw = open * 0.64, q0 = place(dh), q2 = place(nose - jawL * 0.35), an = Math.atan2(q2.y - q0.y, q2.x - q0.x);
+    const dh = nose - (LONG - hingeX), open = gapeAt(t), up = open * 0.36, lw = open * 0.64, q0 = place(dh), q2 = place(nose - jawL * 0.35), neck = dirAt(A, dh - 8), an = neck + angDiff(neck, Math.atan2(q2.y - q0.y, q2.x - q0.x)) * 0.5;      // (half way between the way its neck points and the way the arc goes on: a stiff head on a bending neck)
     const head = dh > -jawL && dh < A.len + 60 ? fn => { x.save(); x.translate(q0.x, q0.y); x.rotate(an); if (dir < 0) x.scale(1, -1); x.translate(0, hingeY); fn(); x.restore(); } : null;
     if (head) head(() => {
       maw(x, up + 0.04, lw + 0.04, jawL);
@@ -197,8 +197,9 @@ export function drawBreach(k) {
     { const d = nose - LONG + 4; if (d > -30 && d < A.len) { const q = place(d), b = hg * 0.056; x.save(); x.translate(q.x, q.y); x.rotate(q.a); const g = x.createLinearGradient(0, -b * 4, 0, b * 4); g.addColorStop(0, '#33465f'); g.addColorStop(0.5, '#141c29'); g.addColorStop(1, '#2b394b'); x.fillStyle = g; for (const v of [-1, 1]) { x.beginPath(); x.moveTo(b * 1.6, -v * b * 0.5); x.quadraticCurveTo(-b, v * b * 0.9, -b * 3.6, v * b * 4.2); x.quadraticCurveTo(-b * 2.6, v * b * 1.5, -b * 1.5, 0); x.lineTo(b * 1.6, -v * b * 0.4); x.closePath(); x.fill(); } x.restore(); } }
     // the head: the skull is the last of those slices; from the hinge forward, the upper jaw
     if (head) head(() => {
-      // (parted, the back of it would ride up over the neck: that wedge is left out, so the two meet along one line)
-      x.rotate(-up); const cut = J.hx - W * 0.035, tall = J.hy * sc; x.beginPath(); x.moveTo(-5, hg); x.lineTo(-5, 0); x.lineTo(tall * Math.tan(up * 0.62) - 5, -tall); x.lineTo(ARC.size, -tall); x.lineTo(ARC.size, hg); x.closePath(); x.clip();
+      // (parted, the back of it would ride up over the neck: that wedge is left out, so the two meet along one line. Where the
+      // neck bends hard just behind it there is a gap there instead, and it reaches back over that)
+      x.rotate(-up); const cut = J.hx - W * 0.065, tall = J.hy * sc, seam = up * 0.62 - Math.max(0, angDiff(neck, an) * dir) * 1.15; x.beginPath(); x.moveTo(-5, hg); x.lineTo(-5, 0); x.lineTo(tall * Math.tan(clamp(seam, -0.05, 1)) - 5, -tall); x.lineTo(ARC.size, -tall); x.lineTo(ARC.size, hg); x.closePath(); x.clip();
       x.drawImage(body.body, cut, 0, W - cut, H, (cut - J.hx) * sc, -J.hy * sc, (W - cut) * sc, hg); });
     // snow pouring off its back while it is up
     x.fillStyle = 'rgba(228,239,250,.85)'; const pour = Math.min(1, t * 3) * (1 - span(t, AIR.land, AIR.gone - 0.3));

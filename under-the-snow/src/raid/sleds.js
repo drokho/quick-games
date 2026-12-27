@@ -18,7 +18,7 @@ import { hud } from '../core/hud.js';
 import { note, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist } from '../core/util.js';
-import { Y, ctx, vis } from '../core/view.js';
+import { VW, Y, ctx, vis } from '../core/view.js';
 import { spawnMonster } from '../monsters/index.js';
 import { LOOKS, drawPerson, forgetLook, lookOf, prewarm } from '../party/figure.js';
 import { closeCall, die } from '../party/player.js';
@@ -191,6 +191,14 @@ export function giantAtYou() {
   const R = G.raid; if (R.strike || R.beat || G.inside || G.radio || G.mode !== 'play' || R.t < (R.rest || 0)) return false;
   strike([], -2, RIDE.buildYou); return true;
 }
+// The strike at the gate is off to your left as you ride through: how far the camera leans that way for all of it to be on the
+// screen, the whole of the hole it breaks out of included (sled/ride.js sledStep adds it to where you are looking)
+const GATE_A = { x: 172, y: 96 };
+export function gateLean() {
+  const R = G.raid, b = R && R.ride && R.beat, k = R && R.strike; if (!b || !(b.kind === 'open' || (k && k.i === -1))) return 0;
+  const m = member('mech'), ax = k ? k.ax || k.bx - GATE_A.x : m ? m.x - GATE_A.x : null;
+  return ax == null ? 0 : clamp(ax - 116 - G.player.x + VW / 2, -130, 0);
+}
 function strikeStep(dt) {
   const R = G.raid, k = R.strike; if (!k) return; k.t += dt;
   const t = k.t - k.build, q = k.i >= 0 && !k.hit ? R.sleds[k.i] : null, s = G.sled, p = G.player;
@@ -202,7 +210,7 @@ function strikeStep(dt) {
       const m = t < 0 ? 1 : Math.min(1, dt * (left < 0.35 ? 40 : 14)); k.bx += (to.x - k.bx) * m; k.by += (to.y - k.by) * m;
     }
     if (q && left < 0.06) { k.bx = q.x; k.by = q.y; }
-    if (t < 0) { const at = k.i === -1 ? { x: k.bx - 152, y: k.by - 128 } : offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
+    if (t < 0) { const at = k.i === -1 ? { x: k.bx - GATE_A.x, y: k.by - GATE_A.y } : offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
   }
   if (t < 0) {
     // the swelling: from behind them and to one side, quicker and quicker, to where it will break out
