@@ -36,7 +36,7 @@ export const RIDE = {
   pickY: 1700, rangeR: 170,
   up: 800,                               // you start this far from the bottom of the map
   lane: 150,                             // half the width of the open way down
-  moreAtRadio: 2, quiet: 4, seed: 20261226,
+  moreAtRadio: 1, quiet: 4, seed: 20261226,
   build: 2.6, buildGate: 1.25,            // seconds from the wave of snow showing to the giant coming up
   out: 1.9, down: 1.1,                   // seconds it stands out of the snow, and seconds it takes to go back under
   far: 720,                              // how far off the wave starts
@@ -282,7 +282,7 @@ export function updateRide(dt) {
   if (G.radio && !R.told.radio) {
     R.told.radio = true;
     for (let i = 0; i < RIDE.moreAtRadio; i++) spawnMonster('leviathan', 1100);
-    sfx.wake(); G.shake = Math.max(G.shake, 6); toast('More leviathans are coming. Hold out!');
+    sfx.wake(); G.shake = Math.max(G.shake, 6); toast('Another leviathan is coming. Hold out!');
   }
 }
 // how fast the giant comes on, `d` behind you
