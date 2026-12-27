@@ -185,6 +185,14 @@ Lays the level out and plays it; returns a promise of the result when the missio
 - Known loose ends: the leviathan still reads `G.lure` and `G.fix` directly in places rather than through `monsters/noise.js`; `G.medicCd` / `G.mechCd` are fixed fields on `G` (a new person with a `recharge` needs its own field there); `G.pad` and `G.fix` keep their helicopter-era names for every escape; noisemakers do nothing to the tracker (except that one frees a person it holds).
 - All three builds must pass: `npm run build`, `npm run build:pwa`, `npm run build:demo` (the demo build swaps `src/run.js` for `src/run-demo.js` and is what test artifacts are made from; `dist-demo/` is never committed). `node ../f12-games/tools/check-sdk.mjs .` must report nothing missing.
 
+### Checks (`test/`)
+They run against a dev server (`npx vite --mode demo --port 4270`; `URL=` or the first argument for another address). Start a fresh server after editing: a page loaded across an edit can hold two copies of a module.
+- `play/first-ride.cjs <size>`: the first play on the snowmobile, every card word for word. `play/scenarios.cjs <size> <prefix> [names]`: its branches (death, the radio, Skip, Replay, old saves, moved buttons, Restart). `play/first-walk.cjs` and `WALK=1 play/scenarios.cjs`: the same on foot (`?walk`).
+- `play/old-saves.cjs <older dist-pwa> <newer dist-pwa>`: missions and a finished raid saved by an older build, opened in the new one. **On foot is still reachable this way**, so it has to keep working: a mission saved before the snowmobile goes on as it was, and only the next one is ridden.
+- `ferry-check.cjs`, `ferry-levels.cjs`: the levels ridden by a scripted rider. `sled-check.cjs`: supply runs.
+- `raid/ride.cjs`, `raid/ride-ways.cjs`: the escape on the snowmobiles, end to end (`DROP=` ids not home) and its other ways. `raid/foot.cjs`, `raid/foot-ways.cjs`: the escape on foot (`?raidfoot`). `raid/saves.cjs`, `raid/camp-lines.cjs`, `raid/camp-paths.cjs`.
+- `walk-check.cjs`, `size-check.cjs`.
+
 ### Test hooks
 `window.__G` (state), `__T` (`TUNE`), `__C` (`CURVE`), `__P` (`PACE`), `__L` (`LURK`), `__F` (`FIGHT`), `__PULL`, `__ui` (controls) and `__test`:
 - Running: `autoDismiss = true` (cards don't stop the game), `speed` (steps a frame), `setMove(fn)` (drive the player: return `[x, y, pace]` or null), `startMission(level, opts)`, `LEVELS`, `result()`.
@@ -939,6 +947,8 @@ The owner's ask: "the attack on the base camp and the escape to the military bas
   - **The takes** (`strike`): the giant goes under, a wave of snow comes up the slope for 2.6 s, and it comes up under them (the cutscene's `drawGiant`, smaller). 1 the mechanic at the gate, 2 the mate riding alone, 3 the pilot and the medic together. Each is a checkpoint. The machine lies where it fell with its lamp on. **Never hurt, always taken.**
   - **Between takes the giant is a fair threat** (`CHASE`): 118 a second when you ride, 48 when you are off the machine, faster only to keep within 780. Standing still: caught in about 11 s. Riding at a crawl: about 20 s. Riding well: never.
   - **The leviathans keep the chase the owner approved** (`sledHunt`), in the hold as well: `escapes/radio.js` leaves them alone here, because the radio's own rules (never tiring, no rest after a throw) made the hold close to impossible. One more joins at the call. Scripted riders, from the start without a retry: all of them get out if they use health packs (27 of 27), about half if they never do (5 of 9); thrown 1 to 6 times each.
+  - **How you got down is kept** (`raid.rode`; not there = on foot, `fled`): the report and the board tell an older save's escape as it happened, with no snowmobiles in it.
+  - **On screens under 560 high** the camera sits 16 px lower in the escape (`aimCamera`), or your machine is under the Heal button.
   - **Dropped from the run on foot:** the pilot running off making noise, and the child calling from behind. "When it opens, go. Do not wait for me." and "Get Ansel down this mountain!" are kept.
 - **The descent as it was, on foot** (only in the test build now: `?raidfoot`, or "The old escape, on foot" in the preview; delete it once the ride is approved) (`levels/raid.js` `RAID_LEVEL`, not in `LEVELS` and not on the map; run by `meta/raid/index.js descent()`, not by `play()`): a 2400 x 9400 corridor laid out by `makeRaidMap` with a fixed seed, the party with you from the first step, no parachute. `G.raid` holds its state; `updateRaid` runs it.
   - **The giant** (`monsters/giant.js`): ploughs down behind you at 34 units a second (a creep is 30), faster when you are more than 760 ahead; anything behind its front is gone (trees, buildings, you). No light of its own. `noWalls` in `monsters/index.js` keeps buildings from pushing it.

@@ -108,7 +108,7 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'o
       await p.waitForFunction(() => __test.sledMeta.isOpen(), null, { timeout: 25000 }); const after = await have(p);
       check('save: and what it was carrying is banked', after.parts.scrap === before.parts.scrap + 4, [before.parts, after.parts]);
       // reload on the report: the mission is over, so Start is the base
-      await boot(p); await p.click('#start'); await p.waitForTimeout(600); check('save: after the report a reload goes to the base', await p.evaluate(() => __ui.menuPanel() !== 'resumeAsk' && !__G.sled)); check('save: nothing is banked twice', (await have(p)).parts.scrap === after.parts.scrap);
+      await boot(p); await p.click('#start'); await p.waitForTimeout(600); check('save: after the report a reload goes to the base', await p.evaluate(() => { const o = __test.meta.open(); return __ui.menuPanel() !== 'resumeAsk' && __G.mode !== 'play' && o.base && !o.map; }));      // (not "there is no G.sled": level 1, laid out behind the title screen, has a snowmobile of its own) check('save: nothing is banked twice', (await have(p)).parts.scrap === after.parts.scrap);
       // give it up from the title
       await p.waitForTimeout(300); await cards(p); await p.evaluate(() => { __test.autoDismiss = true; }); await out(p); await calm(p); await p.waitForTimeout(600); await p.evaluate(() => { __G.partsGot.elec = 5; __test.midsave.now(); });
       await boot(p); await p.click('#start'); await p.waitForTimeout(400); await p.click('#resumeNo'); await p.waitForTimeout(700);

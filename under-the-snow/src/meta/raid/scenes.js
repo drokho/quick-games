@@ -72,10 +72,14 @@ export function paintGiant(W) {
 }
 
 // ---- after the descent: the report, the flight, the base, the briefing --------------------------------------
-// o: { cast: { names, ids, kid }, lost: ['mech', 'pilot', 'medic' (those who were with you and taken)], others: how many more were taken at the camp, onDone() }
+// o: { cast: { names, ids, kid }, lost: ['mech', 'pilot', 'medic' (those who were with you and taken)], foot: true if you ran, others: how many more were taken at the camp, onDone() }
 export function playArrival(root, o) {
   const cast = o.cast || { names: {}, ids: {} }, N = cast.names, sci = N.sci || 'Ansel';
-  const HOW = {
+  const HOW = o.foot ? {      // (the escape as it was, on foot: meta/raid/state.js `fled`)
+    mech: 'held the gate open, and was taken at the wheel',
+    pilot: 'drew the leviathans away, and was taken',
+    medic: cast.kid ? `went back for ${cast.kid}, and was taken` : 'went back for someone calling for help, and was taken'
+  } : {
     mech: 'held the gate open, and was taken at the wheel',
     mate: 'was taken off the second snowmobile, riding alone',
     pilot: N.medic ? `was taken with ${N.medic}, off the last of the other snowmobiles` : 'was taken off the last of the other snowmobiles',

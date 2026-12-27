@@ -3,6 +3,7 @@
 //   save().raid = null                       it has not happened
 //                 { stage, cp, tries, cut, cast }   stage: 'cutscene' | 'descent' | 'arrival' | 'done';
 //                                            cp: the descent's checkpoint (0..3); cut: the cutscene has been seen to its end;
+//                                            rode: you got down on the snowmobiles (not there: on foot, `fled`)
 //                                            cast: who was the mechanic, the pilot and the medic on the way down
 import { PEOPLE } from '../../registry.js';
 import { everyone, relativeOf, sorted } from '../progress.js';
@@ -20,6 +21,9 @@ export const ANSEL = 'l1-sci';          // the first scientist: the raid does no
 // the test build and the dev server: RAID_DEV is false in the RUN and F12 builds, and the bundler drops what hangs on it.
 export const RAID_DEV = import.meta.env.MODE === 'demo' || import.meta.env.DEV;
 export const raid = () => save().raid || null;
+// The escape was made on foot: in the released game before the snowmobiles (its saves say nothing about it), or in a mission from
+// then picked up again. The report and the board tell it as it happened.
+export const fled = r => !!r && !r.rode;
 // (the test build only: the escape as it was, on foot. `?raidfoot`, or its button in the raid preview)
 export const onFoot = () => RAID_DEV && (/[?&]raidfoot\b/.test(location.search) || !!window.__raidFoot);
 export const raidDone = () => { const r = raid(); return !!r && r.stage === 'done'; };

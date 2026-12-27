@@ -133,7 +133,7 @@ export async function play(lv, resume) {
   }
   const res = await run;
   inRun = false;
-  if (lv.ferry && G.sled) s.seen.ferry = { ...(s.seen.ferry || {}), ...G.sled.told };
+  if (lv.ferry && G.sled && !(tut && tut.practice)) s.seen.ferry = { ...(s.seen.ferry || {}), ...G.sled.told };      // (not the intro replayed for practice: that changes nothing in the save)
   if (mine !== runNo) return;                      // another run was started over this one
   enterMeta();
   const used = res.used || {}, devUsed = {}; for (const k in used) if (k !== 'boost' && k !== 'kit') devUsed[k] = used[k];

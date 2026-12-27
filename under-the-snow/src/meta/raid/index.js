@@ -22,7 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump } from '../../raid/camp.js';
-import { RAID_DEV, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
+import { RAID_DEV, fled, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
 const levels = () => hooks.levels();
@@ -109,7 +109,7 @@ async function descent(snap) {
   track('raid_descent_end', { outcome: res.outcome, checkpoint: cp, seconds: Math.round(res.time || 0), tries: r.tries });
   if (res.outcome === 'escaped') {
     bankGear(levels(), RAID_LEVEL, res, { escaped: true, firstEscape: false, wasComplete: false, fresh: [], page: null, kitCap: kit });
-    r.lost = TAKEN.filter(k => cast.ids[k]);
+    r.rode = !!def.ride; r.lost = TAKEN.filter(k => cast.ids[k] && (r.rode || k !== 'mate'));      // (on foot there were four of you with Ansel, not five)
     r.stage = 'arrival'; persist();
     track('raid_escape_complete', { tries: r.tries, seconds: Math.round(res.time || 0) });
     arrival();
@@ -125,10 +125,10 @@ async function descent(snap) {
     text: `You go again from ${CP()[cp]}.` + (cp > 0 ? ' The people taken before it are still taken.' : '') + ' Your supplies are as they were when the raid began. Get down to the marker and call the base.' }], () => descent(null));
 }
 function arrival() {
-  const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), ids = Object.values(cast.ids);
+  const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), foot = fled(r), lost = r.lost || TAKEN.filter(k => cast.ids[k] && !(foot && k === 'mate')), ids = ['sci', ...lost].map(k => cast.ids[k]);
   showScreen();
   playArrival(root, {
-    cast, lost: r.lost || TAKEN.filter(k => cast.ids[k]),
+    cast, lost, foot,
     others: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).length,
     onDone() {
       r.stage = 'done'; persist();
@@ -188,7 +188,7 @@ export function goPreview(at) {
   if (at !== 'resume') {
     fakeFinished(levels());
     const m = /^descent(\d)?$/.exec(at || '');
-    if (at && at !== 'start') save().raid = { stage: m ? 'descent' : at === 'base' ? 'done' : at, cp: m && m[1] ? +m[1] : 0, tries: 0, cut: true, cast: castFor(levels()) };
+    if (at && at !== 'start') save().raid = { stage: m ? 'descent' : at === 'base' ? 'done' : at, cp: m && m[1] ? +m[1] : 0, tries: 0, cut: true, rode: !window.__raidFoot, cast: castFor(levels()) };
     persist(); dropMission();
   }
   if (!raid()) startRaid(); else runRaid(waitingMission());

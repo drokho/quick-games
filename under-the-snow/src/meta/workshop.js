@@ -16,7 +16,7 @@ import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journ
 import { everyone, freedHome, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
 import { allSaved, levelRec, save } from './save.js';
 import { el } from './ui.js';
-import { ANSEL, mountainClosed, raid, raidDone } from './raid/state.js';
+import { ANSEL, fled, mountainClosed, raid, raidDone } from './raid/state.js';
 
 const BOOST_COLOR = '#c98a00', KIT_COLOR = '#b3261e';
 // the desk names parts in full; the save keeps them short
@@ -127,15 +127,22 @@ const LAST = {
   pilot: (q, c) => `Taken on the way down${c.names.medic ? ` with ${c.names.medic}` : ''}, off the last of the other snowmobiles. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
   medic: (q, c) => `Taken on the way down${c.names.pilot ? ` with ${c.names.pilot}` : ''}, off the last of the other snowmobiles.`
 };
+// (someone who got down on foot, before the snowmobiles, sees it as it was)
+const LAST_FOOT = {
+  mech: LAST.mech,
+  pilot: (q, c) => `Taken on the way down, leading the leviathans away from you. "Get ${c.names.sci || 'Ansel'} down this mountain."`,
+  medic: (q, c) => `Went back up the slope for ${c.kid || 'someone calling in the dark'}, and was taken too.`
+};
 function peopleAfterRaid(levels) {
   const got = allSaved(), cast = (raid() && raid().cast) || { ids: {}, names: {} };
+  const L = fled(raid()) ? LAST_FOOT : LAST;
   return everyone(levels).map(q => {
-    const home = got.has(q.id), part = Object.keys(LAST).find(k => cast.ids[k] === q.id);
+    const home = got.has(q.id), part = Object.keys(L).find(k => cast.ids[k] === q.id);
     if (q.id === ANSEL) return { id: q.id, kind: q.type, name: q.name, state: 'saved', with: null, known: false, far: false, sub: subOf(q), lines: ['With you at the base. He has not slept since the camp.', '"I can still hear them."', 'The leviathans went straight past him on the way down. Nobody has said why.'] };
     // (someone never brought home was not at the camp: they are still up there, and it is over: nobody can fly back)
     const r = relativeOf(levels, q), rel = !r ? '' : got.has(r.id) ? `Family: ${r.name}, ${r.id === ANSEL ? 'here at the base' : home ? 'taken too' : 'taken in the raid'}.` : `Family: ${r.name}, still on the mountain${home ? '' : ' too'}.`;
     return { id: q.id, kind: q.type, name: q.name, state: home ? 'taken' : 'waiting', with: null, known: true, far: false, sub: subOf(q),
-      lines: [part ? LAST[part](q, cast) : home ? 'Taken in the raid on the camp.' : `Still on the mountain. It was lost before anyone could reach ${q.name}, and nothing flies up there now.`, rel].filter(Boolean) };
+      lines: [part ? L[part](q, cast) : home ? 'Taken in the raid on the camp.' : `Still on the mountain. It was lost before anyone could reach ${q.name}, and nothing flies up there now.`, rel].filter(Boolean) };
   });
 }
 export function peopleNow(levels) {
