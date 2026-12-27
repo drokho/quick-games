@@ -181,9 +181,9 @@ function strike(who, i, build) {
 function smash(x, y, r) {
   G.scenery = G.scenery.filter(o => { if (o.crag || o.hide || Math.hypot(o.x - x, o.y - y) > r) return true; crack(o.x, o.y, 6, 170); puff(o.x, o.y, 6, 110, 0.6); return false; });
 }
-// (on an outcrop, or nearly: the nearest place that is not)
-function offRock(x, y) {
-  for (const o of G.scenery) if (o.crag || o.hide) { const d = Math.hypot(x - o.x, y - o.y) || 1, m = solidR(o) + 58; if (d < m) { x = o.x + (x - o.x) / d * m; y = o.y + (y - o.y) / d * m; } }
+// (on an outcrop, or nearly: the nearest place that is not. `off`: how far clear of it. Coming down on you it is right up against the rock: pressed to an outcrop is not a place to hide)
+function offRock(x, y, off = 58) {
+  for (const o of G.scenery) if (o.crag || o.hide) { const d = Math.hypot(x - o.x, y - o.y) || 1, m = solidR(o) + off; if (d < m) { x = o.x + (x - o.x) / d * m; y = o.y + (y - o.y) / d * m; } }
   return { x: clamp(x, 70, MAP_W - 70), y };
 }
 // (monsters/giant.js: it is close behind you) it goes for you
@@ -198,7 +198,7 @@ function strikeStep(dt) {
     // where it will land: where they will be by then. For you it is settled a moment before, and short of where you are going.
     const f = k.you ? p : q || member(k.who[0]), left = AIR.land - t;
     if (f && !(k.you && left < RIDE.fix)) {
-      const a = q ? q.a : s.a, v = q ? q.v : k.you && s.on ? s.v * RIDE.lead : 0, to = offRock(f.x + Math.cos(a) * v * left, f.y + Math.sin(a) * v * left);
+      const a = q ? q.a : s.a, v = q ? q.v : k.you && s.on ? s.v * RIDE.lead : 0, to = offRock(f.x + Math.cos(a) * v * left, f.y + Math.sin(a) * v * left, k.you ? -4 : 58);
       const m = t < 0 ? 1 : Math.min(1, dt * (left < 0.35 ? 40 : 14)); k.bx += (to.x - k.bx) * m; k.by += (to.y - k.by) * m;
     }
     if (q && left < 0.06) { k.bx = q.x; k.by = q.y; }

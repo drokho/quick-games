@@ -568,12 +568,12 @@ function giantAt(o, z) {
 export function drawCampUp(put) {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast);
-  for (const q of R.props) if (!q.gone) put(q.y, () => q.sled ? drawSledAt(q.x, q.y, q.a == null ? 0.5 : q.a) : drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
+  for (const q of R.props) if (!q.gone) put(q.y, () => q.sled ? drawSledAt(q.x, q.y, q.a == null ? 0.5 : q.a, { light: sledLight(q) }) : drawGen(q.n, q.x, Y(q.y) + 2, q.w, q.flip));
   for (const q of R.cans || []) {
     const k = clamp(q.t / q.land, 0, 1), px = q.x0 + (q.x - q.x0) * k, py = q.y0 + (q.y - q.y0) * k, on = k >= 1 && q.t < q.land + CAN_LIFE;
     put(py, () => drawCan(px + (on ? Math.sin(q.t * 61) * 1.3 : 0), py, k < 1 ? Math.sin(k * Math.PI) * 48 : on ? Math.abs(Math.sin(q.t * 47)) * 1.6 : 0));
   }
-  for (const q of R.sleds || []) put(q.y, () => drawSledAt(q.x, q.y, q.a, { lean: q.lean, on: !!q.front, by: q.front === 'you' ? null : q.front, who: q.back, lift: q.front ? Math.sin(G.t * 40 + q.w * 2) * 0.3 : 0 }));
+  for (const q of R.sleds || []) put(q.y, () => drawSledAt(q.x, q.y, q.a, { light: sledLight(q), lean: q.lean, on: !!q.front, by: q.front === 'you' ? null : q.front, who: q.back, lift: q.front ? Math.sin(G.t * 40 + q.w * 2) * 0.3 : 0 }));
   if (!R.base) put(m.y, () => drawMast(R));
   // window panes: the lab's are teal, and a building whose light has died has dark ones
   for (const h of G.huts) if (h.dark || h.kind === 'lab') put(h.y + HUT_D / 2 + 0.6, () => {
@@ -606,6 +606,10 @@ export function campLight(x, y) {
   const a = from(f, 150, R.fireK), b = lab ? from({ x: lab.x, y: lab.y + 20 }, 62, 0.8) : { k: 0 };
   return a.k >= b.k ? { am: NIGHT_LEFT, col: FIRELIGHT, ...a } : { am: NIGHT_LEFT, col: TEAL, ...b };
 }
+// ...and on the machines and whoever is on them: the same as they mount, and, a step at a time as they ride out, up to the plain
+// colours the ride down the mountain is drawn in (its own headlights light it: raid/sleds.js)
+const RIDE_OUT = [NIGHT_LEFT, [0.68, 0.72, 0.82], [0.8, 0.83, 0.89], [0.92, 0.94, 0.96]];
+function sledLight(q) { const f = G.raid.fire, L = campLight(q.x, q.y); return { ...L, am: RIDE_OUT[clamp(Math.floor((q.y - f.y - 330) / 90), 0, 3)] }; }
 // what shows in the dark (core/night.js): the fire, lamps in the tents, the mast's lamp; the giant in its own snow;
 // and afterwards a grey light over what is left
 export function campLights(pool) {

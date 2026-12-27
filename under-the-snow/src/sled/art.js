@@ -6,6 +6,7 @@
 import { K, S, Y, ctx, dpr } from '../core/view.js';
 import { clamp } from '../core/util.js';
 import { LOOKS } from '../party/figure.js';
+import { litPicture } from '../party/light.js';
 import { hash, lit, moved, paint } from '../monsters/art/mesh3d.js';
 import { bodyFaces, fallPose, riderFaces } from './body.js';
 import { hull, tube } from './solids.js';
@@ -119,8 +120,10 @@ export function prewarmSled(who, by) {
 }
 export const headingOf = a => ((Math.round(a / (Math.PI * 2) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 // The machine with its ground point at (x, y): a = heading, lean -1..1, load 0..2, on = you are on it.
-export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1, who = null, by = null } = {}) {
-  const p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on, who, by), w = BOX * sc;
+export function drawSledAt(x, y, a, { lean = 0, load = 0, on = false, lift = 0, sc = 1, who = null, by = null, light = null } = {}) {
+  let p = pic(headingOf(a), lean > 0.4 ? 1 : lean < -0.4 ? -1 : 0, clamp(load, 0, 2), on, who, by), w = BOX * sc;
+  // (in the raid's scene: in the light of the camp, like the people getting on it, party/light.js. Its ground point is given lower than it is, or its skis would be sunk in the snow with their boots)
+  if (light) { if (!p.lp) p.lp = { cv: p.c, ox: p.c.width / 2, oy: (FOOT + 17) * p.px, px: p.px * 1.5 }; p = { c: litPicture(p.lp, light, true).cv }; }
   ctx.drawImage(p.c, x - w / 2, Y(y) - lift - FOOT * sc, w, w);
 }
 // its shadow, flat on the snow (the squashed ground pass)
