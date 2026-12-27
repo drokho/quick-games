@@ -7,6 +7,7 @@
 // plain parka in its `color`). See "How the people are drawn" in CLAUDE.md for the options.
 import { G } from '../core/state.js';
 import { S, Y, ctx, dpr } from '../core/view.js';
+import { litPicture } from './light.js';
 
 // ---- who wears what -------------------------------------------------------------------------
 // coat, trousers, boots, gloves, scarf, skin, hair: colours.  hat: [type, colour, second colour]
@@ -584,8 +585,10 @@ function steady(prev, dx, dy) {
 //      tilt (radians, about the feet), shake (drawing units), breathe }
 export function drawPerson(sp, x, y, o) {
   const t = ctx.getTransform(), px = Math.max(0.5, Math.round(t.a * FIG_SCALE * PS * 8) / 8);
-  const pic = picture(o.key || sp.coat, sp, o.facing || 0, o.frame == null ? 's' : o.frame, o.pose || {}, px);
-  const under = o.under ? picture(o.key || sp.coat, sp, o.facing || 0, o.under.frame, o.under.pose, px) : null;
+  // (in the camp's own scene they stand in its light: raid/camp.js campLight, party/light.js)
+  const L = G.raid && G.raid.cine && G.raid.lightAt ? G.raid.lightAt(x, y) : null, lit = pc => (L ? litPicture(pc, L, typeof o.frame === 'number') : pc);
+  const pic = lit(picture(o.key || sp.coat, sp, o.facing || 0, o.frame == null ? 's' : o.frame, o.pose || {}, px));
+  const under = o.under ? lit(picture(o.key || sp.coat, sp, o.facing || 0, o.under.frame, o.under.pose, px)) : null;
   // Scaled from the size each picture was MADE at (`pic.px`), never from the size asked for: the store hands out a
   // picture left from another size (a camera zoom, a turned phone, a lower `setQuality`) until its replacement is
   // made, and half a walk of each, drawn as they come, is a person flickering between big and small.
