@@ -531,19 +531,26 @@ function giantAt(o, z) {
   const sc = Lw / giantPic.body.width, hgt = giantPic.body.height * sc, sw = giantPic.body.width / N;
   const on = d => { let px = hole.x, py = hole.y, an = -Math.PI / 2; const n = 12; for (let i = 1; i <= n; i++) { const dd = d * i / n, k = dd / Lw; an = -Math.PI / 2 + lean * k * 1.6 + whip * k * k * 1.4 + Math.sin(k * 5 - tt * 3.4) * 0.09 * k; px += Math.cos(an) * d / n; py += Math.sin(an) * d / n; } return { x: px, y: py, an }; };
   for (let i = 0; i < 14; i++) puff(hole.x + Math.cos(i * 0.9 + t * 0.5) * 100, hole.y - 30 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 90, 150, 104, 0.34);
-  x.save(); x.beginPath(); x.rect(hole.x - 3000, hole.y - 4000, 6000, 4004); x.clip();
-  const headN = 9;
+  x.save(); x.beginPath(); x.moveTo(hole.x - 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y + 2); x.lineTo(hole.x + 96, hole.y + 2); x.ellipse(hole.x, hole.y + 2, 96, 26, 0, 0, Math.PI); x.lineTo(hole.x - 3000, hole.y + 2); x.closePath(); x.clip();      // (it goes into a round hole: the near rim curves in front of it)
+  const headN = 11;                                      // (the skull and the back of the jaw are one stiff piece)
+  const lap = 5 / sc;                                         // (the slices overlap, or the outside of a bend opens up in slits)
   for (let i = 0; i < N - headN; i++) {
-    const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid); if (d < -Lw / N) continue;
-    const q = on(Math.max(0, d));
-    x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, i * sw - 0.5, 0, sw + 1.5, giantPic.body.height, -Lw / N / 2 - 0.4, -hgt / 2, Lw / N + 0.8, hgt); x.restore();
+    const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid); if (d < -40) continue;
+    const q = d < 0 ? { x: hole.x, y: hole.y - d, an: -Math.PI / 2 } : on(d);
+    x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, Math.max(0, i * sw - lap), 0, sw + lap * 2, giantPic.body.height, -Lw / N / 2 - (i ? lap * sc : 0), -hgt / 2, Lw / N + lap * 2 * sc, hgt); x.restore();
   }
   { const x0 = (N - headN) / N * Lw, d0 = E - (Lw - x0); if (d0 > -Lw * headN / N) {
     const q = on(Math.max(0, d0)), hw = headN / N * Lw, open = (0.1 + 0.3 * ease(span(tt, 0.15, 0.9)) + Math.sin(tt * 5) * 0.04) * (1 - 0.3 * span(tt, 1.6, 2.4));
     x.save(); x.translate(q.x, q.y); x.rotate(q.an + Math.sin(tt * 3.1) * 0.05);
-    const J = giantPic.jaw; x.save(); x.translate(J.hx * sc - x0, (J.hy - giantPic.body.height / 2) * sc); x.rotate(open); x.drawImage(J.c, -J.ox * sc, -J.oy * sc, J.c.width * sc, J.c.height * sc); x.restore();
+    const J = giantPic.jaw, mid = giantPic.body.height / 2;
+    { // the skin of the throat, stretched to the open jaw
+      const [ax, ay, bx, by] = J.skin, co = Math.cos(open), si = Math.sin(open), X = v => v * sc - x0, YY = v => (v - mid) * sc, ex = X(J.hx + bx * co - by * si), ey = YY(J.hy + bx * si + by * co), g = x.createLinearGradient(0, YY(J.hy), 0, YY(J.hy + (ay - J.hy) * 1.05));
+      g.addColorStop(0, '#87918a'); g.addColorStop(0.45, '#6c7876'); g.addColorStop(1, '#414c55'); x.fillStyle = g;
+      x.beginPath(); x.moveTo(X(J.hx), YY(J.hy)); x.lineTo(X(ax), YY(ay) - 0.4); x.quadraticCurveTo(X(ax) + (ex - X(ax)) * 0.5, YY(ay) + (ey - YY(ay)) * 0.15, ex, ey); x.closePath(); x.fill();
+    }
+    x.save(); x.translate(J.hx * sc - x0, (J.hy - giantPic.body.height / 2) * sc); x.rotate(open); x.drawImage(J.c, -J.ox * sc, -J.oy * sc, J.c.width * sc, J.c.height * sc); x.restore();
     x.drawImage(giantPic.body, (N - headN) * sw, 0, headN * sw, giantPic.body.height, 0, -hgt / 2, hw, hgt);
-    if (o.mouth && E > Lw * 0.2) { x.save(); x.translate(hw * 0.6, hgt * 0.17); x.rotate(-q.an); x.scale(o.lean < 0 ? -1 : 1, 1); o.mouth(1 / z); x.restore(); }
+    if (o.mouth && E > Lw * 0.2) { x.save(); x.translate(hw * 0.67, hgt * 0.147); x.rotate(-q.an); x.scale(o.lean < 0 ? -1 : 1, 1); o.mouth(1 / z); x.restore(); }
     x.restore();
   } }
   x.restore();

@@ -9,66 +9,81 @@ import worldArt from '../../art/gen/world.webp';
 
 const rnd = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-// THE GIANT, painted to look like the monster on the title card (meta/menu-art.jpg): a huge blunt black head with a
-// long mouth of small pale teeth and a pale lower jaw, great blade fins down its back, snow and ice caked on it.
+// THE GIANT, painted to look like the monster on the title card (meta/menu-art.jpg): a long wedge of a head that comes to
+// a point, a mouth of small pale teeth and a pale lower jaw, great blade fins down its back, snow and ice caked on it.
+// THE PROFILE ONLY EVER GETS THICKER GOING BACK (the owner, 27 Dec 2026: it was "thicker at what would be the eyebrow than
+// behind it, and headed toward the back it tapers, so it looks really weird"). `top` and `bot` each climb from the nose, fast
+// along the snout, slowly past the hinge, and never come down again: no brow, no pinch, a neck thicker than the skull. The
+// lower jaw follows the same `bot`, so with the mouth shut the chin runs into the throat without a step. The far end of the
+// picture (the first 5% or so) is a plain stub: the hole always hides it.
 // Painted once, large, lying on its side with the head at the right, and reduced (the house rule). The lower jaw is a
-// piece of its own so the mouth can open. Returns { body, jaw: { c, ox, oy, hx, hy } } (hx, hy: the hinge, in body pixels).
+// piece of its own so the mouth can open. Returns { body, jaw: { c, ox, oy, hx, hy } } (hx, hy: the hinge, in body pixels;
+// skin: where the throat ends, and the point under the jaw, from the hinge, that the loose skin of the throat runs to when it opens).
 export function paintGiant(W) {
-  const U = 1000, H = 660, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
+  const U = 1000, H = 760, k = W / U, mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * 2); c.height = Math.ceil(h * 2); const g = c.getContext('2d'); g.scale(2 * k, 2 * k); g.lineJoin = 'round'; g.lineCap = 'round'; return [c, g]; };
   const half = c => { const o = document.createElement('canvas'); o.width = Math.ceil(c.width / 2); o.height = Math.ceil(c.height / 2); const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; };
-  const R = rnd(5), cy = 350;                                  // (the spine is 20 below the middle of the picture: room above for the fins)
-  // The shape of the monster on the title card: a deep body, a long head that narrows to a point, the upper jaw
-  // over the lower, a dark back and a pale underside, snow lying thick along the back, three raked fins.
-  const top = xx => cy - (xx < 600 ? 20 + 130 * Math.pow(Math.sin(Math.min(1, xx / 600) * Math.PI / 2), 0.8) : 150 - 146 * Math.pow((xx - 600) / 400, 1.7));
-  const bot = xx => cy + (xx < 720 ? 16 + 104 * Math.pow(Math.sin(Math.min(1, xx / 720) * Math.PI / 2), 0.9) : 120 - 84 * Math.pow((xx - 720) / 280, 0.7));
-  const under = xx => (xx > 720 ? Math.min(bot(xx), cy + 30 - (xx - 720) * 0.085) : bot(xx));      // (forward of the hinge the underside is the upper lip)
+  const R = rnd(5), cy = 400, HX = 728, HY = cy + 30;          // (the spine is 20 below the middle of the picture: room above for the fins; HX, HY the hinge)
+  const back = xx => Math.max(0, 1000 - xx);
+  const top = xx => cy - 5 - 152 * (1 - Math.exp(-back(xx) / 205));
+  const bot = xx => cy + 12 + 126 * (1 - Math.exp(-Math.max(0, 985 - xx) / 165));
+  const lip = xx => HY - (xx - HX) * 0.085 + Math.sin(Math.max(0, Math.min(1, (xx - HX) / 272)) * Math.PI) * 5;      // the edge of the upper jaw
+  const PALE = (g, y0, y1) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#87918a'); q.addColorStop(0.45, '#6c7876'); q.addColorStop(1, '#3b4650'); return q; };
   const [bc, g] = mk(W, H * k);
-  const outline = () => { g.beginPath(); g.moveTo(0, cy); for (let xx = 0; xx <= 1000; xx += 8) g.lineTo(xx, top(xx)); g.lineTo(1000, cy + 5); for (let xx = 992; xx >= 0; xx -= 8) g.lineTo(xx, under(xx)); g.closePath(); };
+  // the body and the upper jaw: along the back to the nose, back along the lip to the corner of the mouth, round the cheek into the throat
+  const outline = () => {
+    g.beginPath(); g.moveTo(-4, top(0)); for (let xx = 0; xx <= 992; xx += 8) g.lineTo(xx, top(xx)); g.quadraticCurveTo(1001, cy - 4, 998, lip(996));
+    for (let xx = 992; xx >= HX + 8; xx -= 8) g.lineTo(xx, lip(xx)); g.quadraticCurveTo(HX - 8, HY + 2, HX - 14, HY + 26); g.quadraticCurveTo(HX - 30, bot(HX) - 22, HX - 84, bot(HX - 84));
+    for (let xx = HX - 92; xx >= -4; xx -= 8) g.lineTo(xx, bot(xx)); g.closePath();
+  };
   // fins first (behind the back's edge): raked back, the leading edge full, the trailing edge hollow, snow on the leading edge
   const fin = (fx, fh, fw) => {
     const bx = fx + fw * 0.5, rx = fx - fw * 0.45, tx = fx - fw * 0.95, ty = top(fx) - fh;
-    const gr = g.createLinearGradient(bx, top(bx), tx, ty + fh * 0.5); gr.addColorStop(0, '#3d5170'); gr.addColorStop(0.5, '#243246'); gr.addColorStop(1, '#141c29');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(bx, top(bx) + 8); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty);
-    g.bezierCurveTo(fx - fw * 0.62, ty + fh * 0.42, fx - fw * 0.5, top(rx) - fh * 0.2, rx, top(rx) + 8); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(176,196,222,.6)'; g.lineWidth = 6; g.beginPath(); g.moveTo(bx - 4, top(bx) - 2); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty); g.stroke();
-    g.strokeStyle = 'rgba(8,12,18,.45)'; g.lineWidth = 1.4; for (let i = 1; i < 5; i++) { const q = i / 5; g.beginPath(); g.moveTo(bx - (bx - rx) * q, top(fx) + 2); g.quadraticCurveTo(fx - fw * (0.2 + 0.4 * q), top(fx) - fh * 0.5, tx + fw * 0.12 * (1 - q), ty + fh * (0.12 + 0.3 * q)); g.stroke(); }
+    const gr = g.createLinearGradient(bx, top(bx), tx, ty + fh * 0.5); gr.addColorStop(0, '#33445e'); gr.addColorStop(0.5, '#212d3f'); gr.addColorStop(1, '#141c29');
+    const shape = () => { g.beginPath(); g.moveTo(bx, top(bx) + 8); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty); g.bezierCurveTo(fx - fw * 0.62, ty + fh * 0.42, fx - fw * 0.5, top(rx) - fh * 0.2, rx, top(rx) + 8); g.closePath(); };
+    g.fillStyle = gr; shape(); g.fill();
+    g.save(); shape(); g.clip();
+    g.strokeStyle = 'rgba(8,12,18,.45)'; g.lineWidth = 1.6; for (let i = 1; i < 6; i++) { const q = i / 6; g.beginPath(); g.moveTo(bx - (bx - rx) * q, top(fx) + 8); g.quadraticCurveTo(fx - fw * (0.2 + 0.4 * q), top(fx) - fh * 0.5, tx + fw * 0.12 * (1 - q), ty + fh * (0.12 + 0.3 * q)); g.stroke(); }
+    const ft = g.createLinearGradient(0, top(fx) + 8, 0, top(fx) - fh * 0.4); ft.addColorStop(0, 'rgba(8,12,18,.6)'); ft.addColorStop(1, 'rgba(8,12,18,0)'); g.fillStyle = ft; g.fillRect(tx, ty, fw * 1.6, fh + 20);
+    g.restore();
+    g.strokeStyle = 'rgba(176,196,222,.6)'; g.lineWidth = 5; g.beginPath(); g.moveTo(bx - 4, top(bx) - 2); g.bezierCurveTo(fx + fw * 0.1, top(fx) - fh * 0.62, fx - fw * 0.5, ty + fh * 0.1, tx, ty); g.stroke();
   };
-  fin(540, 190, 200); fin(360, 150, 170); fin(210, 100, 130);
-  g.fillStyle = '#18212e'; g.beginPath(); g.moveTo(46, cy - 14); g.quadraticCurveTo(10, cy - 40, -6, cy - 78); g.quadraticCurveTo(8, cy - 10, 16, cy); g.quadraticCurveTo(8, cy + 14, -6, cy + 70); g.quadraticCurveTo(14, cy + 36, 46, cy + 14); g.closePath(); g.fill();
+  fin(560, 196, 200); fin(368, 176, 180); fin(196, 150, 160);
   // the body: slate blue along the back going dark down the flank, then the pale underside below a clean line
-  const body = g.createLinearGradient(0, cy - 150, 0, cy + 120); body.addColorStop(0, '#42577a'); body.addColorStop(0.3, '#26344a'); body.addColorStop(0.62, '#141c29'); body.addColorStop(1, '#0f151f');
+  const body = g.createLinearGradient(0, cy - 158, 0, cy + 90); body.addColorStop(0, '#3e5170'); body.addColorStop(0.3, '#27354a'); body.addColorStop(0.7, '#141c29'); body.addColorStop(1, '#0f151f');
   g.fillStyle = body; outline(); g.fill();
   g.save(); outline(); g.clip();
-  const belly = g.createLinearGradient(0, cy + 20, 0, cy + 124); belly.addColorStop(0, '#727d7b'); belly.addColorStop(0.5, '#566162'); belly.addColorStop(1, '#3a444c');
-  g.fillStyle = belly; g.beginPath(); g.moveTo(30, cy + 22); g.bezierCurveTo(260, cy + 62, 520, cy + 56, 736, cy + 30); g.lineTo(736, cy + 200); g.lineTo(30, cy + 200); g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(8,12,18,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(30, cy + 22); g.bezierCurveTo(260, cy + 62, 520, cy + 56, 736, cy + 30); g.stroke();
-  // (folds along the throat, and the hide: long scars)
-  g.strokeStyle = 'rgba(30,38,44,.4)'; g.lineWidth = 1.6; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(430 + i * 6, cy + 64 + i * 7); g.quadraticCurveTo(600, cy + 70 + i * 6, 730, cy + 40 + i * 5); g.stroke(); }
-  g.strokeStyle = 'rgba(150,176,210,.12)'; g.lineWidth = 1.2; for (let i = 0; i < 60; i++) { const xx = 60 + R() * 860, yy = top(xx) + 30 + R() * Math.max(4, cy + 10 - top(xx) - 30), ln = 20 + R() * 70; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + ln, yy + (R() - 0.5) * 10); g.stroke(); }
-  // the round of the head: light off the top of the snout, shadow under the brow
-  const hl = g.createLinearGradient(700, 0, 1000, 0); hl.addColorStop(0, 'rgba(110,140,180,0)'); hl.addColorStop(1, 'rgba(110,140,180,.28)'); g.fillStyle = hl; g.fillRect(700, cy - 160, 300, 150);
+  const seam = () => { g.beginPath(); g.moveTo(-6, cy + 78); g.bezierCurveTo(300, cy + 74, 560, cy + 66, HX - 4, HY + 2); };
+  g.fillStyle = PALE(g, cy + 30, cy + 142); seam(); g.lineTo(HX + 4, cy + 200); g.lineTo(-6, cy + 200); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(8,12,18,.6)'; g.lineWidth = 4; seam(); g.stroke();
+  // folds along the throat, and the hide: long scars, and the flank catching a little light where it rounds over
+  g.strokeStyle = 'rgba(26,34,40,.42)'; g.lineWidth = 1.8; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(120 + i * 40, cy + 90 + i * 8); g.bezierCurveTo(360, cy + 90 + i * 8, 560, cy + 84 + i * 8.5, HX - 22 - i * 2, HY + 20 + i * 13); g.stroke(); }
+  for (let i = 0; i < 90; i++) { const xx = R() * 940, t = top(xx), yy = t + 34 + R() * Math.max(4, cy + 22 - t - 34), ln = 24 + R() * 80; g.strokeStyle = i % 3 ? 'rgba(150,176,210,.11)' : 'rgba(6,9,14,.3)'; g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + ln * 0.5, yy + (R() - 0.5) * 7, xx + ln, yy + (xx > 700 ? ln * 0.14 : 0)); g.stroke(); }
+  for (let w = 9; w > 0; w--) { g.strokeStyle = 'rgba(128,158,198,.022)'; g.lineWidth = w * 12; g.beginPath(); for (let xx = -10; xx <= 1000; xx += 10) { const yy = top(xx) + 22 + back(xx) * 0.02; if (xx < 0) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.stroke(); }
   g.restore();
   // the lip, the gum under it, the teeth: small and even, like a saw
-  g.fillStyle = '#3a0f14'; g.beginPath(); g.moveTo(736, cy + 22); g.quadraticCurveTo(870, cy + 26, 990, cy + 4); g.lineTo(992, cy + 8); g.quadraticCurveTo(870, cy + 36, 736, cy + 32); g.closePath(); g.fill();
-  g.strokeStyle = '#06090d'; g.lineWidth = 4; g.beginPath(); g.moveTo(732, cy + 22); g.quadraticCurveTo(870, cy + 26, 992, cy + 3); g.stroke();
-  g.fillStyle = '#efe9d6'; for (let i = 0; i < 25; i++) { const q = i / 24, xx = 748 + q * 232, yy = cy + 25 + Math.sin(q * Math.PI) * 5 - q * 20, th = 9 + (i % 2) * 2.5 - q * 3; g.beginPath(); g.moveTo(xx - 4.2, yy); g.lineTo(xx + 0.6, yy + th); g.lineTo(xx + 4.2, yy); g.closePath(); g.fill(); }
-  // the eye: small, set well back, a hard glint
-  g.fillStyle = '#05080c'; g.beginPath(); g.ellipse(792, cy - 22, 7, 5.5, -0.2, 0, 7); g.fill(); g.fillStyle = '#d7e4f4'; g.beginPath(); g.arc(794, cy - 24, 1.9, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(8,12,18,.6)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(772, cy - 34); g.quadraticCurveTo(796, cy - 40, 818, cy - 30); g.stroke();
-  // snow lying thick along the back and the top of the head: one cap with a lumpy lower edge, in shadow underneath, cracked
-  const lump = []; for (let xx = 130; xx <= 968; xx += 14) lump.push([xx, top(xx) + 12 + 36 * Math.sin((xx - 130) / 838 * Math.PI) * (0.45 + R() * 0.75)]);
-  const cap = (dy, style) => { g.fillStyle = style; g.beginPath(); g.moveTo(130, top(130)); for (let xx = 130; xx <= 968; xx += 14) g.lineTo(xx, top(xx) - 5 - (xx % 28 ? 2 : 0)); g.lineTo(968, top(968) + 4); for (let i = lump.length - 1; i >= 0; i--) g.lineTo(lump[i][0], lump[i][1] + dy); g.closePath(); g.fill(); };
-  cap(5, 'rgba(8,13,22,.5)');
-  const sn = g.createLinearGradient(0, cy - 160, 0, cy - 40); sn.addColorStop(0, '#cbd8ea'); sn.addColorStop(0.5, '#9fb2cc'); sn.addColorStop(1, '#6f86a6'); cap(0, sn);
-  g.strokeStyle = 'rgba(60,84,118,.55)'; g.lineWidth = 1.5; for (let i = 0; i < 26; i++) { const xx = 160 + R() * 780, yy = top(xx) - 2; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + (R() - 0.5) * 22, yy + 10 + R() * 16); g.stroke(); }
-  // the lower jaw: pale, long, its hinge well back
-  const JW = 290, JH = 110, [jc, j] = mk(JW * k, JH * k);
-  const jg = j.createLinearGradient(0, 0, 0, JH); jg.addColorStop(0, '#6c7774'); jg.addColorStop(0.45, '#8d9489'); jg.addColorStop(1, '#4f5a5e');
-  j.fillStyle = jg; j.beginPath(); j.moveTo(6, 14); j.quadraticCurveTo(150, 22, 286, 6); j.quadraticCurveTo(200, 66, 20, 84); j.quadraticCurveTo(-2, 50, 6, 14); j.closePath(); j.fill();
-  j.fillStyle = '#3a0f14'; j.beginPath(); j.moveTo(14, 15); j.quadraticCurveTo(150, 24, 270, 10); j.quadraticCurveTo(150, 38, 14, 30); j.closePath(); j.fill();
-  j.fillStyle = '#efe9d6'; for (let i = 0; i < 22; i++) { const q = i / 21, xx = 34 + q * 226, yy = 17 + Math.sin(q * Math.PI) * 4.5 - q * 5, th = 7.5 + (i % 2) * 2 - q * 2.5; j.beginPath(); j.moveTo(xx - 3.8, yy); j.lineTo(xx + 0.5, yy - th); j.lineTo(xx + 3.8, yy); j.closePath(); j.fill(); }
-  j.strokeStyle = 'rgba(40,50,56,.45)'; j.lineWidth = 1.4; for (let i = 0; i < 5; i++) { j.beginPath(); j.moveTo(24, 44 + i * 8); j.quadraticCurveTo(140, 50 + i * 7, 250 - i * 22, 26 + i * 6); j.stroke(); }
-  return { body: half(bc), jaw: { c: half(jc), ox: 8 * k, oy: 16 * k, hx: 728 * k, hy: (cy + 24) * k } };
+  const along = (x0, x1, dy) => { for (let xx = x0; x0 < x1 ? xx <= x1 : xx >= x1; xx += x0 < x1 ? 8 : -8) g.lineTo(xx, lip(xx) + dy); };
+  g.fillStyle = '#3a0f14'; g.beginPath(); g.moveTo(HX, HY); along(HX, 992, -2); g.lineTo(990, lip(990) + 3); along(984, HX, 9); g.closePath(); g.fill();
+  g.strokeStyle = '#06090d'; g.lineWidth = 4; g.beginPath(); g.moveTo(HX - 6, HY + 3); along(HX, 994, -1); g.stroke();
+  g.fillStyle = '#e4dfcf'; for (let i = 0; i < 25; i++) { const q = i / 24, xx = HX + 20 + q * 232, yy = lip(xx) + 3, th = 10 + (i % 2) * 3 - q * 2; g.beginPath(); g.moveTo(xx - 4.4, yy); g.lineTo(xx + 0.6, yy + th); g.lineTo(xx + 4.4, yy); g.closePath(); g.fill(); }
+  // the eye: small, set back over the corner of the mouth in a shallow dark socket, a hard glint
+  { const ex = 800, ey = cy - 24, sg = g.createRadialGradient(ex, ey, 3, ex, ey, 26); sg.addColorStop(0, 'rgba(5,8,12,.75)'); sg.addColorStop(1, 'rgba(5,8,12,0)'); g.fillStyle = sg; g.beginPath(); g.ellipse(ex, ey, 26, 15, 0.2, 0, 7); g.fill();
+    g.fillStyle = '#05080c'; g.beginPath(); g.ellipse(ex, ey, 7.5, 5.5, 0.2, 0, 7); g.fill(); g.fillStyle = '#c3d2e4'; g.beginPath(); g.arc(ex + 2, ey - 2, 1.8, 0, 7); g.fill(); }
+  // snow lying along the back, the same depth all the way and thinning out over the snout, with a broken lower edge; and
+  // crusts of it further down the flank
+  const depth = xx => Math.min(1, Math.max(0, (915 - xx) / 260)), edge = []; { let v = 0.5; for (let xx = -6; xx <= 930; xx += 9) { v = Math.min(1, Math.max(0, v + (R() - 0.5) * 0.55)); edge.push([xx, top(xx) + (9 + 22 * v) * depth(xx)]); } }
+  const cap = (dy, style) => { g.fillStyle = style; g.beginPath(); g.moveTo(-6, top(0) - 6); for (let xx = 0; xx <= 930; xx += 14) g.lineTo(xx, top(xx) - (2.5 + R() * 3) * depth(xx)); for (let i = edge.length - 1; i >= 0; i--) { const q = edge[i], n = edge[Math.max(0, i - 1)]; g.quadraticCurveTo(q[0], q[1] + dy, (q[0] + n[0]) / 2, (q[1] + n[1]) / 2 + dy); } g.closePath(); g.fill(); };
+  cap(6, 'rgba(8,13,22,.42)');
+  const sn = g.createLinearGradient(0, cy - 162, 0, cy - 70); sn.addColorStop(0, '#c3d1e4'); sn.addColorStop(0.5, '#93a8c5'); sn.addColorStop(1, '#6f86a6'); cap(0, sn);
+  for (let i = 0; i < 30; i++) { const xx = R() * 760, d = 44 + R() * R() * 95, w = 5 + R() * 20; if (top(xx) + d > cy + 20) continue; g.fillStyle = `rgba(150,172,202,${0.36 - d * 0.002})`; g.beginPath(); g.moveTo(xx - w, top(xx) + d); g.quadraticCurveTo(xx - w * 0.3, top(xx) + d - 5 - R() * 4, xx + w, top(xx) + d + 1); g.quadraticCurveTo(xx + w * 0.2, top(xx) + d + 5 + R() * 5, xx - w, top(xx) + d); g.fill(); }
+  // the lower jaw: pale, long, one line with the throat; its back end stays behind the cheek and the skin of the throat whichever way it swings
+  const JB = 40, JT = 14, JW = JB + 262, JH = 150, [jc, j] = mk(JW * k, JH * k), X = xx => xx - HX + JB, YJ = yy => yy - HY + JT;
+  j.fillStyle = PALE(j, YJ(cy + 30), YJ(cy + 142)); j.beginPath(); j.moveTo(X(HX - 30), YJ(HY)); for (let xx = HX; xx <= 980; xx += 8) j.lineTo(X(xx), YJ(lip(xx)) + 3); j.quadraticCurveTo(X(992), YJ(lip(984)) + 5, X(978), YJ(bot(972)));
+  for (let xx = 968; xx >= HX - JB + 4; xx -= 8) j.lineTo(X(xx), YJ(bot(xx))); j.closePath(); j.fill(); j.save(); j.clip();
+  j.strokeStyle = 'rgba(26,34,40,.42)'; j.lineWidth = 1.8; for (let i = 0; i < 5; i++) { j.beginPath(); j.moveTo(X(HX - 24), YJ(HY + 24 + i * 14)); j.quadraticCurveTo(X(HX + 110), YJ(HY + 26 + i * 12), X(HX + 236 - i * 30), YJ(HY + 4 + i * 9)); j.stroke(); }
+  j.restore();
+  j.fillStyle = '#3a0f14'; j.beginPath(); j.moveTo(X(HX - 20), YJ(HY) - 2); for (let xx = HX; xx <= 976; xx += 8) j.lineTo(X(xx), YJ(lip(xx)) + 2); for (let xx = 968; xx >= HX - 20; xx -= 8) j.lineTo(X(xx), YJ(lip(xx)) + 4 + Math.min(12, (976 - xx) * 0.1)); j.closePath(); j.fill();
+  j.fillStyle = '#e4dfcf'; for (let i = 0; i < 22; i++) { const q = i / 21, xx = HX + 24 + q * 218, yy = YJ(lip(xx)) + 5, th = 8.5 + (i % 2) * 2.5 - q * 2; j.beginPath(); j.moveTo(X(xx) - 4, yy); j.lineTo(X(xx) + 0.5, yy - th); j.lineTo(X(xx) + 4, yy); j.closePath(); j.fill(); }
+  return { body: half(bc), jaw: { c: half(jc), ox: JB * k, oy: JT * k, hx: HX * k, hy: HY * k, skin: [(HX - 92) * k, bot(HX - 92) * k, 118 * k, (bot(HX + 118) - HY) * k] } };
 }
 
 // ---- after the descent: the report, the flight, the base, the briefing --------------------------------------
