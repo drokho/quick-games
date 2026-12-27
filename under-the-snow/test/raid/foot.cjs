@@ -19,17 +19,17 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'P
   check('due once the mountain is finished and Ansel is home', await p.evaluate(() => __test.raid.meta.due()));
   await p.evaluate(() => __test.meta.openMap()); await p.waitForTimeout(300);
   check('the map still opens before the camp has been visited', (await st()).open.map === true);
-  await p.evaluate(() => __test.meta.openBase()); await p.waitForTimeout(600);
+  await p.evaluate(() => __test.meta.openBase()); await p.waitForFunction(() => window.__test.raidCut, null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(600);
   let s = await st();
   check('going to camp starts the raid: the cutscene is up', s.raid && s.raid.stage === 'cutscene' && !!(await p.evaluate(() => !!__test.raidCut)), s.raid);
   check('first time: no Skip button', !(await p.$('#mRaidSkip')));
   // reload during the cutscene: Continue brings it back, still not skippable
-  await boot(); await p.click('#start'); await p.waitForTimeout(500);
+  await boot(); await p.click('#start'); await p.waitForFunction(() => window.__test.raidCut, null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(500);
   check('closed during the cutscene: Continue plays it again, still without Skip', await p.evaluate(() => !!__test.raidCut && !document.getElementById('mRaidSkip')));
   await p.evaluate(() => { __test.raidCut.seek(__test.raidCut.len - 0.5); }); await p.waitForTimeout(900);
   check('the Run button shows at the end', await p.evaluate(() => !document.getElementById('mRaidNext').hidden));
   await shot('cut-end');
-  await p.click('#mRaidNext'); await p.waitForTimeout(900);
+  await p.click('#mRaidNext'); await p.waitForFunction(() => __G.raid && !__G.raid.cine && __G.mode === 'play', null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(900);
   s = await st();
   check('Run starts the descent with all four, no parachute', s.mode === 'play' && s.g && s.g.stage === 0 && s.party.join() === 'sci,mech,pilot,medic' && s.raid.stage === 'descent' && s.raid.cut === true, s);
   check('the opening card is up and the game is stopped', await p.evaluate(() => { const m = __test.message(); return !!m && /camp is gone/.test(m.text || m); }));

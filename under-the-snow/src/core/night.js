@@ -8,6 +8,7 @@
 // you see them where a flashlight falls, and by the red ring, the ripples and the sound.
 // Light is only for you to see by: the leviathan is blind, and nothing else reacts to it either.
 import { drawDusk } from './fx.js';
+import { vigilLights, waiting } from '../raid/vigil.js';
 import { drawWaves } from '../party/waves.js';
 import { G } from './state.js';
 import { clamp } from './util.js';
@@ -125,7 +126,8 @@ export function drawNight(shx, shy) {
   if (G.escape && G.escape.visible && G.escape.visible() && G.pad) pool(G.pad.x, G.pad.y, 150, 0.8);
   if (G.garage) { if (G.garage.kind === 'garage' || !G.garage.open) pool(G.garage.x, G.garage.y + (G.garage.kind === 'garage' ? 16 : 0), 120, 0.75); pool(G.pad.x, G.pad.y, 190, 0.6); }     // a lamp over the garage door, and the way out
   else if (G.sled && !G.sled.raid) gateLights(pool);                                    // the floodlights by the base gate
-  if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
+  if (waiting()) vigilLights(pool);                                // the escape's pickup has been called (raid/vigil.js)
+  else if (G.radio) pool(G.radio.x, G.radio.y, 150, 0.9);
   else if (G.raid && G.raid.cine) campLights(pool);                // the camp: its fire and lamps (raid/camp.js)
   else if (G.raid) { const q = raidPick(); pool(q.x, q.y, 150, 0.8); }     // the descent: the marker where the radio is in range
   if (G.lure) pool(G.lure.x, G.lure.y, 70, 0.7);

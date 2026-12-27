@@ -91,7 +91,7 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'P
   await p.evaluate(() => { __test.raid.meta.fakeFinished(); const s = __test.meta.save(); delete s.raid; __test.meta.persist(); });
   await boot(); await p.click('#start'); await p.waitForTimeout(600);
   check('an older finished save opens on the map as before', (await st()).open.map === true && !(await st()).raid);
-  await p.evaluate(() => {  document.getElementById('mMapCamp') ? document.getElementById('mMapCamp').click() : __test.meta.openBase(); }); await p.waitForTimeout(600);
+  await p.evaluate(() => {  document.getElementById('mMapCamp') ? document.getElementById('mMapCamp').click() : __test.meta.openBase(); }); await p.waitForFunction(() => window.__test.raidCut, null, { timeout: 9000 }).catch(() => {}); await p.waitForTimeout(600);
   check('its next visit to camp is the raid', (await st()).raid && (await st()).raid.stage === 'cutscene' && (await p.evaluate(() => !!__test.raidCut)));
 
   // ---- Ansel never brought home: no raid, a nudge once

@@ -8,6 +8,7 @@
 // The body is the giant's own picture (meta/raid/scenes.js paintGiant) bent along the arc in thin slices; its two jaws are
 // parted on their hinge, with the inside of the mouth painted here (paintMaw).
 // Nothing here changes the game: sleds.js moves `k` along and says who is taken. Nobody is hurt, and it has no light of its own.
+import { strokeTrail } from '../core/fx.js';
 import { G } from '../core/state.js';
 import { angDiff, clamp } from '../core/util.js';
 import { S, Y, ctx, dpr, vis } from '../core/view.js';
@@ -135,12 +136,18 @@ export function drawBreachFlat(k) {
 }
 
 // ---------- the swelling, before it breaks out ----------
-export function drawMound(k) {
-  warmBreach(); const u = clamp(k.t / k.build, 0, 1), x = k.wx, y = Y(k.wy), up = 0.3 + 0.7 * ease(u * 1.15), jit = Math.sin(G.t * 31) * 1.2 * u, w = 200 * (0.62 + 0.42 * up), h = 116 * up * (1 + Math.sin(G.t * 23) * 0.03);
-  ctx.drawImage(moundPic, x - w / 2 + jit, y - h * (100 / 116), w, h);
+export function drawMound(k) { drawSwelling(k.wx, k.wy, 0.3 + 0.7 * ease(clamp(k.t / k.build, 0, 1) * 1.15), 1); }
+// (`up` 0..1 how far the snow is lifted; `big` x the size it is under someone it is coming for: raid/vigil.js has it going round, larger)
+export function drawSwelling(wx, wy, up, big) {
+  warmBreach(); const y = Y(wy), jit = Math.sin(G.t * 31) * 1.2 * up, w = 200 * big * (0.62 + 0.42 * up), h = 116 * big * up * (1 + Math.sin(G.t * 23) * 0.03);
+  ctx.drawImage(moundPic, wx - w / 2 + jit, y - h * (100 / 116), w, h);
   puffsOpen();
-  for (let i = 0; i < 12; i++) { const q = (G.t * (1.3 + (i % 4) * 0.2) + i * 0.137) % 1, sx = ((i * 47) % 100 / 50 - 1); puff(x + sx * w * 0.42 * (1 + q * 0.3), y - 8 - q * 44 * up, 34 + q * 44, 26 + q * 34, 0.5 * (1 - q) * up); }
+  for (let i = 0; i < 12; i++) { const q = (G.t * (1.3 + (i % 4) * 0.2) + i * 0.137) % 1, sx = ((i * 47) % 100 / 50 - 1); puff(wx + sx * w * 0.42 * (1 + q * 0.3), y - 8 - q * 44 * up, (34 + q * 44) * big, (26 + q * 34) * big, 0.5 * (1 - q) * up); }
   puffsClose();
+}
+export function drawSwellingTrail(m) {
+  strokeTrail(m.trail, 5, '250,253,255', 0.6, 104, 0, 0, false); strokeTrail(m.trail, 5, '98,126,164', 0.42, 70, 0, 0, false); strokeTrail(m.trail, 5, '44,62,96', 0.5, 26, 0, 0, false);
+  drawCracks(m.x, m.y, 0.8 * m.vk, 0.3);
 }
 
 // ---------- the inside of its mouth: a wedge between the two jaws, in the head's own space (hinge at 0, 0; the snout along +x) ----------

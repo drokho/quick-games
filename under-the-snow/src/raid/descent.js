@@ -31,7 +31,7 @@ import { placeCocoons } from '../world/cocoons.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
-import { RIDE, drawRideFlat, drawRideUp, makeRideMap, rideLane, rideSetup, updateRide } from './sleds.js';
+import { RIDE, waitLine, drawRideFlat, drawRideUp, makeRideMap, rideLane, rideSetup, updateRide } from './sleds.js';
 import { campSetup, drawCampFlat, drawCampUp, makeCampMap, updateCamp } from './camp.js';
 
 export const RAID = {
@@ -48,7 +48,6 @@ export const RAID = {
   decoyTime: 6,         // seconds the pilot runs before one has her, at the most
   backTime: 5,          // and the medic
   runSpeed: 150,        // how fast they run
-  moreAtRadio: 2,       // leviathans that join when the radio is called
   seed: 20261224
 };
 // the middle of the run at a height: the trees stand back from it, so the way reads in the dark
@@ -200,7 +199,7 @@ export function updateRaid(dt) {
     R.inRange = true; G.level.loot.radio = true;
     const rb = document.getElementById('radio'); if (rb) rb.hidden = false;
     tone(1200, 0, 0.12, 0.1, 'square'); tone(1600, 0, 0.12, 0.12, 'square', 0.12); buzz('medium');
-    note('You are in range. Use the Radio and call the base for a pickup. The helicopter will take a minute to reach you: hold out here.', { hi: ['radio'] });
+    note('You are in range. Use the Radio and call the base for a pickup. The helicopter can be with you in ten seconds.', { hi: ['radio'] });
     hud();
   }
   const b = R.beat;
@@ -272,11 +271,10 @@ export function updateRaid(dt) {
     }
   }
   // the radio has been called: more of the squadron come
+  if (G.radio) waitLine(R);
   if (G.radio && !R.told.radio) {
     R.told.radio = true;
-    for (let i = 0; i < RAID.moreAtRadio; i++) spawnMonster('leviathan', 1100);
     sfx.wake(); G.shake = Math.max(G.shake, 6);
-    toast('More leviathans are coming. Hold out!');
   }
 }
 

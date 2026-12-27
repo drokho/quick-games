@@ -57,6 +57,10 @@ body.cine #hudBars, body.cine #hudBtns, body.cine #party, body.cine #radio, body
 body.cine::before, body.cine::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 30; pointer-events: none; }
 body.cine::before { top: 0; } body.cine::after { bottom: 0; }
 .cineSkip { position: fixed; z-index: 31; }
+/* while the pictures of the scene, or of the ride, are being made (meta/raid/index.js): the words lie over it */
+.cineDark { position: fixed; inset: 0; z-index: 30; background: #070b12; display: grid; place-items: center; }
+.cineDark p { margin: 0; color: #a9b8c9; font-size: 15px; animation: cineWait .4s .5s ease-out both; }      /* (said only when the wait is long enough to notice) */
+@keyframes cineWait { from { opacity: 0; } }
 
 /* the cut from the photograph into the game's own view: up out of the dark, quickly */
 .cineVeil { position: fixed; inset: 0; z-index: 29; background: #070b12; pointer-events: none; animation: cineVeil .7s ease-out forwards; }

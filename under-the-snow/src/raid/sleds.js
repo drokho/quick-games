@@ -43,7 +43,7 @@ export const RIDE = {
   pickY: 1700, rangeR: 170,
   up: 800,                               // you start this far from the bottom of the map
   lane: 150,                             // half the width of the open way down
-  moreAtRadio: 1, quiet: 4, seed: 20261226,
+  quiet: 4, seed: 20261226,
   build: 1.7, buildGate: 0.4, buildYou: 1.5,       // seconds from the swelling in the snow to the giant breaking out (then raid/breach.js AIR: 1.3 more until it lands)
   far: 640,                              // how far behind the swelling starts
   // the giant and YOU: it goes for you when it is this near behind; where it will land is settled this long before it does, and
@@ -175,6 +175,8 @@ function others(dt) {
 
 // ---------- the giant comes for someone (what it looks like, and its clock, are raid/breach.js) ----------
 // who: role ids. i: which machine they are on, -1 for someone on foot, -2 for you
+// the one thing said while you wait (raid/vigil.js)
+export function waitLine(R) { if (R.vigil && R.vigil.t > 4.6 && !R.told.wait) { R.told.wait = true; toast(`${N('sci')}: "They are only waiting."`); } }
 function strike(who, i, build) {
   const R = G.raid, q = i >= 0 ? R.sleds[i] : i === -2 ? G.player : member(who[0]), pl = G.player;
   // it comes up on the outside of them: away from you, or, for you, on the side with more open snow
@@ -216,6 +218,7 @@ function strikeStep(dt) {
       const a = q ? q.a : s.a, v = q ? q.v : k.you && s.on ? s.v * RIDE.lead : 0, to = offRock(f.x + Math.cos(a) * v * left, f.y + Math.sin(a) * v * left, k.you ? -4 : 58);
       const m = t < 0 ? 1 : Math.min(1, dt * (left < 0.35 ? 40 : 14)); k.bx += (to.x - k.bx) * m; k.by += (to.y - k.by) * m;
     }
+    if (k.spare) { const d = Math.hypot(k.bx - p.x, k.by - p.y) || 1, c = 150; if (d < c) { const m = Math.min(1, dt * 14); k.bx += (p.x + (k.bx - p.x) / d * c - k.bx) * m; k.by += (p.y + (k.by - p.y) / d * c - k.by) * m; } }      // (you called for the pickup while it was in the air: it comes down clear of you, raid/vigil.js)
     if (q && left < 0.06) { k.bx = q.x; k.by = q.y; }
     if (t < 0) { const at = k.i === -1 ? { x: k.bx - GATE_A.x, y: k.by - GATE_A.y } : offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
   }
@@ -246,7 +249,7 @@ function strikeStep(dt) {
     G.shake = 19; puff(k.bx, k.by, 50, 280, 0.9); crack(k.bx, k.by, 30, 290); if (!k.you) sfx.caught(); sfx.thud(); noiseHit(260, 0.8, 0.7, 0.9, 'lowpass'); tone(120, 34, 0.7, 1, 'sawtooth'); buzz('heavy');
     if (k.you && G.mode === 'play') {
       const d = Math.hypot(p.x - k.bx, p.y - k.by);
-      if (d < (s.on ? RIDE.hitSled : RIDE.hitFoot) && !G.inside) { k.got = true; const m = G.beasts.find(b => b.type === 'giant'); G.hp = 0; if (m) m.fed = true; die('caught', m || { a: 0, type: 'giant' }); }
+      if (!k.spare && d < (s.on ? RIDE.hitSled : RIDE.hitFoot) && !G.inside) { k.got = true; const m = G.beasts.find(b => b.type === 'giant'); G.hp = 0; if (m) m.fed = true; die('caught', m || { a: 0, type: 'giant' }); }
       else if (d < 190) closeCall();
     }
     hud();
@@ -301,10 +304,11 @@ export function updateRide(dt) {
     R.inRange = true; G.level.loot.radio = true;
     const rb = document.getElementById('radio'); if (rb) rb.hidden = false;
     tone(1200, 0, 0.12, 0.1, 'square'); tone(1600, 0, 0.12, 0.12, 'square', 0.12); buzz('medium');
-    note('You are in range. Use the Radio and call the base for a pickup. The helicopter will take a minute to reach you. Stay near the marker, and keep riding: circle it to stay clear of the leviathans.', { hi: ['radio'] });
+    note('You are in range. Use the Radio and call the base for a pickup. The helicopter can be with you in ten seconds.', { hi: ['radio'] });
     hud();
   }
   const b = R.beat;
+  if (G.radio) { waitLine(R); return; }
   if (R.strike && R.strike.you) return;
   if (!b) {
     if (R.stage === 0 && p.y < g.y + RIDE.gateNear + 180) startGate();
@@ -334,8 +338,7 @@ export function updateRide(dt) {
   }
   if (G.radio && !R.told.radio) {
     R.told.radio = true;
-    for (let i = 0; i < RIDE.moreAtRadio; i++) spawnMonster('leviathan', 1100);
-    sfx.wake(); G.shake = Math.max(G.shake, 6); toast('Another leviathan is coming. Hold out!');
+    sfx.wake(); G.shake = Math.max(G.shake, 6);
   }
 }
 // how fast the giant comes on, `d` behind you

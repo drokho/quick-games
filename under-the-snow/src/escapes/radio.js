@@ -29,6 +29,7 @@ import { MAP_H, MAP_W } from '../world/map.js';
 import { bareIce, thinAt } from '../world/terrain/lake.js';
 import { ferryOff, ferryPick, ferrying, homeWord } from '../sled/ferry.js';
 import { raidPick } from '../raid/descent.js';
+import { WAIT, vigilStart, vigilStep } from '../raid/vigil.js';
 
 export const RADIO_TIME = 60;        // seconds from the call to the helicopter being over the point (always: any party, indoors or out)
 export const PICK_MIN = 2500;        // the extraction point is at least this far from where you call it in (250 m on the tracker)...
@@ -40,7 +41,7 @@ export const RADIO_EDGE = 1.15;       // the signal maddens them: this much fast
 export const RADIO_TURN = 1.6;        // ...and this much sharper on the turn, so walking in circles won't do
 export const RADIO_HOVER = 78;       // how high the rescue helicopter hovers over the point
 export const radioTime = () => RADIO_TIME;
-const callTime = () => (G.radioFast ? 40 : RADIO_TIME);      // (a pilot who is safe with no helicopter to see to talks one in: sled/ferry.js HELP)
+const callTime = () => G.raid ? WAIT.time : (G.radioFast ? 40 : RADIO_TIME);      // (a pilot who is safe with no helicopter to see to talks one in: sled/ferry.js HELP)
 
 export const radioAllowed = () => !!G.level && !(G.level.loot && G.level.loot.radio === false);
 export const canCall = () => G.mode === 'play' && radioAllowed() && !G.radio && !dropping() && G.started && !tutHides('radio');   // (the first play keeps the radio back until it has explained it)
@@ -80,19 +81,22 @@ export function pickPoint(from) {
 // the Radio button: asks first, because it can't be called off
 export function askRadio() {
   if (!canCall()) return false;
-  if (G.raid) { ask(`Call the base for a pickup? The helicopter will come to this marker in ${RADIO_TIME} seconds. Every leviathan will hear the call and come for you. Hold out here until it arrives.`, 'Call for pickup', 'Not yet', startRadio); return true; }
+  if (G.raid) { ask(`Call the base for a pickup? The helicopter can be here in ${WAIT.time} seconds. Every leviathan will hear the call.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   if (ferrying()) { ask(`Radio for pickup? A helicopter will come to the ${homeWord()} in ${callTime()} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
     'Call for pickup', 'Not yet', startRadio);
   return true;
 }
+// (the escape: it comes to where you are standing, unless you have ridden a long way from the open ground round the marker)
+function callSpot() { const q = raidPick(), p = G.player; return dist(q, p) < (G.raid.ride ? 230 : 120) ? { x: p.x, y: p.y } : q; }
 export function startRadio() {
   if (!canCall()) return false;
-  const at = G.raid ? raidPick() : ferrying() ? ferryPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
+  const at = G.raid ? callSpot() : ferrying() ? ferryPick() : pickPoint(G.player);       // (the descent's pickup is at the bottom of the run)
   track('radio_called', { level: G.level.id, reason: G.escape && G.escape.id === 'gone' ? 'no_vehicle' : G.fix && G.fix.started ? 'job_started' : allFound() ? 'has_everyone' : 'early', with: G.party.length });
   G.radio = { t: 0, total: callTime(), tick: 0, on: true, x: at.x, y: at.y, far: dist(at, G.player), here: false, v: Math.random() };
-  toast(ferrying() ? 'Pickup called. Get back to the ' + homeWord() + '!' : G.raid ? 'Pickup called. Hold out at the marker!' : 'Pickup called. Get to the flare!');
+  toast(ferrying() ? 'Pickup called. Get back to the ' + homeWord() + '!' : G.raid ? 'Pickup called. The helicopter is on its way' : 'Pickup called. Get to the flare!');
   tone(1200, 0, 0.14, 0.1, 'square'); tone(1600, 0, 0.14, 0.14, 'square', 0.12); buzz('medium');
+  if (G.raid) vigilStart();
   hud();
   return true;
 }
@@ -108,9 +112,11 @@ export function updateRadio(dt) {
   $('radiobar').classList.toggle('on', !!r && G.mode === 'play');
   if (!r || !playing) return;
   // the count runs from the call, wherever you are; so does the signal
+  if (G.raid) { if (r.total > WAIT.time) { r.t = Math.max(0, WAIT.time - (r.total - r.t)); r.total = WAIT.time; } vigilStep(dt); }      // (saved by an older build, half way through its minute: what is left of it, ten seconds at the most)
   r.t += dt; r.tick -= dt;
   if (r.tick <= 0) { r.tick = 1; G.rings.push({ x: p.x, y: p.y, t: G.t }); tone(1500, 0, 0.05, 0.05, 'square'); }
   const due = r.t >= r.total;
+  if (G.raid && !r.heli && r.t >= r.total - WAIT.come) { r.heli = { t: 0, rot: 0, come: WAIT.come }; startEngine(); }      // (seen coming in, so it is over you on the second)
   if (due && !r.heli) {
     // time's up and you aren't in the ring: it comes in and hovers over the point, waiting for you
     r.heli = { t: 0, rot: 0 }; startEngine();
@@ -119,13 +125,12 @@ export function updateRadio(dt) {
   if (r.heli) { r.heli.t += dt; r.heli.rot += dt * 47; }
   r.here = dist(p, r) < PICK_R && !G.inside;
   // the signal: every monster knows where you are (unless you've just been grabbed)
-  for (const b of G.beasts) {
-    if (G.sled && G.sled.raid) continue;           // (on the snowmobiles: they come at you as they did on the way down, sled/ride.js sledHunt, and tire as they did)
+  if (!G.raid) for (const b of G.beasts) {
     if (G.safe <= 0 && !b.fed) { b.prey = p; b.preyBy = 'radio'; b.preyEdge = RADIO_EDGE; b.preyTurn = RADIO_TURN; }
     else if (b.preyBy === 'radio') { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; }
   }
   const m = Math.round(dist(p, r) / 10);
-  const txt = due ? (r.here ? 'Pickup!' : `Helicopter waiting · ${m}m`) : `Pickup in ${clock(Math.max(0, r.total - r.t) + 0.99)}` + (r.here ? ' · hold out here' : ` · ${m}m`);
+  const txt = due ? (r.here ? 'Pickup!' : `Helicopter waiting · ${m}m`) : `Pickup in ${clock(Math.max(0, r.total - r.t) + 0.99)}` + (r.here ? (G.raid ? ' · stay here' : ' · hold out here') : ` · ${m}m`);
   const wide = Math.round(clamp(r.t / r.total * 100, 0, 100) * 2) / 2 + '%';
   $('radiobar').classList.toggle('stopped', false);
   $('radiobar').classList.toggle('late', due);
@@ -145,13 +150,14 @@ export function startRadioEnding() {
   G.rend = { t: waiting ? 1.5 : 0, x: r.x, y: r.y - 6, z: waiting ? RADIO_HOVER : 330, dx: 0, spin: 1, rot: 0, bit: false, snap: false };
   G.end = null;
   for (const f of G.party) { f.seized = false; f.decoy = null; }
-  for (const b of G.beasts) { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; b.fed = false; MONSTERS[b.type].standDown(b); }
+  for (const b of G.beasts) { b.prey = null; b.preyBy = null; b.preyEdge = b.preyTurn = 1; b.fed = false; if (!G.raid) MONSTERS[b.type].standDown(b); }
   startEngine();
   toast('Grab the ladder!'); sfx.join(); hud();
 }
 export function updateRadioEnding(dt) {
   const e = G.rend, p = G.player;
   e.t += dt; e.rot += dt * 47;
+  if (G.raid) vigilStep(dt);
   const foot = { x: e.x, y: e.y };
   if (e.t < 1.5) e.z = 330 - (330 - RADIO_HOVER) * (1 - Math.pow(1 - e.t / 1.5, 2));
   // everyone runs to the foot of the ladder and goes up it, one after another
@@ -164,12 +170,12 @@ export function updateRadioEnding(dt) {
   if (p.moving) p.walk += dt * 14;
   const u = Math.max(0, e.t - 3.6);
   e.z = e.t < 1.5 ? e.z : RADIO_HOVER + 70 * u * u; e.dx = 30 * u * u;
-  if (e.t > 3.9 && !e.bit && G.beasts.length) {
+  if (e.t > 3.9 && !e.bit && G.beasts.length && !G.raid) {      // (the escape: they only go on circling, raid/vigil.js)
     e.bit = true;
     const b = [...G.beasts].sort((a, c) => dist(a, foot) - dist(c, foot))[0];
     MONSTERS[b.type].snapAt(b, foot.x - 100, foot.y + 56, foot.x, foot.y - 10);
   }
-  if (e.t > 4.4 && !e.snap) {
+  if (e.t > 4.4 && !e.snap && !G.raid) {
     e.snap = true; sfx.snap(); G.shake = 9; buzz('heavy');
     G.pops.push({ x: foot.x + e.dx, y: foot.y - 60, t: G.t, text: 'MISSED!', long: true });
   }
@@ -193,7 +199,7 @@ export function drawRadioFlat() {
     ctx.strokeStyle = `rgba(224,83,31,${0.55 * (1 - k2)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, PICK_R + k2 * 60, 0, 7); ctx.stroke();
     ctx.strokeStyle = 'rgba(224,83,31,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'butt';
     ctx.beginPath(); ctx.moveTo(r.x - 13, r.y - 20); ctx.lineTo(r.x - 13, r.y + 20); ctx.moveTo(r.x + 13, r.y - 20); ctx.lineTo(r.x + 13, r.y + 20); ctx.moveTo(r.x - 13, r.y); ctx.lineTo(r.x + 13, r.y); ctx.stroke();
-    if (r.heli && !e) { ctx.fillStyle = 'rgba(30,40,58,.26)'; ctx.beginPath(); ctx.ellipse(r.x + 8 + RADIO_HOVER * 0.25, r.y + RADIO_HOVER * 0.3, 40, 16, 0, 0, 7); ctx.fill(); }
+    if (r.heli && !e && r.heli.t >= (r.heli.come || 0) * 0.9) { ctx.fillStyle = 'rgba(30,40,58,.26)'; ctx.beginPath(); ctx.ellipse(r.x + 8 + RADIO_HOVER * 0.25, r.y + RADIO_HOVER * 0.3, 40, 16, 0, 0, 7); ctx.fill(); }
   }
   if (e) {
     ctx.fillStyle = `rgba(30,40,58,${0.3 * Math.max(0, 1 - e.z / 380)})`;
@@ -227,8 +233,8 @@ export function drawRadioUp(put) {
     put(r.y - PICK_R * 0.5, () => drawFlare(r));
     // late: it hovers over the point with the ladder down, rotor going, until you get there
     if (r.heli && !e) put(r.y + 20 + RADIO_HOVER * 4, () => {
-      const bob = Math.sin(G.t * 2.2) * 3, h = { t: 9, z: RADIO_HOVER + bob, dx: 0, spin: 1, rot: r.heli.rot };
-      drawLadder(r.x, Y(r.y - 6) - h.z, Math.min(Y(r.y - 6), Y(r.y - 6) - h.z + RADIO_HOVER + 6));
+      const k = r.heli.come ? clamp(r.heli.t / r.heli.come, 0, 1) : 1, far = (1 - k) * (1 - k), bob = Math.sin(G.t * 2.2) * 3, h = { t: 9, z: RADIO_HOVER + bob + far * 420, dx: far * 520, spin: 1, rot: r.heli.rot };
+      if (k > 0.96) drawLadder(r.x, Y(r.y - 6) - h.z, Math.min(Y(r.y - 6), Y(r.y - 6) - h.z + RADIO_HOVER + 6));
       drawHeli({ x: r.x, y: r.y + 12 }, h);
     });
   }

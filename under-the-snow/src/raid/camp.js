@@ -137,14 +137,14 @@ export function campSetup() {
 export async function campReady(crews, most) {
   wantFar(); warmPuffs(); const t0 = performance.now(), left = () => Math.max(0, most - (performance.now() - t0));
   while (!(genReady() && farImg.complete) && left() > 0) await new Promise(go => setTimeout(go, 40));
-  const down = Math.PI / 2, monsters = () => { if (waiting()) { pump(10); jobs.push(monsters); } }, px = campScale(W, H * 0.82) * 1.18 * dpr;
+  const down = Math.PI / 2, swim = { ms: 0 }, monsters = () => { if (waiting() && swim.ms < 500) { const t = performance.now(); pump(16); swim.ms += performance.now() - t; jobs.unshift(monsters); } }, px = campScale(W, H * 0.82) * 1.18 * dpr;
   const jobs = [warmNight, ...fireJobs(), () => { if (farImg.complete && farImg.naturalWidth) farOf(); }, () => { if (!giantPic) { giantFor = Math.max(700, Math.round(540 * px / 1.18)); giantPic = paintGiant(giantFor); } }, () => { if (!giantPic.trim) giantPic.trim = trims(giantPic.body, 30); }, () => { if (!rims) makeRims(); }, () => { if (!CRACKS) CRACKS = makeCracks(); },
     monsters, ...sledJobs('sci', null, down, 3), ...crews.flatMap(([a, b]) => sledJobs(b || null, a, down, 3))];
   await inTurn(jobs, left());
   // (a slow phone does not get through them all: the rest one at a time while everyone is still sitting round the fire)
   const rest = () => { const j = jobs.shift(); if (!j || (G.raid && G.raid.tB != null)) return; try { j(); } catch (e) { /* made when it is wanted */ } setTimeout(rest, 90); };
   if (jobs.length) setTimeout(rest, 300);
-  while (figures.queued > 0 && left() > 0) await new Promise(go => setTimeout(go, 30));
+  const t1 = performance.now(); while (figures.queued > 0 && left() > 0 && performance.now() - t1 < 500) await new Promise(go => setTimeout(go, 30));
 }
 
 // ---------- the camp screen's picture ----------

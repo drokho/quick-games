@@ -63,11 +63,12 @@ async function playCine(cast, crowd, skippable) {
   const over = el('div', { class: 'cineOver' }, cap, run, skip);
   def.cineOn = { cap: text => { cap.textContent = text; cap.classList.toggle('on', !!text); }, end: () => { run.hidden = false; if (skip) skip.hidden = true; setTimeout(() => rideReady(crewsOf(cast), 60000), 50); } };
   hideRaid(); hooks.hideAll(); document.body.classList.add('cine'); document.body.append(over);
-  if (window.__test) window.__test.raidCut = { t: () => (G.raid ? G.raid.t : 0), seek: v => { if (v >= CINE_LEN - 2) campJump(); }, speed: () => {}, end: () => quitMission(false), len: CINE_LEN, state: () => (G.raid ? { phase: G.raid.phase, n: G.raid.n, wreck: G.raid.wreck, cap: G.raid.cap } : null) };
   const mine = ++runNo; hooks.running(true);
   // (dark for a moment while the big pictures are made: it must not stop to make them once people are running)
   def.cineOn.cap('The camp. Everyone you brought home.');
-  dressMate(cast.mate); prewarmMission([...new Set([...def.cineCast, ...crowd])]); await campReady(crewsOf(cast), READY_MS); if (mine !== runNo) { over.remove(); return 'gone'; }
+  dressMate(cast.mate); prewarmMission([...new Set([...def.cineCast, ...crowd])]); const dark = el('div', { class: 'cineDark' }); document.body.append(dark); await campReady(crewsOf(cast), READY_MS); dark.remove(); if (mine !== runNo) { over.remove(); return 'gone'; }
+  if (skipped) { hooks.running(false); document.body.classList.remove('cine'); over.remove(); return 'skipped'; }      // (Skip pressed while it was still dark)
+  if (window.__test) window.__test.raidCut = { t: () => (G.raid ? G.raid.t : 0), seek: v => { if (v >= CINE_LEN - 2) campJump(); }, speed: () => {}, end: () => quitMission(false), len: CINE_LEN, state: () => (G.raid ? { phase: G.raid.phase, n: G.raid.n, wreck: G.raid.wreck, cap: G.raid.cap } : null) };
   try { await startMission(def, { showResult: false, drop: false }); } catch (e) { console.warn('[under-the-snow] raid scene', e); }
   hooks.running(false);
   document.body.classList.remove('cine'); over.remove(); if (window.__test) delete window.__test.raidCut;
@@ -104,7 +105,7 @@ async function descent(snap) {
   }
   const mine = ++runNo;
   hooks.running(true);
-  if (def.ride) { dressMate(cast.mate); await rideReady(crewsOf(cast), READY_MS); if (mine !== runNo) return; }
+  if (def.ride) { dressMate(cast.mate); const dark = el('div', { class: 'cineDark' }, el('p', { text: 'Getting ready' })); document.body.append(dark); await rideReady(crewsOf(cast), 2500); dark.remove(); if (mine !== runNo) return; }
   let run;
   try { run = snap ? resumeMission(def, snap, { showResult: false, keep: { raid: true } }) : startMission(def, { showResult: false, drop: false, keep: { raid: true } }); }
   catch (e) { console.warn('[under-the-snow] the descent was not resumed', e); hooks.running(false); dropMission(); descent(null); return; }

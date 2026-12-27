@@ -11,6 +11,8 @@ import { clamp } from '../core/util.js';
 import { Y, cam, ctx, VH, VW } from '../core/view.js';
 import { die } from '../party/player.js';
 import { CHASE, RIDE, giantAtYou, rideSpeed } from '../raid/sleds.js';
+import { waiting, vigilGiant } from '../raid/vigil.js';
+import { drawSwelling, drawSwellingTrail } from '../raid/breach.js';
 import { RAID, raidCrush } from '../raid/descent.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H } from '../world/map.js';
@@ -36,6 +38,7 @@ function spawn() {
 function update(m, dt) {
   const p = G.player;
   m.wob += dt;
+  if (waiting()) { vigilGiant(m, dt); return; }        // (you have called for the pickup: it goes round with the rest, raid/vigil.js)
   if (!F.playing) return;
   m.t += dt;
   const R = G.raid, ride = !!(R && R.ride);
@@ -102,6 +105,7 @@ function build() {
 export const warmGiant = () => { if (!pic) build(); };      // (before the ride starts: raid/sleds.js rideReady)
 // flat on the snow: everything behind it is torn up, from one edge of the screen to the other
 function drawFlat(m) {
+  if (m.vig) { drawSwellingTrail(m); return; }
   if (m.under > 0.5) return;
   const top = m.y - 6, bottom = cam.y + VH + 40; if (top > bottom) return;
   ctx.fillStyle = 'rgba(46,62,88,.62)'; ctx.fillRect(cam.x - 30, top, VW + 60, bottom - top);
@@ -117,6 +121,7 @@ function drawFlat(m) {
   ctx.lineTo(cam.x + VW + 30, top + 12); ctx.closePath(); ctx.fill();
 }
 function drawUpright(m, shape, put) {
+  if (m.vig) { put(m.y, () => drawSwelling(m.x, m.y, m.vk, 1.45)); return; }
   if (m.y - 200 > cam.y + VH || m.under >= 1) return;
   if (!pic) build();
   put(m.y, () => {
@@ -130,7 +135,7 @@ export const giant = {
   isAttacking: () => true, isChasing: () => false, isAfterYou: () => true,
   headR: 1, noWalls: true,          // buildings do not stop it (monsters/index.js): it flattens them (raidCrush)
   daze() {}, calm() {}, standDown() {}, snapAt() {},
-  marker: m => G.raid && G.raid.strike ? { x: G.raid.strike.wx, y: G.raid.strike.wy, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true } : ({ x: clamp(G.player.x, m.x - GIANT.wide / 2, m.x + GIANT.wide / 2), y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true }),
+  marker: m => m.vig ? { x: m.x, y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true } : G.raid && G.raid.strike ? { x: G.raid.strike.wx, y: G.raid.strike.wy, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true } : ({ x: clamp(G.player.x, m.x - GIANT.wide / 2, m.x + GIANT.wide / 2), y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true }),
   shape: () => null, drawTrail() {}, drawFlat, drawUpright, drawTag() {},
   drawCatch: j => G.raid && G.raid.strike && G.raid.strike.got ? null : MONSTERS.leviathan.drawCatch(j)
 };

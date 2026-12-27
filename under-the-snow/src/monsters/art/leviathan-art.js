@@ -1,6 +1,7 @@
 // The leviathan's look: the animal on the game card. What it shows in each state (nothing here
 // decides what it does: that is monsters/leviathan.js).
 import { G } from '../../core/state.js';
+import { waiting } from '../../raid/vigil.js';
 import { K, ctx } from '../../core/view.js';
 import { LUNGE_TIME, LUNGE_WIND } from '../leviathan.js';
 import { LEVIATHAN } from './species.js';
@@ -27,6 +28,7 @@ export function leviathanCfg() {
     pose(m, sh) {
       if (m.bonkT > 0) return { e: 0.55, pitch: 0.1 + Math.sin(G.t * 7) * 0.08, jaw: 0.35 };              // it ran into a building: slack-jawed, lolling
       if (m.fed) return { e: 0, pitch: 0.15, jaw: 0.2 };
+      if (waiting()) { const k = Math.max(0, Math.sin(G.t * 0.95 + (m.slot || 0) * 12.566)); return { e: 0.25 + 0.55 * k, pitch: 0.2 + 0.34 * k, jaw: 0.08 + 0.1 * k }; }      // circling you at the pickup: one after another lifts its head to look
       if (m.state === 'lunge') return sh.rearing ? { e: 0.9, pitch: 0.6, jaw: 0.25 + 0.75 * m.st / LUNGE_WIND } : { e: 0.9, pitch: 0.6, jaw: 1 };   // rears up, jaws opening: your cue
       if (m.state === 'charge') return { e: 0.58, pitch: 0.3, jaw: 0.2 };                                  // snout breaking through
       if (m.state === 'listen') return { e: 0.7, pitch: 0.5 + Math.sin(G.t * 1.7) * 0.06, jaw: 0 };       // head raised, still, listening

@@ -283,7 +283,7 @@ function step(dt) {
   updateLosses(dt);               // who it has hold of, decoys, the mark on the last in line
   updateRaid(dt);                 // the descent: the gate, and who is taken where (raid/descent.js)
   updateRadio(dt);                // a pickup called on the radio
-  if (G.mode === 'ending' && G.rend) return;
+  if (G.mode === 'ending' && G.rend && !G.raid) return;      // (the escape: they go on circling under the helicopter, raid/vigil.js)
   if (G.grace > 0) G.grace -= dt;      // a mission just picked up again: a moment before the monsters move
   else updateMonsters(dt);
   updateTutorial(dt);             // the first play: what to explain now

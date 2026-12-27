@@ -10,6 +10,7 @@ import { clamp, lerp } from '../core/util.js';
 import { ctx } from '../core/view.js';
 import { hearRange, jobNoise, lureNoise } from '../monsters/noise.js';
 import { DIG_HEAR } from '../world/bumps.js';
+import { waiting } from '../raid/vigil.js';
 import { partyShows } from './train.js';
 
 export const WAVES = {
@@ -63,7 +64,7 @@ export function updateWaves(dt) {
 // the ring reach you, and you are heard: it turns red). While you are silent it is a faint dashed
 // ring at the distance a full walk would be heard from, so you can see how close a walk can take you.
 export function drawHearRings() {
-  if (G.mode !== 'play' || !partyShows('hearRing')) return;
+  if (G.mode !== 'play' || waiting() || !partyShows('hearRing')) return;      // (nothing out there is listening for you while you wait for the pickup: raid/vigil.js)
   const p = G.player, loud = G.loud > 0, want = hearRange(loud ? G.loud : 1);
   for (const b of G.beasts) {
     if (b.type !== 'leviathan') continue;

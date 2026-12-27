@@ -12,6 +12,7 @@ import { monsterNear, partyEdge, partyShows } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
 import { DIG_HEAR } from '../world/bumps.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { WAIT, keepOff, vigilSwim, waiting } from '../raid/vigil.js';
 import { LAKE, bareIce } from '../world/terrain/lake.js';
 import { SLED, sledHunt } from '../sled/ride.js';
 
@@ -102,12 +103,13 @@ export function makeBeast(far) {
 function update(b, dt, heard) {
   const p = G.player, playing = F.playing, hearR = heard.hearR, lureR = heard.lureR;
   const dp = Math.hypot(p.x - b.x, p.y - b.y);
+  const calm = waiting() && !(b.state === 'lunge' && b.leapt);      // you have called for the pickup in the escape: it only circles (raid/vigil.js; one already in the air comes down first)
   // it hears you on the snow within hearR, which grows with how fast you're going. At the quiet
   // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
   b.rest = Math.max(0, (b.rest || 0) - dt);
   // (digging scrapes: one that's close hears that too)
-  const ride = G.sled ? sledHunt(b, dt, dp) : null;             // you are on the snowmobile: how it goes after that (sled/ride.js)
-  const hearsYou = !(ride && ride.deaf) && playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
+  const ride = G.sled && !calm ? sledHunt(b, dt, dp) : null;             // you are on the snowmobile: how it goes after that (sled/ride.js)
+  const hearsYou = !calm && !(ride && ride.deaf) && playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
   // The last fight. Fixing the helicopter is loud: it hears that from a long way off. If it can
   // hear you as well, it goes for you only if you're the nearer, louder noise (see PULL). Once it
   // has gone for the pad it stays on it (b.camp), fixing or not, until you pull it off.
@@ -125,7 +127,8 @@ function update(b, dt, heard) {
   const hs = chase ? chase.speed : huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = chase ? chase.turn : huntTurn();
   let want, grip = 3.2;
   b.lungeCd -= dt; b.closeCd -= dt;
-  if (b.fed) { want = 0; grip = 9; }
+  if (calm) { want = vigilSwim(b, dt); grip = 3; }
+  else if (b.fed) { want = 0; grip = 9; }
   else if (b.state === 'lunge') {
     // rears up for a beat, then bursts out of the snow in a straight line and lands dazed
     b.st += dt;
@@ -254,9 +257,10 @@ function update(b, dt, heard) {
   // under bare lake ice it has to break its way along: slower there (not in the air on a lunge)
   const ice = G.lake && b.state !== 'lunge' && bareIce(b.x, b.y) ? LAKE.iceSlow : 1;
   b.x += Math.cos(b.a) * b.sp * ice * dt; b.y += Math.sin(b.a) * b.sp * ice * dt;
+  if (calm) keepOff(b, WAIT.clear * 0.8);
   b.wob += dt * (b.state === 'wander' ? 5 : 13);
   // how far it has pushed up through the snow, how much of its back shows, and its ear fins
-  const up = { wander: [0.45, 0], pad: [0.9, 0.45], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];
+  const up = calm ? [1, 1] : { wander: [0.45, 0], pad: [0.9, 0.45], hunt: [0.9, 0.45], charge: [1, 1], listen: [1, 0], lunge: [1.25, 1] }[b.state];
   b.rise += (up[0] - b.rise) * Math.min(1, dt * 5);
   b.spine += (up[1] - b.spine) * Math.min(1, dt * 6);
   b.ear += ((b.state === 'listen' ? 1 : 0) - b.ear) * Math.min(1, dt * 6);
@@ -274,7 +278,7 @@ function update(b, dt, heard) {
   }
   
   if (dp < F.near) { F.near = dp; F.nearHunting = leviathan.isAttacking(b); }
-  if (!playing) return;
+  if (!playing || waiting()) return;
   
   // anyone with a skill for when one closes in (the medic's burst, the mechanic's noisemaker)
   monsterNear(b, dp, leviathan);
