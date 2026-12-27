@@ -7,6 +7,7 @@
 import { hasIcon, iconEl } from '../../core/icons.js';
 import './camp.css';
 import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
+import { drawFire } from '../../art/fire.js';
 import { litPicture, litShadow } from '../../party/light.js';
 import { el } from '../ui.js';
 import campArt from '../../art/gen/camp.webp';
@@ -295,9 +296,7 @@ export function createCamp(opts = {}) {
       if (it.a) person(x, it.a, t);
       else if (it.g) ghost(it.g, t);
       else if (n > 0 && SITE.hasFire) {
-        const hgt = 24 + big * 16, tongue = (off, wd, h2, col, ph) => { const sway = Math.sin(t * 7 + ph) * 2.2, top = F.y - 3 - h2 * (0.86 + Math.sin(t * 11 + ph) * 0.14); x.fillStyle = col; x.beginPath(); x.moveTo(F.x + off - wd, F.y - 1); x.quadraticCurveTo(F.x + off - wd * 1.1 + sway * 0.3, F.y - h2 * 0.5, F.x + off + sway, top); x.quadraticCurveTo(F.x + off + wd * 1.1 + sway * 0.3, F.y - h2 * 0.45, F.x + off + wd, F.y - 1); x.fill(); };
-        x.globalAlpha = 0.95; x.drawImage(gFire, F.x - 24, F.y - hgt * 0.7 - 22, 48, 48); x.globalAlpha = 1;
-        tongue(-6, 6, hgt * 0.72, '#e0661a', 1); tongue(6, 6, hgt * 0.8, '#e87a1c', 2.3); tongue(0, 8, hgt, '#f2a516', 0); tongue(0, 4.6, hgt * 0.62, '#ffe08a', 4); tongue(-1, 2.2, hgt * 0.34, '#fff6d0', 5);
+        const hgt = 24 + big * 16; drawFire(x, F.x, F.y, hgt, t, 1);
         if (Math.random() < dt * (5 + big * 8)) embers.push({ x: F.x - 5 + Math.random() * 10, y: F.y - hgt * 0.7, vx: -5 + Math.random() * 10, vy: -16 - Math.random() * 22, l: 1 + Math.random() * 1.4 });
         if (Math.random() < dt * 2.2) puffs.push({ x: F.x, y: F.y - hgt, r: 4, l: 5, v: 12, c: 150 });
       }

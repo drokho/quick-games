@@ -24,6 +24,7 @@ import { drawCan } from '../world/items.js';
 import { PACE } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { placeCocoons } from '../world/cocoons.js';
+import { drawFire as burn, drawFireBed } from '../art/fire.js';
 import { drawGen, genMeta, genReady } from '../world/gen.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
@@ -382,12 +383,13 @@ const flatGen = (n, x, y, w) => { const s = genMeta(n); if (!s) return; const hh
 // them near the hole breaks into slabs that tilt and drop in. All of it is on the ground (the caller squashes it), grows
 // with the time since the breach, and is what the wrecked camp is left with. Made once, the same every time.
 let CRACKS = null;
+const HOLE = 106;                     // the hole the giant comes out of, as wide as it needs (its neck is 160 across, and leans)
 const CRACK_V = 250;
 function makeCracks() {
   const R = rng(9), list = [], n = 9;
   for (let i = 0; i < n; i++) {
     let a = i / n * 6.283 + (R() - 0.5) * 0.3, d = 0;
-    const len = 210 + R() * 230, pts = [{ x: Math.cos(a) * 60, y: Math.sin(a) * 60, d: 0 }], cr = { pts, len, w: 7 + R() * 4.5, t0: R() * 0.45, a0: a, kids: [] };
+    const len = 210 + R() * 230, pts = [{ x: Math.cos(a) * (HOLE - 8), y: Math.sin(a) * (HOLE - 8), d: 0 }], cr = { pts, len, w: 7 + R() * 4.5, t0: R() * 0.45, a0: a, kids: [] };
     while (d < len) {
       const st = 22 + R() * 16, q = pts[pts.length - 1]; a += (R() - 0.5) * 0.62; d += st; pts.push({ x: q.x + Math.cos(a) * st, y: q.y + Math.sin(a) * st, d });
       if (d > len * 0.25 && d < len * 0.8 && R() < 0.42) {
@@ -428,7 +430,7 @@ function drawBreak(R, tt) {
   for (let i = 0; i < n; i++) {
     const A = CRACKS[i], B = CRACKS[(i + 1) % n], k = ease(span(tt, Math.max(A.t0, B.t0) + 0.3, Math.max(A.t0, B.t0) + 1.5)); if (k <= 0) continue;
     let a0 = A.a0, a1 = B.a0; if (a1 < a0) a1 += 6.283;
-    const r0 = 58, r1 = 118 + (i % 3) * 16, sink = 20 * k, am = (a0 + a1) / 2, ox = -Math.cos(am) * sink, oy = -Math.sin(am) * sink;
+    const r0 = HOLE - 10, r1 = HOLE + 38 + (i % 3) * 16, sink = 20 * k, am = (a0 + a1) / 2, ox = -Math.cos(am) * sink, oy = -Math.sin(am) * sink;
     const P = (a, r) => [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r], arc = (r, from, to, sx, sy) => { for (let j = 0; j <= 6; j++) { const q = P(from + (to - from) * j / 6, r + Math.sin(j * 2.1 + i) * 5); x.lineTo(q[0] + sx, q[1] + sy); } };
     // the face it broke from: dark, where the slab has dropped away
     x.fillStyle = `rgba(12,18,30,${0.85 * k})`; x.beginPath(); { const q = P(a0, r1 + 2); x.moveTo(q[0], q[1]); } arc(r1 + 2, a0, a1, 0, 0); arc(r1, a1, a0, ox, oy); x.closePath(); x.fill();
@@ -439,7 +441,7 @@ function drawBreak(R, tt) {
     x.strokeStyle = 'rgba(252,254,255,.8)'; x.lineWidth = 1.4; x.beginPath(); { const q = P(a0 + 0.05, r1); x.moveTo(q[0] + ox, q[1] + oy); } arc(r1, a0 + 0.05, a1 - 0.05, ox, oy); x.stroke(); x.globalAlpha = 1;
   }
   // the hole
-  { const k = ease(span(tt, 0, 0.7)), g = x.createRadialGradient(c.x, c.y, 6, c.x, c.y, 84); g.addColorStop(0, `rgba(5,8,14,${0.96 * k})`); g.addColorStop(0.7, `rgba(14,22,36,${0.9 * k})`); g.addColorStop(1, 'rgba(30,44,66,0)'); x.fillStyle = g; x.beginPath(); x.arc(c.x, c.y, 84, 0, 7); x.fill(); }
+  { const k = ease(span(tt, 0, 0.7)), g = x.createRadialGradient(c.x, c.y, 6, c.x, c.y, HOLE + 6); g.addColorStop(0, `rgba(5,8,14,${0.96 * k})`); g.addColorStop(0.86, `rgba(14,22,36,${0.9 * k})`); g.addColorStop(1, 'rgba(30,44,66,0)'); x.fillStyle = g; x.beginPath(); x.arc(c.x, c.y, HOLE + 6, 0, 7); x.fill(); }
   // the cracks, out from the hole, each with its branches
   for (const cr of CRACKS) {
     const L = Math.min(cr.len, (tt - cr.t0) * CRACK_V), tip = fissure(c, cr.pts, cr.len, cr.w, L);
@@ -507,13 +509,39 @@ function drawMast(R) {
   x.strokeStyle = '#2c3644'; x.lineWidth = 1.4; for (const [yy, ww] of [[-MAST_H + 10, 7], [-MAST_H + 22, 5]]) { x.beginPath(); x.moveTo(-ww, yy); x.lineTo(ww, yy); x.stroke(); }
   x.restore();
 }
+// (art/fire.js: the same fire the camp screen has)
 function drawFire(R) {
-  const f = R.fire, x = ctx, k = R.fireK, t = G.t, gy = Y(f.y);
-  x.fillStyle = '#2a2018'; x.beginPath(); x.ellipse(f.x, gy, 12, 4.8, 0, 0, 7); x.fill();
-  x.fillStyle = '#5c6470'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; x.beginPath(); x.ellipse(f.x + Math.cos(a) * 12, gy + Math.sin(a) * 5, 2.8, 1.9, 0, 0, 7); x.fill(); }
-  if (k <= 0.02 || R.still) return;
-  const tongue = (off, wd, h2, col, ph) => { const sway = Math.sin(t * 7 + ph) * 1.8, top = gy - 2 - h2 * k * (0.86 + Math.sin(t * 11 + ph) * 0.14); x.fillStyle = col; x.beginPath(); x.moveTo(f.x + off - wd, gy); x.quadraticCurveTo(f.x + off - wd * 1.1 + sway * 0.3, gy - h2 * k * 0.5, f.x + off + sway, top); x.quadraticCurveTo(f.x + off + wd * 1.1 + sway * 0.3, gy - h2 * k * 0.5, f.x + off + wd, gy); x.fill(); };
-  tongue(-5, 5, 22, '#e0661a', 1); tongue(5, 5, 25, '#e87a1c', 2.3); tongue(0, 7, 32, '#f2a516', 0); tongue(0, 4, 20, '#ffe08a', 4); tongue(-1, 2, 11, '#fff6d0', 5);
+  const f = R.fire, k = R.fireK;
+  if (k <= 0.02 || R.still) drawFireBed(ctx, f.x, Y(f.y)); else burn(ctx, f.x, Y(f.y), 32, G.t, k);
+}
+// The rim: the ground heaved up round the hole and broken into blocks, painted once, large, in two halves (0 the far side,
+// 1 the near side), reduced, and stretched to the hole's size as it opens.
+let rims = null;
+const RIM = { w: 330, h: 250, ox: 165, oy: 125, px: 2 };
+function makeRims() {
+  const P = 2, both = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = RIM.w * RIM.px * P; c.height = RIM.h * RIM.px * P; const g = c.getContext('2d'); g.scale(RIM.px * P, RIM.px * P); g.translate(RIM.ox, RIM.oy); g.lineJoin = 'round'; return [c, g]; }), R = rng(23);
+  const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r * K];
+  // the bank: snow pushed up all the way round, lit on top, in shade on its outer face
+  both.forEach(([, g], near) => {
+    const a0 = near ? -0.12 : Math.PI - 0.12, a1 = a0 + Math.PI + 0.24, n = 46, out = [], crest = [], ins = [];
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, w = Math.sin(a * 5.3 + 1) * 2.4 + Math.sin(a * 11.7) * 1.8 + R() * 2, p = at(a, HOLE + 36 + w * 2), q = at(a, HOLE + 6 + w), s = at(a, HOLE - 3 + w * 0.6), up = (near ? 13 : 8) + w * 1.5; out.push([p[0], p[1] + 2]); crest.push([q[0], q[1] - up]); ins.push([s[0], s[1] + (near ? 1 : 4)]); }
+    const band = (A, B, fill) => { g.fillStyle = fill; g.beginPath(); A.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); for (let i = B.length - 1; i >= 0; i--) g.lineTo(B[i][0], B[i][1]); g.closePath(); g.fill(); };
+    const s = g.createLinearGradient(0, near ? 0 : -100, 0, near ? 112 : 0); s.addColorStop(0, near ? '#cfdbea' : '#aebfd6'); s.addColorStop(1, near ? '#a9bad2' : '#c6d4e6'); band(crest, out, s); band(crest, ins, near ? '#5a6d8c' : '#8497b4');
+    g.strokeStyle = 'rgba(248,252,255,.85)'; g.lineWidth = 1.6; g.beginPath(); crest.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
+    // blocks of it, broken and tipped outward: a lit top and a shaded side
+    const list = []; for (let i = 0; i < 48; i++) { const a = a0 + (a1 - a0) * R(), r = HOLE + R() * 40; list.push([a, r, 3 + 17 * Math.pow(R(), 1.8)]); } list.sort((p, q) => Math.sin(p[0]) * p[1] - Math.sin(q[0]) * q[1]);
+    for (const [a, r, z] of list) {
+      const [bx, by] = at(a, r), tip = Math.cos(a) * 0.5 + (R() - 0.5) * 0.5, th = z * (0.45 + R() * 0.25), T = [[-z, -z * 0.35], [-z * 0.2, -z * (0.75 + R() * 0.25)], [z * 0.9, -z * (0.4 + R() * 0.25)], [z * (0.7 + R() * 0.3), z * 0.2], [-z * 0.5, z * (0.25 + R() * 0.15)]];
+      g.save(); g.translate(bx, by - 5 - R() * 5); g.rotate(tip); g.fillStyle = 'rgba(40,56,86,.35)'; g.beginPath(); g.ellipse(1, th + 2, z * 1.05, z * 0.35, 0, 0, 7); g.fill();
+      g.fillStyle = R() < 0.5 ? '#8197b8' : '#7087a9'; g.beginPath(); g.moveTo(T[0][0], T[0][1]); g.lineTo(T[4][0], T[4][1]); g.lineTo(T[3][0], T[3][1]); g.lineTo(T[2][0], T[2][1]); g.lineTo(T[2][0] - 0.6, T[2][1] + th); g.lineTo(T[3][0] - 0.6, T[3][1] + th); g.lineTo(T[4][0], T[4][1] + th); g.lineTo(T[0][0] + 0.8, T[0][1] + th); g.closePath(); g.fill();
+      const tg = g.createLinearGradient(-z, -z, z, z * 0.4); tg.addColorStop(0, '#edf3fa'); tg.addColorStop(1, '#bccbe0'); g.fillStyle = tg; g.beginPath(); T.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); g.restore();
+    }
+  });
+  rims = both.map(([c]) => { const o = document.createElement('canvas'); o.width = c.width / P; o.height = c.height / P; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; });
+}
+function rimOf(near, rx, a, jolt) {
+  if (a <= 0) return; if (!rims) makeRims();
+  const s = rx / HOLE; ctx.globalAlpha = a; ctx.drawImage(rims[near], -RIM.ox * s, -RIM.oy * s + (near ? jolt : -jolt), RIM.w * s, RIM.h * s); ctx.globalAlpha = 1;
 }
 // THE GIANT (the picture is meta/raid/scenes.js paintGiant): head first out of ONE hole, the rest following through the
 // same hole. Each slice of the picture sits on a curve that leaves the hole going up, leans over and whips, so the
@@ -532,16 +560,21 @@ function giantAt(o, z) {
   const sc = Lw / giantPic.body.width, hgt = giantPic.body.height * sc, sw = giantPic.body.width / N;
   const on = d => { let px = hole.x, py = hole.y, an = -Math.PI / 2; const n = 12; for (let i = 1; i <= n; i++) { const dd = d * i / n, k = dd / Lw; an = -Math.PI / 2 + lean * k * 1.6 + whip * k * k * 1.4 + Math.sin(k * 5 - tt * 3.4) * 0.09 * k; px += Math.cos(an) * d / n; py += Math.sin(an) * d / n; } return { x: px, y: py, an }; };
   for (let i = 0; i < 14; i++) puff(hole.x + Math.cos(i * 0.9 + t * 0.5) * 100, hole.y - 30 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 90, 150, 104, 0.34);
-  x.save(); x.beginPath(); x.moveTo(hole.x - 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y + 2); x.lineTo(hole.x + 96, hole.y + 2); x.ellipse(hole.x, hole.y + 2, 96, 26, 0, 0, Math.PI); x.lineTo(hole.x - 3000, hole.y + 2); x.closePath(); x.clip();      // (it goes into a round hole: the near rim curves in front of it)
+  // the hole: dark, with the far side of its broken rim behind the body and the near side in front, so that where the body
+  // goes down is never seen (rimOf). It opens as the giant comes and is there until the last of it has gone.
+  const grow = ease(span(tt, -0.02, 0.4)), sunk = 1 - span(o.down || 0, 0.9, 1), rx = HOLE * (0.45 + 0.55 * grow), ry = rx * K, jolt = Math.sin(t * 47) * 1.2 * Math.exp(-tt * 0.8);
+  rimOf(0, rx, sunk, jolt);
+  { x.save(); x.translate(hole.x, hole.y); x.scale(1, K); const g = x.createRadialGradient(0, 0, rx * 0.3, 0, 0, rx); g.addColorStop(0, '#070b13'); g.addColorStop(0.8, '#0e1624'); g.addColorStop(1, '#22304a'); x.globalAlpha = sunk; x.fillStyle = g; x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill(); x.restore(); }
+  x.save(); x.beginPath(); x.moveTo(hole.x - 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y); x.lineTo(hole.x + rx, hole.y); x.ellipse(hole.x, hole.y, rx, ry, 0, 0, Math.PI); x.lineTo(hole.x - 3000, hole.y); x.closePath(); x.clip();
   const headN = 11;                                      // (the skull and the back of the jaw are one stiff piece)
   const lap = 2.6 / sc;                                       // (the slices overlap, or the outside of a bend opens up in slits)
-  for (let i = 0; i < N - headN; i++) {
-    const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid); if (d < -40) continue;
+  for (let i = -7; i < N - headN; i++) {                      // (below its end the first slice is repeated: there is always more of it down the hole)
+    const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid), src = Math.max(0, i), far = i === N - headN - 1 ? 4 : 1; if (d < -HOLE * K - 12) continue;
     const q = d < 0 ? { x: hole.x, y: hole.y - d, an: -Math.PI / 2 } : on(d);
-    x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, Math.max(0, i * sw - lap), 0, sw + lap * 2, giantPic.body.height, -Lw / N / 2 - (i ? lap * sc : 0), -hgt / 2, Lw / N + lap * 2 * sc, hgt); x.restore();
+    x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, Math.max(0, src * sw - lap), 0, sw + lap * (1 + far), giantPic.body.height, -Lw / N / 2 - lap * sc, -hgt / 2, Lw / N + lap * (1 + far) * sc, hgt); x.restore();
   }
   { const x0 = (N - headN) / N * Lw, d0 = E - (Lw - x0); if (d0 > -Lw * headN / N) {
-    const q = on(Math.max(0, d0)), hw = headN / N * Lw, open = (0.1 + 0.3 * ease(span(tt, 0.15, 0.9)) + Math.sin(tt * 5) * 0.04) * (1 - 0.3 * span(tt, 1.6, 2.4));
+    const q = d0 < 0 ? { x: hole.x, y: hole.y - d0, an: -Math.PI / 2 } : on(d0), hw = headN / N * Lw, open = (0.1 + 0.3 * ease(span(tt, 0.15, 0.9)) + Math.sin(tt * 5) * 0.04) * (1 - 0.3 * span(tt, 1.6, 2.4));
     x.save(); x.translate(q.x, q.y); x.rotate(q.an + Math.sin(tt * 3.1) * 0.05);
     const J = giantPic.jaw, mid = giantPic.body.height / 2;
     { // the skin of the throat, stretched to the open jaw
@@ -554,15 +587,18 @@ function giantAt(o, z) {
     if (o.mouth && E > Lw * 0.2) { x.save(); x.translate(hw * 0.67, hgt * 0.147); x.rotate(-q.an); x.scale(o.lean < 0 ? -1 : 1, 1); o.mouth(1 / z); x.restore(); }
     x.restore();
   } }
+  // the dark of the hole coming up over it, then the near rim
+  { const g = x.createLinearGradient(0, hole.y - 26, 0, hole.y + ry * 0.7); g.addColorStop(0, 'rgba(7,11,19,0)'); g.addColorStop(1, 'rgba(7,11,19,.94)'); x.fillStyle = g; x.fillRect(hole.x - rx, hole.y - 26, rx * 2, ry + 30); }
   x.restore();
-  x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 80; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), q = on(Math.max(0, E * (0.15 + ((i * 13) % 80) / 100))); x.globalAlpha = 0.7 * (1 - k); x.fillRect(q.x + ((i * 29) % 76) - 38, q.y + k * k * 210, 1.6, 6 + k * 11); } x.globalAlpha = 1;
+  rimOf(1, rx, sunk, jolt);
+  x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 80; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), q = on(Math.max(0, E * (0.15 + ((i * 13) % 80) / 100))); if (q.y + k * k * 210 > hole.y - 8) continue; x.globalAlpha = 0.7 * (1 - k); x.fillRect(q.x + ((i * 29) % 76) - 38, q.y + k * k * 210, 1.6, 6 + k * 11); } x.globalAlpha = 1;
   const gush = Math.min(1, tt * 4) * (1 - 0.35 * span(tt, 1.6, 2.6)) * (o.down != null ? Math.min(1, still * 1.6 + 0.12) : 1);
   for (let i = 0; i < 46; i++) { const k = ((t * (1.1 + (i % 7) * 0.13) + i * 0.071) % 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 0.95, v = 116 + (i % 6) * 44, px = hole.x + Math.cos(an) * v * k * 1.25, py = hole.y - 8 + Math.sin(an) * v * k * 1.5 + k * k * 150; puff(px, py, 70 + k * 90, 56 + k * 66, 0.42 * (1 - k * k) * gush); }
   for (let i = 0; i < 26; i++) { const k = ((t * (0.9 + (i % 5) * 0.15) + i * 0.19) % 1), an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * 1.15, v = 150 + (i % 7) * 38, px = hole.x + Math.cos(an) * v * k * 1.4, py = hole.y - 10 + Math.sin(an) * v * k * 1.7 + k * k * 260, sz = 4 + (i % 4) * 2.8;
     x.save(); x.translate(px, py); x.rotate(i + k * 6); x.globalAlpha = (1 - k) * gush; x.fillStyle = i % 4 ? '#c9d8ea' : '#8fa6c2'; x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.8, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.6, sz * 0.7); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1;
-  for (let i = 0; i < 18; i++) puff(hole.x + Math.cos(i * 1.1 - t * 0.3) * (46 + (i % 4) * 20), hole.y - 4 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 38, 140, 80, 0.6 * gush);
+  for (let i = 0; i < 18; i++) { const an = i * 1.1 - t * 0.3, rr = 50 + (i % 4) * 17; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K * 0.8 - 6 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 34, 120 + (i % 3) * 22, 70 + (i % 5) * 9, 0.4 * gush); }
   // the ring of thrown snow running out across the camp
-  { const rk = span(tt, 0.2, 2.6); if (rk > 0 && rk < 1) for (let i = 0; i < 34; i++) { const an = i / 34 * 6.283, rr = 20 + rk * 420; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K, 90, 46, 0.55 * (1 - rk)); } }
+  { const rk = span(tt, 0.2, 2.6); if (rk > 0 && rk < 1) for (let i = 0; i < 34; i++) { const an = i / 34 * 6.283, rr = HOLE - 14 + rk * 330; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K, 90, 46, 0.55 * (1 - rk)); } }
 }
 // standing things (world x, screen-squashed y), sorted with everything else by `put`
 export function drawCampUp(put) {
@@ -592,7 +628,8 @@ export function drawCampUp(put) {
     const k = ease(span(R.t, R.tG + 0.6, R.tG + T.gather)), gy = Y(c.y);
     for (let i = 0; i < 10; i++) puff(c.x + Math.cos(i * 1.9) * 84 * k, gy - 8 * k + Math.sin(i * 1.9) * 18 * k, 150 * k + 10, 50 * k + 4, 0.2 * k);
   });
-  if (R.tB != null && !R.wreck) put(c.y + 900, () => drawGiant({ x: c.x, y: c.y, t: R.t, tt: R.t - R.tB }));
+  // (sorted at the near edge of its hole: the snowmobiles stand in front of that, and are seen)
+  if (R.tB != null && !R.wreck) put(c.y + HOLE + 20, () => drawGiant({ x: c.x, y: c.y, t: R.t, tt: R.t - R.tB }));
 }
 // Nobody round a camp fire has a flashlight on: they come on when the running starts. (A dozen of them pointed at the fire
 // was what washed the snow there white, and everyone on it looked cut out.)
