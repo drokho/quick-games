@@ -10,7 +10,7 @@ import { F, G } from '../core/state.js';
 import { clamp } from '../core/util.js';
 import { Y, cam, ctx, VH, VW } from '../core/view.js';
 import { die } from '../party/player.js';
-import { CHASE, RIDE, rideSpeed } from '../raid/sleds.js';
+import { CHASE, RIDE, giantAtYou, rideSpeed } from '../raid/sleds.js';
 import { RAID, raidCrush } from '../raid/descent.js';
 import { MONSTERS } from '../registry.js';
 import { MAP_H } from '../world/map.js';
@@ -40,9 +40,10 @@ function update(m, dt) {
   m.t += dt;
   const R = G.raid, ride = !!(R && R.ride);
   // it has gone under to take someone (raid/sleds.js draws that); it comes up again behind you
-  if (ride && R.strike) { m.under = 1; m.y = Math.min(MAP_H - 30, p.y + CHASE.lag); m.x = p.x; return; }
+  if (ride && R.strike) { m.under = 1; m.y = Math.min(MAP_H - 30, p.y + (R.strike.you ? RIDE.after : CHASE.lag)); m.x = p.x; return; }
   if (ride) m.under = Math.max(0, (m.under || 0) - dt * 0.7);
   const d = m.y - p.y;
+  if (ride && d < RIDE.nearYou && giantAtYou()) return;      // (ridden, it does not run you over from behind: it breaks out beside you and comes down on you, raid/breach.js)
   if (G.started && m.t > (ride ? CHASE.wait : GIANT.wait) && !G.rend) {
     const sp = ride ? rideSpeed(m, d) : d > GIANT.lag ? GIANT.catchUp : GIANT.speed;
     m.y = Math.max(ride ? RIDE.pickY + CHASE.stop : RAID.pickY + GIANT.stop, m.y - sp * dt);
@@ -130,6 +131,6 @@ export const giant = {
   daze() {}, calm() {}, standDown() {}, snapAt() {},
   marker: m => G.raid && G.raid.strike ? { x: G.raid.strike.wx, y: G.raid.strike.wy, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true } : ({ x: clamp(G.player.x, m.x - GIANT.wide / 2, m.x + GIANT.wide / 2), y: m.y, color: '#7a0f0a', letter: '!', id: 'giant', danger: true, alert: true }),
   shape: () => null, drawTrail() {}, drawFlat, drawUpright, drawTag() {},
-  drawCatch: j => MONSTERS.leviathan.drawCatch(j)
+  drawCatch: j => G.raid && G.raid.strike && G.raid.strike.got ? null : MONSTERS.leviathan.drawCatch(j)
 };
 MONSTERS.giant = giant;

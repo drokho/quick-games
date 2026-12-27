@@ -392,7 +392,8 @@ export function drawRaidUp(put) {
     const x0 = Math.floor((cam.x - SPAN) / SPAN) * SPAN, x1 = cam.x + VW + SPAN;
     for (let x = x0; x < x1; x += SPAN) {
       if (x + SPAN > g.x - GH && x < g.x + GH) continue;       // the gateway
-      if (g.broken && x + SPAN > g.x - GH - 150 && x < g.x - GH + 20) continue;       // (where the giant came up under the wheel)
+      if (g.broken && x + SPAN > g.x - GH - 150 && x < g.x - GH + 20) continue;       // (where the giant came down on the wheel)
+      if (g.burst && x + SPAN > g.burst - 84 && x < g.burst + 84) continue;       // (and where it broke out)
       ctx.drawImage(spanPic, x, top, SPAN, h);
     }
     // the gateway's own posts, and its two leaves: shut across it, or swung back flat against the fence

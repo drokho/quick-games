@@ -20,56 +20,58 @@ import { angDiff, clamp, dist } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
 import { spawnMonster } from '../monsters/index.js';
 import { LOOKS, drawPerson, forgetLook, lookOf, prewarm } from '../party/figure.js';
+import { closeCall, die } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { buzz } from '../run.js';
 import { drawSledAt, drawSledKnocked, drawSledShadow, forgetSledLook, prewarmSled } from '../sled/art.js';
-import { SLED, lampGlow, strew } from '../sled/ride.js';
+import { SLED, lampGlow } from '../sled/ride.js';
 import { placeCocoons } from '../world/cocoons.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { solidR } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
-import { drawGiant } from './camp.js';
+import { AIR, ARC, drawBreach, drawBreachFlat, drawCracks, drawHoles, drawMound, warmBreach } from './breach.js';
+import { PASS, layOut, passable, plan, way } from './slope.js';
 
 export const RIDE = {
-  gateY: 15200, gateHalf: 64, gateTime: 9, gateNear: 300, through: 50,
+  gateY: 15200, gateHalf: 64, gateTime: 9, gateNear: 300, through: 50, nearly: 130,
   beat2Y: 10700, beat3Y: 6200,           // where the giant comes for the second machine, and the third
   pickY: 1700, rangeR: 170,
   up: 800,                               // you start this far from the bottom of the map
   lane: 150,                             // half the width of the open way down
   moreAtRadio: 1, quiet: 4, seed: 20261226,
-  build: 2.6, buildGate: 1.25,            // seconds from the wave of snow showing to the giant coming up
-  out: 1.9, down: 1.1,                   // seconds it stands out of the snow, and seconds it takes to go back under
-  far: 720,                              // how far off the wave starts
-  size: 330                              // how long it is (540 in the cutscene, seen from much further off)
+  build: 1.7, buildGate: 0.4, buildYou: 1.5,       // seconds from the swelling in the snow to the giant breaking out (then raid/breach.js AIR: 1.3 more until it lands)
+  far: 640,                              // how far behind the swelling starts
+  // the giant and YOU: it goes for you when it is this near behind; where it will land is settled this long before it does, and
+  // it has you if you are this near that (on the machine, on foot). Miss, and it comes up again this far behind you.
+  nearYou: 210, fix: 0.55, lead: 0.35, hitSled: 56, hitFoot: 38, after: 480
 };
 // where the giant is between takes (monsters/giant.js)
 export const CHASE = { near: 118, catchUp: 270, off: 48, lag: 780, start: 820, wait: 5, atGate: 430, stop: 780 };
 export const rideLane = y => MAP_W / 2 + Math.sin(y / 1000) * 420 + Math.sin(y / 410) * 85;
 export const rideStart = stage => [MAP_H - RIDE.up, RIDE.gateY - 260, RIDE.beat2Y - 200, RIDE.beat3Y - 200][stage] || MAP_H - RIDE.up;
-const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// what the slope is made of (raid/slope.js), and where it has to be open: the start, the gate, where the giant comes for someone, the marker
+const SLOPE = seed => ({ seed: seed || RIDE.seed, lane: rideLane, half: RIDE.lane, from: rideStart(0) - 760, to: RIDE.pickY + 640, clear: [[RIDE.gateY - 760, RIDE.gateY + 640], [RIDE.beat2Y - 1350, RIDE.beat2Y + 160], [RIDE.beat3Y - 1350, RIDE.beat3Y + 160]] });
 const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 // ---------- the slope: the same every time, so a retry is the same ride ----------
-export function makeRideMap() {
-  const rng = mulberry(RIDE.seed), R = (a, b) => a + rng() * (b - a), start = { x: rideLane(rideStart(0)), y: rideStart(0) };
+export function makeRideMap(seed) {
+  const o = SLOPE(seed), start = { x: rideLane(rideStart(0)), y: rideStart(0) }, P = plan(o);
   G.pad = G.escape.place(start);
   G.huts = []; G.bumps = []; G.scenery = []; G.cocoons = [];
-  [[17800, 1], [13600, -1], [11900, 1], [8800, -1], [4700, 1]].forEach(([y, side], i) => G.huts.push({ x: clamp(rideLane(y) + side * R(330, 400), 220, MAP_W - 220), y, kind: ['cabin', 'shed', 'radio'][i % 3], chest: true, open: false, see: 0 }));
+  // buildings off to the side, wherever there is open snow near the height each is wanted at
+  const busy = y => P.some(f => y < f.y0 + 330 && y > f.y1 - 230);
+  [[17800, 1], [13600, -1], [11900, 1], [8800, -1], [4700, 1]].forEach(([want, side], i) => { let y = want; for (let d = 0; d < 900 && busy(y); d += 30) y = want + (busy(want + d) ? -d : d); if (!busy(y)) G.huts.push({ x: clamp(rideLane(y) + side * (340 + i * 12), 220, MAP_W - 220), y, kind: ['cabin', 'shed', 'radio'][i % 3], chest: true, open: false, see: 0 }); });
   const pick = { x: rideLane(RIDE.pickY), y: RIDE.pickY };
-  // what stands in the way itself: one thing at a time, on one side or the other, with room to go past
-  const quiet = y => y > start.y - 700 || Math.abs(y - RIDE.gateY) < 620 || y < RIDE.pickY + 620;
-  let side = 1;
-  for (let y = start.y - 800; y > RIDE.pickY; y -= R(430, 640)) { side = -side; if (quiet(y)) continue; const x = rideLane(y) + side * R(46, 112); G.scenery.push(rng() < 0.5 ? { x, y, rock: true, s: R(0.9, 1.5), v: rng(), lane: 1 } : { x, y, s: R(0.85, 1.2), v: rng(), lane: 1 }); }
-  // the trees either side, for riding among; thin round the marker, where you have to ride in circles
-  strew((x, y) => {
-    if (Math.abs(x - rideLane(y)) < RIDE.lane + 14 || Math.abs(y - RIDE.gateY) < 80) return false;
-    const d = Math.hypot(x - pick.x, y - pick.y); if (d < 300 || (d < 620 && Math.hypot(x % 260 - 130, y % 260 - 130) > 34)) return false;
+  layOut(o, (x, y) => {
+    if (Math.abs(y - RIDE.gateY) < 80) return false;
+    const d = Math.hypot(x - pick.x, y - pick.y); if (d < 300 || (d < 620 && Math.hypot(x % 260 - 130, y % 260 - 130) > 34)) return false;      // (thin round the marker, where you ride in circles)
     return !G.huts.some(h => Math.hypot(h.x - x, h.y - y) < 150 || (Math.abs(x - h.x) < 110 && y > h.y && y < h.y + 260));
-  }, { bottom: MAP_H - 20, n: 620, groves: 56, groveTo: MAP_H - 200, rnd: rng });
+  });
   terrainLayout(start);
   placeCocoons(start);
   return start;
 }
+export const slopeTest = { plan: s => plan(SLOPE(s)), make: s => makeRideMap(s), open: r => passable({ x: rideLane(rideStart(0)), y: rideStart(0) }, { x: rideLane(RIDE.pickY), y: RIDE.pickY }, r), PASS, way: (y, x, from) => way(SLOPE(), y, x, from) };      // (test/raid/slope.cjs, ride-bot.js)
 
 // what the sixth of you wears and is called: their own kind's coat, or the captain's
 export function dressMate(type) {
@@ -89,7 +91,7 @@ export function rideSetup() {
     ride: true, stage, beat: null, t: 0, told: {},
     gate: { x: rideLane(RIDE.gateY), y: RIDE.gateY, half: RIDE.gateHalf, open: stage >= 1, k: stage >= 1 ? 1 : 0 },
     names: { sci: 'Ansel', mech: 'Rosa', mate: 'Captain Ito', pilot: 'Mara', medic: 'Tomas', ...(info.names || {}) },
-    sleds: [], wrecks: [], holes: [], strike: null
+    sleds: [], holes: [], strike: null
   };
   p.y = rideStart(stage); p.x = rideLane(p.y); p.fx = 0; p.fy = -1; G.path = [{ x: p.x, y: p.y }];
   const a = Math.atan2(-60, rideLane(p.y - 60) - p.x);
@@ -121,17 +123,18 @@ function others(dt) {
     let ty, tx, slow = 1;
     if (q.to) { tx = q.to.x; ty = q.to.y; }
     else {
-      ty = s.y - q.ahead - (q.fled || 0);
+      ty = s.y - q.ahead * (q.fear ? 0.88 : 1) - (q.fled || 0);
       const near = clamp(Math.abs(ty - g.y) / 420, 0, 1);
       if (!g.open && ty < g.y + 96) ty = g.y + 96 + i * 34;
-      tx = rideLane(ty) + clamp(s.x - rideLane(s.y), -50, 50) * near + q.side * (0.36 + 0.64 * near) + Math.sin(G.t * 0.7 + i * 2) * 10;
+      tx = rideLane(ty) + clamp(s.x - rideLane(s.y), -50, 50) * near + q.side * (0.36 + 0.64 * near) * (q.fear ? 0.12 : 1) + Math.sin(G.t * 0.7 + i * 2) * 10;
+      const w = way(SLOPE(), ty, tx, q.x); if (w) tx = w.x;                       // (round the outcrops, and through the trees by the lane)
     }
     const back = q.y - ty, d = Math.hypot(tx - q.x, back);
     let want;
     if (q.to) want = d < 14 ? 0 : clamp(d * 1.5, 40, 190); else want = clamp(s.v * (s.on ? 1 : 0) + back * 1.05, 0, 330);
     if (!q.to && back < 26 && s.v < 40) want = 0;
     // which way: at a point down the way from where it should be, bent round whatever is near ahead
-    const look = q.to ? 0 : 70 + q.v * 0.55, ly = Math.min(q.y, ty) - look, ax = q.to ? tx : rideLane(ly) + (tx - rideLane(ty)), ay = q.to ? ty : ly;
+    const look = q.to ? 0 : 70 + q.v * 0.55, ly = Math.min(q.y, ty) - look, want0 = rideLane(ly) + (tx - rideLane(ty)), aw = q.to ? null : way(SLOPE(), ly, want0, q.x), ax = q.to ? tx : aw ? aw.x : want0, ay = q.to ? ty : ly;
     let aim = Math.atan2(ay - q.y, ax - q.x), best = aim, cost = 1e9; const reach = 60 + q.v * 0.95;
     if (q.v > 20) {
       q.nearT = (q.nearT || 0) - dt;
@@ -162,52 +165,84 @@ function others(dt) {
   if (R.wall && R.t - R.wall > 1) R.wall = 0;
 }
 
-// ---------- the giant comes for someone ----------
-// who: role ids. i: which machine they are on, or -1 for someone on foot at (x, y)
+// ---------- the giant comes for someone (what it looks like, and its clock, are raid/breach.js) ----------
+// who: role ids. i: which machine they are on, -1 for someone on foot, -2 for you
 function strike(who, i, build) {
-  const R = G.raid, q = i >= 0 ? R.sleds[i] : member(who[0]), side = q.x < G.player.x ? -1 : 1;
-  R.strike = { who, i, t: 0, build, side, x: q.x, y: q.y, wx: q.x + side * 150, wy: q.y + RIDE.far, hit: false, pts: [], names: who.map(N) };
+  const R = G.raid, q = i >= 0 ? R.sleds[i] : i === -2 ? G.player : member(who[0]), pl = G.player;
+  // it comes up on the outside of them: away from you, or, for you, on the side with more open snow
+  const side = i === -1 ? -1 : i === -2 ? (pl.x > rideLane(pl.y) ? -1 : 1) : (q.side || q.x - pl.x) < 0 ? -1 : 1;
+  R.strike = { who, i, you: i === -2, t: 0, build, side, wx: q.x + side * 170, wy: q.y + (i === -1 ? 60 : RIDE.far), sx: 0, sy: 0, ax: 0, ay: 0, bx: q.x, by: q.y, hit: false, pts: [], names: who.map(N) };
+  R.strike.sx = R.strike.wx; R.strike.sy = R.strike.wy; warmBreach();
   R.strikes = (R.strikes || 0) + 1;
   sfx.growl(); sfx.wake(); G.shake = Math.max(G.shake, 6); buzz('medium');
 }
+// anything standing where it breaks through goes (never an outcrop: there are none where it does this, raid/slope.js `clear`)
+function smash(x, y, r) {
+  G.scenery = G.scenery.filter(o => { if (o.crag || o.hide || Math.hypot(o.x - x, o.y - y) > r) return true; crack(o.x, o.y, 6, 170); puff(o.x, o.y, 6, 110, 0.6); return false; });
+}
+// (on an outcrop, or nearly: the nearest place that is not)
+function offRock(x, y) {
+  for (const o of G.scenery) if (o.crag || o.hide) { const d = Math.hypot(x - o.x, y - o.y) || 1, m = solidR(o) + 58; if (d < m) { x = o.x + (x - o.x) / d * m; y = o.y + (y - o.y) / d * m; } }
+  return { x: clamp(x, 70, MAP_W - 70), y };
+}
+// (monsters/giant.js: it is close behind you) it goes for you
+export function giantAtYou() {
+  const R = G.raid; if (R.strike || R.beat || G.inside || G.radio || G.mode !== 'play' || R.t < (R.rest || 0)) return false;
+  strike([], -2, RIDE.buildYou); return true;
+}
 function strikeStep(dt) {
   const R = G.raid, k = R.strike; if (!k) return; k.t += dt;
-  const q = k.i >= 0 ? R.sleds[k.i] : null, f = q || member(k.who[0]);
+  const t = k.t - k.build, q = k.i >= 0 && !k.hit ? R.sleds[k.i] : null, s = G.sled, p = G.player;
   if (!k.hit) {
-    if (f) { k.x = f.x; k.y = f.y; }
-    // the wave: from behind them and to one side, quicker and quicker
-    const u = clamp(k.t / k.build, 0, 1), left = 1 - u * u * (1.6 - 0.6 * u);
-    k.wx = k.x + k.side * 150 * left * left; k.wy = k.y + RIDE.far * left;
-    if (q) { q.fear = true; q.fled = Math.min(80, (q.fled || 0) + dt * 46); }
-    G.shake = Math.max(G.shake, 2 + u * 7);
+    // where it will land: where they will be by then. For you it is settled a moment before, and short of where you are going.
+    const f = k.you ? p : q || member(k.who[0]), left = AIR.land - t;
+    if (f && !(k.you && left < RIDE.fix)) {
+      const a = q ? q.a : s.a, v = q ? q.v : k.you && s.on ? s.v * RIDE.lead : 0, to = offRock(f.x + Math.cos(a) * v * left, f.y + Math.sin(a) * v * left);
+      const m = t < 0 ? 1 : Math.min(1, dt * (left < 0.35 ? 40 : 14)); k.bx += (to.x - k.bx) * m; k.by += (to.y - k.by) * m;
+    }
+    if (q && left < 0.06) { k.bx = q.x; k.by = q.y; }
+    if (t < 0) { const at = offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
+  }
+  if (t < 0) {
+    // the swelling: from behind them and to one side, quicker and quicker, to where it will break out
+    const u = clamp(k.t / k.build, 0, 1), e = u * u * (3 - 2 * u); k.wx = k.sx + (k.ax - k.sx) * e; k.wy = k.sy + (k.ay - k.sy) * e;
+    if (q) { q.fear = true; q.fled = Math.min(24, (q.fled || 0) + dt * 16); }
+    G.shake = Math.max(G.shake, 2 + u * 5);
     const l = k.pts[k.pts.length - 1]; if (!l || Math.hypot(l.x - k.wx, l.y - k.wy) > 16) k.pts.push({ x: k.wx, y: k.wy });
-    if (Math.random() < dt * 34) { const x = k.wx + (Math.random() - 0.5) * 120; crack(x, k.wy, 2, 150); puff(x, k.wy - 6, 3, 130, 0.7); }
-    if (u > 0.25 && !k.said) {
+    if (Math.random() < dt * 24) { const x = k.wx + (Math.random() - 0.5) * 110; crack(x, k.wy, 2, 140); puff(x, k.wy - 6, 3, 120, 0.6); }
+    if (u > 0.04 && !k.said) {
       k.said = true;
       if (k.who[0] === 'mate') toast(`${N('mate')}: "Do not slow down for me!"`);
       else if (k.i >= 0) toast(`${k.names[0]}: "Get ${N('sci')} down this mountain!"`);
     }
-    if (u >= 1) {
-      k.hit = true; k.tH = 0; R.holes.push({ x: k.x, y: k.y });
-      for (const id of k.who) { const m = member(id); if (m) G.party.splice(G.party.indexOf(m), 1); G.lost.push(id); track('person_taken', { level: G.level.id, monster: 'giant', decoy: false }); }
-      if (k.i < 0) { G.fix.started = false; G.fix.on = false; R.gate.broken = true; }
-      else {
-        // the machine goes over and over and lies where it stops, its lamp still on
-        const sd = -k.side || 1, an = q.a + sd * 0.9; R.sleds.splice(k.i, 1);
-        R.wrecks.push({ x0: q.x, y0: q.y, x1: q.x + Math.cos(an) * 96, y1: q.y + Math.sin(an) * 96, x: q.x, y: q.y, z: 0, a: q.a, a1: q.a + sd * 1.1, side: sd, t: 0 });
-      }
-      G.shake = 15; puff(k.x, k.y, 46, 230, 0.9); crack(k.x, k.y, 22, 230); sfx.caught(); sfx.growl(); noiseHit(300, 0.8, 0.5, 0.7, 'lowpass'); tone(140, 45, 0.6, 0.9, 'sawtooth'); buzz('heavy'); hud();
-    }
     return;
   }
-  k.tH += dt; G.shake = Math.max(G.shake, 6 * (1 - k.tH / (RIDE.out + RIDE.down)));
-  if (k.tH > RIDE.out + RIDE.down + 0.25) { R.strike = null; for (const o of R.sleds) { o.fear = false; o.fled = 0; } taken(k); }
+  if (!k.out) {
+    k.out = true; R.holes.push({ x: k.ax, y: k.ay, t: G.t, s: 0.92 }); smash(k.ax, k.ay, 92);
+    if (k.i === -1) R.gate.burst = k.ax;
+    G.shake = 11; puff(k.ax, k.ay, 34, 230, 0.8); crack(k.ax, k.ay, 18, 240); sfx.growl(); noiseHit(420, 0.8, 0.45, 0.5, 'lowpass'); tone(70, 150, 0.5, 0.6, 'sawtooth'); buzz('heavy');
+  }
+  if (!k.hit && t >= AIR.took) {
+    k.hit = true; R.holes.push({ x: k.bx, y: k.by, t: G.t, s: 1.12 }); smash(k.bx, k.by, 104);
+    if (k.i === -1) { G.fix.started = false; G.fix.on = false; R.gate.broken = true; }
+    for (const id of k.who) { const m = member(id); if (m) G.party.splice(G.party.indexOf(m), 1); G.lost.push(id); track('person_taken', { level: G.level.id, monster: 'giant', decoy: false }); }
+    if (k.i >= 0) R.sleds.splice(k.i, 1);                  // the machine and everyone on it: gone
+    G.shake = 19; puff(k.bx, k.by, 50, 280, 0.9); crack(k.bx, k.by, 30, 290); if (!k.you) sfx.caught(); sfx.thud(); noiseHit(260, 0.8, 0.7, 0.9, 'lowpass'); tone(120, 34, 0.7, 1, 'sawtooth'); buzz('heavy');
+    if (k.you && G.mode === 'play') {
+      const d = Math.hypot(p.x - k.bx, p.y - k.by);
+      if (d < (s.on ? RIDE.hitSled : RIDE.hitFoot) && !G.inside) { k.got = true; const m = G.beasts.find(b => b.type === 'giant'); G.hp = 0; if (m) m.fed = true; die('caught', m || { a: 0, type: 'giant' }); }
+      else if (d < 190) closeCall();
+    }
+    hud();
+  }
+  if (t < AIR.gone) G.shake = Math.max(G.shake, k.hit ? 9 * (1 - (t - AIR.land) / (AIR.gone - AIR.land)) : 3);
+  if (t > AIR.end && F.playing) { R.strike = null; for (const o of R.sleds) { o.fear = false; o.fled = 0; } if (k.you) R.rest = R.t + 4; else taken(k); }
 }
 function taken(k) {
   const R = G.raid, [a, b] = k.names;
   R.beat = null;
-  if (k.who[0] === 'mech') { note(`${a} held the gate until you were through. Then the giant leviathan came up under the wheel and took ${a}.`); checkpoint(1); }
-  else if (k.who[0] === 'mate') { note(`The giant leviathan came up under ${a}'s snowmobile and took ${a}. The machine is lying in the snow with its headlight still on.`); checkpoint(2); }
+  if (k.who[0] === 'mech') { note(`${a} held the gate until you were through. Then the giant leviathan broke out of the snow and came down on ${a}.`); checkpoint(1); }
+  else if (k.who[0] === 'mate') { note(`The giant leviathan came down on ${a}'s snowmobile. ${a} is gone, and so is the machine.`); checkpoint(2); }
   else {
     note(`The giant leviathan took ${b ? `${a} and ${b} together` : a}. "Keep moving," says ${N('sci')}. He does not look back.`);
     lastTwo();
@@ -236,7 +271,7 @@ export function updateRide(dt) {
   const R = G.raid, p = G.player, s = G.sled, g = R.gate, fx = G.fix;
   G.level.loot.radio = !!R.inRange;
   g.k += ((g.open ? 1 : 0) - g.k) * Math.min(1, dt * 3);
-  for (const w of R.wrecks) if (w.t < 1.3) { w.t += dt; const u = clamp(w.t / 1.05, 0, 1), e = 1 - (1 - u) * (1 - u); w.x = w.x0 + (w.x1 - w.x0) * e; w.y = w.y0 + (w.y1 - w.y0) * e; w.z = Math.max(0, Math.sin(Math.min(1, u * 1.35) * Math.PI) * 52); if (w.z < 2 && !w.down && u > 0.5) { w.down = true; puff(w.x, w.y, 14, 120, 0.6); crack(w.x, w.y, 6, 110); sfx.thump(); } }
+  if (!F.playing && G.mode === 'dying' && R.strike) strikeStep(dt);      // (it has you: let it finish coming down)
   if (!F.playing) return;
   R.t += dt;
   others(dt);
@@ -254,6 +289,7 @@ export function updateRide(dt) {
     hud();
   }
   const b = R.beat;
+  if (R.strike && R.strike.you) return;
   if (!b) {
     if (R.stage === 0 && p.y < g.y + RIDE.gateNear + 180) startGate();
     else if (R.stage === 1 && p.y < RIDE.beat2Y) { const i = sledOf('mate'); if (i < 0) checkpoint(2); else { R.beat = { kind: 'take', t: 0 }; strike(['mate'], i, RIDE.build); } }
@@ -272,7 +308,7 @@ export function updateRide(dt) {
           toast('The gate is open. Go!');
         }
       }
-    } else if (b.kind === 'open' && p.y < g.y - RIDE.through) { R.beat = { kind: 'take', t: 0 }; strike(['mech'], -1, RIDE.buildGate); }
+    } else if (b.kind === 'open' && (p.y < g.y - RIDE.through || (s.on && s.v > 70 && p.y < g.y + RIDE.nearly))) {      // (as you come up to the open gate: by the time it lands you are through, and it is there to see beside you) R.beat = { kind: 'take', t: 0 }; strike(['mech'], -1, RIDE.buildGate); }
   }
   // nothing touches Ansel: said the first time a leviathan has thrown you both, once he is up
   if (s.hits > 0 && !R.told.pass && !s.fall && !R.strike) {
@@ -295,43 +331,30 @@ export function rideSpeed(m, d) {
 // ---------- drawing ----------
 export function drawRideFlat() {
   const R = G.raid; if (!R || !R.ride) return;
-  for (const h of R.holes) if (vis(h.x, h.y, 140)) { const live = R.strike && R.strike.hit && R.strike.x === h.x ? ease(R.strike.tH / 0.4) : 1, g = ctx.createRadialGradient(h.x, h.y, 5, h.x, h.y, 92 * live + 1); g.addColorStop(0, 'rgba(6,10,18,.95)'); g.addColorStop(0.55, 'rgba(14,22,36,.9)'); g.addColorStop(0.72, 'rgba(214,226,240,.85)'); g.addColorStop(1, 'rgba(236,243,250,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, 92 * live + 1, 0, 7); ctx.fill(); }
-  const k = R.strike;
-  if (k && k.pts.length > 1) {
-    const line = () => { ctx.beginPath(); k.pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); }; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const [w, c] of [[96, 'rgba(250,253,255,.6)'], [70, 'rgba(92,120,158,.5)'], [30, 'rgba(48,68,102,.45)']]) { ctx.lineWidth = w; ctx.strokeStyle = c; line(); ctx.stroke(); }
-  }
+  drawHoles(R.holes);
+  const k = R.strike, b = R.beat, m = b && b.kind === 'open' && !k ? member('mech') : null;
+  if (m) { drawCracks(m.x - 70, m.y + 10, Math.min(0.55, b.t * 0.16), 0.3); drawCracks(m.x, m.y + 6, Math.min(0.4, b.t * 0.12), 2); }      // (the ground is already going under the mechanic while the gate is held for you)
+  if (k) drawBreachFlat(k);
   for (const q of R.sleds) { strokeTrail(q.track, 40, '104,130,166', 0.34, 11, 0, 0, false); strokeTrail(q.track, 40, '244,248,252', 0.4, 4.5, 0, 0, false); if (vis(q.x, q.y, 60)) drawSledShadow(q.x, q.y, q.a); }
-  for (const w of R.wrecks) if (vis(w.x, w.y, 60)) drawSledShadow(w.x, w.y, w.a + (w.a1 - w.a) * clamp(w.t / 1.05, 0, 1));
-}
-// the wave of snow it pushes up as it comes: a long heap of broken slabs, steep in front
-function drawWave(k) {
-  const x = k.wx, y = Y(k.wy), u = clamp(k.t / k.build, 0, 1), h = 26 + 30 * Math.min(1, u * 2.2), w = k.i < 0 ? 118 : 84;
-  const g = ctx.createLinearGradient(0, y - h, 0, y + 10); g.addColorStop(0, '#f4f8fc'); g.addColorStop(0.6, '#c3d2e4'); g.addColorStop(1, '#8fa5c1');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w, y + 8);
-  for (let i = 0; i <= 26; i++) { const t = i / 26 * 2 - 1; ctx.lineTo(x + t * w, y - h * Math.pow(Math.cos(t * Math.PI / 2), 0.8) * (0.86 + 0.14 * Math.sin(i * 2.7 + G.t * 19))); }
-  ctx.lineTo(x + w, y + 8); ctx.closePath(); ctx.fill();
-  for (let i = 0; i < 20; i++) { const t = ((i * 37) % 40) / 20 - 1, up = h * Math.cos(t * Math.PI / 2) * (0.35 + ((i * 13) % 10) / 14), sz = 5 + (i % 4) * 2.6; ctx.save(); ctx.translate(x + t * w * 0.92, y - up + Math.sin(G.t * 21 + i) * 3); ctx.rotate(i * 1.4 + Math.sin(G.t * 9 + i) * 0.3); ctx.fillStyle = i % 3 ? '#e8f0f8' : '#a9bcd6'; ctx.fillRect(-sz, -sz * 0.5, sz * 2, sz); ctx.restore(); }
 }
 export function drawRideUp(put) {
   const R = G.raid; if (!R || !R.ride) return;
   for (const q of R.sleds) if (vis(q.x, q.y, 80)) put(q.y, () => drawSledAt(q.x, q.y, q.a, { lean: q.lean, on: !!q.front, by: q.front, who: q.back, lift: q.v > 20 ? Math.sin(G.t * 47 + q.w * 2) * 0.35 : Math.sin(G.t * 38 + q.w) * 0.18 }));
-  R.wrecks.forEach((w, i) => { if (vis(w.x, w.y, 120)) put(w.y, () => { const u = clamp(w.t / 1.05, 0, 1), q = Math.round(u * 26) / 26, spin = q < 1 ? q * (6.283 + 1.25) : 7.533; ctx.save(); ctx.translate(0, -w.z); drawSledKnocked(w.x, w.y, w.a + (w.a1 - w.a) * q, spin * w.side, 0, 0, 'wreck' + i); ctx.restore(); }); });
   const k = R.strike; if (!k) return;
-  if (!k.hit) { if (vis(k.wx, k.wy, 260)) put(k.wy, () => drawWave(k)); return; }
-  put(k.y + 60, () => drawGiant({ x: k.x, y: k.y, tt: k.tH + 0.12, t: G.t, size: RIDE.size, down: ease((k.tH - RIDE.out) / RIDE.down), lean: k.side,
-    // whoever it came for, in its mouth: waving, whole, and gone under with it
-    mouth: sc => k.who.forEach((id, i) => { ctx.save(); ctx.translate(i * 17 - (k.who.length - 1) * 8, i * 5); ctx.scale(sc, sc); drawPerson(lookOf(PEOPLE[id]), 0, 0, { key: id, facing: i ? 7 : 1, frame: 's', pose: { up: 1, wide: 1, wave: Math.floor(G.t * 7 + i) % 2 }, sc: 1.5, tilt: Math.sin(G.t * 11 + i * 2) * 0.22 }); ctx.restore(); }) }));
+  if (k.t < k.build) { if (vis(k.wx, k.wy, 260)) put(k.wy, () => drawMound(k)); }
+  else if (vis(k.bx, k.by, 700)) put(Math.max(k.ay, k.by) + 60, () => drawBreach(k));
 }
-// the other machines' headlights, one still burning where a machine lies, and the snow the giant throws up catching them
+// the other machines' headlights, and the snow the giant throws up catching them
 export function rideLights(beam, pool) {
   const R = G.raid; if (!R) return;
   if (R.cine) { for (const q of R.sleds || []) if (q.lamp) beam(q.x + Math.cos(q.a) * 14, q.y + Math.sin(q.a) * 14, q.a, { reach: 330, half: 0.5, pool: 54 }, 0.85); return; }
   if (!R.ride) return;
   for (const q of R.sleds) beam(q.x + Math.cos(q.a) * 14, q.y + Math.sin(q.a) * 14, q.a, { reach: 470, half: 0.5, pool: 66 }, 0.85);
-  for (const w of R.wrecks) beam(w.x, w.y, w.a + (w.a1 - w.a) * clamp(w.t / 1.05, 0, 1), { reach: 300, half: 0.5, pool: 62 }, Math.sin(G.t * 23 + w.x) * Math.sin(G.t * 1.9) > 0.86 ? 0.3 : 0.85);
   const k = R.strike; if (!k) return;
-  if (!k.hit) pool(k.wx, k.wy - 20, 210, 0.5); else { pool(k.x, k.y - 150, 330, 0.72); pool(k.x, k.y, 230, 0.7); }
+  const t = k.t - k.build; if (t < 0) { pool(k.wx, k.wy - 20, 210, 0.5); return; }
+  // (the snow it has thrown up catches the lamps: over the leap, then where it lands, going out as the cloud settles)
+  const up = Math.min(1, t * 5), out = 1 - clamp((t - AIR.gone) / (AIR.end - AIR.gone), 0, 1), mx = (k.ax + k.bx) / 2;
+  pool(k.ax, k.ay - 40, 240, 0.62 * up * out); pool(mx, (k.ay + k.by) / 2 - 190, 330, 0.74 * up * out); pool(k.bx, k.by - 60, 270, 0.74 * up * out);
 }
 export function drawRideGlow() {
   const R = G.raid; if (!R) return;

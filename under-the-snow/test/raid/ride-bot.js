@@ -1,5 +1,5 @@
 // steers down the way: ahead along the lane, round what is near. o.skill: how far it looks (s); o.lapse: seconds between moments of not looking; o.pace
-window.rideBot = (o = {}) => { const R = o2 => (o2.rock ? 10.5 : 5.5) * o2.s; let blind = 0, last = 0, stuck = 0;
+window.rideBot = (o = {}) => { const R = o2 => o2.r || (o2.rock ? 10.5 : 5.5) * o2.s, slope = __test.raid.slope; let blind = 0, last = 0, stuck = 0;
   const lane = y => 1300 + Math.sin(y / 1000) * 420 + Math.sin(y / 410) * 85;
   __test.setMove(() => { const G = __G, s = G.sled, p = G.player, W = G.raid; if (!s || !W || G.mode !== 'play') return null; const dt = Math.max(0, G.t - last); last = G.t; if (o.kit && G.hp < 45 && G.kits > 0) __test.useKit(); if (s.fall) return null;
     const steer = (tx, ty, pace, reach) => { const base = Math.atan2(ty - p.y, tx - p.x), td = Math.hypot(tx - p.x, ty - p.y); let best = base, bs = 1e9, bc = 0;
@@ -15,4 +15,5 @@ window.rideBot = (o = {}) => { const R = o2 => (o2.rock ? 10.5 : 5.5) * o2.s; le
     if (G.radio) { if (G.radio.heli || G.radio.t > G.radio.total - 4) return Math.hypot(goal.x - p.x, goal.y - p.y) < 40 ? null : steer(goal.x, goal.y, 0.8, 150); const a = Math.atan2(p.y - goal.y, p.x - goal.x) + 0.55, r = o.ring || 330; return steer(goal.x + Math.cos(a) * r, goal.y + Math.sin(a) * r, 1, 170); }
     blind -= dt; if (o.lapse && blind < -o.lapse * (0.5 + Math.random())) blind = 0.45; if (blind > 0) return [Math.cos(s.a), Math.sin(s.a), 1];
     if (Math.hypot(goal.x - p.x, goal.y - p.y) < 260) return steer(goal.x, goal.y, 0.8, 150);
-    const ty = p.y - 210; return steer(!g.open || Math.abs(p.y - g.y) > 300 ? lane(ty) : g.x, ty, o.pace || 1, Math.max(120, s.v * (o.skill || 1.25))); }); };
+    const ty = p.y - 210, w = slope.way(ty, lane(ty), p.x);      // (it goes for the way past an outcrop or through a stand once that is about 540 off: the headlight shows 700)
+    return steer(w ? w.x : !g.open || Math.abs(p.y - g.y) > 300 ? lane(ty) : g.x, ty, o.pace || 1, Math.max(120, s.v * (o.skill || 1.25))); }); };

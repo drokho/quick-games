@@ -1,14 +1,29 @@
 // Trees and rocks. They are solid: nobody walks through a trunk or a rock, you go round.
 // (The monsters travel under the snow, so they pass straight underneath.)
 import { G } from '../core/state.js';
-import { drawGenExact, genHas, genMeta } from './gen.js';
+import { drawGenExact, genHas, genMeta, genNumbers } from './gen.js';
 import { Y, ctx, vis } from '../core/view.js';
 
 // What you bump into is the trunk at the foot of a tree, or the rock's base: never the branches,
 // so there is always room to pass between two trees (world/map.js keeps GAP between any two).
 export const BODY_R = 5;             // half the width of a person, for bumping into things
 export const GAP = 30;               // the least clear snow between any two trees or rocks
-export const solidR = o => (o.rock ? 10.5 : 5.5) * o.s;
+export const solidR = o => o.r || (o.rock ? 10.5 : 5.5) * o.s;
+// The big outcrops of the escape (raid/slope.js): half the width and half the depth of the foot of each. Their pictures are
+// modelled and lit by art/outcrops.py, seen from the game's own angle; `up` in meta.json is how far the picture goes on below the middle of the foot.
+export const CRAGS = [{ a: 112, b: 56 }, { a: 78, b: 52 }, { a: 168, b: 52 }];
+const CRAG_TALL = [215, 240, 165];      // how far behind one (on the ground) someone is still hidden by it
+function drawCrag(o) {
+  const n = 'crag' + o.crag, m = genNumbers(n), c = CRAGS[o.crag - 1], flip = o.v > 0, p = G.player;
+  // you behind it: it goes thin, more the further in behind it you are
+  const dy = o.y - p.y, k = p.gone || dy < 0 ? 0 : Math.min(1, dy / 30, (CRAG_TALL[o.crag - 1] - dy) / 40, (c.a + 34 - Math.abs(p.x - o.x)) / 34);
+  if (k > 0) ctx.globalAlpha = 1 - 0.55 * k;
+  if (!drawGenExact(n, o.x, Y(o.y), m.wide, flip, m.up)) {
+    ctx.fillStyle = '#5f6c7d'; ctx.beginPath(); ctx.moveTo(o.x - c.a, Y(o.y) + 12); ctx.lineTo(o.x - c.a * 0.5, Y(o.y) - 80); ctx.lineTo(o.x + c.a * 0.2, Y(o.y) - 110); ctx.lineTo(o.x + c.a, Y(o.y) + 12); ctx.ellipse(o.x, Y(o.y) + 8, c.a, c.b * 0.6, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#f6f9fc'; ctx.beginPath(); ctx.ellipse(o.x - c.a * 0.1, Y(o.y) - 92, c.a * 0.45, 18, -0.1, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
 // Keeps `q` ({x, y}) out of every tree and rock. (vx, vy) is the way it was heading (a unit
 // vector, or 0, 0) and `step` how far it meant to go: walked into head-on, it slips round the side
 // it is leaning toward, so nobody stands pushing against a trunk. Returns true if anything was hit.
@@ -77,7 +92,8 @@ export function drawScenery(o) {
 export function drawSceneryShadows() {
   ctx.fillStyle = 'rgba(52,74,108,.22)';
   ctx.beginPath();      // one shape for all of them, filled once
-  for (const o of G.scenery) if (vis(o.x, o.y, 40)) {
+  for (const o of G.scenery) if (!o.hide && vis(o.x, o.y, o.crag ? 260 : 40)) {
+    if (o.crag) { const c = CRAGS[o.crag - 1]; ctx.moveTo(o.x + 46 + c.a * 1.04, o.y + 14); ctx.ellipse(o.x + 46, o.y + 14, c.a * 1.04, c.b * 1.12, 0, 0, 7); continue; }
     const cx = o.x + 7 * o.s, cy = o.y + 5 * o.s, rx = (o.rock ? 14 : 15) * o.s;
     ctx.moveTo(cx + rx * Math.cos(0.3), cy + rx * Math.sin(0.3)); ctx.ellipse(cx, cy, rx, 7 * o.s, 0.3, 0, 7);
   }
@@ -85,5 +101,5 @@ export function drawSceneryShadows() {
 }
 
 export function drawSceneryUp(put) {
-  for (const o of G.scenery) if (vis(o.x, o.y, 70)) put(o.y, () => drawScenery(o));
+  for (const o of G.scenery) if (!o.hide && vis(o.x, o.y, o.crag ? 260 : 70)) put(o.y, () => (o.crag ? drawCrag(o) : drawScenery(o)));
 }
