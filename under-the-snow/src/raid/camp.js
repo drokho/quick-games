@@ -102,6 +102,7 @@ export function campSetup() {
   const R = G.raid = { cine: true, still: !!lv.still, t: 0, n: 0, wait: 0, phase: 'idle', cam: { x: c.x, y: c.y }, camP: null, s: 0, fire, base: !!PL.base, fireK: o.fire === false || PL.base ? 0 : 1, mastOn: !PL.base,
     props: propsFor(o), fly: [], wrecks: [], told: {}, gate: { x: -999, y: -999, open: true, k: 1 }, names: {}, stage: 0, white: 0, tG: null, tB: null, wreck: false, dir: null };
   G.seizeTold = true; G.started = false;
+  R.lightAt = campLight;
   if (R.still) { p.gone = true; return; }
   // everyone at camp: the four you came down with (the scientist apart, by the lab), the rest and you round the fire
   const cast = (lv.cineCast || []).filter(k => PEOPLE[k]), crowd = (lv.cineCrowd || []).filter(k => PEOPLE[k]).slice(0, 10), ring = [...cast.filter(k => k !== 'sci').map(k => [k, k]), ...crowd.map(k => [k, null])];
@@ -533,7 +534,7 @@ function giantAt(o, z) {
   for (let i = 0; i < 14; i++) puff(hole.x + Math.cos(i * 0.9 + t * 0.5) * 100, hole.y - 30 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 90, 150, 104, 0.34);
   x.save(); x.beginPath(); x.moveTo(hole.x - 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y - 4000); x.lineTo(hole.x + 3000, hole.y + 2); x.lineTo(hole.x + 96, hole.y + 2); x.ellipse(hole.x, hole.y + 2, 96, 26, 0, 0, Math.PI); x.lineTo(hole.x - 3000, hole.y + 2); x.closePath(); x.clip();      // (it goes into a round hole: the near rim curves in front of it)
   const headN = 11;                                      // (the skull and the back of the jaw are one stiff piece)
-  const lap = 5 / sc;                                         // (the slices overlap, or the outside of a bend opens up in slits)
+  const lap = 2.6 / sc;                                       // (the slices overlap, or the outside of a bend opens up in slits)
   for (let i = 0; i < N - headN; i++) {
     const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid); if (d < -40) continue;
     const q = d < 0 ? { x: hole.x, y: hole.y - d, an: -Math.PI / 2 } : on(d);
@@ -592,6 +593,18 @@ export function drawCampUp(put) {
     for (let i = 0; i < 10; i++) puff(c.x + Math.cos(i * 1.9) * 84 * k, gy - 8 * k + Math.sin(i * 1.9) * 18 * k, 150 * k + 10, 50 * k + 4, 0.2 * k);
   });
   if (R.tB != null && !R.wreck) put(c.y + 900, () => drawGiant({ x: c.x, y: c.y, t: R.t, tt: R.t - R.tB }));
+}
+// Nobody round a camp fire has a flashlight on: they come on when the running starts. (A dozen of them pointed at the fire
+// was what washed the snow there white, and everyone on it looked cut out.)
+export function campTorches() { const R = G.raid; return ease(span(R.t, T.come, T.come + 1.6)); }
+// THE LIGHT ON THE PEOPLE (party/light.js), the scene's own: the fire while it burns, the lab's teal by its door, and what
+// the night leaves. (The dark itself is laid over everything afterwards by core/night.js, so `am` is only a little cool.)
+const NIGHT_LEFT = [0.55, 0.61, 0.75], FIRELIGHT = [1.12, 0.7, 0.38], TEAL = [0.4, 0.95, 0.9];
+export function campLight(x, y) {
+  const R = G.raid, f = R.fire, lab = G.huts.find(h => h.kind === 'lab' && !h.dark);
+  const from = (q, reach, k) => { const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy) || 1; return { k: k * clamp(1.25 - d / reach, 0, 1), gx: dx / d, gy: dy / d }; };
+  const a = from(f, 150, R.fireK), b = lab ? from({ x: lab.x, y: lab.y + 20 }, 62, 0.8) : { k: 0 };
+  return a.k >= b.k ? { am: NIGHT_LEFT, col: FIRELIGHT, ...a } : { am: NIGHT_LEFT, col: TEAL, ...b };
 }
 // what shows in the dark (core/night.js): the fire, lamps in the tents, the mast's lamp; the giant in its own snow;
 // and afterwards a grey light over what is left

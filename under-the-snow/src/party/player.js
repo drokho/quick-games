@@ -18,6 +18,7 @@ import { canStep, doorPull, hutAt } from '../world/buildings.js';
 import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
+import { litShadow } from './light.js';
 import { ferrying, takesPassenger } from '../sled/ferry.js';
 import { drawSledFlat, drawSledUp, riding, sledBusy, sledMove, throwRider } from '../sled/ride.js';
 
@@ -286,13 +287,14 @@ export function drawPartyFlat(psc) {
   const p = G.player;
   ctx.fillStyle = 'rgba(52,74,108,.4)';
   if (G.sled) drawSledFlat();
-  if (psc > 0.02 && !p.gone && !(G.sled && G.sled.on)) {
+  if (psc > 0.02 && !p.gone && !(G.sled && G.sled.on) && !(G.raid && G.raid.cine)) {
     // (during the drop your shadow starts faint and wide and sharpens as you come down)
     const dk = dropAt().k, big = 1 + (1 - dk) * 1.2;
     ctx.fillStyle = `rgba(52,74,108,${0.4 * (0.2 + 0.8 * dk * dk)})`;
     ctx.beginPath(); ctx.ellipse(p.x + 7 * dk * PS, p.y + 5 * dk * PS, 11 * psc * big * PS, 7 * psc * big * PS, 0.4, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(52,74,108,.4)';
   }
+  if (G.raid && G.raid.cine && G.raid.lightAt) { for (const f of [p, ...G.party]) if (!f.gone && !f.aboard) litShadow(ctx, f.x, f.y, G.raid.lightAt(f.x, f.y), 1, 0.9); return; }      // (the camp's scene: thrown by the fire)
   for (const f of G.party) { if (f.gone || f.aboard || f.fall) continue; ctx.beginPath(); ctx.ellipse(f.x + 7 * PS, f.y + 5 * PS, 11 * PS, 7 * PS, 0.4, 0, 7); ctx.fill(); }
   if (G.mode === 'play' && G.boost > 0) {
     // a speed boost: a yellow ring under everyone, counting down

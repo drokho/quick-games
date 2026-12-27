@@ -15,7 +15,7 @@ import { lampLevel } from '../party/player.js';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { genHas, genMeta } from '../world/gen.js';
 import { raidPick } from '../raid/descent.js';
-import { campLights } from '../raid/camp.js';
+import { campLights, campTorches } from '../raid/camp.js';
 import { rideLights } from '../raid/sleds.js';
 import { sledLamp } from '../sled/ride.js';
 import { gateLights } from '../escapes/sledgate.js';
@@ -102,7 +102,7 @@ export function drawNight(shx, shy) {
   const p = G.player;
   if (p && !p.gone) {
     if (G.inside) pool(G.inside.x, G.inside.y, 120, 1);            // indoors: the room is lit
-    else if (!(G.sled && (G.sled.on || G.sled.fall))) beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel() * (G.raid && G.raid.cine ? 0.6 : 1));   // off under the parachute; it clicks on a beat after you land
+    else if (!(G.sled && (G.sled.on || G.sled.fall))) beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel() * (G.raid && G.raid.cine ? 0.6 * campTorches() : 1));   // off under the parachute; it clicks on a beat after you land
   }
   const lamp = sledLamp(); if (lamp) beam(lamp.x, lamp.y, lamp.a, lamp.o, lamp.lv);         // the snowmobile's headlight (sled/ride.js)
   if (G.raid) rideLights(beam, pool);                                                       // the raid: the other two machines, one lying in the snow, and the camp's as they leave (raid/sleds.js)
@@ -112,7 +112,7 @@ export function drawNight(shx, shy) {
     if (f.fall) { pool(f.x, f.y, 60, 0.8); continue; }
     if (f.seized || f.atJob) { pool(f.x, f.y, 60, G.raid && G.raid.cine ? 0.5 : 0.85); continue; }
     if (G.inside) continue;
-    beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them, G.raid && G.raid.cine ? 0.34 : 1);      // (dimmer in the raid's scene: a dozen lamps would wash the snow white)
+    beam(f.x, f.y, aim(f, f.hx ?? (f.fx || 1), f.hy ?? 0, dt), NIGHT.them, G.raid && G.raid.cine ? 0.2 * campTorches() : 1);      // (dimmer in the raid's scene: a dozen lamps would wash the snow white)
   }
   // the flashlight someone dropped when they were dragged away: still lit, pointing after them, failing now and then
   // (in the raid's scene ten are dropped: the first three shine, dimly, and the rest are out, or the camp would never go dark)

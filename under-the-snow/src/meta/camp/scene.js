@@ -7,6 +7,7 @@
 import { hasIcon, iconEl } from '../../core/icons.js';
 import './camp.css';
 import { figureCanvasPose, lookOf, LOOKS } from '../../party/figure.js';
+import { litPicture, litShadow } from '../../party/light.js';
 import { el } from '../ui.js';
 import campArt from '../../art/gen/camp.webp';
 import baseArt from '../../art/gen/base.webp';
@@ -206,10 +207,23 @@ export function createCamp(opts = {}) {
   const flakes = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97) % 430, y: (i * 61) % 800, r: 0.5 + (i % 4) * 0.28, v: 14 + (i % 5) * 7, w: 5 + (i % 3) * 4 }));
   const puffs = [], embers = [], sparks = [];
   let gFire = null, gTeal = null, gLamp = null, gRed = null;
+  // the light each of them stands in (party/light.js): whichever of the fire, the lab's teal window, the workshop's lamp and
+  // (at the base) the floodlights reaches them most; the rest is the night the picture is painted in
+  const LEFT = SITE.baseDrawn ? [0.56, 0.61, 0.74] : [0.47, 0.52, 0.65], FIRE = [1.12, 0.7, 0.38], TEAL = [0.32, 0.86, 0.82], LAMP = [1, 0.76, 0.46], FLOOD = [0.62, 0.68, 0.8];
+  function lightOn(px, py, big) {
+    let best = { k: 0, gx: 0, gy: 1 }; const B = data.buildings || {};
+    const from = (q, reach, k, col, drop) => { if (!q) return; const dx = q.x - px, dy = (q.y + (drop || 0) - py) / K, d = Math.hypot(dx, dy) || 1, v = k * Math.min(1, Math.max(0, 1.25 - d / reach)); if (v > best.k) best = { k: v, gx: dx / d, gy: dy / d, col }; };
+    if (SITE.hasFire && big > 0) from(L.fire, 105 + big * 45, 0.8 + big * 0.2, FIRE);
+    if (B.lab && B.lab.built !== false) from(L.labWin, 70, 0.8, TEAL, 10);
+    if (B.workshop && B.workshop.built !== false) from(L.shopWin, 62, 0.85, LAMP, 10);
+    if (SITE.baseDrawn) for (const q of BASE_PLAN.towers) from({ x: L.cx + q[0] - BASE_PLAN.look[0], y: L.cy + (q[1] - BASE_PLAN.look[1]) * K }, 330, 0.7, FLOOD);
+    return { am: LEFT, col: best.col || FIRE, ...best };
+  }
   function person(x, a, now) {
     const pose = a.pose === 'cold' ? { cold: 1 } : a.pose === 'work' ? { work: 1 } : {};
     const frame = a.walk ? Math.floor(a.walk.d / 3.4) % 12 : a.pose === 'work' ? 'k' + Math.round(Math.sin(now * 5 + a.x) * 3) : 's';
-    const p = pic(a.p.kind, a.look != null ? a.look : a.facing, frame, pose, a.pose === 'cold' ? 'c' : a.pose === 'work' ? 'w' : ''); if (!p) return;
+    let p = pic(a.p.kind, a.look != null ? a.look : a.facing, frame, pose, a.pose === 'cold' ? 'c' : a.pose === 'work' ? 'w' : ''); if (!p) return;
+    p = litPicture(p, a.light);
     const s = 1 / (L.u * L.dpr) , w = p.cv.width * s, h = p.cv.height * s, br = a.walk ? 1 : 1 + Math.sin(now * 1.9 + a.x * 0.7) * 0.012, sh = a.pose === 'cold' ? Math.sin(now * 31 + a.x) * 0.25 : 0;
     x.drawImage(p.cv, a.x - p.ox * s + sh, a.y - p.oy * s * br, w, h * br);
     a.sx = a.x; a.sy = a.y - 20;
@@ -275,8 +289,10 @@ export function createCamp(opts = {}) {
     for (const a of actors) if (a.ring && !a.walk) { const k = Math.sin(t * 0.23 + a.x * 1.7); a.look = k > 0.93 ? (a.facing + 1) % 8 : k < -0.95 ? (a.facing + 7) % 8 : null; } else a.look = null;
     // back to front: people, outlines, the fire itself
     const list = [...actors.map(a => ({ y: a.y, a })), ...ghosts.map(g => ({ y: g.y, g })), { y: F.y + 1, fire: true }].sort((p, q) => p.y - q.y);
+    // (all the shadows first: one thrown by the fire must not lie across somebody standing behind it)
+    for (const a of actors) { a.light = lightOn(a.x, a.y, n > 0 ? big : 0); litShadow(x, a.x, a.y, a.light, K, 0.95); }
     for (const it of list) {
-      if (it.a) { x.fillStyle = 'rgba(10,18,32,.34)'; x.beginPath(); x.ellipse(it.a.x, it.a.y, 6.5, 2.6, 0, 0, 7); x.fill(); person(x, it.a, t); }
+      if (it.a) person(x, it.a, t);
       else if (it.g) ghost(it.g, t);
       else if (n > 0 && SITE.hasFire) {
         const hgt = 24 + big * 16, tongue = (off, wd, h2, col, ph) => { const sway = Math.sin(t * 7 + ph) * 2.2, top = F.y - 3 - h2 * (0.86 + Math.sin(t * 11 + ph) * 0.14); x.fillStyle = col; x.beginPath(); x.moveTo(F.x + off - wd, F.y - 1); x.quadraticCurveTo(F.x + off - wd * 1.1 + sway * 0.3, F.y - h2 * 0.5, F.x + off + sway, top); x.quadraticCurveTo(F.x + off + wd * 1.1 + sway * 0.3, F.y - h2 * 0.45, F.x + off + wd, F.y - 1); x.fill(); };
