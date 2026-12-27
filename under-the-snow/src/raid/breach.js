@@ -11,8 +11,9 @@
 import { G } from '../core/state.js';
 import { angDiff, clamp } from '../core/util.js';
 import { S, Y, ctx, dpr, vis } from '../core/view.js';
+import { puff, puffsClose, puffsOpen, trims, warmPuffs } from '../core/soft.js';
 import { paintGiant } from '../meta/raid/scenes.js';
-import { rimOf } from './camp.js';
+import { rimOf, warmRims } from './camp.js';
 
 export const AIR = { hang: 0.62, tip: 0.9, land: 1.3, took: 1.37, gone: 2.4, end: 3.1 };       // seconds from breaking out
 export const ARC = { span: 216, high: 186, size: 430, body: 1.3, fins: 0.66 };        // how far it leaps, how high; how big it is (the length of its picture), its body drawn out this much longer behind the head, its fins folded this low
@@ -55,12 +56,14 @@ function shrunk(w, h, px, paint) {
   const out = canvasOf(w * px, h * px), o = out.getContext('2d'); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(big, 0, 0, out.width, out.height); return out;
 }
 const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-let body = null, bodyFor = 0, holePic = null, moundPic = null, crackPic = null, puffPic = null;
+const SLICES = 88;
+let body = null, bodyFor = 0, holePic = null, moundPic = null, crackPic = null, fogPic = null;
 export function warmBreach() {
   const need = Math.max(520, Math.round(ARC.size * S * dpr));
-  if (!body || need > bodyFor + 40) { body = paintGiant(need); bodyFor = need; }
+  if (!body || need > bodyFor + 40) { body = paintGiant(need); body.trim = trims(body.body, 100); bodyFor = need; }
   if (holePic) return;
-  puffPic = canvasOf(96, 96); { const g = puffPic.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(238,245,252,.95)'); gr.addColorStop(0.5, 'rgba(224,235,248,.52)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
+  warmRims();
+  warmPuffs(); fogPic = canvasOf(96, 96); { const g = fogPic.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(238,245,252,.95)'); gr.addColorStop(0.5, 'rgba(224,235,248,.52)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
   // THE HOLE it leaves: on the ground (whoever draws it squashes it), 260 across. Broken from the edge in: slabs tipped toward the dark
   holePic = shrunk(260, 260, 2, x => {
     x.translate(130, 130); const R = rng(41), N = 15, rim = [];
@@ -104,14 +107,13 @@ export function warmBreach() {
     for (let i = 0; i < 26; i++) { const u = (R() * 2 - 1) * 0.94, y = -top(u) * (0.15 + R() * 0.95), s = 3.5 + R() * 6.5; x.save(); x.translate(u * 90, y); x.rotate(u * 0.9 + (R() - 0.5) * 0.9); x.fillStyle = 'rgba(48,68,104,.55)'; x.fillRect(-s + 1, -s * 0.4 + 2.4, s * 2, s * 1.05); x.fillStyle = i % 3 ? '#f4f9fd' : '#b4c6dd'; x.fillRect(-s, -s * 0.5, s * 2, s); x.restore(); }
   });
 }
-const puff = (px, py, w, h, a) => { if (a <= 0.01) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(puffPic, px - w / 2, py - h / 2, w, h); ctx.globalAlpha = 1; };
 
 // ---------- the ground: the cracks and the swelling's track, the holes, its shadow ----------
 export function drawHoles(holes) {
   if (!holes.length) return; warmBreach();
   for (const h of holes) if (vis(h.x, h.y, 150)) { const g = ease((G.t - (h.t || -9)) / 0.28), w = 260 * (h.s || 1) * (0.35 + 0.65 * g); ctx.globalAlpha = Math.min(1, g * 2); ctx.drawImage(holePic, h.x - w / 2, h.y - w / 2, w, w);
     // the snow round it slides in and half fills it, soon enough that nobody rides over an open pit
-    const f = ease((G.t - (h.t || -9) - 0.75) / 1.1); if (f > 0) { ctx.globalAlpha = 0.72 * f; const q = w * 0.86; ctx.drawImage(puffPic, h.x - q / 2, h.y - q / 2, q, q); } ctx.globalAlpha = 1; }
+    const f = ease((G.t - (h.t || -9) - 0.75) / 1.1); if (f > 0) { ctx.globalAlpha = 0.72 * f; const q = w * 0.86; ctx.drawImage(fogPic, h.x - q / 2, h.y - q / 2, q, q); } ctx.globalAlpha = 1; }
 }
 // cracks at (x, y), opened 0..1
 export function drawCracks(x, y, k, turn = 0) { if (k <= 0 || !vis(x, y, 170)) return; warmBreach(); const w = 330 * (0.3 + 0.7 * ease(k)); ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = Math.min(1, k * 2.2); ctx.drawImage(crackPic, -w / 2, -w / 2, w, w); ctx.restore(); }
@@ -136,7 +138,9 @@ export function drawBreachFlat(k) {
 export function drawMound(k) {
   warmBreach(); const u = clamp(k.t / k.build, 0, 1), x = k.wx, y = Y(k.wy), up = 0.3 + 0.7 * ease(u * 1.15), jit = Math.sin(G.t * 31) * 1.2 * u, w = 200 * (0.62 + 0.42 * up), h = 116 * up * (1 + Math.sin(G.t * 23) * 0.03);
   ctx.drawImage(moundPic, x - w / 2 + jit, y - h * (100 / 116), w, h);
+  puffsOpen();
   for (let i = 0; i < 12; i++) { const q = (G.t * (1.3 + (i % 4) * 0.2) + i * 0.137) % 1, sx = ((i * 47) % 100 / 50 - 1); puff(x + sx * w * 0.42 * (1 + q * 0.3), y - 8 - q * 44 * up, 34 + q * 44, 26 + q * 34, 0.5 * (1 - q) * up); }
+  puffsClose();
 }
 
 // ---------- the inside of its mouth: a wedge between the two jaws, in the head's own space (hinge at 0, 0; the snout along +x) ----------
@@ -157,11 +161,11 @@ const gapeAt = t => 0.12 + 1.02 * ease(span(t, 0.22, 0.8)) - 0.85 * ease(span(t,
 
 export function drawBreach(k) {
   const t = k.t - k.build; if (t < 0 || t > AIR.end) return; warmBreach();
-  const x = ctx, A = arcOf(k), dir = k.bx >= k.ax ? 1 : -1, nose = noseAt(t) * A.len, W = body.body.width, H = body.body.height, sc = ARC.size / W, hg = H * sc, N = 120, J = body.jaw, hingeX = J.hx * sc * ARC.body, hingeY = (J.hy - H / 2) * sc, jawL = ARC.size - J.hx * sc, back = H * 0.33;
+  const x = ctx, A = arcOf(k), dir = k.bx >= k.ax ? 1 : -1, nose = noseAt(t) * A.len, W = body.body.width, H = body.body.height, sc = ARC.size / W, hg = H * sc, N = SLICES, J = body.jaw, hingeX = J.hx * sc * ARC.body, hingeY = (J.hy - H / 2) * sc, jawL = ARC.size - J.hx * sc, back = H * 0.33;
   const ga = Y(k.ay), gb = Y(k.by);
   // the snow it bursts out of, behind it
   const gush = Math.min(1, t * 7) * (1 - span(t, 0.75, 1.5));
-  for (let i = 0; i < 16; i++) { const q = clamp(t * 1.7 - (i % 4) * 0.12, 0, 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 1.05; puff(k.ax + Math.cos(an) * 150 * q, ga - 10 + Math.sin(an) * 170 * q + q * q * 90, 84 + q * 90, 66 + q * 74, 0.72 * (1 - q * q) * gush); }
+  if (gush > 0) { puffsOpen(); for (let i = 0; i < 16; i++) { const q = clamp(t * 1.7 - (i % 4) * 0.12, 0, 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 1.05; puff(k.ax + Math.cos(an) * 150 * q, ga - 10 + Math.sin(an) * 170 * q + q * q * 90, 84 + q * 90, 66 + q * 74, 0.72 * (1 - q * q) * gush); } puffsClose(); }
   // the broken rim of each hole, the far half behind it and the near half in front (raid/camp.js), going as the last of it goes
   const RX = 74, RY = RX * 0.62, rimA = Math.min(1, t * 8) * (1 - span(t, 1.5, 2)), rimB = Math.min(1, Math.max(0, t - AIR.land - 0.01) * 14) * (1 - span(t, AIR.gone - 0.2, AIR.gone + 0.3)), jolt = Math.sin(G.t * 47) * 1.2;
   const rim = near => { for (const [hx, hy, al] of [[k.ax, ga, rimA], [k.bx, gb, rimB]]) if (al > 0) { x.save(); x.translate(hx, hy); if (!near) { x.globalAlpha = al; x.fillStyle = '#0a111c'; x.beginPath(); x.ellipse(0, 0, RX, RY, 0, 0, 7); x.fill(); } rimOf(near, RX, al, jolt); x.restore(); } };
@@ -191,7 +195,8 @@ export function drawBreach(k) {
       const d = nose - (LONG - d0); if (d < -RY - 12 || d > A.len + RY + 12) continue;
       const q = place(d), bend = Math.abs(angDiff(dirAt(A, d - 6), dirAt(A, d + 6))) / 12, wide = dw * (1 + bend * hg * 0.62) + 0.8;       // (wider where it bends, so the outside of the curve has no gaps)
       const thin = thinAt((i + 0.5) / N);
-      x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.scale(1, dir < 0 ? -thin : thin); x.drawImage(body.body, i * sw, 0, sw, back, -wide / 2, (back - H / 2) * sc - back * sc * ARC.fins, wide, back * sc * ARC.fins + 0.5); x.drawImage(body.body, i * sw, back, sw, H - back, -wide / 2, (back - H / 2) * sc, wide, (H - back) * sc); x.restore();
+      x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.scale(1, dir < 0 ? -thin : thin); const [ta, tb] = body.trim[Math.min(99, Math.floor((i + 0.5) * sw / W * 100))];      // (only the part of the slice with anything on it)
+      if (ta < back) x.drawImage(body.body, i * sw, ta, sw, back - ta, -wide / 2, (back - H / 2) * sc - (back - ta) * sc * ARC.fins, wide, (back - ta) * sc * ARC.fins + 0.5); { const t0 = Math.max(back, ta); if (tb > t0) x.drawImage(body.body, i * sw, t0, sw, tb - t0, -wide / 2, (t0 - H / 2) * sc, wide, (tb - t0) * sc); } x.restore();
     }
     // its tail (the picture has none: in the camp the hole always hides that end)
     { const d = nose - LONG + 4; if (d > -30 && d < A.len) { const q = place(d), b = hg * 0.056; x.save(); x.translate(q.x, q.y); x.rotate(q.a); const g = x.createLinearGradient(0, -b * 4, 0, b * 4); g.addColorStop(0, '#33465f'); g.addColorStop(0.5, '#141c29'); g.addColorStop(1, '#2b394b'); x.fillStyle = g; for (const v of [-1, 1]) { x.beginPath(); x.moveTo(b * 1.6, -v * b * 0.5); x.quadraticCurveTo(-b, v * b * 0.9, -b * 3.6, v * b * 4.2); x.quadraticCurveTo(-b * 2.6, v * b * 1.5, -b * 1.5, 0); x.lineTo(b * 1.6, -v * b * 0.4); x.closePath(); x.fill(); } x.restore(); } }
@@ -209,13 +214,16 @@ export function drawBreach(k) {
   rim(1);
   // in front of it: the heap at the hole it came out of, the blocks it threw, and then the same, harder, where it lands
   const blocks = (px, py, u, n, v, wide) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * wide, sp = v * (0.45 + ((i * 31) % 60) / 60), bx = px + Math.cos(an) * sp * u, by = py + Math.sin(an) * sp * u * 1.25 + u * u * sp * 1.18; if (by > py + 46) continue; const sz = 4 + (i % 5) * 2.6; x.save(); x.translate(bx, by); x.rotate(i + u * (i % 2 ? 9 : -7)); x.fillStyle = i % 3 ? '#eaf2fa' : '#9fb4d0'; x.globalAlpha = Math.min(1, (1 - u) * 3); x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.7, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.5, sz * 0.75); x.closePath(); x.fill(); x.fillStyle = 'rgba(70,94,132,.45)'; x.beginPath(); x.moveTo(-sz * 0.5, sz * 0.75); x.lineTo(sz, sz * 0.5); x.lineTo(sz * 0.8, 0); x.lineTo(-sz * 0.6, sz * 0.3); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1; };
+  const h = t - AIR.land - 0.04, e = 1 - Math.pow(1 - clamp(h / 0.75, 0, 1), 3), fade = 1 - span(h, 0.45, AIR.end - AIR.land);
+  puffsOpen();
   for (let i = 0; i < 11; i++) puff(k.ax + ((i * 41) % 100 - 50) * 1.7, ga + 6 - Math.abs(Math.sin(i * 1.9 + t * 5)) * 22, 92, 56, 0.85 * Math.min(1, t * 6) * (1 - span(t, 1.0, 2.1)));
-  blocks(k.ax, ga, t / 0.95, 26, 250, 1.1);
-  const h = t - AIR.land - 0.04; if (h < -0.03) return;
-  const e = 1 - Math.pow(1 - clamp(h / 0.75, 0, 1), 3), fade = 1 - span(h, 0.45, AIR.end - AIR.land);
+  if (h >= -0.03) {
   // the ring of snow driven out along the ground, the wall that goes up round it, the cloud that settles
   for (let i = 0; i < 26; i++) { const an = i / 26 * 6.283, r = 34 + e * 190; puff(k.bx + Math.cos(an) * r, gb + Math.sin(an) * r * 0.62, 96, 58, 0.62 * (1 - e)); }
   for (let i = 0; i < 22; i++) { const an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 1.25, v = 60 + (i % 6) * 26, u = 1 - Math.pow(1 - clamp(h / 1.1, 0, 1), 2.4); puff(k.bx + Math.cos(an) * v * u * 1.3, gb - 8 + Math.sin(an) * v * u + span(h, 0.7, 1.7) * 26, 74 + u * 76, 60 + u * 60, 0.78 * fade); }
   for (let i = 0; i < 9; i++) puff(k.bx + ((i * 41) % 100 - 50) * 1.5, gb + 10 - Math.abs(Math.sin(i * 1.7 + h * 4)) * 16, 104, 58, 0.9 * Math.min(1, (h + 0.03) * 20) * fade);
-  blocks(k.bx, gb, h / 1.05, 34, 300, 1.25);
+  }
+  puffsClose();
+  blocks(k.ax, ga, t / 0.95, 26, 250, 1.1);
+  if (h >= -0.03) blocks(k.bx, gb, h / 1.05, 34, 300, 1.25);
 }

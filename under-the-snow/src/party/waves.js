@@ -62,7 +62,7 @@ export function updateWaves(dt) {
 // While you are making a noise that is how far this noise carries (step inside the ring, or let
 // the ring reach you, and you are heard: it turns red). While you are silent it is a faint dashed
 // ring at the distance a full walk would be heard from, so you can see how close a walk can take you.
-function drawHearRings() {
+export function drawHearRings() {
   if (G.mode !== 'play' || !partyShows('hearRing')) return;
   const p = G.player, loud = G.loud > 0, want = hearRange(loud ? G.loud : 1);
   for (const b of G.beasts) {
@@ -83,8 +83,9 @@ function drawHearRings() {
 // widening as it travels and fading out where the sound stops carrying. A mid blue reads on lit
 // snow and in the dark alike; red means a leviathan is inside this noise.
 const BAND = [1, 0.74, 0.5, 0.27];
-export function drawWaves() {
-  drawHearRings();
+// (`ctx` here is the night's own small canvas, core/night.js: they are wide and soft, and the one copy of the night to the screen
+// carries them. The sharp rings of the scientist's instruments are drawn on the screen: drawHearRings)
+export function drawWaves(ctx) {
   if (WAVES.style === 'off') return;
   const arcs = WAVES.style === 'arcs';
   ctx.lineCap = 'butt';

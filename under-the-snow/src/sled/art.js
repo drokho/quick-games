@@ -5,6 +5,7 @@
 // and costs one image copy a frame.
 import { K, S, Y, ctx, dpr } from '../core/view.js';
 import { clamp } from '../core/util.js';
+import { G } from '../core/state.js';
 import { LOOKS } from '../party/figure.js';
 import { litPicture } from '../party/light.js';
 import { hash, lit, moved, paint } from '../monsters/art/mesh3d.js';
@@ -107,16 +108,20 @@ function make(h, lean, load, on, px, who, by) {
 const keyOf = (h, lean, load, on, who, by) => h + '|' + lean + '|' + load + '|' + (on ? 1 : 0) + (who || '') + (by ? '<' + by : '');
 function pic(h, lean, load, on, who, by) {
   const id = keyOf(h, lean, load, on, who, by), px = pxNow(); let p = pics.get(id);
-  if (!p || Math.abs(p.px - px) > 0.26) { p = make(h, lean, load, on, px, who, by); pics.set(id, p); }
+  if (!p || p.px < px * 0.84 || p.px > px * 1.9) { p = make(h, lean, load, on, px, who, by); pics.set(id, p); }
   return p;
 }
+// The pictures of one of these, as jobs to be worked through while nothing is moving (core/soft.js inTurn): the headings within
+// `half` steps of `a`, straight and leaning. For the raid, raid/camp.js and raid/sleds.js.
+export function sledJobs(who, by, a, half) { const out = [], h0 = headingOf(a); for (let d = 0; d <= half; d++) for (const h of d ? [h0 + d, h0 - d] : [h0]) for (const l of [0, -1, 1]) out.push(() => pic((h + HEADINGS) % HEADINGS, l, 0, true, who, by)); return out; }
 // gets the common ones ready a few at a time, so the first turn doesn't stop to paint (call while a card or the briefing is up)
+const want = []; let warming = 0;       // (one line for everybody's: four machines' worth made side by side took a quarter of a slow phone's time)
 export function prewarmSled(who, by) {
-  const want = []; for (const l of [0, -1, 1]) for (let h = 0; h < HEADINGS; h++) want.push([h, l, 0, true, who, by]);
+  for (const l of [0, -1, 1]) for (let h = 0; h < HEADINGS; h++) want.push([h, l, 0, true, who, by]);
   if (!who && !by)
   for (let h = 0; h < HEADINGS; h++) want.push([h, 0, 0, false]);
-  const step = () => { const t = performance.now(); while (want.length && performance.now() - t < 6) pic(...want.shift()); if (want.length) setTimeout(step, 20); };
-  setTimeout(step, 30);
+  const step = () => { warming = 0; const t = performance.now(); while (want.length && performance.now() - t < 6) pic(...want.shift()); if (want.length) warming = setTimeout(step, G.mode === 'play' ? 110 : 20); };
+  if (!warming) warming = setTimeout(step, 30);
 }
 export const headingOf = a => ((Math.round(a / (Math.PI * 2) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 // The machine with its ground point at (x, y): a = heading, lean -1..1, load 0..2, on = you are on it.

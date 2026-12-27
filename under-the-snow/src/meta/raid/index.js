@@ -21,7 +21,9 @@ import { bonusesNow, everyone, freedHome } from '../progress.js';
 import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
-import { CINE_LEN, campJump } from '../../raid/camp.js';
+import { CINE_LEN, campJump, campReady } from '../../raid/camp.js';
+import { dressMate, rideReady } from '../../raid/sleds.js';
+import { prewarmMission } from '../../party/figure.js';
 import { RAID_DEV, fled, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
 
 let root = null, hooks = {}, runNo = 0;
@@ -50,6 +52,7 @@ export function runRaid(snap) {
 // THE CUTSCENE, in the game's own view of the camp (raid/camp.js `updateCamp` is its script): the engine plays it with
 // no HUD (body.cine), behind letterbox bars. Its words, Skip (once it has been seen) and the Run button at the end are
 // put over it here. When it ends the mission is over and nothing of it is left.
+const READY_MS = 5000, crewsOf = cast => [['mech', 'mate'], ['pilot', 'medic']].map(q => q.filter(k => cast.ids[k])).filter(q => q.length);
 async function playCine(cast, crowd, skippable) {
   const def = { ...RAID_LEVEL, id: 'raid-cine', name: 'The raid', cine: true, camp: { tracks: freedHome() }, mapSize: [2400, 3000], monsters: [], people: [{ type: 'sci' }], attempt: {}, escape: { type: 'helicopter' },
     cineCast: ['mech', 'mate', 'pilot', 'medic', 'sci'].filter(k => cast.ids[k]), cineMate: cast.mate, cineCrowd: crowd, cineNames: cast.names,
@@ -58,10 +61,13 @@ async function playCine(cast, crowd, skippable) {
   const cap = el('p', { class: 'cineCap', 'aria-live': 'polite' }), run = el('button', { class: 'mBtn cineRun', id: 'mRaidNext', type: 'button', text: 'Ride', hidden: true, onclick: () => quitMission(false) });
   const skip = skippable ? el('button', { class: 'raidSkip cineSkip', id: 'mRaidSkip', type: 'button', text: 'Skip', onclick: () => { skipped = true; quitMission(false); } }) : null;
   const over = el('div', { class: 'cineOver' }, cap, run, skip);
-  def.cineOn = { cap: text => { cap.textContent = text; cap.classList.toggle('on', !!text); }, end: () => { run.hidden = false; if (skip) skip.hidden = true; } };
+  def.cineOn = { cap: text => { cap.textContent = text; cap.classList.toggle('on', !!text); }, end: () => { run.hidden = false; if (skip) skip.hidden = true; setTimeout(() => rideReady(crewsOf(cast), 60000), 50); } };
   hideRaid(); hooks.hideAll(); document.body.classList.add('cine'); document.body.append(over);
   if (window.__test) window.__test.raidCut = { t: () => (G.raid ? G.raid.t : 0), seek: v => { if (v >= CINE_LEN - 2) campJump(); }, speed: () => {}, end: () => quitMission(false), len: CINE_LEN, state: () => (G.raid ? { phase: G.raid.phase, n: G.raid.n, wreck: G.raid.wreck, cap: G.raid.cap } : null) };
   const mine = ++runNo; hooks.running(true);
+  // (dark for a moment while the big pictures are made: it must not stop to make them once people are running)
+  def.cineOn.cap('The camp. Everyone you brought home.');
+  dressMate(cast.mate); prewarmMission([...new Set([...def.cineCast, ...crowd])]); await campReady(crewsOf(cast), READY_MS); if (mine !== runNo) { over.remove(); return 'gone'; }
   try { await startMission(def, { showResult: false, drop: false }); } catch (e) { console.warn('[under-the-snow] raid scene', e); }
   hooks.running(false);
   document.body.classList.remove('cine'); over.remove(); if (window.__test) delete window.__test.raidCut;
@@ -98,6 +104,7 @@ async function descent(snap) {
   }
   const mine = ++runNo;
   hooks.running(true);
+  if (def.ride) { dressMate(cast.mate); await rideReady(crewsOf(cast), READY_MS); if (mine !== runNo) return; }
   let run;
   try { run = snap ? resumeMission(def, snap, { showResult: false, keep: { raid: true } }) : startMission(def, { showResult: false, drop: false, keep: { raid: true } }); }
   catch (e) { console.warn('[under-the-snow] the descent was not resumed', e); hooks.running(false); dropMission(); descent(null); return; }

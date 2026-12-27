@@ -14,23 +14,27 @@ import farArt from '../art/gen/far.webp';
 import { HUT_D, HUT_H, HUT_W } from '../world/buildings.js';
 import { draw } from '../core/render.js';
 import { borrowLevel } from '../level.js';
+import { warmNight } from '../core/night.js';
+import { inTurn, puff as mist, puffsClose, puffsOpen, trims, warmPuffs } from '../core/soft.js';
 import { RAID_LEVEL } from '../levels/raid.js';
 import { paintGiant } from '../meta/raid/scenes.js';
 import { spawnMonster } from '../monsters/index.js';
-import { SEIZE_TIME, seize } from '../party/losses.js';
+import { SEIZE_TIME, drawFurrow, drawScuff, seize } from '../party/losses.js';
 import { noiseHit, sfx, sledEngine } from '../core/audio.js';
 import { puff as dust } from '../core/fx.js';
 import { drawCan } from '../world/items.js';
 import { PACE } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { placeCocoons } from '../world/cocoons.js';
-import { drawFire as burn, drawFireBed } from '../art/fire.js';
+import { drawFire as burn, drawFireBed, fireJobs } from '../art/fire.js';
+import { pump, waiting } from '../monsters/art/sprites.js';
+import { stats as figures } from '../party/figure.js';
 import { drawGen, genMeta, genReady } from '../world/gen.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { sceneryFits } from '../world/props.js';
 import { terrainLayout } from '../world/terrain/index.js';
 import { runSolo, scriptTake } from './descent.js';
-import { drawSledAt, drawSledShadow, prewarmSled } from '../sled/art.js';
+import { drawSledAt, drawSledShadow, sledJobs } from '../sled/art.js';
 import { dressMate } from './sleds.js';
 
 export const PLAN = {
@@ -123,9 +127,24 @@ export function campSetup() {
   dressMate(lv.cineMate);
   const inCast = (...k) => k.filter(id => cast.includes(id));
   R.sleds = PL.sleds.map((q, i) => ({ ...at(q), a: q[2], v: 0, lean: 0, lamp: false, front: null, back: null, crew: [inCast('mech', 'mate'), ['you', ...inCast('sci')], inCast('pilot', 'medic')][i], w: i }));
-  prewarmSled('sci'); for (const q of R.sleds) if (q.crew.length && q.crew[0] !== 'you') prewarmSled(q.crew[1] || null, q.crew[0]);
   R.left = 1 + cast.length; R.rnd = rng(5); G.hauls = []; R.hunt = []; R.paths = [];
   frame(R, 0, 0, 1);
+}
+
+// Everything the scene will need that takes long to paint, made before it starts (meta/raid/index.js waits for this behind a dark
+// screen, `most` ms at the longest): painted when it was first wanted, the giant stopped the picture for a third of a second just
+// as it came up. `crews`: [front, back] of the two machines that are not yours.
+export async function campReady(crews, most) {
+  wantFar(); warmPuffs(); const t0 = performance.now(), left = () => Math.max(0, most - (performance.now() - t0));
+  while (!(genReady() && farImg.complete) && left() > 0) await new Promise(go => setTimeout(go, 40));
+  const down = Math.PI / 2, monsters = () => { if (waiting()) { pump(10); jobs.push(monsters); } }, px = campScale(W, H * 0.82) * 1.18 * dpr;
+  const jobs = [warmNight, ...fireJobs(), () => { if (farImg.complete && farImg.naturalWidth) farOf(); }, () => { if (!giantPic) { giantFor = Math.max(700, Math.round(540 * px / 1.18)); giantPic = paintGiant(giantFor); } }, () => { if (!giantPic.trim) giantPic.trim = trims(giantPic.body, 30); }, () => { if (!rims) makeRims(); }, () => { if (!CRACKS) CRACKS = makeCracks(); },
+    monsters, ...sledJobs('sci', null, down, 3), ...crews.flatMap(([a, b]) => sledJobs(b || null, a, down, 3))];
+  await inTurn(jobs, left());
+  // (a slow phone does not get through them all: the rest one at a time while everyone is still sitting round the fire)
+  const rest = () => { const j = jobs.shift(); if (!j || (G.raid && G.raid.tB != null)) return; try { j(); } catch (e) { /* made when it is wanted */ } setTimeout(rest, 90); };
+  if (jobs.length) setTimeout(rest, 300);
+  while (figures.queued > 0 && left() > 0) await new Promise(go => setTimeout(go, 30));
 }
 
 // ---------- the camp screen's picture ----------
@@ -403,9 +422,9 @@ function makeCracks() {
   return list;
 }
 // one crack, opened as far as L along it: heaved snow either side, the dark gap narrowing to its tip, a lit lip
-function fissure(c, pts, len, w, L) {
+function fissure(x, c, pts, len, w, L) {
   if (L <= 2) return null;
-  const x = ctx, left = [], right = [], mid = []; let tip = null;
+  const left = [], right = [], mid = []; let tip = null;
   for (let i = 0; i < pts.length; i++) {
     let q = pts[i];
     if (q.d > L) { const p0 = pts[i - 1], k = (L - p0.d) / (q.d - p0.d); q = { x: p0.x + (q.x - p0.x) * k, y: p0.y + (q.y - p0.y) * k, d: L }; }
@@ -423,8 +442,8 @@ function fissure(c, pts, len, w, L) {
   x.strokeStyle = 'rgba(252,254,255,.9)'; x.lineWidth = 1.8; line(left, -0.8); x.stroke();                    // the lip that catches the light
   return tip;
 }
-function drawBreak(R, tt) {
-  const c = R.fire, x = ctx; if (!CRACKS) CRACKS = makeCracks();
+function drawBreak(x, R, tt) {
+  const c = R.fire; if (!CRACKS) CRACKS = makeCracks();
   const n = CRACKS.length; R.tips = [];
   // the slabs: the ground between two cracks, near the hole, breaks off, tilts and slides in
   for (let i = 0; i < n; i++) {
@@ -444,9 +463,9 @@ function drawBreak(R, tt) {
   { const k = ease(span(tt, 0, 0.7)), g = x.createRadialGradient(c.x, c.y, 6, c.x, c.y, HOLE + 6); g.addColorStop(0, `rgba(5,8,14,${0.96 * k})`); g.addColorStop(0.86, `rgba(14,22,36,${0.9 * k})`); g.addColorStop(1, 'rgba(30,44,66,0)'); x.fillStyle = g; x.beginPath(); x.arc(c.x, c.y, HOLE + 6, 0, 7); x.fill(); }
   // the cracks, out from the hole, each with its branches
   for (const cr of CRACKS) {
-    const L = Math.min(cr.len, (tt - cr.t0) * CRACK_V), tip = fissure(c, cr.pts, cr.len, cr.w, L);
+    const L = Math.min(cr.len, (tt - cr.t0) * CRACK_V), tip = fissure(x, c, cr.pts, cr.len, cr.w, L);
     if (tip && L < cr.len) R.tips.push({ x: c.x + tip.x, y: c.y + tip.y });
-    for (const kid of cr.kids) { const Lk = Math.min(kid.len, L - kid.at), t2 = fissure(c, kid.pts, kid.len, kid.w, Lk); if (t2 && Lk > 2 && Lk < kid.len) R.tips.push({ x: c.x + t2.x, y: c.y + t2.y }); }
+    for (const kid of cr.kids) { const Lk = Math.min(kid.len, L - kid.at), t2 = fissure(x, c, kid.pts, kid.len, kid.w, Lk); if (t2 && Lk > 2 && Lk < kid.len) R.tips.push({ x: c.x + t2.x, y: c.y + t2.y }); }
     // blocks of snow and ice thrown up along it, lying where they fell
     for (let i = 2; i < cr.pts.length; i += 2) { const q = cr.pts[i]; if (q.d > L - 20) break; const sz = 4 + ((i * 7 + cr.len | 0) % 5) * 1.6, sd = i % 4 ? 1 : -1; x.save(); x.translate(c.x + q.x + sd * (cr.w + 6), c.y + q.y + sd * 5); x.rotate(i * 1.7 + cr.a0); x.fillStyle = 'rgba(70,96,136,.4)'; x.fillRect(-sz + 1.5, -sz * 0.5 + 2, sz * 2, sz); x.fillStyle = i % 3 ? '#e4ecf5' : '#b3c4da'; x.fillRect(-sz, -sz * 0.5, sz * 2, sz); x.restore(); }
   }
@@ -463,19 +482,60 @@ const TRACKS = [
   [[-330, -196], [-216, -212], [-168, -240], [-196, -282], [-330, -300]], [[330, -206], [220, -200], [172, -232], [196, -276], [330, -290]],
   [[150, 440], [120, 372], [70, 300], [40, 350], [46, 440]]
 ];
-function drawTracks(n) {
-  const x = ctx;
+function drawTracks(x, n) {
   for (const P of TRACKS.slice(0, n)) {
     const [a, b, c, d, e] = P.map(at), line = () => { x.beginPath(); x.moveTo(a.x, a.y); x.quadraticCurveTo(b.x, b.y, c.x, c.y); x.quadraticCurveTo(d.x, d.y, e.x, e.y); };
     x.strokeStyle = 'rgba(250,253,255,.62)'; x.lineWidth = 18; line(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.42)'; x.lineWidth = 11; line(); x.stroke(); x.strokeStyle = 'rgba(58,80,116,.34)'; x.lineWidth = 4.5; line(); x.stroke();
   }
 }
+function drawTrodden(x, c) {
+  // the way up into the trees: a trodden groove
+  const way = () => { x.beginPath(); x.moveTo(c.x - 12, c.y - 60); x.bezierCurveTo(c.x - 60, c.y - 170, c.x + 2, c.y - 270, c.x - 34, c.y - 40 + HORIZON); };
+  x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke();
+  drawTracks(x, (G.level.camp && G.level.camp.tracks) || 0);
+}
+function drawPath(x, q) {
+  const P = q.pts; if (P.length < 2) return;
+  const line = () => { x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); };
+  x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = 'rgba(250,253,255,.7)'; x.lineWidth = 19; line(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.42)'; x.lineWidth = 12; line(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.3)'; x.lineWidth = 4.5; line(); x.stroke();
+}
+// THE GROUND OF THE SCENE, KEPT. Everything that has marked the snow and will not change again (the trodden way, the furrows of
+// those that have gone, the churned snow, the cracks once they have run, the wrecks once they lie there) is drawn once on a picture
+// of the ground round the camp, and that is copied to the screen: drawn afresh, line by line, it was a third of every frame by
+// the end. What is still moving is drawn over it as before. The cracks, while they run, are redrawn on a picture of their own
+// BREAK_EVERY seconds.
+const MAT = { x: -620, y: -470, w: 1240, h: 1150 }, BREAK_EVERY = 0.07;
+let matPic = null, breakPic = null;
+function matCanvas(c, was, less = 1) {
+  const k = campScale(W, H * 0.82) * 1.12 * Math.min(1.5, window.devicePixelRatio || 1) * less, w = Math.round(MAT.w * k), h = Math.round(MAT.h * k * K), o = was || document.createElement('canvas');
+  if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
+  const x = o.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(k, 0, 0, k * K, -(c.x + MAT.x) * k, -(c.y + MAT.y) * k * K); x.lineCap = 'round'; x.lineJoin = 'round'; return { c: o, x, k };
+}
+// (the part of it that is on the screen)
+function copyMat(m, c) {
+  const x0 = Math.max(cam.x - 30, c.x + MAT.x), y0 = Math.max(cam.y - 30, c.y + MAT.y), x1 = Math.min(cam.x + VW + 30, c.x + MAT.x + MAT.w), y1 = Math.min(cam.y + VH + 30, c.y + MAT.y + MAT.h); if (x1 <= x0 || y1 <= y0) return;
+  ctx.drawImage(m.c, (x0 - c.x - MAT.x) * m.k, (y0 - c.y - MAT.y) * m.k * K, (x1 - x0) * m.k, (y1 - y0) * m.k * K, x0, y0, x1 - x0, y1 - y0);
+}
+const flatOn = (x, q) => { const s = genMeta(q.n); if (!s || !s.mips) return; const hh = q.w * s.h / s.w; x.drawImage(s.mips[0], q.x - q.w * s.ax, q.y - hh / 2, q.w, hh); };
+function layMat(R) {
+  const c = R.fire, tt = R.wreck ? 99 : R.tB != null ? R.t - R.tB : -1;
+  if (!R.mat || R.mat !== matPic || R.matWreck !== !!R.wreck) { matPic = R.mat = matCanvas(c, matPic && matPic.c); R.matWreck = !!R.wreck; R.matBreak = false; drawTrodden(matPic.x, c); }
+  const M = R.mat.x;
+  for (const q of R.paths || []) if (!q.kept && !G.beasts.includes(q.m) && !(G.away || []).some(a => a.m === q.m)) { drawPath(M, q); q.kept = true; }
+  for (const q of G.furrows) if (!q.kept) { if (q.len !== q.pts.length) { q.len = q.pts.length; q.since = R.t; } else if (R.t - q.since > 0.6) { drawFurrow(M, q); q.kept = true; } }
+  for (const q of G.scuffs) if (!q.kept && G.t - q.t > 0.6) { drawScuff(M, q); q.kept = true; }
+  if (tt > 2.45 && !R.matBreak) { drawBreak(M, R, tt); R.matBreak = true; R.tips = []; for (const q of R.wrecks) q.kept = false; }
+  if (R.matBreak) for (const q of R.wrecks) if (!q.kept && q.n !== 'wreck-mast' && genMeta(q.n) && genMeta(q.n).mips && (!q.t0 || R.t - q.t0 > 0.55 || R.wreck)) { flatOn(M, q); q.kept = true; }
+  copyMat(R.mat, c);
+  if (tt >= 0 && !R.matBreak) {
+    if (!R.brk || R.t - R.brk > BREAK_EVERY) { R.brk = R.t; breakPic = matCanvas(c, breakPic && breakPic.c, 0.62);      // (smaller while it is all shaking: the finished one is laid down sharp)
+      drawBreak(breakPic.x, R, tt); }
+    copyMat(breakPic, c);
+  }
+}
 export function drawCampFlat() {
   const R = G.raid; if (!R || !R.cine) return;
-  const c = R.fire, x = ctx;
-  // the way up into the trees: a trodden groove
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  const way = () => { x.beginPath(); x.moveTo(c.x - 12, c.y - 60); x.bezierCurveTo(c.x - 60, c.y - 170, c.x + 2, c.y - 270, c.x - 34, c.y - 40 + HORIZON); };
+  const c = R.fire, x = ctx, mat = !R.still && !R.base; x.lineCap = 'round'; x.lineJoin = 'round';
   if (R.base) {
     // the airstrip: cleared tarmac with snow blown across it, a broken centre line
     const sy = c.y - 40 + BASE_PLAN.strip, g = x.createLinearGradient(0, sy - 40, 0, sy + 40); g.addColorStop(0, 'rgba(60,72,90,0)'); g.addColorStop(0.14, 'rgba(44,54,70,.94)'); g.addColorStop(0.86, 'rgba(38,48,62,.94)'); g.addColorStop(1, 'rgba(60,72,90,0)');
@@ -483,20 +543,14 @@ export function drawCampFlat() {
     x.fillStyle = 'rgba(226,234,244,.22)'; for (let i = 0; i < 60; i++) x.fillRect(c.x - 1080 + ((i * 197) % 2160), sy - 30 + ((i * 53) % 60), 30 + (i % 5) * 16, 2.4);
     x.fillStyle = 'rgba(232,238,246,.7)'; for (let i = -18; i <= 18; i++) x.fillRect(c.x + i * 60 - 14, sy - 1.6, 28, 3.2);
   }
-  else { x.strokeStyle = 'rgba(250,253,255,.5)'; x.lineWidth = 22; way(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.34)'; x.lineWidth = 14; way(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.2)'; x.lineWidth = 5; way(); x.stroke(); }
-  if (!R.base) drawTracks((G.level.camp && G.level.camp.tracks) || 0);
+  else if (mat) layMat(R); else drawTrodden(x, c);
   drawCansFlat(R);
   for (const P of R.tracks || []) if (P && P.length > 1) for (const [w, col] of [[11, 'rgba(104,130,166,.34)'], [4.5, 'rgba(244,248,252,.45)']]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); x.stroke(); }
   for (const q of R.sleds || []) drawSledShadow(q.x, q.y, q.a);
-  for (const q of R.paths || []) {
-    const P = q.pts; if (P.length < 2) continue;
-    const line = () => { x.beginPath(); P.forEach((o, i) => (i ? x.lineTo(o.x, o.y) : x.moveTo(o.x, o.y))); };
-    x.strokeStyle = 'rgba(250,253,255,.7)'; x.lineWidth = 19; line(); x.stroke(); x.strokeStyle = 'rgba(92,120,158,.42)'; x.lineWidth = 12; line(); x.stroke(); x.strokeStyle = 'rgba(64,88,124,.3)'; x.lineWidth = 4.5; line(); x.stroke();
-  }
-  if (R.tB != null) drawBreak(R, R.wreck ? 99 : R.t - R.tB);
+  for (const q of R.paths || []) if (!q.kept) drawPath(x, q);
   x.fillStyle = 'rgba(40,60,96,.3)';
   for (const q of R.props) if (!q.gone && !q.flat) { const sw = q.tower ? 12 : q.w * 0.5; x.beginPath(); x.ellipse(q.x + 4, q.y + 2, sw, sw * 0.4, 0, 0, 7); x.fill(); }
-  for (const q of R.wrecks) { if (q.n === 'wreck-mast') continue; x.globalAlpha = q.t0 ? ease(span(R.t, q.t0, q.t0 + 0.5)) : 1; flatGen(q.n, q.x, q.y, q.w); x.globalAlpha = 1; }
+  for (const q of R.wrecks) { if (q.kept) continue; if (q.n === 'wreck-mast') continue; x.globalAlpha = q.t0 ? ease(span(R.t, q.t0, q.t0 + 0.5)) : 1; flatGen(q.n, q.x, q.y, q.w); x.globalAlpha = 1; }
 }
 function drawMast(R) {
   const m = at(PLAN.mast), x = ctx, gy = Y(m.y);
@@ -539,6 +593,7 @@ function makeRims() {
   });
   rims = both.map(([c]) => { const o = document.createElement('canvas'); o.width = c.width / P; o.height = c.height / P; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); return o; });
 }
+export const warmRims = () => { if (!rims) makeRims(); };
 export function rimOf(near, rx, a, jolt) {
   if (a <= 0) return; if (!rims) makeRims();
   const s = rx / HOLE; ctx.globalAlpha = a; ctx.drawImage(rims[near], -RIM.ox * s, -RIM.oy * s + (near ? jolt : -jolt), RIM.w * s, RIM.h * s); ctx.globalAlpha = 1;
@@ -554,12 +609,12 @@ export function drawGiant(o) {
 function giantAt(o, z) {
   const x = ctx, t = o.t, tt = o.tt, hole = { x: 0, y: 0 }, Lw = 540, N = 30, still = 1 - (o.down || 0);
   const need = Math.max(700, Math.round(Lw * S * dpr));
-  if (!giantPic || Math.abs(giantFor - need) > 40) { giantPic = paintGiant(need); giantFor = need; }
+  if (!giantPic || need > giantFor + 260) { giantPic = paintGiant(need); giantPic.trim = trims(giantPic.body, 30); giantFor = need; }
   const E = Lw * 0.86 * (1 - Math.exp(-tt * 1.9) * Math.cos(tt * 2.6)) * Math.min(1, tt * 3) * still;
   const lean = -0.34 * Math.min(1, tt * 0.7) + Math.sin(tt * 2.3) * 0.13 * Math.exp(-tt * 0.35), whip = Math.sin(tt * 4.2 - 0.6) * 0.5 * Math.exp(-tt * 0.7);
   const sc = Lw / giantPic.body.width, hgt = giantPic.body.height * sc, sw = giantPic.body.width / N;
   const on = d => { let px = hole.x, py = hole.y, an = -Math.PI / 2; const n = 12; for (let i = 1; i <= n; i++) { const dd = d * i / n, k = dd / Lw; an = -Math.PI / 2 + lean * k * 1.6 + whip * k * k * 1.4 + Math.sin(k * 5 - tt * 3.4) * 0.09 * k; px += Math.cos(an) * d / n; py += Math.sin(an) * d / n; } return { x: px, y: py, an }; };
-  for (let i = 0; i < 14; i++) puff(hole.x + Math.cos(i * 0.9 + t * 0.5) * 100, hole.y - 30 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 90, 150, 104, 0.34);
+  puffsOpen(); for (let i = 0; i < 14; i++) mist(hole.x + Math.cos(i * 0.9 + t * 0.5) * 100, hole.y - 30 - Math.abs(Math.sin(i * 1.3 + t * 3.1)) * 90, 150, 104, 0.34); puffsClose();
   // the hole: dark, with the far side of its broken rim behind the body and the near side in front, so that where the body
   // goes down is never seen (rimOf). It opens as the giant comes and is there until the last of it has gone.
   const grow = ease(span(tt, -0.02, 0.4)), sunk = 1 - span(o.down || 0, 0.9, 1), rx = HOLE * (0.45 + 0.55 * grow), ry = rx * K, jolt = Math.sin(t * 47) * 1.2 * Math.exp(-tt * 0.8);
@@ -571,7 +626,7 @@ function giantAt(o, z) {
   for (let i = -7; i < N - headN; i++) {                      // (below its end the first slice is repeated: there is always more of it down the hole)
     const mid = (i + 0.5) / N * Lw, d = E - (Lw - mid), src = Math.max(0, i), far = i === N - headN - 1 ? 4 : 1; if (d < -HOLE * K - 12) continue;
     const q = d < 0 ? { x: hole.x, y: hole.y - d, an: -Math.PI / 2 } : on(d);
-    x.save(); x.translate(q.x, q.y); x.rotate(q.an); x.drawImage(giantPic.body, Math.max(0, src * sw - lap), 0, sw + lap * (1 + far), giantPic.body.height, -Lw / N / 2 - lap * sc, -hgt / 2, Lw / N + lap * (1 + far) * sc, hgt); x.restore();
+    x.save(); x.translate(q.x, q.y); x.rotate(q.an); const [ta, tb] = giantPic.trim[src]; x.drawImage(giantPic.body, Math.max(0, src * sw - lap), ta, sw + lap * (1 + far), tb - ta, -Lw / N / 2 - lap * sc, -hgt / 2 + ta * sc, Lw / N + lap * (1 + far) * sc, (tb - ta) * sc); x.restore();
   }
   { const x0 = (N - headN) / N * Lw, d0 = E - (Lw - x0); if (d0 > -Lw * headN / N) {
     const q = d0 < 0 ? { x: hole.x, y: hole.y - d0, an: -Math.PI / 2 } : on(d0), hw = headN / N * Lw, open = (0.1 + 0.3 * ease(span(tt, 0.15, 0.9)) + Math.sin(tt * 5) * 0.04) * (1 - 0.3 * span(tt, 1.6, 2.4));
@@ -593,12 +648,14 @@ function giantAt(o, z) {
   rimOf(1, rx, sunk, jolt);
   x.fillStyle = 'rgba(226,238,250,.8)'; for (let i = 0; i < 80; i++) { const k = ((t * (0.7 + (i % 5) * 0.12) + i * 0.137) % 1), q = on(Math.max(0, E * (0.15 + ((i * 13) % 80) / 100))); if (q.y + k * k * 210 > hole.y - 8) continue; x.globalAlpha = 0.7 * (1 - k); x.fillRect(q.x + ((i * 29) % 76) - 38, q.y + k * k * 210, 1.6, 6 + k * 11); } x.globalAlpha = 1;
   const gush = Math.min(1, tt * 4) * (1 - 0.35 * span(tt, 1.6, 2.6)) * (o.down != null ? Math.min(1, still * 1.6 + 0.12) : 1);
-  for (let i = 0; i < 46; i++) { const k = ((t * (1.1 + (i % 7) * 0.13) + i * 0.071) % 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 0.95, v = 116 + (i % 6) * 44, px = hole.x + Math.cos(an) * v * k * 1.25, py = hole.y - 8 + Math.sin(an) * v * k * 1.5 + k * k * 150; puff(px, py, 70 + k * 90, 56 + k * 66, 0.42 * (1 - k * k) * gush); }
+  puffsOpen();
+  for (let i = 0; i < 46; i++) { const k = ((t * (1.1 + (i % 7) * 0.13) + i * 0.071) % 1), an = -Math.PI / 2 + ((i * 37) % 100 - 50) / 50 * 0.95, v = 116 + (i % 6) * 44, px = hole.x + Math.cos(an) * v * k * 1.25, py = hole.y - 8 + Math.sin(an) * v * k * 1.5 + k * k * 150; mist(px, py, 70 + k * 90, 56 + k * 66, 0.42 * (1 - k * k) * gush); }
+  for (let i = 0; i < 18; i++) { const an = i * 1.1 - t * 0.3, rr = 50 + (i % 4) * 17; mist(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K * 0.8 - 6 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 34, 120 + (i % 3) * 22, 70 + (i % 5) * 9, 0.4 * gush); }
+  // the ring of thrown snow running out across the camp
+  { const rk = span(tt, 0.2, 2.6); if (rk > 0 && rk < 1) for (let i = 0; i < 34; i++) { const an = i / 34 * 6.283, rr = HOLE - 14 + rk * 330; mist(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K, 90, 46, 0.55 * (1 - rk)); } }
+  puffsClose();
   for (let i = 0; i < 26; i++) { const k = ((t * (0.9 + (i % 5) * 0.15) + i * 0.19) % 1), an = -Math.PI / 2 + ((i * 53) % 100 - 50) / 50 * 1.15, v = 150 + (i % 7) * 38, px = hole.x + Math.cos(an) * v * k * 1.4, py = hole.y - 10 + Math.sin(an) * v * k * 1.7 + k * k * 260, sz = 4 + (i % 4) * 2.8;
     x.save(); x.translate(px, py); x.rotate(i + k * 6); x.globalAlpha = (1 - k) * gush; x.fillStyle = i % 4 ? '#c9d8ea' : '#8fa6c2'; x.beginPath(); x.moveTo(-sz, -sz * 0.6); x.lineTo(sz * 0.8, -sz * 0.8); x.lineTo(sz, sz * 0.5); x.lineTo(-sz * 0.6, sz * 0.7); x.closePath(); x.fill(); x.restore(); } x.globalAlpha = 1;
-  for (let i = 0; i < 18; i++) { const an = i * 1.1 - t * 0.3, rr = 50 + (i % 4) * 17; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K * 0.8 - 6 - Math.abs(Math.sin(i * 1.9 + t * 4)) * 34, 120 + (i % 3) * 22, 70 + (i % 5) * 9, 0.4 * gush); }
-  // the ring of thrown snow running out across the camp
-  { const rk = span(tt, 0.2, 2.6); if (rk > 0 && rk < 1) for (let i = 0; i < 34; i++) { const an = i / 34 * 6.283, rr = HOLE - 14 + rk * 330; puff(hole.x + Math.cos(an) * rr, hole.y + Math.sin(an) * rr * K, 90, 46, 0.55 * (1 - rk)); } }
 }
 // standing things (world x, screen-squashed y), sorted with everything else by `put`
 export function drawCampUp(put) {
@@ -669,6 +726,8 @@ export function campLights(pool) {
   if (R.tB != null) { const k = ease(span(R.t - R.tB, 0, 0.8)); pool(c.x, c.y - 300, 560, 0.72 * k); pool(c.x, c.y, 330, 0.8 * k); }
   else if (R.t > T.signs && R.t < T.come + 3) { const k = ease(span(R.t, T.signs, T.signs + 1.5)) * (1 - ease(span(R.t, T.come + 1, T.come + 3))); SPAWN.forEach(([dx, dy]) => pool(c.x + dx, c.y - 40 + dy - 90, 230, 0.42 * k)); }
 }
+const glows = {};
+function glowPic(id, stops) { if (glows[id]) return glows[id]; const o = glows[id] = document.createElement('canvas'); o.width = o.height = 192; const g = o.getContext('2d'), q = g.createRadialGradient(96, 96, 2, 96, 96, 96); for (const [k, c] of stops) q.addColorStop(k, c); g.fillStyle = q; g.fillRect(0, 0, 192, 192); return o; }
 // drawn over the dark (upright space): snow coming down out of the trees in lines that move toward the camp, and the
 // mast's red lamp
 export function drawCampGlow() {
@@ -678,12 +737,12 @@ export function drawCampGlow() {
   for (const q of R.cans || []) for (const r of q.rings) { const k = (q.t - r) / 0.8; x.strokeStyle = `rgba(110,232,218,${0.75 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.ellipse(q.x, Y(q.y), 8 + k * 44, (8 + k * 44) * K, 0, 0, 7); x.stroke(); }
   x.globalCompositeOperation = 'lighter';
   // the fire's light is warm: orange close in, falling away fast
-  if (R.fireK > 0.02 && !R.still) { const rr = 210 * (0.6 + 0.4 * R.fireK) * (1 + Math.sin(G.t * 9) * 0.02); x.save(); x.translate(c.x, Y(c.y)); x.scale(1, K); const g = x.createRadialGradient(0, 0, 4, 0, 0, rr); g.addColorStop(0, `rgba(255,150,60,${0.34 * R.fireK})`); g.addColorStop(0.35, `rgba(255,120,40,${0.14 * R.fireK})`); g.addColorStop(1, 'rgba(255,110,30,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, rr, 0, 7); x.fill(); x.restore(); }
+  if (R.fireK > 0.02 && !R.still) { const rr = 210 * (0.6 + 0.4 * R.fireK) * (1 + Math.sin(G.t * 9) * 0.02); x.globalAlpha = R.fireK; x.drawImage(glowPic('fire', [[0, 'rgba(255,150,60,.34)'], [0.35, 'rgba(255,120,40,.14)'], [1, 'rgba(255,110,30,0)']]), c.x - rr, Y(c.y) - rr * K, rr * 2, rr * 2 * K); x.globalAlpha = 1; }
   // the lab's light is teal: at its windows, and on the snow by its door
   for (const h of G.huts) if (h.kind === 'lab' && !h.dark) {
     const yf = Y(h.y + HUT_D / 2), s = genMeta('hut-lab'), win = s && s.m.win ? s.m.win : [0.31, 0.69, 0.42], wy = yf - HUT_H + HUT_H * win[2];
     for (const f of [win[0], win[1]]) { const wx = h.x - HUT_W / 2 + HUT_W * f, g = x.createRadialGradient(wx, wy, 1, wx, wy, 19); g.addColorStop(0, 'rgba(80,240,222,.6)'); g.addColorStop(1, 'rgba(80,240,222,0)'); x.fillStyle = g; x.fillRect(wx - 20, wy - 20, 40, 40); }
-    x.save(); x.translate(h.x, yf + 16); x.scale(1, K); const g = x.createRadialGradient(0, 0, 4, 0, 0, 84); g.addColorStop(0, 'rgba(70,225,208,.26)'); g.addColorStop(1, 'rgba(70,225,208,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 84, 0, 7); x.fill(); x.restore();
+    x.drawImage(glowPic('lab', [[0, 'rgba(70,225,208,.26)'], [1, 'rgba(70,225,208,0)']]), h.x - 84, yf + 16 - 84 * K, 168, 168 * K);
   }
   if (R.base) {
     // the floodlights themselves, and the strip's lights running away either side
@@ -707,10 +766,16 @@ export function drawCampGlow() {
   if (R.mastOn && !R.still && !R.wreck) { const b = (G.t % 2.4) < 0.25 ? 1 : 0.3; x.globalAlpha = b; x.fillStyle = '#ff5a48'; x.beginPath(); x.arc(m.x, Y(m.y) - MAST_H, 2.2, 0, 7); x.fill(); x.globalAlpha = 0.25 * b; x.beginPath(); x.arc(m.x, Y(m.y) - MAST_H, 8, 0, 7); x.fill(); x.globalAlpha = 1; }
 }
 // under everything but the snow: where the ground ends behind the trees the mountain stands, in mist
-let farImg = null;
+let farImg = null, farPic = null;
+function wantFar() { if (!farImg) { farImg = new Image(); farImg.decoding = 'async'; farImg.src = farArt; } }
+// (reduced once to about the width of the screen: a photograph shrunk afresh every frame is slow to draw)
+function farOf() {
+  const w = Math.min(farImg.naturalWidth, Math.round(W * dpr * 1.5)); if (farPic && Math.abs(farPic.width - w) < 260) return farPic;
+  farPic = document.createElement('canvas'); farPic.width = w; farPic.height = Math.round(w * farImg.naturalHeight / farImg.naturalWidth); const g = farPic.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(farImg, 0, 0, farPic.width, farPic.height); return farPic;
+}
 export function drawCampFar(shx, shy) {
   const R = G.raid; if (!R || !R.cine) return;
-  if (!farImg) { farImg = new Image(); farImg.decoding = 'async'; farImg.src = farArt; }
+  wantFar();
   const c = C(), hy = (c.y + HORIZON - cam.y) * K * S + (shy || 0);
   if (hy <= -80 * S) return;
   const x = ctx, ov = 60 * S, dh = Math.max(1, hy + ov);
@@ -718,10 +783,10 @@ export function drawCampFar(shx, shy) {
   x.fillStyle = '#0a0e15'; x.fillRect(0, 0, W, Math.max(0, hy));
   if (farImg.complete && farImg.naturalWidth) {
     // the picture covers the strip: all of its width where that fits, otherwise its top (the summit is never cut off)
-    const iw = farImg.naturalWidth, ih = farImg.naturalHeight, top = ih * 0.03;
+    const pic = farOf(), iw = pic.width, ih = pic.height, top = ih * 0.03;
     let sw = iw, sh = sw * dh / W; if (sh > ih - top) { sh = ih - top; sw = sh * W / dh; }
-    const sx = clamp((iw - sw) / 2 + (cam.x + VW / 2 - c.x) * 0.2, 0, iw - sw);
-    x.drawImage(farImg, sx, top, sw, sh, (shx || 0) * 0.4, 0, W, dh);
+    const sx = clamp((iw - sw) / 2 + (cam.x + VW / 2 - c.x) * 0.2 * iw / farImg.naturalWidth, 0, iw - sw);
+    x.drawImage(pic, sx, top, sw, sh, (shx || 0) * 0.4, 0, W, dh);
   }
   const g = x.createLinearGradient(0, hy - 100 * S, 0, hy + ov + 60 * S); g.addColorStop(0, 'rgba(176,192,214,0)'); g.addColorStop(0.5, 'rgba(182,198,220,.8)'); g.addColorStop(0.72, 'rgba(223,231,239,.96)'); g.addColorStop(1, 'rgba(223,231,239,0)');
   x.fillStyle = g; x.fillRect(0, hy - 100 * S, W, 160 * S + ov);

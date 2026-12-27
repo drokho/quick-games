@@ -60,7 +60,9 @@ export function drawGen(name, x, gy, w, flip, lift) {
 // is on this screen and then copied pixel for pixel, which costs a fraction of scaling it every
 // frame. `w` is quantised by the caller (a few sizes of each), so only a handful are ever kept;
 // they are thrown away when the screen's scale changes.
-const exact = new Map(); let exactFor = 0;
+const exact = new Map(); let exactFor = 0, madeAt = -1, madeN = 0;
+const A_FRAME = 5;       // (at most this many reduced in one drawn frame: a change of scale asks for all of them at once)
+export const genFrame = n => { if (n !== madeAt) { madeAt = n; madeN = 0; } };
 export function drawGenExact(name, x, gy, w, flip, lift) {
   const s = SPR[name];
   if (!s || !s.ok || !on()) return false;
@@ -68,6 +70,7 @@ export function drawGenExact(name, x, gy, w, flip, lift) {
   if (sc !== exactFor) { exact.clear(); exactFor = sc; }
   const pw = Math.max(2, Math.round(w * sc)), key = name + (flip ? '<' : '>') + pw;
   let c = exact.get(key);
+  if (!c && ++madeN > A_FRAME) return drawGen(name, x, gy, w, flip, lift);
   if (!c) {
     let src = s.mips[0]; for (const m of s.mips) { if (m.width >= pw) src = m; else break; }
     c = document.createElement('canvas'); c.width = pw; c.height = Math.max(2, Math.round(pw * s.h / s.w));

@@ -6,6 +6,7 @@
 //   A light: { am: [r, g, b] what is left of their colours in the dark (0..1), col: [r, g, b] the light (1 = full, more is
 //   allowed), k: 0..1 how strongly it reaches them, gx, gy: which way it is from them on the ground (a unit vector; gy > 0
 //   is nearer the camera, so their front is lit; gy < 0 is behind them, so they are a dark shape with a bright edge) }
+import { G } from '../core/state.js';
 const WAYS = 8, STEPS = 3, KEEP = 12e6;      // directions and strengths told apart (half as many for someone moving: a walk is a dozen pictures each way); bytes in each of the two halves of the store
 let now = new Map(), before = new Map(), bytes = 0, nextId = 1, tmp = null, edge = null;
 const ids = new WeakMap();
@@ -16,14 +17,19 @@ export const lightStats = { made: 0, ms: 0, worst: 0, kept: () => now.size + bef
 if (typeof window !== 'undefined') window.__light = lightStats;
 
 // pic: { cv, ox, oy, px } from party/figure.js. Returns the same kind of thing, the same size.
-export function litPicture(pic, L, moving) {
+// (who: a crowd running through changing light wants many new ones at once. Past A_FRAME of them in one drawn frame, someone is
+// shown their own last picture a step longer, as party/figure.js does with their walk)
+const A_FRAME = 1, last = new Map(); let frameAt = -1, frameN = 0;
+export function litPicture(pic, L, moving, who) {
   const every = moving ? 2 : 1, full = moving ? 0.75 * STEPS : STEPS, k0 = Math.max(0, Math.min(1, L.k)), kq = moving ? (k0 > 0.25 ? full : 0) : Math.round(k0 * STEPS);
   const way = kq ? ((Math.round(Math.atan2(L.gy, L.gx) / (Math.PI * 2) * WAYS / every) * every) + WAYS) % WAYS : 0;
   let id = ids.get(pic); if (!id) ids.set(pic, id = nextId++);
   const key = id + '|' + kq + '|' + way + '|' + rgb(L.am) + (kq ? rgb(L.col, 0.5) : '');
-  let out = now.get(key); if (out) return out;
+  let out = now.get(key); if (out) { if (who) last.set(who, out); return out; }
   out = before.get(key);
+  if (!out && who) { if (frameAt !== G.t) { frameAt = G.t; frameN = 0; } if (++frameN > A_FRAME) { const old = last.get(who); if (old && old.px === pic.px) return old; } }
   if (!out) { const t0 = performance.now(); out = make(pic, L, kq / STEPS, way / WAYS * Math.PI * 2); const ms = performance.now() - t0; lightStats.made++; lightStats.ms += ms; if (ms > lightStats.worst) lightStats.worst = ms; }
+  if (who) last.set(who, out);
   now.set(key, out); bytes += out.cv.width * out.cv.height * 4;
   if (bytes > KEEP) { before = now; now = new Map(); bytes = 0; }
   return out;

@@ -8,6 +8,7 @@
 // you see them where a flashlight falls, and by the red ring, the ripples and the sound.
 // Light is only for you to see by: the leviathan is blind, and nothing else reacts to it either.
 import { drawDusk } from './fx.js';
+import { drawWaves } from '../party/waves.js';
 import { G } from './state.js';
 import { clamp } from './util.js';
 import { H, K, S, W, cam, ctx, vis } from './view.js';
@@ -24,7 +25,7 @@ export const NIGHT = {
   on: true,
   dark: 0.86,                 // how dark it is outside every light (1 = black)
   tint: '5,9,22',             // the colour of the dark
-  down: 3,                    // the dark is drawn at 1/3 of the screen's size and stretched
+  down: 4,                    // the dark is drawn at 1/4 of the screen's size and stretched
   you: { reach: 285, half: 0.62, pool: 52 },      // your flashlight: how far, half its angle, the pool at your feet
   them: { reach: 185, half: 0.55, pool: 36 },     // the people with you
   dropped: { reach: 130, half: 0.5, pool: 48 },   // a flashlight lying in the snow where someone was taken
@@ -85,6 +86,7 @@ function aim(q, hx, hy, dt) {
   return q.la;
 }
 
+export const warmNight = () => { if (!cone) build(); };
 let lastT = 0;
 // laid over the finished frame (before the HUD's arrows); (shx, shy) is this frame's shake
 export function drawNight(shx, shy) {
@@ -134,6 +136,7 @@ export function drawNight(shx, shy) {
   // it strikes, shows only where a flashlight falls on it.
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   drawDusk(x, w, h);              // the dim edges and the frost of the cold go on the same small canvas: one copy to the screen, not two
+  if (!scene) { x.setTransform(w / W * S, 0, 0, h / H * S * K, (shx - cam.x * S) * w / W, (shy - cam.y * K * S) * h / H); drawWaves(x); x.setTransform(1, 0, 0, 1, 0, 0); }      // the noise you are making, as ripples on the snow
   ctx.drawImage(cv, 0, 0, W, H);
 }
 // warm light at the buildings' windows and the flare, drawn over the dark (upright space, world units)

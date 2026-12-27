@@ -294,7 +294,8 @@ function update(b, dt, heard) {
 
 // The trench it leaves: a heaved-up ridge split down the middle, with broken crust along the edges.
 export function drawTrail(b) {
-  const tr = b.trail;
+  // (in the raid's scene a dozen of them come at once, and the furrow each leaves is kept by the scene: raid/camp.js. Only the fresh end is drawn here)
+  const tr = G.raid && G.raid.cine && b.trail.length > 34 ? b.trail.slice(-34) : b.trail;
   if (tr.length < 2) return;
   strokeTrail(tr, TRAIL_LIFE, '96,126,164', 0.36, 18, 3, 4.5, false);      // shadow side of the ridge
   strokeTrail(tr, TRAIL_LIFE, '250,253,255', 0.95, 14, 0, 0, false);       // lit top of the ridge

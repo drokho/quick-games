@@ -333,36 +333,39 @@ function syncSlots() {
 
 // ---------- drawing ----------
 // flat on the snow: the marks a struggle leaves, the mark under the person it's after, a decoy's loop
+// (each on the canvas `ctx` it is given: in the raid's scene the ones that have finished changing are kept in one picture, raid/camp.js)
+export function drawFurrow(ctx, q) {
+  const P = q.pts; if (P.length < 2) return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.beginPath(); P.forEach((o, i) => i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)); ctx.stroke();
+  ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke();
+  ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
+}
+export function drawScuff(ctx, q) {
+  // a trampled hollow with broken clods of snow thrown up round it
+  const k = clamp((G.t - q.t) / 0.5, 0.3, 1);
+  ctx.fillStyle = 'rgba(250,253,255,.85)'; ctx.beginPath(); ctx.arc(q.x, q.y, 30 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(92,120,158,.5)'; ctx.beginPath(); ctx.arc(q.x + 1, q.y + 1, 24 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(52,74,108,.45)'; ctx.beginPath(); ctx.arc(q.x + 2, q.y + 2, 15 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(52,74,108,.55)';
+  for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k + 2, q.y + o.dy * k + 2.5, o.r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#e9f0f8';
+  for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k, q.y + o.dy * k, o.r * 0.86, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#ffffff';
+  for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.2, q.y + o.dy * k - o.r * 0.25, o.r * 0.5, 0, 7); ctx.fill(); }
+  // their flashlight, lying where it fell (its beam is in core/night.js)
+  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a);
+  ctx.fillStyle = 'rgba(30,44,72,.5)'; ctx.beginPath(); ctx.roundRect(-7, -1, 16, 7, 2); ctx.fill();
+  ctx.fillStyle = '#20262f'; ctx.beginPath(); ctx.roundRect(-9, -2.5, 13, 5, 1.5); ctx.fill();
+  ctx.fillStyle = '#f2a516'; ctx.fillRect(-2, -2.5, 2, 5);
+  ctx.fillStyle = '#3a4350'; ctx.beginPath(); ctx.moveTo(4, -2.5); ctx.lineTo(8, -4); ctx.lineTo(8, 4); ctx.lineTo(4, 2.5); ctx.fill();
+  ctx.fillStyle = '#fff6d8'; ctx.fillRect(8, -3.6, 1.6, 7.2);
+  ctx.restore();
+}
 export function drawLossesFlat() {
   // the groove someone dragged away leaves
-  for (const q of G.furrows || []) {
-    const P = q.pts; if (P.length < 2) continue;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(250,253,255,.85)'; ctx.lineWidth = 17; ctx.beginPath(); P.forEach((o, i) => i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y)); ctx.stroke();
-    ctx.strokeStyle = 'rgba(92,120,158,.5)'; ctx.lineWidth = 11; ctx.stroke();
-    ctx.strokeStyle = 'rgba(64,88,124,.35)'; ctx.lineWidth = 4; ctx.stroke();
-  }
-  for (const q of G.scuffs || []) {
-    // a trampled hollow with broken clods of snow thrown up round it
-    const k = clamp((G.t - q.t) / 0.5, 0.3, 1);
-    ctx.fillStyle = 'rgba(250,253,255,.85)'; ctx.beginPath(); ctx.arc(q.x, q.y, 30 * k, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(92,120,158,.5)'; ctx.beginPath(); ctx.arc(q.x + 1, q.y + 1, 24 * k, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(52,74,108,.45)'; ctx.beginPath(); ctx.arc(q.x + 2, q.y + 2, 15 * k, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(52,74,108,.55)';
-    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k + 2, q.y + o.dy * k + 2.5, o.r, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#e9f0f8';
-    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k, q.y + o.dy * k, o.r * 0.86, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#ffffff';
-    for (const o of q.clods) { ctx.beginPath(); ctx.arc(q.x + o.dx * k - o.r * 0.2, q.y + o.dy * k - o.r * 0.25, o.r * 0.5, 0, 7); ctx.fill(); }
-    // their flashlight, lying where it fell (its beam is in core/night.js)
-    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a);
-    ctx.fillStyle = 'rgba(30,44,72,.5)'; ctx.beginPath(); ctx.roundRect(-7, -1, 16, 7, 2); ctx.fill();
-    ctx.fillStyle = '#20262f'; ctx.beginPath(); ctx.roundRect(-9, -2.5, 13, 5, 1.5); ctx.fill();
-    ctx.fillStyle = '#f2a516'; ctx.fillRect(-2, -2.5, 2, 5);
-    ctx.fillStyle = '#3a4350'; ctx.beginPath(); ctx.moveTo(4, -2.5); ctx.lineTo(8, -4); ctx.lineTo(8, 4); ctx.lineTo(4, 2.5); ctx.fill();
-    ctx.fillStyle = '#fff6d8'; ctx.fillRect(8, -3.6, 1.6, 7.2);
-    ctx.restore();
-  }
+  for (const q of G.furrows || []) if (!q.kept) drawFurrow(ctx, q);
+  for (const q of G.scuffs || []) if (!q.kept) drawScuff(ctx, q);
   if (G.mode !== 'play' || (G.raid && G.raid.cine)) return;
   const mk = G.seize ? G.seize.f : G.mark ? G.mark.f : null;
   if (mk) {

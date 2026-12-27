@@ -3,6 +3,7 @@
 import { figuresFrame } from '../party/figure.js';
 import { drawDusk, drawFlakes, drawParts, drawPops, drawRings, drawSlabs, drawZap } from './fx.js';
 import { drawTracker, trackerTop } from './hud.js';
+import { genFrame } from '../world/gen.js';
 import { drawStickUI, inp } from './input.js';
 import { NIGHT, drawNight, drawNightGlows } from './night.js';
 import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
@@ -14,7 +15,7 @@ import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
-import { drawWaves } from '../party/waves.js';
+import { drawHearRings } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
 import { drawCampFar, drawCampGlow, drawCampOver } from '../raid/camp.js';
 import { drawRideGlow } from '../raid/sleds.js';
@@ -27,8 +28,9 @@ import { terrainDrawFlat, terrainDrawUp } from '../world/terrain/index.js';
 
 // `quiet`: the game is stopped for a card, a lesson or a menu. The screen shake is left out then,
 // so the picture you read a card over is still (and not frozen part-way through a jolt).
+let frameNo = 0;
 export function draw(quiet) {
-  figuresFrame();
+  figuresFrame(); genFrame(++frameNo);
   const sh = quiet ? 0 : G.shake;
   const shx = sh > 0 ? rand(-1, 1) * sh : 0, shy = sh > 0 ? rand(-1, 1) * sh : 0;
   drawSnow(shx, shy);
@@ -100,7 +102,7 @@ export function draw(quiet) {
   if (sh > 0) ctx.translate(shx, shy);
   ctx.save();
   ctx.scale(S, S * K); ctx.translate(-cam.x, -cam.y);
-  if (!(G.raid && G.raid.cine)) drawWaves();                    // the noise you are making, as ripples on the snow (and the scientist's rings)
+  if (!(G.raid && G.raid.cine)) drawHearRings();                // the scientist's rings (the ripples of your noise are laid down with the dark: core/night.js)
   if (!(G.raid && G.raid.cine)) drawRings();                    // where a leviathan is charging
   drawTrackedPrints();
   drawRadioFlat();

@@ -23,7 +23,7 @@ export const YAWS = 24;            // facings a picture is kept for
 export const PITCH_STEP = 0.15;    // radians between kept pitches
 export const JAW_STEP = 0.2;       // between kept jaw openings (0 shut, 1 wide)
 export const PUMP_EVERY = 4;       // during a mission a picture that is still wanted is made every this many frames (most are made before, see index.js)
-let pumpN = 0;
+let pumpN = 0, pumpAt = 0;
 const TAU = Math.PI * 2;
 const yawOf = a => ((Math.round(a / TAU * YAWS) % YAWS) + YAWS) % YAWS;
 let pumped = -1;                   // the game time pictures were last made at (once a frame, whoever asks)
@@ -124,7 +124,8 @@ export function makeArt(cfg, old) {
 
   // ----- flat on the snow -----
   function drawFlat(m, sh) {
-    if (pumped !== G.t) { pumped = G.t; if (++pumpN % PUMP_EVERY === 0) pump(0); }
+    if (pumped !== G.t) { pumped = G.t; const now = performance.now(), slow = now - pumpAt > 24; pumpAt = now; if (++pumpN % (slow ? PUMP_EVERY * 5 : PUMP_EVERY) === 0 && !(G.raid && G.raid.cine)) pump(0);      // (seldom on a device that is short of time: what is wanted on the screen now is made anyway)
+    }
     old.drawFlat(m, sh);
     const A = sh.A, head = sh.parts[sh.parts.length - 1];
     // the broken crust it comes up through: a dark hole with cracks running out of it

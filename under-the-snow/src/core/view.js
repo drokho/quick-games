@@ -25,7 +25,7 @@ export function setZoom(z) { if (z !== zoom) { zoom = z; resize(); } }
 export function resize() {
   dpr = Math.max(Math.min(1, window.devicePixelRatio || 1), Math.min(window.devicePixelRatio || 1, 2) * quality);
   W = window.innerWidth; H = window.innerHeight;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const cw = Math.round(W * dpr), ch = Math.round(H * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }      // (a closer shot is not a new canvas)
   S = Math.min(1.7, Math.max(0.55, Math.min(W, H) / 470)) * zoom;
   VW = W / S; VH = H / S / K;
   resized = true; buildSnowTile();

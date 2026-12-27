@@ -71,6 +71,8 @@ function makeFlame(n) {
   }
   return reduced(c, FL.w * PX, FL.h * PX);
 }
+// (the pictures it burns with, as jobs to be done before it is lit: core/soft.js inTurn)
+export const fireJobs = () => [() => { if (!bed) makeBed(); }, ...Array.from({ length: FRAMES - next }, () => () => { if (next < FRAMES) flames.push(makeFlame(next++)); })];
 export function drawFireBed(x, px, py) { if (!bed) makeBed(); x.drawImage(bed.back, px - BED.ox, py - BED.oy, BED.w, BED.h); x.drawImage(bed.front, px - BED.ox, py - BED.oy, BED.w, BED.h); }
 export function drawFire(x, px, py, h, t, k = 1) {
   if (!bed) makeBed();

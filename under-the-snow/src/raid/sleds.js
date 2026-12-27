@@ -21,10 +21,14 @@ import { angDiff, clamp, dist } from '../core/util.js';
 import { VW, Y, ctx, vis } from '../core/view.js';
 import { spawnMonster } from '../monsters/index.js';
 import { LOOKS, drawPerson, forgetLook, lookOf, prewarm } from '../party/figure.js';
+import { warmGiant } from '../monsters/giant.js';
+import { warmNight } from '../core/night.js';
+import { inTurn } from '../core/soft.js';
+import { pump, waiting } from '../monsters/art/sprites.js';
 import { closeCall, die } from '../party/player.js';
 import { PEOPLE } from '../registry.js';
 import { buzz } from '../run.js';
-import { drawSledAt, drawSledKnocked, drawSledShadow, forgetSledLook, prewarmSled } from '../sled/art.js';
+import { drawSledAt, drawSledKnocked, drawSledShadow, forgetSledLook, prewarmSled, sledJobs } from '../sled/art.js';
 import { SLED, lampGlow } from '../sled/ride.js';
 import { placeCocoons } from '../world/cocoons.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -83,6 +87,9 @@ export function dressMate(type) {
   m.letter = k ? k.letter : 'P'; m.color = !k || type === 'pilot' ? '#4f7fb8' : k.color;
   if (!first || LOOKS.mate !== dressMate.own) { forgetLook('mate'); forgetSledLook('mate'); }
 }
+
+// The pictures the first stretch of the ride needs, made before it starts (or while the wrecked camp is on the screen). `crews` as campReady
+export const rideReady = (crews, most) => { const jobs = [], monsters = () => { if (waiting()) { pump(10); jobs.push(monsters); } }; jobs.push(warmNight, warmGiant, warmBreach, ...sledJobs('sci', null, -Math.PI / 2, 5), ...crews.flatMap(([a, b]) => sledJobs(b || null, a, -Math.PI / 2, 5)), ...(crews.some(q => q[0] === 'mech' && q[1]) ? sledJobs(null, 'mate', -Math.PI / 2, 4) : []), monsters); return inTurn(jobs, most); };
 
 // (from raidSetup in descent.js, after sledSetup) everyone on their machines
 export function rideSetup() {

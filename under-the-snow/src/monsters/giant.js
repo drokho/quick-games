@@ -99,6 +99,7 @@ function build() {
   const o = out.getContext('2d'); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(big, 0, 0, out.width, out.height);
   pic = { c: out, w: W, h: H, foot: H - 14 };
 }
+export const warmGiant = () => { if (!pic) build(); };      // (before the ride starts: raid/sleds.js rideReady)
 // flat on the snow: everything behind it is torn up, from one edge of the screen to the other
 function drawFlat(m) {
   if (m.under > 0.5) return;

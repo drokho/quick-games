@@ -472,7 +472,7 @@ const gap = () => !busy() ? (idle() ? 4 : 12) : hot.length ? (strained() ? 250 :
 function build(j) {
   waiting.delete(j.id);
   const have = pics.get(j.id);
-  if (!have || have.px !== wantPx) store(j.id, j.face, make(j.sp, j.facing, j.stq, j.po, wantPx || j.px));
+  if (!have || have.px < (wantPx || j.px) * 0.84 || have.px > (wantPx || j.px) * 1.9) store(j.id, j.face, make(j.sp, j.facing, j.stq, j.po, wantPx || j.px));
 }
 function pump() {
   timer = 0;
@@ -530,7 +530,7 @@ function pictureOf(key, sp, facing, stq, po, px) {
   const pk = poseKey(po), face = key + '|' + facing + '|' + pk, id = face + '|' + stq;
   wantPx = px; newFrame(); used.set(face, winAt);
   let pic = pics.get(id);
-  if (pic) { if (pic.px !== px) ask(id, face, sp, facing, stq, po, px); return pic; }      // (the wrong size still walks: its replacement can wait its turn)
+  if (pic) { if (pic.px < px * 0.84 || pic.px > px * 1.9) ask(id, face, sp, facing, stq, po, px); return pic; }      // (the wrong size still walks: its replacement can wait its turn. A little out is left alone: a change of sharpness or a closer shot would otherwise have everybody painted again, all at once)
   const walking = typeof stq === 'number';
   // wanted now: the rest of this walk goes to the front of the line, this step is made on the spot if there is room
   if (walking) for (let d = 1; d < PHASES; d++) { const q = (stq + d) % PHASES; if (!pics.has(face + '|' + q)) ask(face + '|' + q, face, sp, facing, q, po, px, true); }
@@ -586,7 +586,7 @@ function steady(prev, dx, dy) {
 export function drawPerson(sp, x, y, o) {
   const t = ctx.getTransform(), px = Math.max(0.5, Math.round(t.a * FIG_SCALE * PS * 8) / 8);
   // (in the camp's own scene they stand in its light: raid/camp.js campLight, party/light.js)
-  const L = G.raid && G.raid.cine && G.raid.lightAt ? G.raid.lightAt(x, y) : null, lit = pc => (L ? litPicture(pc, L, typeof o.frame === 'number') : pc);
+  const L = G.raid && G.raid.cine && G.raid.lightAt ? G.raid.lightAt(x, y) : null, lit = pc => (L ? litPicture(pc, L, typeof o.frame === 'number', typeof o.frame === 'number' ? (o.key || sp.coat) + '|' + (o.facing || 0) : null) : pc);
   const pic = lit(picture(o.key || sp.coat, sp, o.facing || 0, o.frame == null ? 's' : o.frame, o.pose || {}, px));
   const under = o.under ? lit(picture(o.key || sp.coat, sp, o.facing || 0, o.under.frame, o.under.pose, px)) : null;
   // Scaled from the size each picture was MADE at (`pic.px`), never from the size asked for: the store hands out a

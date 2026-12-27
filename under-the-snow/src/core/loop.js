@@ -32,20 +32,21 @@ const STEP = 0.05, MAX_STEPS = 3;
 // entry of QUALITY. If a drop doesn't make frames at least 12% quicker (a screen held at 30
 // frames a second, say) it is put back and left alone. A fast device never leaves 1.
 const QUALITY = [1, 0.75, 0.6, 0.5], ADAPT_MS = 1500, SLOW_MS = 22;
-let qi = 0, qSum = 0, qN = 0, qBefore = 0, qLocked = false, qSkip = 0;
+let qi = 0, qFrom = 0, qSum = 0, qN = 0, qBefore = 0, qLocked = false, qSkip = 0;
 export const quality = () => QUALITY[qi];
 function adapt(ms) {
   if (qLocked || window.__test.speed > 1) return;
   if (ms > 250) { qSum = qN = 0; return; }           // a hitch or a tab switch: not a measurement
   if (qSkip > 0) { qSkip--; return; }
   qSum += ms; qN++;
-  if (qSum < ADAPT_MS || qN < 12) return;
+  if ((qSum < ADAPT_MS || qN < 12) && !(qN >= 6 && qSum / qN > SLOW_MS * 2.2)) return;      // (hopelessly slow is plain after half a dozen frames)
   const avg = qSum / qN; qSum = qN = 0;
   if (qBefore) {
-    if (avg > qBefore * 0.88) { qi--; qLocked = true; setQuality(QUALITY[qi]); return; }
+    if (avg > qBefore * 0.88) { qi = qFrom; qLocked = true; setQuality(QUALITY[qi]); return; }
     qBefore = 0;
   }
-  if (avg > SLOW_MS && qi < QUALITY.length - 1) { qBefore = avg; qi++; qSkip = 4; setQuality(QUALITY[qi]); }
+  if (avg > SLOW_MS && qi < QUALITY.length - 1) { qBefore = avg; qFrom = qi; qi = Math.min(QUALITY.length - 1, qi + (avg > SLOW_MS * 1.8 ? 2 : 1)); qSkip = 4;      // (a long way short: two steps at once, not three seconds apart)
+    setQuality(QUALITY[qi]); }
 }
 let still = 0;      // frames drawn since the game last stopped for a card or a menu
 export function frame(now) {
