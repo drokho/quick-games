@@ -43,6 +43,8 @@ function on(A, d) {
   let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].d > d) hi = m; else lo = m; }
   const p = P[lo], q = P[hi], u = (d - p.d) / (q.d - p.d || 1); return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u };
 }
+// how thick it is, `u` along it from the tail: the picture is one thickness all the way back, so the tail is drawn in here
+const thinAt = u => 0.13 + 0.87 * Math.pow(Math.sin(Math.min(1, u / 0.62) * Math.PI / 2), 0.85);
 const dirAt = (A, d) => { const p = on(A, d - 7), q = on(A, d + 7); return Math.atan2(q.y - p.y, q.x - p.x); };
 
 // ---------- pictures, each painted large, reduced and kept ----------
@@ -55,7 +57,7 @@ const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a
 let body = null, bodyFor = 0, holePic = null, moundPic = null, crackPic = null, puffPic = null;
 export function warmBreach() {
   const need = Math.max(520, Math.round(ARC.size * S * dpr));
-  if (!body || Math.abs(bodyFor - need) > 40) { body = paintGiant(need); bodyFor = need; }
+  if (!body || need > bodyFor + 40) { body = paintGiant(need); bodyFor = need; }
   if (holePic) return;
   puffPic = canvasOf(96, 96); { const g = puffPic.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(238,245,252,.95)'); gr.addColorStop(0.5, 'rgba(224,235,248,.52)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
   // THE HOLE it leaves: on the ground (whoever draws it squashes it), 260 across. Broken from the edge in: slabs tipped toward the dark
@@ -154,7 +156,7 @@ const gapeAt = t => 0.12 + 1.02 * ease(span(t, 0.22, 0.8)) - 0.85 * ease(span(t,
 
 export function drawBreach(k) {
   const t = k.t - k.build; if (t < 0 || t > AIR.end) return; warmBreach();
-  const x = ctx, A = arcOf(k), dir = k.bx >= k.ax ? 1 : -1, nose = noseAt(t) * A.len, W = body.body.width, H = body.body.height, sc = ARC.size / W, hg = H * sc, N = 64, J = body.jaw, hingeX = J.hx * sc * ARC.body, hingeY = (J.hy - H / 2) * sc, jawL = ARC.size - J.hx * sc, back = H * 0.33;
+  const x = ctx, A = arcOf(k), dir = k.bx >= k.ax ? 1 : -1, nose = noseAt(t) * A.len, W = body.body.width, H = body.body.height, sc = ARC.size / W, hg = H * sc, N = 120, J = body.jaw, hingeX = J.hx * sc * ARC.body, hingeY = (J.hy - H / 2) * sc, jawL = ARC.size - J.hx * sc, back = H * 0.33;
   const ga = Y(k.ay), gb = Y(k.by);
   // the snow it bursts out of, behind it
   const gush = Math.min(1, t * 7) * (1 - span(t, 0.75, 1.5));
@@ -167,22 +169,31 @@ export function drawBreach(k) {
     const sway = d => Math.sin(d / 70 - t * 9) * 2.6 * (1 - span(t, AIR.land, AIR.gone));
     const place = d => { const q = on(A, d), a = dirAt(A, d); return { x: q.x - Math.sin(a) * sway(d), y: q.y + Math.cos(a) * sway(d), a }; };
     const headAt = hingeX, sw = J.hx / N, dw = hingeX / N;
+    // the mouth goes first, so the back of the jaw is inside its neck
+    const dh = nose - (LONG - hingeX), open = gapeAt(t), up = open * 0.36, lw = open * 0.64, q0 = place(dh), q2 = place(nose - jawL * 0.35), an = Math.atan2(q2.y - q0.y, q2.x - q0.x);
+    const head = dh > -jawL && dh < A.len + 60 ? fn => { x.save(); x.translate(q0.x, q0.y); x.rotate(an); if (dir < 0) x.scale(1, -1); x.translate(0, hingeY); fn(); x.restore(); } : null;
+    if (head) head(() => {
+      maw(x, up + 0.04, lw + 0.04, jawL);
+      { // the skin of the throat, stretched to the lower jaw
+        const [ax, ay, bx, by] = J.skin.map(v => v * sc), px = ax - J.hx * sc, py = ay - J.hy * sc, co = Math.cos(lw), si = Math.sin(lw), ex = bx * co - by * si, ey = bx * si + by * co, g = x.createLinearGradient(0, 0, 0, py);
+        g.addColorStop(0, '#87918a'); g.addColorStop(0.45, '#6c7876'); g.addColorStop(1, '#414c55'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(px - 3, py); x.quadraticCurveTo(px + (ex - px) * 0.5, py + (ey - py) * 0.15, ex, ey); x.closePath(); x.fill();
+      }
+      x.rotate(lw); x.drawImage(J.c, -J.ox * sc, -J.oy * sc, J.c.width * sc, J.c.height * sc);
+    });
     for (let i = 0; i < N; i++) {
       const d0 = (i + 0.5) * dw; if (d0 > headAt + dw) break;
       const d = nose - (LONG - d0); if (d < -hg * 0.2 || d > A.len + hg * 0.2) continue;
       const q = place(d), bend = Math.abs(angDiff(dirAt(A, d - 6), dirAt(A, d + 6))) / 12, wide = dw * (1 + bend * hg * 0.62) + 0.8;       // (wider where it bends, so the outside of the curve has no gaps)
-      x.save(); x.translate(q.x, q.y); x.rotate(q.a); if (dir < 0) x.scale(1, -1); x.drawImage(body.body, i * sw, 0, sw, back, -wide / 2, (back - H / 2) * sc - back * sc * ARC.fins, wide, back * sc * ARC.fins + 0.5); x.drawImage(body.body, i * sw, back, sw, H - back, -wide / 2, (back - H / 2) * sc, wide, (H - back) * sc); x.restore();
+      const thin = thinAt((i + 0.5) / N);
+      x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.scale(1, dir < 0 ? -thin : thin); x.drawImage(body.body, i * sw, 0, sw, back, -wide / 2, (back - H / 2) * sc - back * sc * ARC.fins, wide, back * sc * ARC.fins + 0.5); x.drawImage(body.body, i * sw, back, sw, H - back, -wide / 2, (back - H / 2) * sc, wide, (H - back) * sc); x.restore();
     }
-    // the head: the skull is the last of the slices; from the hinge forward the two jaws part
-    const dh = nose - (LONG - hingeX), dT = nose - jawL * 0.35;
-    if (dh > -jawL && dh < A.len + 60) {
-      const q = place(dh), q2 = place(dT), open = gapeAt(t), up = open * 0.46, lw = open * 0.54, a = Math.atan2(q2.y - q.y, q2.x - q.x);
-      x.save(); x.translate(q.x, q.y); x.rotate(a); if (dir < 0) x.scale(1, -1); x.translate(0, hingeY);
-      maw(x, up + 0.04, lw + 0.04, jawL);
-      x.save(); x.rotate(lw); x.drawImage(J.c, -J.ox * sc, -J.oy * sc, J.c.width * sc, J.c.height * sc); x.restore();
-      x.save(); x.rotate(-up); const cut = J.hx - W * 0.035; x.drawImage(body.body, cut, 0, W - cut, H, (cut - J.hx) * sc, -J.hy * sc, (W - cut) * sc, hg); x.restore();
-      x.restore();
-    }
+    // its tail (the picture has none: in the camp the hole always hides that end)
+    { const d = nose - LONG + 4; if (d > -30 && d < A.len) { const q = place(d), b = hg * 0.056; x.save(); x.translate(q.x, q.y); x.rotate(q.a); const g = x.createLinearGradient(0, -b * 4, 0, b * 4); g.addColorStop(0, '#33465f'); g.addColorStop(0.5, '#141c29'); g.addColorStop(1, '#2b394b'); x.fillStyle = g; for (const v of [-1, 1]) { x.beginPath(); x.moveTo(b * 1.6, -v * b * 0.5); x.quadraticCurveTo(-b, v * b * 0.9, -b * 3.6, v * b * 4.2); x.quadraticCurveTo(-b * 2.6, v * b * 1.5, -b * 1.5, 0); x.lineTo(b * 1.6, -v * b * 0.4); x.closePath(); x.fill(); } x.restore(); } }
+    // the head: the skull is the last of those slices; from the hinge forward, the upper jaw
+    if (head) head(() => {
+      // (parted, the back of it would ride up over the neck: that wedge is left out, so the two meet along one line)
+      x.rotate(-up); const cut = J.hx - W * 0.035, tall = J.hy * sc; x.beginPath(); x.moveTo(-5, hg); x.lineTo(-5, 0); x.lineTo(tall * Math.tan(up * 0.62) - 5, -tall); x.lineTo(ARC.size, -tall); x.lineTo(ARC.size, hg); x.closePath(); x.clip();
+      x.drawImage(body.body, cut, 0, W - cut, H, (cut - J.hx) * sc, -J.hy * sc, (W - cut) * sc, hg); });
     // snow pouring off its back while it is up
     x.fillStyle = 'rgba(228,239,250,.85)'; const pour = Math.min(1, t * 3) * (1 - span(t, AIR.land, AIR.gone - 0.3));
     for (let i = 0; i < 70; i++) { const c = (t * (1 + (i % 5) * 0.16) + i * 0.137) % 1, d = nose - LONG * (0.06 + ((i * 13) % 70) / 78); if (d < 0 || d > A.len) continue; const q = on(A, d); x.globalAlpha = 0.75 * (1 - c) * pour; x.fillRect(q.x + ((i * 29) % 90) - 45, q.y + 10 + c * c * 190, 1.8, 5 + c * 13); }

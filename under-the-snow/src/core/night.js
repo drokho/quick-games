@@ -105,7 +105,7 @@ export function drawNight(shx, shy) {
     else if (!(G.sled && (G.sled.on || G.sled.fall))) beam(p.x, p.y, aim(p, p.fx || 0, p.fx || p.fy ? p.fy : -1, dt), NIGHT.you, lampLevel() * (G.raid && G.raid.cine ? 0.6 : 1));   // off under the parachute; it clicks on a beat after you land
   }
   const lamp = sledLamp(); if (lamp) beam(lamp.x, lamp.y, lamp.a, lamp.o, lamp.lv);         // the snowmobile's headlight (sled/ride.js)
-  if (G.raid) rideLights(beam, pool);                                                       // the raid: the other two machines, one lying in the snow, and the camp's as they leave (raid/sleds.js)
+  if (G.raid) rideLights(beam, pool);                                                       // the raid: the other two machines, the giant over the snow, and the camp's as they leave (raid/sleds.js)
   if (G.sled && G.sled.fall) pool(p.x, p.y, 70, 0.8);
   for (const f of G.party) {
     if (f.gone || f.aboard) continue;

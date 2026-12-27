@@ -73,6 +73,7 @@ export function frame(now) {
     if (wasResized() || still < 3 || tutLive()) draw(stopped);   // (a card of the first play that points at a pulsing arrow keeps the picture going)
     // (time spent drawing people's pictures for the first time is not the device's pace: party/figure.js)
     const made = figureCost(); if (!still) adapt(Math.max(1, ms - made));
+    if (wasResized()) draw(stopped);      // (a change of sharpness wipes the canvas: without this one frame of bare snow flashed up)
   }
 }
 // The next frame is asked for BEFORE this one runs, so a frame that throws can't stop the game for good

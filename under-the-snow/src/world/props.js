@@ -93,7 +93,7 @@ export function drawSceneryShadows() {
   ctx.fillStyle = 'rgba(52,74,108,.22)';
   ctx.beginPath();      // one shape for all of them, filled once
   for (const o of G.scenery) if (!o.hide && vis(o.x, o.y, o.crag ? 260 : 40)) {
-    if (o.crag) { const c = CRAGS[o.crag - 1]; ctx.moveTo(o.x + 46 + c.a * 1.04, o.y + 14); ctx.ellipse(o.x + 46, o.y + 14, c.a * 1.04, c.b * 1.12, 0, 0, 7); continue; }
+    if (o.crag) { const c = CRAGS[o.crag - 1]; ctx.moveTo(o.x + 24 + c.a * 1.08, o.y + 6); ctx.ellipse(o.x + 24, o.y + 6, c.a * 1.08, c.b * 1.2, 0, 0, 7); continue; }
     const cx = o.x + 7 * o.s, cy = o.y + 5 * o.s, rx = (o.rock ? 14 : 15) * o.s;
     ctx.moveTo(cx + rx * Math.cos(0.3), cy + rx * Math.sin(0.3)); ctx.ellipse(cx, cy, rx, 7 * o.s, 0.3, 0, 7);
   }

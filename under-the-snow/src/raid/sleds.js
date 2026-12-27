@@ -5,10 +5,11 @@
 //     passenger (sled/ferry.js rider()), and nothing ever takes him.
 //   - The other two machines ride themselves (`others`): ahead of you and to either side, down the open way (laneX), at your pace.
 //     They slow when you slow and wait when you stop; they steer round what is in the way and are never thrown.
-//   - THE GIANT takes everyone (`strike`): it goes under, a wave of snow comes up the slope faster than any machine, and it comes
-//     up under them. 1 the mechanic, at the gate; 2 the mate, riding alone; 3 the pilot and the medic together. Each is a
-//     checkpoint (G.raid.stage), as on foot. The machine is left lying with its lamp on. Nobody is hurt: they are taken.
-//   - Between takes it ploughs after you (monsters/giant.js, `rideSpeed`): it catches someone who dawdles, not someone who rides.
+//   - THE GIANT takes everyone (`strike`; how it looks and its clock are raid/breach.js): a swelling comes up beside them, it breaks
+//     out of the snow, over, and down on them mouth first. 1 the mechanic, at the gate; 2 the mate, riding alone; 3 the pilot and the
+//     medic together. Each is a checkpoint (G.raid.stage), as on foot. The machine goes with them. Nobody is hurt: they are taken.
+//   - What is in the way down (outcrops, stands of trees) is raid/slope.js.
+//   - Between takes it ploughs after you (monsters/giant.js, `rideSpeed`): once it is close it goes for you the same way (`giantAtYou`). It catches someone who dawdles, not someone who rides.
 // State is G.raid (ride: true), all of it plain data, so a mission half way is kept like any other (core/midsave.js).
 import { track } from '../core/analytics.js';
 import { noiseHit, sfx, tone } from '../core/audio.js';
@@ -171,7 +172,7 @@ function strike(who, i, build) {
   const R = G.raid, q = i >= 0 ? R.sleds[i] : i === -2 ? G.player : member(who[0]), pl = G.player;
   // it comes up on the outside of them: away from you, or, for you, on the side with more open snow
   const side = i === -1 ? -1 : i === -2 ? (pl.x > rideLane(pl.y) ? -1 : 1) : (q.side || q.x - pl.x) < 0 ? -1 : 1;
-  R.strike = { who, i, you: i === -2, t: 0, build, side, wx: q.x + side * 170, wy: q.y + (i === -1 ? 60 : RIDE.far), sx: 0, sy: 0, ax: 0, ay: 0, bx: q.x, by: q.y, hit: false, pts: [], names: who.map(N) };
+  R.strike = { who, i, you: i === -2, t: 0, build, side, wx: q.x + side * 170, wy: q.y + (i === -1 ? -40 : RIDE.far), sx: 0, sy: 0, ax: 0, ay: 0, bx: q.x, by: q.y, hit: false, pts: [], names: who.map(N) };
   R.strike.sx = R.strike.wx; R.strike.sy = R.strike.wy; warmBreach();
   R.strikes = (R.strikes || 0) + 1;
   sfx.growl(); sfx.wake(); G.shake = Math.max(G.shake, 6); buzz('medium');
@@ -201,7 +202,7 @@ function strikeStep(dt) {
       const m = t < 0 ? 1 : Math.min(1, dt * (left < 0.35 ? 40 : 14)); k.bx += (to.x - k.bx) * m; k.by += (to.y - k.by) * m;
     }
     if (q && left < 0.06) { k.bx = q.x; k.by = q.y; }
-    if (t < 0) { const at = offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
+    if (t < 0) { const at = k.i === -1 ? { x: k.bx - 152, y: k.by - 128 } : offRock(k.bx + k.side * ARC.span, k.by + 16); k.ax = at.x; k.ay = at.y; }
   }
   if (t < 0) {
     // the swelling: from behind them and to one side, quicker and quicker, to where it will break out
@@ -308,7 +309,8 @@ export function updateRide(dt) {
           toast('The gate is open. Go!');
         }
       }
-    } else if (b.kind === 'open' && (p.y < g.y - RIDE.through || (s.on && s.v > 70 && p.y < g.y + RIDE.nearly))) {      // (as you come up to the open gate: by the time it lands you are through, and it is there to see beside you) R.beat = { kind: 'take', t: 0 }; strike(['mech'], -1, RIDE.buildGate); }
+    // (as you come up to the open gate: by the time the giant lands you are through, and it is there to see beside you)
+    } else if (b.kind === 'open' && (p.y < g.y - RIDE.through || (s.on && s.v > 70 && p.y < g.y + RIDE.nearly))) { R.beat = { kind: 'take', t: 0 }; strike(['mech'], -1, RIDE.buildGate); }
   }
   // nothing touches Ansel: said the first time a leviathan has thrown you both, once he is up
   if (s.hits > 0 && !R.told.pass && !s.fall && !R.strike) {
