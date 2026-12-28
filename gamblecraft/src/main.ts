@@ -14,6 +14,7 @@ import { setVolume, unlockAudio } from './audio';
 import { el } from './ui/hud';
 import { Net, applyEdits } from './net';
 import { lootKeyProblems } from './world/structures';
+import { FOLK, FACE_STYLES, getFaceStyle, setFaceStyle as setFolkFaceStyle } from './folklooks';
 
 const app = document.getElementById('ui')!;
 let settings: Settings;
@@ -83,7 +84,12 @@ function runWorld(save: WorldSave, world: World, isNew: boolean, net: Net | null
   menus.endGuest = why => void quit(why);
   if (net) { net.attach(game); menus.wireNet(net); if (game.creative) game.giveCreativeStarter(); }
   game.start();
-  if (import.meta.env.DEV) (window as unknown as { __gc: unknown }).__gc = { game, menus };
+  if (import.meta.env.DEV) {
+    const g = game;
+    // __gc.setFaceStyle(n): try the villager face styles (folklooks.ts FACE_STYLES) on everyone out now
+    const setFaceStyle = (n: number) => { setFolkFaceStyle(n); g.ents.refreshLooks(FOLK); return FACE_STYLES[getFaceStyle()]; };
+    (window as unknown as { __gc: unknown }).__gc = { game, menus, setFaceStyle };
+  }
   if (isNew) {
     void game.persist();
     menus.toast(save.info.mode === 'creative' ? 'Creative: tap ▲ twice (or Space twice) to fly!' : 'Hold on a tree to collect wood. Open your bag (•••) to craft!');

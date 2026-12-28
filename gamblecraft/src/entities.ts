@@ -191,13 +191,15 @@ export class Shape {
   private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private idx: number[] = [];
   /** ppu: texture pixels per block. */
   constructor(private skin: Skin, private ppu = 16) {}
-  /** A w x h x d box centred on x, y, z. glow (0..1) makes it shine in the dark. */
-  box(w: number, h: number, d: number, x: number, y: number, z: number, paint: Paints, glow = 0): this {
+  /** A w x h x d box centred on x, y, z. glow (0..1) makes it shine in the dark; ppuFor gives some faces
+   *  more (or fewer) pixels than the rest (the village folk's faces). */
+  box(w: number, h: number, d: number, x: number, y: number, z: number, paint: Paints, glow = 0, ppuFor?: Partial<Record<Face, number>>): this {
     const size = [w, h, d], c = [x, y, z], S = this.skin.size, e = 0.02;
     for (const f of FACE_LIST) {
       const [n, r, u] = FACE_AXES[f];
       const fw = size[axisOf(r)], fh = size[axisOf(u)], hn = size[axisOf(n)] / 2;
-      const pw = Math.max(1, Math.round(fw * this.ppu)), ph = Math.max(1, Math.round(fh * this.ppu));
+      const ppu = ppuFor?.[f] ?? this.ppu;
+      const pw = Math.max(1, Math.round(fw * ppu)), ph = Math.max(1, Math.round(fh * ppu));
       const [sx, sy] = this.skin.alloc(pw, ph);
       const fn = typeof paint === 'function' ? paint : paint[f] ?? paint.all;
       if (fn) fn(this.skin.pen(sx, sy, pw, ph, f));
@@ -613,6 +615,12 @@ function lookKit(kind: MobKind, look: number, add: number): Kit | null {
   e.users += add;
   return e.kit;
 }
+/** Forget the built kits of these kinds (and every look of them), so they're painted afresh: the dev
+ *  face-style switch (folklooks.ts setFaceStyle). Creatures already out keep theirs until `Entities.refreshLooks`. */
+export function forgetKits(kinds: MobKind[]) {
+  for (const k of kinds) kits.delete(k);
+  for (const [key, e] of lookKits) if (kinds.includes(key.split(':')[0] as MobKind)) { e.kit.tex.dispose(); for (const p of e.kit.parts) p.geo.dispose(); lookKits.delete(key); }
+}
 function build(kind: MobKind, look?: number): { group: THREE.Group; mats: Mob['mats']; legs: THREE.Object3D[]; parts: MobParts } {
   let kit = look !== undefined ? lookKit(kind, look, 1) : null;
   if (!kit) kit = kits.get(kind) ?? null;
@@ -824,6 +832,16 @@ export class Entities {
     this.scene.add(group);
     this.mobs.push(mob);
     return mob;
+  }
+  /** Dev: give these kinds' creatures freshly built models (after `forgetKits`), keeping everything else about them. */
+  refreshLooks(kinds: MobKind[]) {
+    for (const m of this.mobs) {
+      if (m.dead || !kinds.includes(m.kind)) continue;
+      const fresh = build(m.kind, m.look);
+      for (const c of [...m.group.children]) m.group.remove(c);
+      for (const c of [...fresh.group.children]) m.group.add(c);
+      m.mats = fresh.mats; m.legs = fresh.legs; m.parts = fresh.parts;
+    }
   }
   removeMob(m: Mob) {
     if (!m.dead && m.look !== undefined) lookKit(m.kind, m.look, -1);

@@ -4,7 +4,7 @@
 // is a kit like any creature's (entities.ts LOOK_KITS): the same few boxes, so it costs no more to draw;
 // hair buns, ponytails and braids are extra boxes in the head's own mesh.
 
-import { MobKind, VillagerKind, KITS, LOOK_KITS, Kit, Skin, Shape, Paint, Paints, Pen, speckle, both, tone } from './entities';
+import { MobKind, VillagerKind, KITS, LOOK_KITS, Kit, Skin, Shape, Paint, Paints, Pen, speckle, both, tone, forgetKits } from './entities';
 import type { Job } from './world/villages';
 
 // (castle.ts uses FOLK for a conquered castle's town; the hairdresser is last, and ui/menus.ts sends a tap on one to openSalon)
@@ -22,12 +22,12 @@ const HAIRS = [0x1c1612, 0x3a2416, 0x6a4024, 0x9a4224, 0xe0b850, 0xf0d890, 0xc06
 export type HairStyle = 'short' | 'buzz' | 'curlyM' | 'swoop' | 'ponytail' | 'braids' | 'bun' | 'long' | 'curly' | 'bob';
 const W_STYLES: HairStyle[] = ['ponytail', 'braids', 'bun', 'long', 'curly', 'bob', 'ponytail', 'long'];
 const M_STYLES: HairStyle[] = ['short', 'buzz', 'curlyM', 'swoop', 'short', 'curlyM', 'swoop', 'short'];
-export interface Looks { woman: boolean; style: HairStyle; hair: number; skin: number; dress: boolean; beard: boolean; old: boolean }
+export interface Looks { woman: boolean; style: HairStyle; hair: number; skin: number; dress: boolean; beard: boolean; old: boolean; /** bits 11-15: little extras for the new face styles (eye colour, freckles, stubble, a hair clip) */ spare?: number }
 export function decodeLook(look: number): Looks {
   const woman = (look & 1) === 1, hc = (look >> 4) & 7;
   return {
     woman, style: (woman ? W_STYLES : M_STYLES)[(look >> 1) & 7], hair: HAIRS[hc], skin: SKINS[(look >> 7) & 7],
-    dress: woman && ((look >> 10) & 1) === 1, beard: !woman && ((look >> 10) & 1) === 1, old: hc === 7,
+    dress: woman && ((look >> 10) & 1) === 1, beard: !woman && ((look >> 10) & 1) === 1, old: hc === 7, spare: (look >> 11) & 31,
   };
 }
 /** A name that fits (women's names for women), from the folk's seed. */
@@ -89,14 +89,261 @@ function headSide(o: Outfit, front: 'left' | 'right', L?: Looks): Paint {
   };
 }
 
+// ---------------------------------------------------------------- face styles
+// Style 0 is the first face (12 x 12, `face` above). Styles 1-5 are the new choices, painted 16 x 16 on the
+// head's front (32 px per block, the same as the player's face): eyes set lower and wider apart, a small
+// mouth well clear of the cheeks, colours mixed from the skin so nothing is stark. `faceStyle` is the default.
+export const FACE_STYLES = ['Original', "Soft & Cute (kids' favourite)", 'Classic friendly', 'Cartoon big-eyes', 'Storybook', 'Realistic-lite'];
+let faceStyle = 0;
+export const getFaceStyle = () => faceStyle;
+
+/** a + (b - a) t, per channel. */
+const mix = (a: number, b: number, t: number) => {
+  const f = (s: number) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t);
+  return (f(16) << 16) | (f(8) << 8) | f(0);
+};
+const INK = 0x2a2026, WHITE = 0xf6f2ea;
+interface FaceKit {
+  p: Pen; skin: number; hair: number; brow: number; fem: boolean; old: boolean; glasses: boolean; beard?: number;
+  iris: number; freckles: boolean; stubble: boolean; clip: number; style: HairStyle; sad: boolean;
+}
+const LONG_HAIR: HairStyle[] = ['long', 'curly', 'bob', 'braids'];
+/** A hair pixel, with a few lighter and darker strands. */
+const hairPx = (F: FaceKit, x: number, y: number) => {
+  const lt = tone(F.hair, 1.15), dk = tone(F.hair, 0.86);
+  F.p.px(x, y, (x * 3 + y * 5) % 7 === 0 ? lt : (x + y * 2) % 9 === 0 ? dk : F.hair);
+};
+/** Skin with a soft shadow under the hairline and the hair over the forehead (16 x 16). */
+function faceBase(F: FaceKit) {
+  const { p, skin, hair, style } = F;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, p.rnd() < 0.05 ? tone(skin, 0.97) : skin);
+  for (let x = 0; x < p.w; x++) { p.px(x, 2, tone(skin, 0.92)); p.px(x, 3, tone(skin, 0.96)); } // the hair's shadow
+  const H = (x: number, y: number) => hairPx(F, x, y);
+  if (style === 'buzz') { for (let x = 0; x < 16; x++) { H(x, 0); p.px(x, 1, mix(hair, skin, 0.35)); } return; }
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 16; x++) H(x, y);
+  H(0, 2); H(1, 2); H(14, 2); H(15, 2);
+  if (LONG_HAIR.includes(style)) {
+    const end = style === 'bob' ? 11 : style === 'braids' ? 12 : 14;
+    for (let y = 2; y < end; y++) { H(0, y); H(15, y); }
+    for (let y = 2; y < 5; y++) { H(1, y); H(14, y); }
+    if (style === 'curly') for (const y of [6, 7, 10, 11]) { H(1, y); H(14, y); }
+    if (style === 'bob') { for (let x = 2; x < 14; x++) H(x, 2); for (let x = 2; x < 14; x++) if (x % 3 !== 1) H(x, 3); }
+  }
+  if (style === 'swoop') { for (let x = 2; x < 10; x++) H(x, 2); for (let x = 2; x < 6; x++) H(x, 3); H(2, 4); }
+  if (style === 'curlyM') for (const x of [4, 5, 10, 11]) H(x, 2);
+  if (style === 'short') { H(2, 2); H(13, 2); }
+}
+/** Round glasses around two eye boxes (left eye at x0, right at x1, both w x h from row y0). */
+function glassesOn(F: FaceKit, x0: number, y0: number, w: number, h: number, x1: number) {
+  const G = 0xc8a040, p = F.p;
+  for (const ex of [x0, x1]) {
+    for (let x = ex; x < ex + w; x++) { p.px(x, y0 - 1, G); p.px(x, y0 + h, G); }
+    for (let y = y0; y < y0 + h; y++) { p.px(ex - 1, y, G); p.px(ex + w, y, G); }
+  }
+  for (let x = x0 + w + 1; x < x1 - 1; x++) p.px(x, y0, G);
+}
+/** A full beard from the cheeks down, a moustache over the mouth, and the mouth showing through on row mouthY. */
+function beardOn(F: FaceKit, mouthY: number) {
+  const p = F.p, B = F.beard!, lt = tone(B, 1.12), dk = tone(B, 0.88);
+  const px = (x: number, y: number) => p.px(x, y, (x * 5 + y * 3) % 7 === 0 ? lt : (x + y) % 5 === 0 ? dk : B);
+  for (let y = mouthY - 3; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const side = x < 2 || x > 13;
+    if (y >= mouthY - 1 || side || (y === mouthY - 2 && (x < 4 || x > 11))) px(x, y);
+  }
+  for (let x = 6; x < 10; x++) p.px(x, mouthY, mix(B, 0x8a3a3a, 0.55));
+  if (!F.sad) { p.px(5, mouthY - 1, mix(B, 0x8a3a3a, 0.35)); p.px(10, mouthY - 1, mix(B, 0x8a3a3a, 0.35)); }
+}
+/** Light stubble round the jaw and over the lip. */
+function stubbleOn(F: FaceKit, lipY: number) {
+  const p = F.p, c = mix(F.skin, F.hair, 0.28);
+  for (let y = lipY; y < 16; y++) for (let x = 1; x < 15; x++) {
+    const lip = y === lipY && x > 4 && x < 11, jaw = y >= lipY + 2 && (x < 5 || x > 10 || y >= lipY + 3);
+    if ((lip || jaw) && (x + y) % 2 === 0) p.px(x, y, c);
+  }
+}
+const lipColour = (F: FaceKit, k = 1) => mix(F.skin, F.fem ? 0xc8405e : 0x8a3438, (F.fem ? 0.55 : 0.45) * k);
+const blushColour = (F: FaceKit, k = 1) => mix(F.skin, 0xf0607a, (F.fem ? 0.3 : 0.16) * k);
+/** Brows for the sad face: the inner ends lifted. */
+function sadBrows(F: FaceKit, y: number, xs: number[], c: number) {
+  for (const x of xs) {
+    const inner = x < 8 ? x === xs.filter(v => v < 8).slice(-1)[0] : x === xs.filter(v => v > 8)[0];
+    F.p.px(x, inner ? y - 1 : y, c);
+  }
+}
+const tear = (F: FaceKit, x: number, y: number) => { F.p.px(x, y, 0x8ad0ff); F.p.px(x, y + 1, 0x6ab8f0); };
+/** A smile (corners up) or a frown (corners down): from x0 to x1, corners on row y. */
+function mouthLine(F: FaceKit, x0: number, x1: number, y: number, c: number, sad: boolean) {
+  const p = F.p;
+  if (sad) { for (let x = x0 + 1; x < x1; x++) p.px(x, y, c); p.px(x0, y + 1, c); p.px(x1, y + 1, c); }
+  else { for (let x = x0 + 1; x < x1; x++) p.px(x, y + 1, c); p.px(x0, y, c); p.px(x1, y, c); }
+}
+/** A little flower clip in the hair (some women), on the right of the fringe. */
+function clipOn(F: FaceKit, x: number, y: number) {
+  if (!F.fem || !F.clip) return;
+  const p = F.p, c = F.clip;
+  p.px(x, y - 1, c); p.px(x - 1, y, c); p.px(x + 1, y, c); p.px(x, y + 1, c); p.px(x, y, 0xffe070);
+}
+
+const STYLE_PAINT: ((F: FaceKit) => void)[] = [
+  () => {},
+  // 1. Soft & Cute (kids' favourite): uneven bangs over the top half, side locks down the cheeks, eyes low
+  //    on the face with a dark lash line over a coloured iris, blush just under the eyes, a tiny soft mouth
+  F => {
+    const { p, sad, skin } = F, H = (x: number, y: number) => hairPx(F, x, y);
+    const bald = F.style === 'buzz';
+    if (!bald) {
+      // bangs: down to row 5-7, a bit uneven, a shadow under them
+      const fem = F.fem;
+      const depth = fem ? [6, 6, 7, 6, 5, 6, 7, 7, 6, 5, 6, 7, 6, 6] : [4, 5, 5, 4, 5, 5, 4, 4, 5, 5, 4, 5, 5, 4];
+      for (let x = 1; x < 15; x++) {
+        for (let y = 2; y < depth[x - 1]; y++) H(x, y);
+        p.px(x, depth[x - 1], tone(skin, 0.9));
+        if (depth[x - 1] + 1 < 16) p.px(x, depth[x - 1] + 1, tone(skin, 0.96));
+      }
+      // side locks beside the cheeks (long past the jaw for long hair)
+      const longish = LONG_HAIR.includes(F.style) || (fem && F.style !== 'bun' && F.style !== 'ponytail');
+      const lock = longish ? 16 : fem ? 12 : 8;
+      for (let y = 2; y < lock; y++) { H(0, y); H(15, y); }
+      if (fem) for (let y = 2; y < lock - 3; y++) { H(1, y); H(14, y); }
+      clipOn(F, 12, 3);
+    } else for (let x = 0; x < 16; x++) p.px(x, 2, tone(skin, 0.9));
+    // brows peeking under the bangs only when sad
+    if (sad) sadBrows(F, F.fem ? 8 : 7, [3, 4, 11, 12], mix(skin, F.brow, 0.7));
+    const ey = 9, lash = F.fem ? INK : mix(skin, INK, 0.7);
+    const deep = mix(F.iris, INK, 0.3), soft = mix(F.iris, WHITE, 0.4);
+    for (const x0 of [3, 10]) {
+      for (let x = x0; x < x0 + 3; x++) p.px(x, ey - 1, lash); // the lash line
+      if (F.fem && !F.glasses) p.px(x0 === 3 ? 2 : 13, ey - 2, lash); // a flick at the outer corner
+      p.px(x0, ey, deep); p.px(x0 + 1, ey, F.iris); p.px(x0 + 2, ey, deep);
+      p.px(x0, ey + 1, F.iris); p.px(x0 + 1, ey + 1, soft); p.px(x0 + 2, ey + 1, F.iris);
+      p.px(x0 + 1, ey, WHITE); // a tiny highlight
+    }
+    if (F.glasses) glassesOn(F, 3, ey, 3, 2, 10);
+    const bl = blushColour(F, 1.3);
+    p.rect(2, ey + 3, 2, 1, bl); p.rect(12, ey + 3, 2, 1, bl);
+    if (F.beard !== undefined) beardOn(F, 14);
+    else if (sad) { p.px(7, 14, mix(skin, 0x7a3038, 0.45)); p.px(8, 14, mix(skin, 0x7a3038, 0.45)); p.px(6, 15, mix(skin, 0x7a3038, 0.3)); p.px(9, 15, mix(skin, 0x7a3038, 0.3)); }
+    else { p.px(7, 14, mix(skin, F.fem ? 0xc0405a : 0x7a3038, 0.4)); p.px(8, 14, mix(skin, F.fem ? 0xc0405a : 0x7a3038, 0.4)); }
+    if (sad) tear(F, 12, 11);
+  },
+  // 2. Classic friendly: eye whites and a coloured iris under a lid line, soft brows, a small nose shadow, a smile
+  F => {
+    const { p, sad } = F;
+    const bc = mix(F.skin, F.brow, F.fem ? 0.6 : 0.8);
+    if (sad) sadBrows(F, 6, [3, 4, 5, 10, 11, 12], bc);
+    else for (const x of [3, 4, 5, 10, 11, 12]) p.px(x, 6, bc);
+    const lid = F.fem ? INK : mix(F.skin, INK, 0.6);
+    for (const x0 of [3, 10]) {
+      for (let x = x0; x < x0 + 3; x++) p.px(x, 8, lid);
+      p.px(x0, 9, WHITE); p.px(x0 + 1, 9, F.iris); p.px(x0 + 2, 9, WHITE);
+      p.px(x0 + 1, 10, mix(F.iris, WHITE, 0.3));
+      if (F.fem && !F.glasses) p.px(x0 === 3 ? 2 : 13, 7, INK);
+    }
+    if (F.glasses) glassesOn(F, 3, 8, 3, 3, 10);
+    p.px(8, 11, tone(F.skin, 0.88)); // the nose
+    const bl = blushColour(F); p.rect(2, 11, 2, 1, bl); p.rect(12, 11, 2, 1, bl);
+    if (F.beard !== undefined) beardOn(F, 13);
+    else { if (F.stubble) stubbleOn(F, 12); mouthLine(F, 6, 9, 12, lipColour(F), sad); }
+    clipOn(F, 12, 3);
+    if (sad) tear(F, 12, 11);
+  },
+  // 3. Cartoon big-eyes: tall rounded eyes with a sparkle, a tiny smile, rosy cheeks
+  F => {
+    const { p, sad } = F;
+    const bc = mix(F.skin, F.brow, 0.7);
+    if (sad) sadBrows(F, 5, [4, 5, 10, 11], bc); else for (const x of [4, 5, 10, 11]) p.px(x, 5, bc);
+    const dark = mix(F.iris, INK, 0.6), lightI = mix(F.iris, WHITE, 0.3);
+    for (const x0 of [3, 10]) {
+      // a 3 x 4 eye with its corners rounded off: lid, iris, sparkle
+      p.px(x0 + 1, 7, INK); p.px(x0, 7, mix(F.skin, INK, 0.5)); p.px(x0 + 2, 7, mix(F.skin, INK, 0.5));
+      p.px(x0, 8, WHITE); p.px(x0 + 1, 8, dark); p.px(x0 + 2, 8, dark);
+      p.px(x0, 9, F.iris); p.px(x0 + 1, 9, dark); p.px(x0 + 2, 9, F.iris);
+      p.px(x0, 10, mix(F.skin, lightI, 0.6)); p.px(x0 + 1, 10, lightI); p.px(x0 + 2, 10, mix(F.skin, lightI, 0.6));
+      if (F.fem && !F.glasses) { p.px(x0 === 3 ? 2 : 13, 7, INK); p.px(x0 === 3 ? 2 : 13, 6, mix(F.skin, INK, 0.4)); }
+    }
+    if (F.glasses) glassesOn(F, 3, 7, 3, 4, 10);
+    const bl = blushColour(F, 1.4);
+    p.rect(1, 11, 2, 1, bl); p.rect(13, 11, 2, 1, bl);
+    if (F.beard !== undefined) beardOn(F, 13);
+    else mouthLine(F, 7, 8, 12, lipColour(F, 0.9), sad);
+    clipOn(F, 12, 3);
+    if (sad) tear(F, 12, 11);
+  },
+  // 4. Storybook: dot eyes, round rosy cheeks, freckles on some, a gentle curved mouth
+  F => {
+    const { p, sad } = F;
+    const bc = mix(F.skin, F.brow, 0.6);
+    if (sad) sadBrows(F, 6, [4, 5, 10, 11], bc); else for (const x of [4, 5, 6, 9, 10, 11]) p.px(x, 6, bc);
+    const eye = mix(INK, F.iris, 0.2);
+    for (const x of [5, 10]) {
+      p.px(x, 8, eye); p.px(x, 9, eye);
+    }
+    if (F.glasses) glassesOn(F, 4, 8, 3, 2, 9);
+    const rosy = mix(F.skin, 0xe8506a, F.fem ? 0.4 : 0.28), soft = mix(F.skin, 0xe8506a, F.fem ? 0.2 : 0.14);
+    for (const cx of [2, 12]) { p.rect(cx, 11, 2, 2, rosy); p.px(cx - 1, 11, soft); p.px(cx + 2, 12, soft); p.px(cx, 13, soft); p.px(cx + 1, 10, soft); }
+    if (F.freckles) { const fr = mix(F.skin, 0x8a4a28, 0.38); for (const [x, y] of [[4, 11], [6, 11], [9, 11], [11, 11], [5, 12], [10, 12]]) p.px(x, y, fr); }
+    if (F.beard !== undefined) beardOn(F, 14);
+    else mouthLine(F, 6, 9, 13, mix(F.skin, 0x6a2028, F.fem ? 0.55 : 0.5), sad);
+    clipOn(F, 12, 3);
+    if (sad) tear(F, 11, 11);
+  },
+  // 5. Realistic-lite: lids and lashes, a coloured iris, a soft shaded nose, two-tone lips, subtle shading
+  F => {
+    const { p, sad, skin } = F;
+    for (let y = 4; y < 16; y++) for (const x of [0, 15]) if (!(LONG_HAIR.includes(F.style) && y < 14)) p.px(x, y, tone(skin, 0.94));
+    for (let x = 1; x < 15; x++) p.px(x, 15, tone(skin, 0.95));
+    // brows: thicker in the middle, tapering out
+    const b1 = mix(skin, F.brow, F.fem ? 0.75 : 0.9), b2 = mix(skin, F.brow, 0.45);
+    if (sad) sadBrows(F, 6, [3, 4, 5, 10, 11, 12], b1);
+    else { p.px(3, 6, b1); p.px(4, 6, b1); p.px(5, 6, b2); p.px(2, 7, b2); p.px(10, 6, b2); p.px(11, 6, b1); p.px(12, 6, b1); p.px(13, 7, b2); }
+    // eyes: lid line, white, iris with a darker centre, a soft crease above and shadow below
+    const lid = F.fem ? INK : mix(skin, INK, 0.6);
+    for (const x0 of [3, 10]) {
+      for (let x = x0; x < x0 + 3; x++) { p.px(x, 7, tone(skin, 0.93)); p.px(x, 8, lid); p.px(x, 10, tone(skin, 0.95)); }
+      p.px(x0, 9, WHITE); p.px(x0 + 1, 9, mix(F.iris, INK, 0.3)); p.px(x0 + 2, 9, mix(WHITE, skin, 0.25));
+      if (F.fem && !F.glasses) { p.px(x0 === 3 ? 2 : 13, 8, INK); p.px(x0 === 3 ? 2 : 13, 7, mix(skin, INK, 0.45)); }
+    }
+    if (F.glasses) glassesOn(F, 3, 8, 3, 2, 10);
+    // the nose: a soft shadow down one side and underneath
+    p.px(8, 10, tone(skin, 0.94)); p.px(8, 11, tone(skin, 0.9)); p.px(7, 12, tone(skin, 0.88)); p.px(8, 12, tone(skin, 0.88));
+    if (F.fem) { const bl = blushColour(F, 0.8); p.rect(2, 11, 2, 1, bl); p.rect(12, 11, 2, 1, bl); }
+    clipOn(F, 12, 3);
+    if (F.beard !== undefined) { beardOn(F, 14); if (sad) tear(F, 12, 10); return; }
+    if (F.stubble && !F.fem) stubbleOn(F, 13);
+    const up = lipColour(F, F.fem ? 1.05 : 0.9), low = mix(lipColour(F), skin, 0.45);
+    if (sad) { for (let x = 7; x < 9; x++) p.px(x, 13, up); p.px(6, 14, up); p.px(9, 14, up); tear(F, 12, 10); }
+    else { p.px(5, 13, mix(skin, up, 0.5)); for (let x = 6; x < 10; x++) p.px(x, 14, up); p.px(10, 13, mix(skin, up, 0.5)); p.px(7, 15, low); p.px(8, 15, low); }
+  },
+];
+const IRISES = [0x5a3a22, 0x7a5030, 0xb07a28, 0x3a6aa8, 0x4a8a5a, 0x5a7aa0];
+const CLIPS = [0, 0xf07aa8, 0, 0xffffff, 0, 0x8ab8f0, 0, 0xf0a040];
+/** A face in one of the new styles (1-5): 16 x 16 on the head's front. */
+function styledFace(st: number, o: Outfit, sad: boolean, L?: Looks): Paint {
+  return p => {
+    const spare = L?.spare ?? 0, skinIx = L ? SKINS.indexOf(L.skin) : 3;
+    // darker skins get brown or amber eyes; lighter ones any colour (from the spare bits)
+    const iris = skinIx >= 4 || skinIx < 0 ? IRISES[spare % 3] : IRISES[spare % IRISES.length];
+    const F: FaceKit = {
+      p, skin: o.skin, hair: o.hair, brow: o.brow, fem: !!L?.woman, old: !!L?.old, glasses: !!o.glasses, beard: o.beard,
+      iris, freckles: (skinIx >= 0 && skinIx <= 2 && (spare & 14) === 0) || ((L?.hair === 0xc0602a || L?.hair === 0x9a4224) && (spare & 2) === 0),
+      stubble: !L?.woman && (spare & 24) === 24, clip: CLIPS[(spare >> 2) & 7], style: L?.style ?? 'short', sad,
+    };
+    faceBase(F);
+    STYLE_PAINT[st](F);
+  };
+}
+
 function outfitKit(o: Outfit, seed: number, L?: Looks): () => Kit {
   return () => {
     const S = new Skin(L ? 128 : 256, seed);
     const skin = speckle(o.skin, [[tone(o.skin, 0.95), 0.08]]), hair = speckle(o.hair, [[tone(o.hair, 1.15), 0.2]]);
-    const head = new Shape(S, 24).box(0.5, 0.5, 0.48, 0, 0.25, 0, { all: skin, pz: face(o, false, L), px: headSide(o, 'left', L), nx: headSide(o, 'right', L), nz: hair, py: hair, ny: skin });
+    // the new face styles paint the front 16 x 16 (32 px per block, like the player's face)
+    const st = faceStyle, FP = st ? { pz: 32 } : undefined;
+    const front = (sad: boolean) => st ? styledFace(st, o, sad, L) : face(o, sad, L);
+    const head = new Shape(S, 24).box(0.5, 0.5, 0.48, 0, 0.25, 0, { all: skin, pz: front(false), px: headSide(o, 'left', L), nx: headSide(o, 'right', L), nz: hair, py: hair, ny: skin }, 0, FP);
     if (L) hairBoxes(head, L, o.hair);
     o.hat(head);
-    const sad = new Shape(S, 24).box(0.5, 0.5, 0.012, 0, 0.25, 0.246, { all: skin, pz: face(o, true, L) }).build();
+    const sad = new Shape(S, 24).box(0.5, 0.5, 0.012, 0, 0.25, 0.246, { all: skin, pz: front(true) }, 0, FP).build();
     const body = new Shape(S, 24).box(0.52, 0.72, 0.3, 0, 1.08, 0, o.body);
     o.extra?.(body);
     const sl = o.sleeve;
@@ -254,4 +501,10 @@ function lookOutfit(job: VillagerKind, L: Looks): Outfit {
 }
 const lookKit = (job: VillagerKind) => (look: number): Kit => outfitKit(lookOutfit(job, decodeLook(look)), 1000 + look, decodeLook(look))();
 FOLK.forEach((k, i) => { KITS[k] = outfitKit(OUTFITS[k], 300 + i); LOOK_KITS[k] = lookKit(k); });
+/** Switches every villager's face style (0-5, see FACE_STYLES). Folk already out need `Entities.refreshLooks(FOLK)`;
+ *  dev builds: `__gc.setFaceStyle(n)` does both. */
+export function setFaceStyle(n: number) {
+  faceStyle = Math.max(0, Math.min(FACE_STYLES.length - 1, Math.floor(n)));
+  forgetKits(FOLK);
+}
 export type { Job };

@@ -36,7 +36,7 @@ const LOOK = new WeakMap<Mob, Look>();
 const lookOf = (m: Mob) => { let l = LOOK.get(m); if (!l) { l = { pose: 'idle', act: 0, sad: 0, happy: 0 }; LOOK.set(m, l); } return l; };
 function folkAnim(m: Mob, sp: number, t: number) {
   const P = m.parts!, L = lookOf(m), [armL, armR] = P.arms, head = P.head!;
-  if (L.sadPart === undefined) L.sadPart = P.model.getObjectByName('sad') ?? null;
+  if (L.sadPart === undefined || (L.sadPart && L.sadPart.parent?.parent !== P.model)) L.sadPart = P.model.getObjectByName('sad') ?? null; // (new after a dev face-style switch)
   const mv = Math.min(1, sp), ph = t + m.id * 1.3;
   const sw = Math.sin(m.walk) * 0.6 * mv;
   let ax = -sw, bx = sw, az = 0.04, bz = -0.04, hx = 0, hy = 0;
