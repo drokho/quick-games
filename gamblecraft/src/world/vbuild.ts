@@ -244,7 +244,7 @@ function drawBuilding(c: Ctx, h: House) {
 }
 /** A house's base: the ground round it levelled (terraced on slopes) or posts under it (stilts), the floor. */
 function groundwork(c: Ctx, h: House, m: Mats, roofTop: number) {
-  const y = h.y, at = houseFrame(h), lifted = h.stoop && m.lift > 0 && !c.v.city;
+  const y = h.y, at = houseFrame(h), lifted = (!!h.stoop && m.lift > 0 || !!h.tree) && !c.v.city;
   if (!lifted) {
     const pad = m.slope > 10 ? 2 : 1;
     for (let u = -pad; u < h.w + pad; u++) for (let vv = -pad; vv < h.d + pad; vv++) {
@@ -314,7 +314,8 @@ function doorAt(c: Ctx, h: House) {
 /** A cottage, workshop or hut of the village's style. */
 function drawHouse(c: Ctx, h: House) {
   const m = styleMats(h.style, hash3(h.minX, 9, h.minZ, c.s));
-  if (!hit(c, h.minX - 4, h.minZ - 4, h.maxX + 4, h.maxZ + 4) && !(h.stoop && h.stoop.some(([x, z]) => hit(c, x - 1, z - 1, x + 1, z + 1)))) return;
+  if (h.tree ? !hit(c, h.tree.box[0] - 1, h.tree.box[1] - 1, h.tree.box[2] + 1, h.tree.box[3] + 1)
+    : !hit(c, h.minX - 4, h.minZ - 4, h.maxX + 4, h.maxZ + 4) && !(h.stoop && h.stoop.some(([x, z]) => hit(c, x - 1, z - 1, x + 1, z + 1)))) return;
   const y = h.y, at = houseFrame(h);
   groundwork(c, h, m, y + 10);
   walls(c, h, m, 0, 4, [2], true);
@@ -325,6 +326,7 @@ function drawHouse(c: Ctx, h: House) {
   c.set(lx, y + 3, lz, B.hanging_lamp, 1);
   if (m.snow) { const [wx, wz] = at(1, 1); c.set(wx, y + 3, wz, B.hanging_lamp, 1); }
   furnish(c, h, m);
+  if (h.tree) { treeParts(c, h, m); return; }
   outside(c, h, m);
   stoop(c, h, m);
   if (!h.stoop) c.set(h.porch[0], y, h.porch[1], m.path[0]);
@@ -412,7 +414,8 @@ function drawMansion(c: Ctx, h: House) {
   const g = h.stoop?.length ?? 0;
   const lifted = m.lift > 0 && !c.v.city;
   const f0 = at(-2, -g - 2), f1 = at(w + 1, d + 1);
-  if (!hit(c, Math.min(f0[0], f1[0]) - 1, Math.min(f0[1], f1[1]) - 1, Math.max(f0[0], f1[0]) + 1, Math.max(f0[1], f1[1]) + 1)) return;
+  if (h.tree ? !hit(c, h.tree.box[0] - 1, h.tree.box[1] - 1, h.tree.box[2] + 1, h.tree.box[3] + 1)
+    : !hit(c, Math.min(f0[0], f1[0]) - 1, Math.min(f0[1], f1[1]) - 1, Math.max(f0[0], f1[0]) + 1, Math.max(f0[1], f1[1]) + 1)) return;
   const P = (u: number, vv: number, yy: number, id: number, meta = 0) => { const [x, z] = at(u, vv); c.set(x, yy, z, id, meta); };
   groundwork(c, h, m, y + 18);
   // the front garden (not on stilts): hedges along the walk, flowers, a fence with a gate, lamps at the corners
@@ -476,8 +479,91 @@ function drawMansion(c: Ctx, h: House) {
   // the roof, a chimney
   const top = roofOf(c, h, m, y + 10);
   if (m.chimney) { const [x, z] = at(w - 2, d - 1); for (let k = y + 1; k <= top + 1; k++) c.put(x, k, z, m.base === B.bricks ? B.bricks : B.cobble); }
+  if (h.tree) { treeParts(c, h, m); return; }
   stoop(c, h, m);
   if (lifted || !h.stoop) c.set(h.porch[0], Math.max(SEA, c.h(h.porch[0], h.porch[1])), h.porch[1], m.path[0]);
+}
+
+// ---------------------------------------------------------------- tree houses (jungle villages)
+/** A tree house's outside (after the house itself): the deck with its rails, posts and torches, the ladder
+ *  down to the porch, the big 2x2 trunk(s) behind it and a leafy crown with vines. See vcommon.ts TreeHouse. */
+function treeParts(c: Ctx, h: House, m: Mats) {
+  const t = h.tree!, at = houseFrame(h), Y = h.y, w = h.w, d = h.d, mid = Math.floor(w / 2);
+  const log = m.corner, leaf = m.roof, plank = m.floor;
+  const P = (u: number, vv: number, yy: number, id: number, meta = 0) => { const [x, z] = at(u, vv); c.set(x, yy, z, id, meta); };
+  const G = (u: number, vv: number) => { const [x, z] = at(u, vv); return Math.max(SEA, c.h(x, z)); };
+  // the trunks, up through the eaves, and their crowns
+  const big = h.kind === 'mansion', top = Y + (big ? 19 : 11), R = big ? 5.5 : 4.2;
+  for (const tu of t.trunks) {
+    for (let a = 0; a < 2; a++) for (let b2 = 0; b2 < 2; b2++) { const g = G(tu + a, d + b2); for (let k = g - 1; k <= top; k++) P(tu + a, d + b2, k, log); }
+    // roots: a log sticking out at the foot of each side
+    for (const [ru, rv] of [[tu - 1, d], [tu + 2, d + 1], [tu + 1, d + 2]]) { const g = G(ru, rv); P(ru, rv, g + 1, log); }
+    // the crown: a flattened ball of leaves, ragged at the edge, with vines hanging from its rim
+    const cu = tu + 0.5, cv = d + 0.5, ri = Math.ceil(R);
+    for (let dv = -ri; dv <= ri + 1; dv++) for (let du = -ri; du <= ri + 1; du++) {
+      const u = Math.floor(cu + du), vv = Math.floor(cv + dv), ex = (u + 0.5 - cu) ** 2 + (vv + 0.5 - cv) ** 2;
+      const [x, z] = at(u, vv);
+      if (!hit(c, x, z, x, z)) continue;
+      for (let dy = -2; dy <= 3; dy++) {
+        const e = ex / (R * R) + (dy - 0.5) ** 2 / 9;
+        if (e > 1 || (e > 0.72 && hash3(x, top + dy, z, c.s) < 0.4)) continue;
+        if (dy <= 0 && Math.abs(u + 0.5 - cu) < 1.1 && Math.abs(vv + 0.5 - cv) < 1.1) continue; // (the trunk)
+        c.set(x, top + dy, z, leaf);
+      }
+      // vines down from the rim, never over the roof
+      const overRoof = u >= -2 && u <= w + 1 && vv >= -2 && vv <= d + 1;
+      if (!overRoof && ex > (R - 1.5) ** 2 && ex <= R * R && hash3(x, 71, z, c.s) < 0.3) {
+        const n = 1 + Math.floor(hash3(x, 72, z, c.s) * 4);
+        for (let k = 1; k <= n; k++) c.set(x, top - 2 - k, z, B.vines ?? 0);
+      }
+    }
+  }
+  // the deck: u -2..w+1, v -3..0 (not under the house), rails round the edge
+  for (let u = -2; u <= w + 1; u++) for (let vv = -3; vv <= 0; vv++) {
+    if (vv === 0 && u >= 0 && u < w) continue;
+    const [x, z] = at(u, vv);
+    if (!hit(c, x, z, x, z)) continue;
+    c.set(x, Y, z, plank);
+    if (!(big && vv === -1 && Math.abs(u - mid) === 1)) { c.set(x, Y + 1, z, 0); c.set(x, Y + 2, z, 0); } // (the Mansion's porch pillars stay)
+    const rail = u === -2 || u === w + 1 || vv === -3 || vv === 0;
+    if (rail && !(u === mid && vv === -3)) c.set(x, Y + 1, z, B.fence);
+  }
+  // posts under the deck: the front corners rise into rail posts with torches, the back ones hold it up
+  for (const u of [-2, w + 1]) {
+    const gf = G(u, -3); for (let k = gf + 1; k <= Y + 1; k++) P(u, -3, k, log);
+    P(u, -3, Y + 2, B.torch, 0);
+    const gb = G(u, 0); for (let k = gb + 1; k < Y; k++) P(u, 0, k, log);
+  }
+  // the ladder: on a post under the gap in the front rail, from the ground up to the deck
+  { const gp = G(mid, -3); for (let k = gp + 1; k <= Y; k++) P(mid, -3, k, log); }
+  if (hit(c, t.lx, t.lz, t.lx, t.lz)) {
+    const g = Math.max(SEA, c.h(t.lx, t.lz));
+    for (let k = g + 1; k <= Y; k++) c.set(t.lx, k, t.lz, B.ladder, t.lm);
+    c.set(t.lx, Y + 1, t.lz, 0); c.set(t.lx, Y + 2, t.lz, 0);
+  }
+  // a lamp over the door, and the porch at the ladder's foot
+  P(mid, -1, Y + 3, B.hanging_lamp, 1);
+  const [qx, qz] = h.porch;
+  if (hit(c, qx, qz, qx, qz)) { const g = Math.max(SEA, c.h(qx, qz)); c.set(qx, g, qz, m.path[0]); for (let k = g + 1; k <= g + 3; k++) c.set(qx, k, qz, 0); }
+}
+/** The plank bridges between the decks (villages.ts bridges), with fence rails and a torch half way. */
+function drawBridges(c: Ctx, m: Mats) {
+  for (const br of c.v.bridges ?? []) {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const [x, z] of [...br.cells, ...br.rails]) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    if (!hit(c, x0, z0, x1, z1)) continue;
+    br.cells.forEach(([x, z], i) => {
+      if (!hit(c, x, z, x, z)) return;
+      // planks, now and then a jungle-log plank for a rope-bridge look
+      c.set(x, br.y, z, i > 0 && i < br.cells.length - 1 && i % 4 === 2 ? m.corner : m.floor);
+      c.set(x, br.y + 1, z, 0); c.set(x, br.y + 2, z, 0);
+    });
+    const half = br.rails[Math.floor(br.rails.length / 2)];
+    for (const [x, z] of br.rails) if (hit(c, x, z, x, z)) {
+      c.set(x, br.y + 1, z, B.fence);
+      if (x === half[0] && z === half[1]) c.set(x, br.y + 2, z, B.torch, 0);
+    }
+  }
 }
 /** A local direction (along u, along v) as a world vector. */
 function dirVec(h: House, du: number, dv: number): [number, number] {
@@ -739,6 +825,7 @@ function drawVillage(c: Ctx) {
     pathCells(c, lineCells(s.x0, s.z0, s.x1, s.z1, v.ringR - 0.8), m);
   }
   for (const h of v.houses) drawBuilding(c, h);
+  if (v.bridges) drawBridges(c, m);
   for (const f of v.farms) drawFarm(c, f, m);
   if (hit(c, v.x - 8, v.z - 8, v.x + 8, v.z + 8)) centrepiece(c, m);
   for (const [x, z] of v.lamps) if (hit(c, x, z, x, z)) { const g = Math.max(SEA, c.h(x, z)); if (g > SEA) lampPost(c, x, g, z, m); }

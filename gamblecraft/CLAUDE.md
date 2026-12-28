@@ -26,7 +26,16 @@ Minecraft names, textures, mobs or exact recipes.
   settlement areas). Every overworld biome has a style (`world/vcommon.ts styleMats`: materials, roof kind,
   stilts `lift`, allowed slope/water; plains villages are cottages or timber-framed); paths cut slopes with steps
   and cross water on planks. Every village has a two-storey **Mansion** (4 bedrooms upstairs, each with a bed
-  and a `LOOT.mansion_bedroom` chest). **Cities** (`world/city.ts`): walled, 6x6 lots on a street grid, the 4
+  and a `LOOT.mansion_bedroom` chest). **Jungle villages are tree-house villages** (`Mats.tree`): every house (Mansion, salon and
+  workshops too) is planned at one deck level, `v.y + lift` (9; 5-13 over its own ground: tree houses take spots within 4
+  of the centre's height), and `treeify` (villages.ts) adds a `House.tree` (vcommon.ts `TreeHouse`): a railed deck in
+  front (local u -2..w+1, v -3..0), a ladder at (mid, -4) on a log post under a gap in the front rail, the porch on the
+  ground at the ladder's foot, one 2x2 jungle-log trunk behind the back wall (two for the Mansion) with a leafy crown and
+  vines, torches on the deck's corner posts. `bridges` joins each tree house to the next one round the village with a
+  level plank bridge (`Village.bridges`: cells and fence rails, only where it's short, clear of every house/deck/trunk
+  (`TreeHouse.core`) and 3+ over the ground). vbuild.ts `treeParts` / `drawBridges` build them; farms, paths, lamps and
+  the totem stay on the ground. Jungle cities are unchanged. Fences now join in collision too (physics.ts
+  `blockBoxes`, like panes), so a rail can't be slipped through. **Cities** (`world/city.ts`): walled, 6x6 lots on a street grid, the 4
   middle lots a plaza with a fountain; ~38 buildings (Town Hall with a `clock_face` block (id 158), Library
   Tower, Hotel, apartment blocks, towers: 4-5 storeys, switchback stairs `House.stair`/`climb`), ~95 folk, a
   name and a "Welcome to ..." toast. Loot kinds 8-14 in the chest meta (tables in structures.ts, filled by
@@ -38,6 +47,12 @@ Minecraft names, textures, mobs or exact recipes.
   two mirrors); `House.salon`, and its `work`/`face` are behind the first chair. Only folk within 44 blocks are brought out, nearest first, at most 16 (weak devices) or 20 at once
   (`Villagers.cap`); the rest are their saved spots in `save.villagers` (keys `s<rx>,<rz>`; older keys are
   dropped). Routes: stairs, door, stoop, then village paths round the well or city streets round the fountain.
+  **Ladders:** a waypoint (`Pt`) can carry a height and a ladder flag; tree houses' ways down are `TreeHouse.out`
+  (front deck, rail gap, ladder top, ladder foot), and tree house to tree house goes over a bridge (`bridgeWay`); folk
+  up on a deck or bridge start from there (`aloft`). On a ladder waypoint `Villagers.climb` walks into the ladder's cell,
+  faces its wall and sets `Mob.climbY`; entities.ts moves any `Mob.climbs` creature (the folk) inside a ladder toward
+  climbY at `CLIMB` (2) blocks/s, holds on when it has none, hops off the top onto the ledge, and sets `Mob.climbing`
+  (arms up, hand over hand, in `folkAnim`). Folk never step off a drop of 4+ blocks (`dropAhead`); unstick handles the rest.
   `folklooks.ts`: each folk's look number (`Folk.look`, from the seed and their home: woman or man about half
   and half in every job, hair style and colour, skin tone, dress versions) is a kit per look
   (`entities.ts LOOK_KITS`, same meshes); it goes to guests as the 14th number (index 13) in the host's mob list (see **Mob list** below).
@@ -173,8 +188,9 @@ Minecraft names, textures, mobs or exact recipes.
   or a man like the other folk; conquered castle towns get one too, as castle.ts spawns every `FOLK` kind): `world/salon.ts`
   `addHairdresser` (planning, called from villages.ts and city.ts) and `furnishSalon` / `furnishCitySalon` (called from
   vbuild.ts); `openTrade` sends hairdressers to `openSalon`.
-- **Mob list (host -> guests, entities.ts `mobList` / `mobRow`, read by `applyMobs`):** every row is 14 numbers
-  `[id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look]`. 10-12 are the kind's `MOB_SYNC` extras
+- **Mob list (host -> guests, entities.ts `mobList` / `mobRow`, read by `applyMobs`):** every row is 15 numbers
+  `[id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look, climbing]` (14: 1 while on a ladder, for the
+  climbing pose; older guests read only the first 14). 10-12 are the kind's `MOB_SYNC` extras
   (horses: seed, flags, trust) and zeros for every other kind, so the folk look is always at 13. Guests unpack
   `r.slice(10, 13)` only for kinds with a `MOB_SYNC` entry (horses), so older guests (which read `r.slice(10)` for horses
   only) still work, and rows from older hosts (7, 8, 10 or 13 numbers) give no look (default outfit). Only creatures within

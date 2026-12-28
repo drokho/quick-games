@@ -12,7 +12,7 @@
 // and a small grid search only when they get stuck. Guests just see them move.
 
 import * as THREE from 'three';
-import { B, isSolid } from './blocks';
+import { B, isSolid, TORCH_WALL } from './blocks';
 import { I } from './items';
 import { Mob, MOBS, Target, EXTRA_ANIM } from './entities';
 import { Generator, H } from './world/gen';
@@ -48,6 +48,11 @@ function folkAnim(m: Mob, sp: number, t: number) {
     case 'chat': hx = Math.sin(ph * 3) * 0.12; hy = Math.sin(ph * 0.7) * 0.2; if (Math.sin(ph * 0.9) > 0.4) { bx = -2.6; bz = -0.3 + Math.sin(ph * 9) * 0.3; } break;
     case 'sleep': hx = 0.35 + Math.sin(ph * 0.8) * 0.04; ax = bx = 0; break;
     case 'idle': hy = Math.sin(ph * 0.45) * 0.4; hx = Math.sin(ph * 0.3) * 0.08; break;
+  }
+  if (m.climbing) {
+    // hand over hand up (or down) the ladder, looking up at it
+    const c = Math.sin(m.walk);
+    ax = -2.5 + c * 0.5; bx = -2.5 - c * 0.5; az = 0.12; bz = -0.12; hx = -0.25; hy = 0;
   }
   if (t < L.happy) { ax = -2.7 + Math.sin(ph * 10) * 0.25; bx = -2.7 - Math.sin(ph * 10) * 0.25; hx = -0.15; }
   const sad = t < L.sad;
@@ -92,8 +97,9 @@ export interface FolkInfo { name: string; job: Job; seed: number; trades: Trade[
 
 
 // ---------------------------------------------------------------- the host's side: minds
-/** A waypoint: x, z (cell centres) and, on stairs and upper floors, the height to stand at. */
-type Pt = [number, number, number?];
+/** A waypoint: x, z (cell centres) and, on stairs, upper floors and decks, the height to stand at; a 4th
+ *  number 1 = on a ladder (climb there to that height). */
+type Pt = [number, number, number?, number?];
 interface Mind {
   v: Village; i: number; job: Job; home: House; seed: number; rest: [number, number, number];
   route: Pt[]; goal: string; task: string; taskT: number;
@@ -206,6 +212,7 @@ export class Villagers {
       look: null, stuck: 0, lastD: 99, checkT: 0, clock: 0, speed: 0, chat: null, chatT: 0, scared: 0, workT: 0, crop: null, lit: null,
     });
     m.brain = (mm, dt) => this.think(mm, dt);
+    m.climbs = true;
     let list = this.live.get(v.key);
     if (!list) { list = new Map(); this.live.set(v.key, list); }
     list.set(i, m);
@@ -215,7 +222,7 @@ export class Villagers {
   targets(daylight: number): Target[] {
     if (daylight > 0.4) return [];
     const out: Target[] = [];
-    for (const [m, st] of this.minds) if (!m.dead && !placeAt(st.v, m.body.x, m.body.z)) out.push({ id: `vil:${m.id}`, x: m.body.x, y: m.body.y, z: m.body.z, heldId: 0, alive: true });
+    for (const [m, st] of this.minds) if (!m.dead && !placeAt(st.v, m.body.x, m.body.z, 0, m.body.y)) out.push({ id: `vil:${m.id}`, x: m.body.x, y: m.body.y, z: m.body.z, heldId: 0, alive: true });
     return out;
   }
   scare(who: string) {
@@ -278,8 +285,10 @@ export class Villagers {
     // walking
     if (st.route.length) {
       if (st.lit) this.furnace(st, false);
-      const [tx, tz] = st.route[0];
+      const [tx, tz, ty, lad] = st.route[0];
       const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+      if (lad) return st.speed = this.climb(m, st, tx, tz, ty!, d, step);
+      m.climbY = undefined;
       if (d < (st.route.length === 1 ? 0.5 : 0.4)) { st.route.shift(); st.stuck = 0; st.lastD = 99; return st.speed = 0.3; }
       this.door(st, tx, tz, d);
       // climb out of water onto the bank; jump a little higher than animals (up a whole block)
@@ -293,12 +302,43 @@ export class Villagers {
       }
       m.dir = Math.atan2(dx, dz);
       L.pose = 'walk';
+      // up on a deck or a bridge: never step off the edge (the rails are only posts); stop and let unstick find a way
+      if (b.onGround && dropAhead(g.world, b.x + dx / (d || 1) * 0.55, b.y, b.z + dz / (d || 1) * 0.55)) return st.speed = 0;
       return st.speed = (st.scared > 0 ? 2.6 : MOBS[m.kind].speed) * Math.min(1, d + 0.3);
     }
     // arrived: do the thing
     st.speed = 0;
+    m.climbY = undefined;
     this.atGoal(m, st, night);
     if (st.look) m.dir = Math.atan2(st.look[0] + 0.5 - b.x, st.look[1] + 0.5 - b.z);
+    return 0;
+  }
+
+  /** A ladder waypoint: walk into the ladder's cell, face its wall and climb (entities.ts moves the body toward
+   *  climbY at CLIMB blocks a second) until the feet are at the waypoint's height. */
+  private climb(m: Mob, st: Mind, tx: number, tz: number, ty: number, d: number, step: number): number {
+    const b = m.body, w = this.game.world, dy = ty - b.y;
+    if (d < 0.45 && (Math.abs(dy) < (dy > 0 ? 0.06 : 0.25) || (dy < 0 && b.onGround && -dy < 0.6))) {
+      st.route.shift(); st.stuck = 0; st.lastD = 99; m.climbY = undefined; return 0;
+    }
+    m.climbY = ty;
+    lookOf(m).pose = 'walk';
+    st.checkT -= step;
+    if (st.checkT <= 0) {
+      st.checkT = 1.5;
+      const left = d + Math.abs(dy);
+      if (st.lastD - left < 0.3) this.unstick(m, st, tx, tz, ty);
+      st.lastD = left;
+    }
+    if (d > 0.22) { m.dir = Math.atan2(tx - b.x, tz - b.z); return MOBS[m.kind].speed * Math.min(1, d + 0.3); }
+    // on it: face the wall it hangs on
+    const x = Math.floor(tx), z = Math.floor(tz);
+    for (const yy of [Math.floor(b.y + 0.5), Math.floor(b.y + 0.05), Math.floor(ty) - 1, Math.floor(ty)]) {
+      if (w.get(x, yy, z) !== B.ladder) continue;
+      const [wx, wz] = TORCH_WALL[w.getMeta(x, yy, z)] ?? [0, 0];
+      if (wx || wz) m.dir = Math.atan2(wx, wz);
+      break;
+    }
     return 0;
   }
 
@@ -369,23 +409,43 @@ export class Villagers {
   private routeTo(m: Mob, st: Mind, target: XZ, into: Place | null, fl: number): Pt[] {
     const v = st.v, b = m.body, pts: Pt[] = [];
     const c = (p: XZ, y?: number): Pt => [p[0] + 0.5, p[1] + 0.5, y];
-    const cur = placeAt(v, b.x, b.z);
-    const curFl = cur && 'floorY' in cur ? floorAt(cur as House, b.y) : 0;
+    // up on a tree house's deck or a bridge: the way back to that house's front deck first
+    const up = aloft(v, b.x, b.y, b.z);
+    let cur = up ? up.house : placeAt(v, b.x, b.z, 0, b.y);
+    const curFl = !up && cur && 'floorY' in cur ? floorAt(cur as House, b.y) : 0;
+    if (up) pts.push(...up.pts);
+    const intoH = into && 'floorY' in into ? (into as House) : null;
     if (cur && cur !== into) {
-      if ('floorY' in cur) pts.push(...stairs(cur as House, curFl, 0));
-      pts.push(c(cur.inside, cur.y + 1), c(cur.door, cur.y + 1), ...(cur.stoop ?? []).map(s => c(s)), c(cur.porch));
+      const ch = 'floorY' in cur ? (cur as House) : null;
+      if (!up) {
+        if (ch) pts.push(...stairs(ch, curFl, 0));
+        pts.push(c(cur.inside, cur.y + 1), c(cur.door, cur.y + 1));
+      }
+      // tree house to tree house over a bridge: stay up in the trees
+      const br = ch?.tree && intoH?.tree ? bridgeWay(v, ch, intoH) : null;
+      if (br) {
+        pts.push(...br);
+        pts.push(c(intoH!.door, intoH!.y + 1), c(intoH!.inside, intoH!.y + 1), ...stairs(intoH!, 0, fl));
+        pts.push(c(target, (intoH!.floorY[fl] ?? intoH!.y) + 1));
+        return pts;
+      }
+      pts.push(...(ch?.tree ? ladderDown(ch) : (cur.stoop ?? []).map(s => c(s))), c(cur.porch));
+      cur = null;
     }
     if (!into || cur !== into) {
       const from: [number, number] = pts.length ? [pts[pts.length - 1][0], pts[pts.length - 1][1]] : [b.x, b.z];
       const to = c(into ? into.porch : target);
       pts.push(...outdoorLeg(v, from, [to[0], to[1]]));
       if (into) {
-        pts.push(c(into.porch), ...[...(into.stoop ?? [])].reverse().map(s => c(s)), c(into.door, into.y + 1), c(into.inside, into.y + 1));
-        if ('floorY' in into) pts.push(...stairs(into as House, 0, fl));
+        pts.push(c(into.porch), ...(intoH?.tree ? ladderDown(intoH).reverse() : [...(into.stoop ?? [])].reverse().map(s => c(s))), c(into.door, into.y + 1), c(into.inside, into.y + 1));
+        if (intoH) pts.push(...stairs(intoH, 0, fl));
       }
-    } else if ('floorY' in into && curFl !== fl) pts.push(...stairs(into as House, curFl, fl));
-    const h = into && 'floorY' in into ? (into as House) : null;
-    pts.push(c(target, h ? (h.floorY[fl] ?? h.y) + 1 : undefined));
+    } else if (up) {
+      // back on its own deck: in through the door
+      pts.push(c(into.door, into.y + 1), c(into.inside, into.y + 1));
+      if (intoH) pts.push(...stairs(intoH, 0, fl));
+    } else if (intoH && curFl !== fl) pts.push(...stairs(intoH, curFl, fl));
+    pts.push(c(target, intoH ? (intoH.floorY[fl] ?? intoH.y) + 1 : undefined));
     return pts;
   }
 
@@ -599,8 +659,8 @@ export class Villagers {
 }
 
 // ---------------------------------------------------------------- helpers
-function placeAt(v: Village, x: number, z: number, pad = 0): Place | null {
-  for (const p of v.houses) if (x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
+function placeAt(v: Village, x: number, z: number, pad = 0, y?: number): Place | null {
+  for (const p of v.houses) if ((y === undefined || !p.tree || y > p.y + 0.5) && x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
   for (const p of v.farms) if (x >= p.minX - pad && x < p.maxX + 1 + pad && z >= p.minZ - pad && z < p.maxZ + 1 + pad) return p;
   return null;
 }
@@ -617,6 +677,44 @@ function stairs(h: House, a: number, b: number): Pt[] {
   for (let f = a; f < b && f < h.climb.length; f++) { const [foot, top, land] = h.climb[f]; out.push(at(foot, Y(f)), at(top, Y(f + 1)), at(land, Y(f + 1))); }
   for (let f = a - 1; f >= b && f >= 0; f--) { if (!h.climb[f]) continue; const [foot, top, land] = h.climb[f]; out.push(at(land, Y(f + 1)), at(top, Y(f + 1)), at(foot, Y(f))); }
   return out;
+}
+/** A tree house's way down from its door: the front deck, the gap in the rail, the ladder's top and foot. */
+function ladderDown(h: House): Pt[] {
+  return h.tree!.out.map(([x, z, y, l]) => [x + 0.5, z + 0.5, y, l] as Pt);
+}
+/** Over the bridge from one tree house's front deck to the other's (or null if no bridge joins them). */
+function bridgeWay(v: Village, a: House, b: House): Pt[] | null {
+  const ia = v.houses.indexOf(a), ib = v.houses.indexOf(b);
+  const br = v.bridges?.find(q => (q.a === ia && q.b === ib) || (q.a === ib && q.b === ia));
+  if (!br) return null;
+  const fwd = br.a === ia, ea = a.tree!.ends[fwd ? br.ea : br.eb], eb = b.tree!.ends[fwd ? br.eb : br.ea];
+  const y = br.y + 1, c = (p: XZ): Pt => [p[0] + 0.5, p[1] + 0.5, y];
+  const cells = fwd ? br.cells : [...br.cells].reverse();
+  return [c(a.tree!.out[0] as unknown as XZ), c(ea.via), ...cells.map(c), c(eb.via), c(b.tree!.out[0] as unknown as XZ)];
+}
+/** Up on a tree house's deck (or a bridge between two): that house, and the way to its front deck by the door. */
+function aloft(v: Village, x: number, y: number, z: number): { house: House; pts: Pt[] } | null {
+  if (!v.bridges) return null;
+  const cx = Math.floor(x), cz = Math.floor(z);
+  for (const h of v.houses) {
+    const t = h.tree;
+    if (!t || y < h.y + 0.6 || y > h.y + 3) continue;
+    const [x0, z0, x1, z1] = t.core;
+    if (cx < x0 || cx > x1 || cz < z0 || cz > z1 || (cx >= h.minX && cx <= h.maxX && cz >= h.minZ && cz <= h.maxZ)) continue;
+    return { house: h, pts: [[t.out[0][0] + 0.5, t.out[0][1] + 0.5, h.y + 1]] };
+  }
+  for (const br of v.bridges) {
+    if (y < br.y + 0.6 || y > br.y + 3) continue;
+    const k = br.cells.findIndex(([bx, bz]) => Math.abs(bx - cx) + Math.abs(bz - cz) <= 1);
+    if (k < 0) continue;
+    // back to the nearer end
+    const toA = k < br.cells.length / 2, h = v.houses[toA ? br.a : br.b], e = h.tree!.ends[toA ? br.ea : br.eb];
+    const cells = toA ? br.cells.slice(0, k + 1).reverse() : br.cells.slice(k);
+    const pts: Pt[] = cells.map(([bx, bz]) => [bx + 0.5, bz + 0.5, br.y + 1]);
+    pts.push([e.via[0] + 0.5, e.via[1] + 0.5, br.y + 1], [h.tree!.out[0][0] + 0.5, h.tree!.out[0][1] + 0.5, br.y + 1]);
+    return { house: h, pts };
+  }
+  return null;
 }
 function nearest<T extends Place>(list: T[], h: House): T | null {
   let best: T | null = null, bd = 1e9;
@@ -666,6 +764,16 @@ function ringLeg(v: Village, a: [number, number], b: [number, number]): Pt[] {
   const out: Pt[] = [];
   for (let k = 0; k <= n; k++) { const t2 = aa + (d * k) / n; out.push([cx + Math.cos(t2) * R, cz + Math.sin(t2) * R]); }
   return out;
+}
+/** Would a step to (x, z) drop more than 3 blocks (off a deck or a bridge)? Ladders and water below are fine. */
+function dropAhead(w: World, x: number, y: number, z: number): boolean {
+  const cx = Math.floor(x), cz = Math.floor(z), fy = Math.floor(y + 0.05);
+  if (!w.isLoaded(cx, cz)) return false;
+  for (let k = 0; k <= 3; k++) {
+    const id = w.get(cx, fy - k, cz);
+    if (isSolid[id] || id === B.ladder || id === B.water) return false;
+  }
+  return true;
 }
 const passable = (w: World, x: number, y: number, z: number) => { const id = w.get(x, y, z); return !isSolid[id] || (id === B.door && (w.getMeta(x, y, z) & 4) !== 0); };
 const standable = (w: World, x: number, y: number, z: number) => passable(w, x, y, z) && passable(w, x, y + 1, z) && isSolid[w.get(x, y - 1, z)] === 1 && w.get(x, y - 1, z) !== B.fence;

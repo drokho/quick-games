@@ -1,6 +1,6 @@
 // Box-vs-blocks movement shared by the player and the creatures, plus the block-picking ray.
 
-import { B, boxesOf, isPortal, isSolid, paneArms } from './blocks';
+import { B, block, boxesOf, isPortal, isSolid, paneArms } from './blocks';
 import { World } from './world/world';
 
 export interface Body {
@@ -85,6 +85,16 @@ export interface Hit { x: number; y: number; z: number; id: number; /** the empt
 
 /** A block's boxes; window panes also reach out to what they join. */
 function blockBoxes(world: World, x: number, y: number, z: number, id: number): number[][] {
+  if (id === B.fence) {
+    // a fence joins the fences and walls beside it (as drawn), so a rail of them can't be slipped through
+    const out = [[0.375, 0, 0.375, 0.625, 1.5, 0.625]];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = world.get(x + dx, y, z + dz);
+      if (n !== B.fence && !(isSolid[n] && block(n).shape === 'cube')) continue;
+      out.push([dx > 0 ? 0.625 : dx < 0 ? 0 : 0.4375, 0, dz > 0 ? 0.625 : dz < 0 ? 0 : 0.4375, dx > 0 ? 1 : dx < 0 ? 0.375 : 0.5625, 1.5, dz > 0 ? 1 : dz < 0 ? 0.375 : 0.5625]);
+    }
+    return out;
+  }
   if (id !== B.window_pane) return boxesOf(id, world.getMeta(x, y, z));
   const m = paneArms((a, b, c) => world.get(a, b, c), x, y, z), lo = 7 / 16, hi = 9 / 16, out: number[][] = [];
   if (m & 3) out.push([m & 2 ? 0 : lo, 0, lo, m & 1 ? 1 : hi, 1, hi]);

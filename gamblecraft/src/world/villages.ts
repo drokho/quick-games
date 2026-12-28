@@ -7,20 +7,20 @@
 // Every overworld biome has its own building style (vcommon.ts). Villagers (villagers.ts) live in the
 // houses; a city has 50 or more of them, but only the ones near a player are brought out.
 
-import { B } from '../blocks';
+import { B, torchMetaFor } from '../blocks';
 import { hash3, rng } from '../noise';
 import type { Generator } from './gen';
 import { CS, H, SEA } from './gen';
 import { structuresNear } from './structures';
 import {
-  Farm, FARM_D, FARM_W, Folk, House, HouseKind, Job, JOBS, Mats, Place, SIZES, Style, Village, XZ,
-  facing, floorOf, frame, styleFor, styleMats, topOf,
+  Bridge, Farm, FARM_D, FARM_W, Folk, House, HouseKind, Job, JOBS, Mats, Place, SIZES, Style, Village, XZ,
+  facing, floorOf, frame, houseFrame, styleFor, styleMats, topOf,
 } from './vcommon';
 import { planCity } from './city';
 import { drawSettlement } from './vbuild';
 import { addHairdresser } from './salon';
 
-export type { Farm, House, HouseKind, Job, Place, Style, Village, XZ } from './vcommon';
+export type { Bridge, Farm, House, HouseKind, Job, Place, Rung, Style, TreeHouse, Village, XZ } from './vcommon';
 export { JOBS, houseFrame } from './vcommon';
 
 export const REGION = 288;
@@ -141,21 +141,26 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number, 
 
   const rects: number[][] = [[cx - 6, cz - 6, cx + 6, cz + 6]];
   const free = (r: number[], gap: number) => rects.every(o => r[2] + gap < o[0] || r[0] - gap > o[2] || r[3] + gap < o[1] || r[1] - gap > o[3]);
-  const lift = m.lift, gap = 2 + (m.garden ? 2 : 0);
-  /** Try to put a w x d thing (door side toward the centre) at this angle and distance; front = cells kept clear before it. */
-  const tryPlace = (ang: number, r0: number, w: number, d: number, front: number, wetOk: boolean): { hx: number; hz: number; dir: number } | null => {
+  const tree = !!m.tree;
+  // tree houses: every deck at one height (so the bridges are level), 5-13 over the ground under it
+  const lift = tree ? 0 : m.lift, gap = 2 + (m.garden ? 2 : 0), Y = v.y + m.lift, slope = tree ? 4 : m.slope;
+  /** Try to put a w x d thing (door side toward the centre) at this angle and distance; front = cells kept clear before it
+   *  (tree houses: the deck, ladder and porch; their trunk behind and the deck's wings to the sides are kept clear too). */
+  const tryPlace = (ang: number, r0: number, w: number, d: number, front: number, wetOk: boolean, house = false): { hx: number; hz: number; dir: number } | null => {
+    const side = tree && house ? 2 : 0, back = tree && house ? 2 : 0;
+    if (tree && house) front = 5;
     for (let r = r0; r <= 34; r += 2) {
       const hx = Math.round(cx + Math.cos(ang) * r), hz = Math.round(cz + Math.sin(ang) * r);
       const dir = facing(cx - hx, cz - hz);
       const t = frame(hx, hz, dir, w, d);
-      const f0 = t.at(0, -front), f1 = t.at(w - 1, -front);
+      const f0 = t.at(-side, -front), f1 = t.at(w - 1 + side, d - 1 + back);
       const rect = [Math.min(t.minX, f0[0], f1[0]), Math.min(t.minZ, f0[1], f1[1]), Math.max(t.maxX, f0[0], f1[0]), Math.max(t.maxZ, f0[1], f1[1])];
       if (!free(rect, gap)) continue;
       // not into deep water or up a cliff
       let ok = true;
-      for (const [x, z] of [[t.minX, t.minZ], [t.maxX, t.minZ], [t.minX, t.maxZ], [t.maxX, t.maxZ], [hx, hz]]) {
+      for (const [x, z] of [[t.minX, t.minZ], [t.maxX, t.minZ], [t.minX, t.maxZ], [t.maxX, t.maxZ], [hx, hz], ...(tree && house ? [f0, f1] : [])]) {
         const h = gen.height(x, z);
-        if ((!wetOk && h < SEA) || h < SEA - 4 || Math.abs(h - v.y) > m.slope) ok = false;
+        if ((!wetOk && h < SEA) || h < SEA - 4 || Math.abs(h - v.y) > slope) ok = false;
       }
       if (!ok) continue;
       rects.push(rect);
@@ -169,16 +174,16 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number, 
   {
     const [w, d] = SIZES.mansion;
     for (const da of [0, 0.6, -0.6, 1.2, -1.2, 2, -2, Math.PI]) {
-      const p = tryPlace(a0 + da, 13, w, d, 4 + lift, lift > 0);
-      if (p) { v.houses.push(makeHouse(gen, v, 'mansion', p.hx, p.hz, p.dir, m)); break; }
+      const p = tryPlace(a0 + da, 13, w, d, 4 + lift, lift > 0 || tree, true);
+      if (p) { v.houses.push(tree ? treeify(gen, makeHouse(gen, v, 'mansion', p.hx, p.hz, p.dir, m, Y)) : makeHouse(gen, v, 'mansion', p.hx, p.hz, p.dir, m)); break; }
     }
     if (!v.houses.length) return null;
   }
   // the fisher's hut goes by the water
   if (v.water && waterR > 12) {
     for (const da of [0, 0.25, -0.25, 0.5, -0.5]) {
-      const p = tryPlace(waterAng + da, Math.max(10, waterR - 5), 5, 5, lift + 1, true);
-      if (p) { v.houses.push(makeHouse(gen, v, 'fishery', p.hx, p.hz, p.dir, m)); break; }
+      const p = tryPlace(waterAng + da, Math.max(10, waterR - 5), 5, 5, lift + 1, true, true);
+      if (p) { v.houses.push(tree ? treeify(gen, makeHouse(gen, v, 'fishery', p.hx, p.hz, p.dir, m, Y)) : makeHouse(gen, v, 'fishery', p.hx, p.hz, p.dir, m)); break; }
     }
   }
   items.forEach((it, i) => {
@@ -188,8 +193,8 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number, 
       if (p) v.farms.push(makeFarm(gen, v, p.hx, p.hz, p.dir));
     } else {
       const [w, d] = SIZES[it.kind];
-      const p = tryPlace(ang, 9 + Math.max(w, d) / 2 + rnd() * 3, w, d, lift + 1, lift > 0);
-      if (p) v.houses.push(makeHouse(gen, v, it.kind, p.hx, p.hz, p.dir, m));
+      const p = tryPlace(ang, 9 + Math.max(w, d) / 2 + rnd() * 3 + (tree ? 2 : 0), w, d, lift + 1, lift > 0 || tree, true);
+      if (p) v.houses.push(tree ? treeify(gen, makeHouse(gen, v, it.kind, p.hx, p.hz, p.dir, m, Y)) : makeHouse(gen, v, it.kind, p.hx, p.hz, p.dir, m));
     }
   });
   if (v.houses.length < 4) return null;
@@ -211,6 +216,10 @@ function planAt(gen: Generator, rx: number, rz: number, cx: number, cz: number, 
   addHairdresser(v);
 
   for (const p of [...v.houses, ...v.farms]) grow(v, p, p === v.houses[0] ? 6 : 3 + (m.garden ? 2 : 0));
+  if (tree) {
+    for (const h of v.houses) if (h.tree) { const [a, b2, c2, d2] = h.tree.box; v.minX = Math.min(v.minX, a - 1); v.minZ = Math.min(v.minZ, b2 - 1); v.maxX = Math.max(v.maxX, c2 + 1); v.maxZ = Math.max(v.maxZ, d2 + 1); }
+    bridges(gen, v, Y);
+  }
   routes(gen, v);
   return v;
 }
@@ -339,6 +348,83 @@ export function makeFarm(gen: Generator, v: Village, hx: number, hz: number, dir
     dir, y: yAt ?? floorOf(gen, f.minX, f.minZ, f.maxX, f.maxZ), minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ,
     door: gate, inside: f.at(4, 1), porch: [gate[0] + f.nx, gate[1] + f.nz], crops,
   };
+}
+
+// ---------------------------------------------------------------- tree houses (jungle villages)
+/** Make a house (planned at the deck's height) a tree house: the deck in front, a ladder down from the middle
+ *  of its front rail to the ground, the porch at the ladder's foot, one 2x2 trunk behind (two for the Mansion). */
+export function treeify(gen: Generator, h: House): House {
+  const at = houseFrame(h), w = h.w, d = h.d, mid = Math.floor(w / 2), Y = h.y;
+  const [lx, lz] = at(mid, -4), [px, pz] = at(mid, -3);
+  const g = Math.max(SEA, gen.height(lx, lz));
+  const big = h.kind === 'mansion';
+  const trunks = big ? [2, w - 4] : [mid - 1];
+  const R = big ? 6 : 4; // the crown's reach from the trunk
+  const box = (pts: XZ[]): [number, number, number, number] => [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+  const tu0 = trunks[0], tu1 = trunks[trunks.length - 1] + 1;
+  h.tree = {
+    lx, lz, g, lm: torchMetaFor(px - lx, pz - lz),
+    out: [[...at(mid, -1), Y + 1, 0], [...at(mid, -2), Y + 1, 0], [...at(mid, -3), Y + 1, 0], [lx, lz, Y + 1, 1], [lx, lz, g + 1, 1]],
+    ends: [-1, 1].map(s => {
+      const end = at(s < 0 ? -2 : w + 1, -2), via = at(s < 0 ? -1 : w, -2);
+      return { end, via, ox: end[0] - via[0], oz: end[1] - via[1] };
+    }),
+    trunks,
+    box: box([at(Math.min(-2, tu0 - R), -5), at(Math.max(w + 1, tu1 + R), d + 1 + R)]),
+    core: box([at(-2, -4), at(w + 1, d + 1)]),
+  };
+  h.stoop = undefined;
+  h.porch = at(mid, -5);
+  return h;
+}
+
+/** Plank bridges with fence rails between the decks: each tree house to the next one round the village (the
+ *  nearer pair of deck ends), when the way is short, clear of every house, deck and trunk, and high over the ground. */
+function bridges(gen: Generator, v: Village, Y: number) {
+  const list = v.houses.map((h, i) => ({ h, i, a: Math.atan2(h.door[1] - v.z, h.door[0] - v.x) })).filter(o => o.h.tree).sort((p, q) => p.a - q.a);
+  const out: Bridge[] = [];
+  const used = new Set<string>();
+  const inCore = (x: number, z: number) => v.houses.some(h => h.tree && x >= h.tree.core[0] && x <= h.tree.core[2] && z >= h.tree.core[1] && z <= h.tree.core[3]);
+  const n = list.length;
+  for (let k = 0; k < (n > 2 ? n : n - 1); k++) {
+    const A = list[k], Bh = list[(k + 1) % n];
+    let best: Bridge | null = null;
+    A.h.tree!.ends.forEach((ea, ia) => Bh.h.tree!.ends.forEach((eb, ib) => {
+      const s: XZ = [ea.end[0] + ea.ox, ea.end[1] + ea.oz], t: XZ = [eb.end[0] + eb.ox, eb.end[1] + eb.oz];
+      const mid = line4(s, t);
+      if (mid.length > 24 || (best && mid.length + 2 >= best.cells.length)) return;
+      for (const [x, z] of mid) {
+        if (inCore(x, z) || used.has(`${x},${z}`)) return;
+        if (gen.height(x, z) > Y - 3) return;
+      }
+      best = { a: A.i, b: Bh.i, ea: ia, eb: ib, y: Y, cells: [ea.end, ...mid, eb.end], rails: [] };
+    }));
+    if (!best) continue;
+    const br: Bridge = best;
+    const on = new Set(br.cells.map(c => `${c[0]},${c[1]}`));
+    for (const [x, z] of br.cells.slice(1, -1)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const rx = x + dx, rz = z + dz, key = `${rx},${rz}`;
+      if (on.has(key) || inCore(rx, rz) || br.rails.some(r => r[0] === rx && r[1] === rz)) continue;
+      br.rails.push([rx, rz]);
+    }
+    for (const c of br.cells) used.add(`${c[0]},${c[1]}`);
+    for (const c of [...br.cells, ...br.rails]) { v.minX = Math.min(v.minX, c[0] - 1); v.maxX = Math.max(v.maxX, c[0] + 1); v.minZ = Math.min(v.minZ, c[1] - 1); v.maxZ = Math.max(v.maxZ, c[1] + 1); }
+    out.push(br);
+  }
+  v.bridges = out;
+}
+/** A line of cells from a to b where each cell touches the last by a side (so it can be walked and railed). */
+function line4(a: XZ, b: XZ): XZ[] {
+  const out: XZ[] = [[a[0], a[1]]];
+  let [x, z] = a;
+  const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.abs(dx) + Math.abs(dz);
+  for (let k = 0; k < n; k++) {
+    // step along whichever axis is further behind the straight line
+    const tx = Math.abs(dx) ? Math.abs(x - a[0]) / Math.abs(dx) : 1, tz = Math.abs(dz) ? Math.abs(z - a[1]) / Math.abs(dz) : 1;
+    if (tx <= tz && x !== b[0]) x += Math.sign(dx); else z += Math.sign(dz);
+    out.push([x, z]);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- building (vbuild.ts does the blocks)

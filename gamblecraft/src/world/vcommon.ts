@@ -37,7 +37,31 @@ export interface House extends Place {
   rests: [number, number, number][];
   /** The hairdresser's salon (chairs and mirrors inside: world/salon.ts). */
   salon?: boolean;
+  /** A tree house (jungle villages): up on a deck by a big tree, a ladder down to the ground. */
+  tree?: TreeHouse;
 }
+/** Waypoint of a tree house's way down: cell x, z, the feet height there, and 1 = on the ladder. */
+export type Rung = [number, number, number, number];
+/** The parts of a tree house (planned in villages.ts treeify, built by vbuild.ts treeParts). Local (u, v) as in houseFrame:
+ *  the deck runs u -2..w+1, v -3..0 in front (rails round its edge, a gap at u = mid, v = -3 over the ladder),
+ *  the ladder hangs at (mid, -4) on a post at (mid, -3), the porch is on the ground at (mid, -5), the 2x2 trunks
+ *  stand behind the back wall at v = d, d+1. The house's floor (h.y) is the deck's level. */
+export interface TreeHouse {
+  /** The ladder's cell, the top ground block under it, and its meta (the wall it hangs on). */
+  lx: number; lz: number; g: number; lm: number;
+  /** From the door's outside cell down to the foot of the ladder (the porch comes after). */
+  out: Rung[];
+  /** The deck's two side ends (where bridges leave), the deck cell inside each, and the way out of each end. */
+  ends: { end: XZ; via: XZ; ox: number; oz: number }[];
+  /** The lowest corner (local u) of each 2x2 trunk (at v = d). */
+  trunks: number[];
+  /** Everything (deck, ladder, porch, trunk and crown): minX, minZ, maxX, maxZ. */
+  box: [number, number, number, number];
+  /** Deck, house and trunk cells (no bridge may cross them): minX, minZ, maxX, maxZ. */
+  core: [number, number, number, number];
+}
+/** A bridge between two tree houses' decks (villages.ts bridges): from house a's end ea to house b's end eb. */
+export interface Bridge { a: number; b: number; ea: number; eb: number; y: number; cells: XZ[]; rails: XZ[] }
 export interface Farm extends Place { crops: XZ[] }
 export interface Seg { x0: number; z0: number; x1: number; z1: number }
 export interface Folk { job: Job; house: number; rest: [number, number, number]; look: number }
@@ -60,6 +84,8 @@ export interface Village {
   paths: Seg[]; lamps: XZ[];
   /** City: street centre lines (world x of the north-south ones, z of the east-west ones) and its walls. */
   grid: { xs: number[]; zs: number[]; x0: number; z0: number; x1: number; z1: number } | null;
+  /** Tree-house villages: the plank bridges between the decks. */
+  bridges?: Bridge[];
 }
 
 export const SIZES: Record<HouseKind, [number, number]> = {
@@ -81,6 +107,8 @@ export interface Mats {
   /** How uneven a house spot may be, and how many of the 81 village samples may be water. */
   slope: number; wet: number;
   chimney?: boolean; snow?: boolean; garden?: boolean; petals?: boolean;
+  /** Tree houses (jungle villages): every house up on a deck by its own big tree, `lift` above the centre's ground. */
+  tree?: boolean;
 }
 const b = (k: string, fb: number) => B[k] ?? fb;
 export function styleMats(style: Style, r: number): Mats {
@@ -129,11 +157,11 @@ export function styleMats(style: Style, r: number): Mats {
         trim: B.oak_log, ground: b('swamp_grass', B.grass), fill: b('mud', B.dirt), path: [B.oak_planks, B.oak_planks, b('mud', B.dirt)], pathSteps: B.oak_steps, found: B.oak_planks,
         roofKind: 'hip', lift: 2, stilt: B.oak_log, slope: 6, wet: 45 };
     case 'jungle':
-      // huts up on tall jungle-log stilts, with leafy roofs
+      // tree houses: huts on decks up in big jungle trees, ladders down, plank bridges between them, leafy roofs
       return { ...base, wall: b('jungle_planks', B.oak_planks), upper: b('jungle_planks', B.oak_planks), corner: b('jungle_log', B.oak_log), base: b('jungle_planks', B.oak_planks),
         floor: b('jungle_planks', B.oak_planks), steps: b('jungle_steps', B.oak_steps), roof: b('jungle_leaves', B.oak_leaves), top: b('jungle_leaves', B.oak_leaves), trim: b('jungle_log', B.oak_log),
         path: [B.dirt, b('mud', B.dirt), B.gravel], pathSteps: b('jungle_steps', B.oak_steps), found: B.mossy_cobble, post: b('jungle_log', B.oak_log), postH: 2, lamp: [B.torch, 0],
-        roofKind: 'leafy', lift: 3, stilt: b('jungle_log', B.oak_log), slope: 8, wet: 14 };
+        roofKind: 'leafy', lift: 9, stilt: b('jungle_log', B.oak_log), slope: 8, wet: 14, tree: true };
     case 'cherry':
       // Blossom-wood houses with swept-up eaves, chalk garden walls, planters and petals
       return { ...base, wall: b('blossom_planks', B.birch_planks), upper: b('blossom_planks', B.birch_planks), corner: b('blossom_log', B.birch_log), base: b('polished_chalkstone', B.stone_bricks),

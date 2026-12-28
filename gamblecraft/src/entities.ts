@@ -72,7 +72,20 @@ export interface Mob {
   skipRay?: boolean;
   /** Village folk: which looks (villagers.ts LOOK_KITS: woman or man, hair, skin, clothes), from the seed. */
   look?: number;
+  /** Can use ladders (village folk): inside a ladder block it hangs on instead of falling, and climbs toward climbY. */
+  climbs?: boolean;
+  /** The feet height its mind wants on the ladder it's on (villagers.ts sets it on ladder waypoints). */
+  climbY?: number;
+  /** On a ladder right now (drawn climbing; sent to guests as the 15th number of its row). */
+  climbing?: boolean;
 }
+/** Is a body inside a ladder block (feet or chest), like the player's `onLadder`? */
+export function inLadder(w: World, b: Body) {
+  const x = Math.floor(b.x), z = Math.floor(b.z);
+  return w.get(x, Math.floor(b.y + 0.05), z) === B.ladder || w.get(x, Math.floor(b.y + 0.9), z) === B.ladder;
+}
+/** Climbing speed on ladders (blocks a second). */
+export const CLIMB = 2;
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
 export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser'];
@@ -629,11 +642,12 @@ function build(kind: MobKind, look?: number): { group: THREE.Group; mats: Mob['m
 export const EXTRA_ANIM: Partial<Record<MobKind, (m: Mob, sp: number, t: number) => void>> = {};
 /** Extra numbers a kind adds after the 10 in the host's mob list (horses.ts: indexes 10-12), and reading them on guests. */
 export const MOB_SYNC: Partial<Record<MobKind, { pack(m: Mob): number[]; unpack(m: Mob, extra: number[]): void }>> = {};
-/** One creature's row in the host's mob list (see `Entities.mobList`): always 14 numbers, so the look stays at 13. */
+/** One creature's row in the host's mob list (see `Entities.mobList`): always 15 numbers, so the look stays at 13
+ *  (older guests read only the first 14) and 14 is 1 while it's climbing a ladder. */
 export function mobRow(m: Mob, r: (v: number) => number = v => Math.round(v * 100) / 100): number[] {
   const extra = (MOB_SYNC[m.kind]?.pack(m) ?? []).slice(0, 3);
   while (extra.length < 3) extra.push(0);
-  return [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...farmBits(m), ...extra, m.look ?? 0];
+  return [m.id, MOB_KINDS.indexOf(m.kind), r(m.body.x), r(m.body.y), r(m.body.z), r(m.yaw), r(m.fade), m.shorn ? 1 : 0, ...farmBits(m), ...extra, m.look ?? 0, m.climbing ? 1 : 0];
 }
 /** Small motions that make them feel alive: a few sines each, from values the update already has. */
 function animate(m: Mob, sp: number, t: number) {
@@ -931,13 +945,22 @@ export class Entities {
       const tx = Math.sin(m.dir) * speed, tz = Math.cos(m.dir) * speed;
       b.vx += (tx - b.vx) * Math.min(1, dt * 8 * k);
       b.vz += (tz - b.vz) * Math.min(1, dt * 8 * k);
-      if (inWater) { b.vy = Math.min(b.vy + 20 * dt, 2.2); b.vx *= 0.8; b.vz *= 0.8; }
+      // ladders (folk): hang on, and climb toward where the mind wants to be (never past it)
+      // (going up, the ladder under its feet still counts, so it climbs right up level with the top)
+      const lad = !!m.climbs && !inWater && (inLadder(w, b) || (m.climbY !== undefined && m.climbY > b.y && w.get(Math.floor(b.x), Math.floor(b.y - 0.2), Math.floor(b.z)) === B.ladder));
+      if (lad) {
+        if (m.climbY !== undefined) { const dh = m.climbY - b.y, v = Math.min(CLIMB, Math.max(Math.abs(dh) * 6, 0.8)); b.vy = Math.abs(dh) < 0.02 ? 0 : Math.sign(dh) * Math.min(v, Math.abs(dh) / dt); }
+        else if (b.onGround) b.vy -= 26 * dt;
+        else b.vy = Math.max(b.vy, 0);
+      } else if (inWater) { b.vy = Math.min(b.vy + 20 * dt, 2.2); b.vx *= 0.8; b.vz *= 0.8; }
       else b.vy -= 26 * dt;
       b.vy = Math.max(b.vy, -40);
       move(w, b, dt, 0.55);
-      if (b.hitWall && b.onGround && speed > 0) b.vy = 7.2;
+      m.climbing = lad && !b.onGround;
+      if (b.hitWall && b.onGround && speed > 0 && !lad) b.vy = 7.2;
+      else if (lad && b.hitWall && speed > 0 && !b.onGround) b.vy = 3; // off the top of a ladder onto the ledge
       // ledges: passive animals don't walk off cliffs on purpose (simple: just let them)
-      const sp = Math.hypot(b.vx, b.vz);
+      const sp = m.climbing ? Math.max(Math.hypot(b.vx, b.vz), Math.abs(b.vy)) : Math.hypot(b.vx, b.vz);
       m.walk += sp * dt * 3.2;
       const swing = Math.sin(m.walk) * Math.min(1, sp) * 0.7;
       m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
@@ -997,11 +1020,12 @@ export class Entities {
     for (const m of this.mobs) {
       const b = m.body;
       if (m.tx === undefined || m.ridden) continue;
-      const ox = b.x, oz = b.z;
+      const ox = b.x, oy = b.y, oz = b.z;
       b.x += (m.tx - b.x) * k; b.y += (m.ty! - b.y) * k; b.z += (m.tz! - b.z) * k;
       let dy = m.tyaw! - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
       m.yaw += dy * k;
-      const sp = Math.hypot(b.x - ox, b.z - oz) / Math.max(dt, 1e-3);
+      // (climbing: the host's 15th number; older hosts send none, so guests just see them glide up)
+      const sp = Math.max(Math.hypot(b.x - ox, b.z - oz), m.climbing ? Math.abs(b.y - oy) : 0) / Math.max(dt, 1e-3);
       m.walk += sp * dt * 3.2;
       const swing = Math.sin(m.walk) * Math.min(1, sp) * 0.7;
       m.legs.forEach((l, i) => { l.rotation.x = i % 2 === (i < 2 ? 0 : 1) ? swing : -swing; });
@@ -1033,11 +1057,12 @@ export class Entities {
       if (!!shorn !== !!m.shorn) setShorn(m, !!shorn);
       applyFarmBits(m, r[8], r[9]); // 9th and 10th (farming.ts): a baby, in love
       MOB_SYNC[kind]?.unpack(m, r.slice(10, 13)); // 11th-13th (horses.ts: seed, flags, trust); older hosts send none
+      m.climbing = r[14] === 1; // 15th (newer hosts): on a ladder
     }
     for (const m of [...this.mobs]) if (!seen.has(m.id) && !m.ridden) this.removeMob(m);
     this.mobs = this.mobs.filter(m => !m.dead);
   }
-  /** Host: what to send guests. Every row is [id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look]:
+  /** Host: what to send guests. Every row is [id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look, climbing]:
    *  10-12 are a kind's MOB_SYNC extras (horses: seed, flags, trust), zeros for every other kind so the
    *  village folk's look (LOOK_KITS) is always at 13. Older guests read the first 7, 8 or 10, and only
    *  unpack 10+ for horses. Only creatures within 64 blocks of some player (near: the players' x, z pairs). */
