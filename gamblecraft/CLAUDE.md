@@ -57,6 +57,9 @@ Minecraft names, textures, mobs or exact recipes.
   `folklooks.ts`: each folk's look number (`Folk.look`, from the seed and their home: woman or man about half
   and half in every job, hair style and colour, skin tone, dress versions) is a kit per look
   (`entities.ts LOOK_KITS`, same meshes); it goes to guests as the 14th number (index 13) in the host's mob list (see **Mob list** below).
+  Faces: `faceStyle` in `folklooks.ts` picks the face painter (0 = the old face, 1-5 early tries, 6-8 the kids'-skin look:
+  hair over the top half, low lash-and-iris eyes, no mouth). The default is **7** (fine 16px), chosen by the user's kids.
+  Dev: `__gc.setFaceStyle(n)` repaints the folk who are out.
   Dev: `__gc.game.villagers.goVillage(dx, dy, dz, want)` (want: a style, 'city', 'village', 'water'),
   `.nearest(want)`, `.plan()`, `.stats(x, z, regions)`, `.debug()`.
 - **The Abyss (`world/abyss.ts`) and floating villages (`world/floatvillage.ts`):** biome `'abyss'` ("The Abyss"), a round hole

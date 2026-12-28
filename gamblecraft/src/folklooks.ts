@@ -95,7 +95,7 @@ function headSide(o: Outfit, front: 'left' | 'right', L?: Looks): Paint {
 // mouth well clear of the cheeks, colours mixed from the skin so nothing is stark. `faceStyle` is the default.
 export const FACE_STYLES = ['Original', "Soft & Cute (kids' favourite)", 'Classic friendly', 'Cartoon big-eyes', 'Storybook', 'Realistic-lite',
   "Kids' look A (chunky)", "Kids' look B (fine)", "Kids' look C (chunky, anime eyes)"];
-let faceStyle = 0;
+let faceStyle = 7;
 export const getFaceStyle = () => faceStyle;
 
 /** a + (b - a) t, per channel. */
