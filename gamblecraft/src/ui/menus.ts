@@ -16,6 +16,7 @@ import type { Mob } from '../entities';
 import { JOB_ICON, JOB_NAME } from '../villagers';
 import { witchTrade } from '../witch';
 import { wardrobeTab, openSink, openSalon } from './wardrobe';
+import { itemInfo } from './iteminfo';
 
 type Group = Recipe['group'];
 const GROUPS: (Group | 'All')[] = ['All', 'Basics', 'Tools', 'Armor', 'Building', 'Food', 'Colors', 'Useful', 'Home', 'Clothes'];
@@ -70,6 +71,8 @@ export class Menus implements GameUI {
   open: HTMLDivElement | null = null;
   cursor: Slot = null;
   private cursorEl: HTMLDivElement | null = null;
+  private tipEl: HTMLDivElement | null = null;
+  private tipTimer = 0;
   onClose: (() => void) | null = null;
   private refresh: (() => void) | null = null;
   private tick = 0;
@@ -138,6 +141,7 @@ export class Menus implements GameUI {
       this.cursor = null;
     }
     this.cursorEl?.remove(); this.cursorEl = null;
+    this.hideInfo();
     this.open.remove();
     this.open = null;
     clearInterval(this.tick);
@@ -162,7 +166,7 @@ export class Menus implements GameUI {
     s.addEventListener('pointerup', e => {
       e.preventDefault();
       clearTimeout(timer);
-      if (!held) { onTap(); this.redraw(); }
+      if (!held) { const was = get(); const info = was && { ...was }; onTap(); this.redraw(); this.info(info); }
     });
     s.addEventListener('pointerleave', () => clearTimeout(timer));
     s.addEventListener('contextmenu', e => e.preventDefault());
@@ -170,6 +174,30 @@ export class Menus implements GameUI {
     (s as HTMLDivElement & { draw?: () => void }).draw!();
     return s;
   }
+  /** A little "what is this?" popup for a tapped slot's item: above the menu panel when there's room, else over
+   * its title bar, so it never covers a slot. It ignores taps, fades after 2 s and the next tap replaces it. */
+  info(s: Slot) {
+    const t = itemInfo(s);
+    if (!t || !this.open) return;
+    if (!this.tipEl) this.tipEl = el('div', 'itip', this.layer);
+    const tip = this.tipEl;
+    tip.innerHTML = `<img src="${iconURL(s!.id, s!.d)}" alt=""><div><b>${t.name}</b><small>${t.line}</small></div>`;
+    const panel = (this.open.querySelector('.panel') as HTMLElement).getBoundingClientRect();
+    const head = (this.open.querySelector('.phead') as HTMLElement).getBoundingClientRect();
+    const box = this.layer.getBoundingClientRect();
+    tip.style.maxWidth = `${Math.round(Math.max(200, Math.min(560, panel.width - 120)))}px`;
+    tip.style.top = '0px';
+    // above the panel if it fits; otherwise (a bit smaller) across its title bar, clear of the ✕ button
+    const room = panel.top - box.top;
+    tip.classList.remove('over');
+    let h = tip.offsetHeight;
+    if (room < h + 8) { tip.classList.add('over'); h = tip.offsetHeight; }
+    tip.style.top = `${Math.round(room >= h + 8 ? room - h - 4 : head.top - box.top + Math.max(2, (head.height - h) / 2))}px`;
+    tip.classList.remove('show'); void tip.offsetWidth; tip.classList.add('show');
+    clearTimeout(this.tipTimer);
+    this.tipTimer = window.setTimeout(() => tip.classList.remove('show'), 2000);
+  }
+  private hideInfo() { clearTimeout(this.tipTimer); this.tipEl?.remove(); this.tipEl = null; }
   private redraw() {
     this.open?.querySelectorAll('.slot').forEach(x => (x as HTMLDivElement & { draw?: () => void }).draw?.());
     this.refresh?.();
@@ -372,8 +400,8 @@ export class Menus implements GameUI {
           if (this.cursor) { this.cursor = null; }
           g.inv.slots[g.inv.sel] = { id, n, d: itemDef(id).tool || itemDef(id).armor ? 0 : undefined };
           g.inv.changed();
-          this.h.toast(itemName(id));
           this.redraw();
+          this.info({ id, n: 1, d: g.inv.slots[g.inv.sel]?.d });
         };
       }
     };

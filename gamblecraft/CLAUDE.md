@@ -189,6 +189,8 @@ Minecraft names, textures, mobs or exact recipes.
   anyone it hasn't let in. When the relay lacks the `nearby` action, the list and toggle just hide.
 - **ui/**: `hud.ts`, `menus.ts` (bag + recipe book, chests, furnace, pause, friends, emotes),
   `title.ts` (worlds, new world, join keypad), `settingsPanel.ts`.
+  Tapping any menu slot (or a wardrobe/sink tile) also shows a fading "what is this?" popup (`Menus.info`, text from
+  `iteminfo.ts itemInfo`: name, count and a one-liner), above the panel or over its title bar, never over slots.
 
 ## Rules
 

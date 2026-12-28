@@ -358,3 +358,15 @@ p.warn { flex: none; }
 .salon .swatches { max-width: 300px; }
 .hairstyles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 @media (max-width: 480px) { .wprev { width: 120px; } .wside { flex-basis: 170px; } }
+/* "what is this?" popup for a tapped slot (menus.ts info): above the panel, or over its title bar; never takes taps */
+.itip { position: absolute; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; display: flex; align-items: center; gap: 10px;
+  background: rgba(10,16,30,0.92); border: 3px solid #e0a020; border-radius: 12px; padding: 6px 14px 6px 8px; width: max-content; box-sizing: border-box;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.45); opacity: 0; transition: opacity 0.35s; color: #fff; }
+.itip.show { opacity: 1; transition: opacity 0.12s; }
+.itip img { width: 36px; height: 36px; image-rendering: pixelated; flex: none; }
+.itip b { display: block; font-size: 18px; font-weight: 700; line-height: 1.15; }
+.itip small { display: block; font-size: 14px; line-height: 1.2; opacity: 0.88; }
+.itip.over { padding: 4px 12px 4px 6px; }
+.itip.over img { width: 30px; height: 30px; }
+.itip.over b { font-size: 16px; }
+.itip.over small { font-size: 13px; }

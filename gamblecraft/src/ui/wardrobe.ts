@@ -136,7 +136,7 @@ export function wardrobeTab(m: Menus, box: HTMLElement): Preview {
       n++;
       const t = el('div', 'slot', list, slotHTML(s, true));
       t.title = itemName(s.id);
-      t.onclick = () => putOn(k);
+      t.onclick = () => { m.info(s); putOn(k); };
     });
     empty.style.display = n ? 'none' : '';
     list.style.display = n ? '' : 'none';
@@ -176,7 +176,7 @@ export function openSink(m: Menus) {
       const s = p.arr[p.i]!;
       const t = el('div', 'slot' + (sel && sel.arr === p.arr && sel.i === p.i ? ' sel' : '') + (p.arr === inv.wear ? ' worn' : ''), pick, slotHTML(s, true));
       t.title = itemName(s.id) + (p.arr === inv.wear ? ' (wearing)' : '');
-      t.onclick = () => { sfx.click(); sel = p; col = -1; draw(); };
+      t.onclick = () => { sfx.click(); sel = p; col = -1; draw(); m.info(s); };
     }
     const s = sel ? sel.arr[sel.i] : null;
     const now = s ? (s.d ?? CLOTHES[itemDef(s.id).cloth!.i].color) : -1;
