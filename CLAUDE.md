@@ -45,6 +45,11 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
   `License.txt`: CC0 / MIT are fine everywhere. Packs under the **RUN License** are for RUN projects
   only (until it turns MIT on 2028-01-01), so don't put them in a game that releases to F12 without
   asking the owner. Always ship the pack's `License.txt` in the game's `public/assets/`.
+- Animated voxel characters: `run-voxel-*` skins and `proofofplay-pirate-nation` skins share one 16-bone
+  rig (Root, Body, Chest, Head, arms, legs). The pirate pack's `characters-skins-avatar-animation-all-023.glb`
+  holds clips 00–31 (idle, walk, run, jump, swing, wave, dance, swim) and is **MIT, so fine on F12**; each
+  `run-voxel-*` avatar file adds 8 themed clips (RUN Licence). Creatures, vehicles and animated props
+  have no bones: they move named parts with built-in clips (idle, move, attack, hit, death; open/close).
 - Use one `run-*` pack per game (RUN Experiment rule). Many 3D packs are meshopt-compressed: set
   `loader.setMeshoptDecoder(MeshoptDecoder)` on three.js's GLTFLoader.
 
