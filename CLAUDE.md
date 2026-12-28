@@ -31,6 +31,23 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
 - Before the first release, run `node f12-games/tools/check-sdk.mjs <game>` and fill any gap in
   `f12-games/platform/run-shim.ts` (only add; never change how an existing feature behaves).
 
+## Art and sound packs (RUN asset library)
+
+- Before drawing art in code or generating any, check the free RUN asset library: the public repo
+  https://github.com/series-ai/jam-ready-assets (Git LFS; ~435 packs of 2D sprites, tilesets, 3D
+  models, UI, icons, fonts and audio). Steps are in [docs/RUN-asset-packs.md](docs/RUN-asset-packs.md):
+  clone with `--filter=blob:none --sparse`, `git sparse-checkout set <pack>`, then `git lfs pull`.
+  Not in the rundot CLI or SDK; don't scrape the website.
+- Packs: `run-*` (RUN's own: `run-kit-kids-*` incl. `snow-day` and `holiday-cheer`, `run-cubix-*`,
+  `run-chisel-*`, `run-voxel-*`, ...), plus `kenney-*`, `kaykit-*`, `quaternius-*`, `foozle-*` and others.
+  Find by theme: `ls -d */2D/platformer`, `*/3D/characters`. Read the repo's `AGENTS.md` first.
+- **Licences matter here because our games also ship to F12, which is not RUN.** Read each pack's
+  `License.txt`: CC0 / MIT are fine everywhere. Packs under the **RUN License** are for RUN projects
+  only (until it turns MIT on 2028-01-01), so don't put them in a game that releases to F12 without
+  asking the owner. Always ship the pack's `License.txt` in the game's `public/assets/`.
+- Use one `run-*` pack per game (RUN Experiment rule). Many 3D packs are meshopt-compressed: set
+  `loader.setMeshoptDecoder(MeshoptDecoder)` on three.js's GLTFLoader.
+
 ## Logins (cloud environment)
 
 - **F12 (FTP):** `upload.mjs` reads `f12-games/.env.deploy` when it exists (on the user's PC),
