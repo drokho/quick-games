@@ -7,7 +7,7 @@
 // devices only) the sun also casts real shadows and bright things glow.
 
 import * as THREE from 'three';
-import { atlas, tileCanvas } from './textures';
+import { atlasCanvas, atlasListeners, tileCanvas } from './textures';
 import { ChunkMesh, MeshData } from './world/mesher';
 import { CS, H } from './world/gen';
 import type { RealmSky } from './world/realms';
@@ -446,6 +446,9 @@ export class Renderer {
   hand = new THREE.Group();
   /** Sun shadows and glow (faster devices). */
   effects = false;
+  private onAtlas: () => void;
+  /** Leaving a world: stop following atlas rebuilds. */
+  detach() { const i = atlasListeners.indexOf(this.onAtlas); if (i >= 0) atlasListeners.splice(i, 1); }
 
   private u = {
     time: { value: 0 }, daylight: { value: 1 }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -479,6 +482,7 @@ export class Renderer {
     this.scene.add(this.camera);
     this.camera.add(this.hand);
 
+    const atlas = atlasCanvas();
     this.tex = new THREE.CanvasTexture(atlas);
     this.tex.magFilter = THREE.NearestFilter;
     // smaller copies for far away: no shimmering, and cheaper for the GPU to read
@@ -544,6 +548,15 @@ export class Renderer {
       t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
       this.crackTex.push(t);
     }
+    // the block detail changed (textures.ts setAtlasRes): the atlas canvas has a new size, so upload it afresh
+    this.onAtlas = () => {
+      this.tex.dispose();
+      this.tex.image = atlas;
+      this.tex.mipmaps = atlasMips(atlas);
+      this.tex.needsUpdate = true;
+      this.crackTex.forEach((t, s) => { t.dispose(); t.image = tileCanvas(`crack_${s}`); t.needsUpdate = true; });
+    };
+    atlasListeners.push(this.onAtlas);
     this.cracks = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
     this.cracks.visible = false;
     this.scene.add(this.cracks);

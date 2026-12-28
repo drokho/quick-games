@@ -133,7 +133,7 @@ Minecraft names, textures, mobs or exact recipes.
   `horse` messages ([op, id, value]), and the rider's position message adds [horse id, heading]: every game seats that
   horse under the rider's avatar (`horses.seat` from `updateOthers`). Dev: `__gc.game.horses.debugHerd(n)`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
-  `textures.ts` (procedural 16 px art); add a recipe in recipes.ts.
+  `textures.ts` (procedural art, see **Block textures** below); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
   items), **input.ts** (keyboard/mouse, touch, gamepad), **audio.ts** (synthesized sounds), **save.ts**,
   **arrows.ts** (the bow's arrows: flight, sticking, pickup; only your own are simulated and drawn).
@@ -165,7 +165,7 @@ Minecraft names, textures, mobs or exact recipes.
   once and swaps the face's tile for `paint_<c>` / `wp_<p>_<c>` (same light and AO). Multiplayer: a `deco` message
   `[x, y, z, face, value, dim]` (pending edits are flushed first); older games ignore it. Whole painted-wall /
   wallpaper blocks (98/99, crafted `painted_wall_<c>`, old saves) still draw from their meta; painting one gives
-  that side its own decoration. The atlas is 32x32 tiles now.
+  that side its own decoration. The atlas has room for 32x32 tiles.
 - **Camera views (game.ts `updateCamera`):** `settings.view` 0 first person, 1 over the shoulder, 2 front view (camera
   looking at you); cycled by the 📷 touch button (hud.ts, beside pause), V / F5, or the right stick click (`cycleView`).
   The third-person camera is pulled in by solid blocks (`camRoom`: a grid ray from the eyes plus a small box check).
@@ -252,6 +252,17 @@ Minecraft names, textures, mobs or exact recipes.
   on by default only without touch) adds a sun shadow map, per-pixel water ripples and a glow pass that
   reads the alpha channel (alpha < 1 = glows); auto-smooth turns it off first when FPS stays low.
   Mesh light bytes: sky, block, AO, then `kind * 7 + face` (face 0-5, 6 = plant card; kinds in mesher.ts).
+- **Block textures (textures.ts):** every tile is registered in atlas order (`tile`/`ptile`, never reorder or rename
+  them) and painted when the atlas is built, not when the file loads. `TILE_RES` (32) is the detail: tiles registered
+  with `hdtile` (or `hd = true`) are painted at 32 x 32 by size-independent code (`T` is the size being painted,
+  `u = T / 16` px per old pixel); the rest are 16 px art scaled up 2x. "High" block detail keeps 32 px tiles (a 1024 px
+  atlas); "Normal" shrinks every tile to 16 px (a 512 px atlas, the old memory and speed). `settings.texDetail`
+  ('auto' / 'normal' / 'high', Settings > Block detail; `save.ts texHigh`): auto = High with Fancy graphics on a
+  device that isn't a weak tablet (`weakDevice`), and auto-smooth drops it to Normal for the visit when the game
+  is still slow at the lowest sharpness. `setAtlasRes` builds or rebuilds it (in 12 ms slices at boot so the title
+  shows at once; `ensureAtlas` finishes it on demand) and calls `atlasListeners` (render.ts re-uploads the texture
+  and cracks, entities.ts drops its item textures). Tile canvases (icons, title, cracks) are at the atlas cell size;
+  item sprites stay 16 px grids; icons are `2 x` the cell size. Dev: `tileDetail()` lists which tiles have 32 px art.
 - **Glass** (glass, window pane, tinted glass: `isGlass` in mesher.ts) goes in its own `glass` mesh per chunk,
   blended like water (`glassMat`, after water, depthWrite off, keeps the glow mark); the tile's alpha is how
   much of the glass shows. Faces between two glass blocks of the same kind aren't drawn.

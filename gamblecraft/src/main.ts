@@ -8,7 +8,8 @@ import { Game } from './game';
 import { Menus } from './ui/menus';
 import { Title } from './ui/title';
 import { World } from './world/world';
-import { loadEdits, loadSettings, loadWorld, Settings, WorldInfo, WorldSave } from './save';
+import { loadEdits, loadSettings, loadWorld, Settings, texHigh, WorldInfo, WorldSave } from './save';
+import { setAtlasRes } from './textures';
 import { setVolume, unlockAudio } from './audio';
 import { el } from './ui/hud';
 import { Net, applyEdits } from './net';
@@ -23,6 +24,9 @@ let menus: Menus | null = null;
 async function boot() {
   settings = await loadSettings();
   setVolume(settings.volume);
+  // block textures at the chosen detail (Normal on Fast graphics and weak tablets), built between frames while the
+  // title shows; a world that starts sooner finishes it first
+  void setAtlasRes(texHigh(settings), true);
   if (import.meta.env.DEV) { const bad = lootKeyProblems(); if (bad.length) console.warn('GambleCraft: loot keys that are not items:', bad); }
   showTitle();
   addEventListener('resize', () => game?.resize());
@@ -100,6 +104,7 @@ async function quit(why?: string) {
   g.ents.clear();
   g.portals.destroy();
   for (const k of [...g.renderer.meshes.keys()]) g.renderer.dropChunk(k);
+  g.renderer.detach();
   g.renderer.three.dispose();
   g.renderer.three.forceContextLoss();
   g.renderer.canvas.remove();

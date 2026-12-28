@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { B, block, isGrassy } from './blocks';
 import { I, isBlockItem, itemDef } from './items';
 import { Body, move, rayBox } from './physics';
-import { faceTiles, itemCanvas, tileUV } from './textures';
+import { atlasListeners, faceTiles, itemCanvas, tileUV } from './textures';
 import { isGlass, lightAt } from './world/mesher';
 import { World } from './world/world';
 import { H } from './world/gen';
@@ -765,6 +765,7 @@ export function firstPersonArm(shirt = 0x3a7ae0): THREE.Mesh {
 
 // ---------------------------------------------------------------- dropped item looks
 const itemTexCache = new Map<number, THREE.CanvasTexture>();
+atlasListeners.push(() => itemTexCache.clear()); // new block detail: block items' pictures are remade
 function itemTex(id: number) {
   let t = itemTexCache.get(id);
   if (!t) {

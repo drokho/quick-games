@@ -1,6 +1,6 @@
 // Title screen, your worlds, and making a new world. Big friendly buttons; nothing hidden in tiny menus.
 
-import { tileCanvas } from '../textures';
+import { atlasReady, tileCanvas } from '../textures';
 import { Difficulty, Mode, Settings, WorldInfo, deleteWorld, listWorlds, newWorldId, saveSettings } from '../save';
 import { seedFrom } from '../noise';
 import { sfx, setVolume, unlockAudio } from '../audio';
@@ -47,7 +47,7 @@ function backdrop(parent: HTMLElement) {
       } else if (i % 5 === 1) g.drawImage(tileCanvas(i % 2 ? 'red_flower' : 'yellow_flower'), i * T, (h - 1) * T, T, T);
     }
   };
-  draw();
+  void atlasReady().then(draw); // the block textures may still be being made
   addEventListener('resize', draw);
   return () => removeEventListener('resize', draw);
 }

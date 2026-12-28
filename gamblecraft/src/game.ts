@@ -16,10 +16,10 @@ import { CS, H, SEA } from './world/gen';
 import { Body, move, raycast, Hit, hasFloor, stuck } from './physics';
 import { Entities, Mob, MOBS, itemMesh, Drop, firstPersonArm, setShorn, REGROW } from './entities';
 import { Arrows, Arrow } from './arrows';
-import { spriteCanvas } from './textures';
+import { atlasStats, setAtlasRes, spriteCanvas } from './textures';
 import { fillLootChest, findStructure, StructureKind } from './world/structures';
 import { sfx, matOf, unlockAudio } from './audio';
-import { saveWorld, saveSettings, Settings, WorldSave } from './save';
+import { saveWorld, saveSettings, Settings, texHigh, WorldSave } from './save';
 import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
@@ -122,6 +122,8 @@ export class Game {
   private running = false;
   private last = 0;
   private fpsT = 0; private fpsN = 0; fps = 60;
+  /** Auto-smooth switched the blocks to Normal detail (this visit only), after everything else was already down. */
+  private texDrop = false;
   private lowFor = 0; private highFor = 0;
   private saveT = 0;
   loadedOnce = false;
@@ -222,6 +224,8 @@ export class Game {
     this.weather.on = s.weather !== false; this.weather.quality(s.fancy);
     this.renderer.camera.fov = s.fov;
     this.renderer.setFog(s.renderDist * CS);
+    // block detail: rebuilds the atlas only when it changes (render.ts re-uploads it); auto-smooth may have dropped it
+    setAtlasRes(texHigh(s) && !(this.texDrop && s.texDetail !== 'high'));
     this.resize();
     // leaves look changed: remesh everything
     for (const k of this.world.chunks.keys()) this.world.remesh.add(k);
@@ -330,6 +334,8 @@ export class Game {
         // shadows and glow go first (until the world is opened again), then pixels
         if (this.lowFor >= 3 && r.effects) { r.setEffects(false); this.lowFor = 0; }
         else if (this.lowFor >= 3 && r.scale > 0.5) { r.scale = Math.max(0.5, r.scale - 0.1); this.resize(); this.lowFor = 0; }
+        // still slow at the lowest sharpness: the lighter 16 px block textures (unless High was picked by hand)
+        else if (this.lowFor >= 5 && atlasStats().res > 16 && this.settings.texDetail !== 'high') { this.texDrop = true; setAtlasRes(false); this.lowFor = 0; }
         if (this.highFor >= 6 && r.scale < this.settings.scale) { r.scale = Math.min(this.settings.scale, r.scale + 0.1); this.resize(); this.highFor = 0; }
       }
       this.ui.hud();

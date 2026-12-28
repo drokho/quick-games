@@ -65,16 +65,23 @@ export interface Settings {
   weather: boolean;
   /** Camera: 0 first person, 1 over the shoulder, 2 front view (looking at you). */
   view: number;
+  /** Block texture detail: 'high' 32 px tiles, 'normal' 16 px; 'auto' (or unset) = high with Fancy graphics on a
+   *  device that isn't a weak tablet (textures.ts setAtlasRes). */
+  texDetail?: 'auto' | 'normal' | 'high';
   /** Boy or girl, skin, hair style and colour (clothesData.ts Look; the wardrobe and the hairdresser change it). */
   look?: Look;
 }
+/** Old or small tablets (Kindle Fire and the like): touch screens with few cores. */
+export const weakDevice = () => matchMedia('(pointer: coarse)').matches && ((navigator.hardwareConcurrency || 4) <= 4 || /Silk|KF[A-Z]{2,4}/.test(navigator.userAgent));
+/** Whether blocks get the 32 px textures (see Settings.texDetail). */
+export const texHigh = (s: Settings) => s.texDetail === 'high' || (s.texDetail !== 'normal' && s.fancy && !weakDevice());
 export const defaultSettings = (): Settings => {
   const touch = matchMedia('(pointer: coarse)').matches;
-  const weak = touch && ((navigator.hardwareConcurrency || 4) <= 4 || /Silk|KF[A-Z]{2,4}/.test(navigator.userAgent));
+  const weak = weakDevice();
   return {
     // sun shadows and glow cost a second drawing of the world: computers only, unless switched on
     renderDist: weak ? 3 : touch ? 4 : 6, fancy: !weak, effects: !touch, scale: weak ? 0.75 : 1, autoScale: true, controlSize: 1, sensitivity: 1,
-    invertY: false, volume: 0.7, showFps: false, autoJump: touch, fov: 72, name: '', color: 0, weather: true, view: 0,
+    invertY: false, volume: 0.7, showFps: false, autoJump: touch, fov: 72, name: '', color: 0, weather: true, view: 0, texDetail: 'auto',
   };
 };
 
