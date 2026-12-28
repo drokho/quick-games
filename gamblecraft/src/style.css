@@ -159,15 +159,23 @@ button { font-family: inherit; font-weight: 600; touch-action: manipulation; }
 .cols { display: flex; gap: 16px; align-items: flex-start; }
 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .col.bag { flex: 0 0 auto; }
+/* side by side, the bag column is exactly as wide as its 9 slots: left to size itself it took the width of
+   its one-line help text and squeezed the recipe book to a sliver (Z Fold inner screen, 884 wide) */
+@media (min-width: 820px) { .col.bag { width: calc(var(--slot) * 9 + var(--sg, 3px) * 8); } .col.craft { min-width: 280px; } }
 .only-narrow { display: none; }
 @media (max-width: 819px) {
   .only-narrow { display: flex; }
-  .cols { flex-direction: column; }
+  .cols { flex-direction: column; align-items: stretch; }
   .col.hide { display: none; }
+}
+/* phone-narrow screens (a Fold's cover screen, 412 wide): thinner edges so 9 slots of 40px fit across */
+@media (max-width: 480px) {
+  .menu { padding-left: max(4px, env(safe-area-inset-left)); padding-right: max(4px, env(safe-area-inset-right)); }
+  .pbody { padding-left: 8px; padding-right: 8px; }
 }
 @media (min-width: 820px) { .col.hide { display: flex; } }
 .invwrap { display: flex; flex-direction: column; gap: 8px; }
-.grid9 { display: grid; grid-template-columns: repeat(9, var(--slot)); gap: 3px; justify-content: center; }
+.grid9 { display: grid; grid-template-columns: repeat(9, var(--slot)); gap: var(--sg, 3px); justify-content: center; }
 .grid9.hb { padding-top: 6px; border-top: 2px dashed rgba(255,255,255,0.2); }
 .bagtop { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .armor { display: flex; flex-direction: row; gap: 3px; flex: none; }

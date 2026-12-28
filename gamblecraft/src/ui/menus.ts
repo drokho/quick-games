@@ -86,7 +86,10 @@ export class Menus implements GameUI {
     this.h = new Hud(game, parent);
     this.layer = el('div', 'menus', parent);
     addEventListener('keydown', this.onKey);
+    addEventListener('resize', this.onResize);
   }
+  // a folding phone opening or closing, or turning: fit the slots to the new screen
+  private onResize = () => { if (this.open) this.sizeSlots(); };
   private onKey = (e: KeyboardEvent) => {
     {
       if (!this.open) return;
@@ -95,7 +98,7 @@ export class Menus implements GameUI {
       if (e.code === 'Escape' || (e.code === 'KeyE' && this.open.dataset.kind !== 'death')) { e.preventDefault(); this.closeMenu(); }
     }
   };
-  destroy() { document.querySelector('.asks')?.remove(); removeEventListener('keydown', this.onKey); this.closeMenu(true); this.layer.remove(); this.h.root.remove(); }
+  destroy() { document.querySelector('.asks')?.remove(); removeEventListener('keydown', this.onKey); removeEventListener('resize', this.onResize); this.closeMenu(true); this.layer.remove(); this.h.root.remove(); }
 
   // ---------------------------------------------------------------- GameUI
   hud(): void { this.h.update(); }
@@ -125,13 +128,23 @@ export class Menus implements GameUI {
     return body;
   }
   private sizeSlots() {
-    // slots as big as the screen allows: 9 across (with their gaps) inside the panel's edges, so a
-    // narrow phone screen (like a folding phone's cover screen) never cuts off the last column
-    const h = innerHeight;
-    const wide = this.open?.classList.contains('wide') && innerWidth >= 820;
-    const fit = wide ? Math.floor(Math.min(innerWidth - 24, 1100) / 19) : Math.floor((Math.min(innerWidth, 1100) - 24 - 40 - 8 * 3) / 9);
-    const s = Math.max(32, Math.min(66, fit, Math.floor(h / 8.2)));
+    // slots as big as the panel allows: 9 across (with their gaps) inside the panel body, so a narrow
+    // phone screen (like a folding phone's cover screen) never cuts off the last column. The room is
+    // measured from the panel body itself (its padding and the screen's edges change with the size).
+    if (!this.open) return;
+    const body = this.open.querySelector('.pbody') as HTMLElement | null;
+    const gap = innerWidth <= 480 ? 2 : 3;
+    let room = Math.min(innerWidth, 1180) - 70;
+    if (body) { const cs = getComputedStyle(body); room = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); }
+    // a mouse screen may show a scroll bar down the side once the panel is full
+    if (!matchMedia('(pointer: coarse)').matches) room -= 16;
+    // wide screens put the recipe book beside the bag (see .cols in style.css): the bag gets about
+    // 55% of the row, so the recipe chips, tiles and recipe card keep a readable column of their own
+    const wide = this.open.classList.contains('wide') && innerWidth >= 820;
+    const fit = Math.floor(((wide ? (room - 16) * 0.55 : room) - gap * 8) / 9);
+    const s = Math.max(32, Math.min(66, fit, Math.floor(innerHeight / 8.2)));
     this.layer.style.setProperty('--slot', `${s}px`);
+    this.layer.style.setProperty('--sg', `${gap}px`);
   }
   closeMenu(quiet = false) {
     if (!this.open) return;

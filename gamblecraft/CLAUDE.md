@@ -191,6 +191,10 @@ Minecraft names, textures, mobs or exact recipes.
   `title.ts` (worlds, new world, join keypad), `settingsPanel.ts`.
   Tapping any menu slot (or a wardrobe/sink tile) also shows a fading "what is this?" popup (`Menus.info`, text from
   `iteminfo.ts itemInfo`: name, count and a one-liner), above the panel or over its title bar, never over slots.
+  Bag layout: `Menus.sizeSlots` sets `--slot` (32-66px) and `--sg` (slot gap) from the measured panel body (again on
+  resize, e.g. a Fold opening); 820px and wider puts the recipe book beside the bag, whose column is exactly 9 slots
+  wide (about 55% of the row), narrower screens use Craft / Bag tabs. 480px and narrower thins the edges so 9 slots of
+  40px fit a 412-wide phone.
 
 ## Rules
 
