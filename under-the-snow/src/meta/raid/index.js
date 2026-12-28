@@ -22,6 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump, campReady } from '../../raid/camp.js';
+import { offerNext } from '../nextchapter.js';
 import { dressMate, rideReady } from '../../raid/sleds.js';
 import { prewarmMission } from '../../party/figure.js';
 import { RAID_DEV, fled, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
@@ -143,7 +144,7 @@ function arrival() {
       track('base_arrived', { tries: r.tries });
       hideRaid();
       hooks.toBase();
-      showCards([CHAPTER_2]);
+      showCards([CHAPTER_2], offerNext);
     }
   });
 }

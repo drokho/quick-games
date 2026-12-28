@@ -10,6 +10,8 @@ function next() {
   const c = queue.shift();
   if (!c) { modal.classList.remove('on'); const f = after; after = null; if (f) f(); return; }
   clear(modal);
+  // (a card that runs itself: it fills its own box, may fill it again, and calls next() when it is done with)
+  if (c.fill) { const box = el('div', { class: 'mCard' }); modal.append(box); modal.classList.add('on'); let over = false; c.fill(box, () => { if (!over) { over = true; next(); } }); return; }
   modal.append(el('div', { class: 'mCard' },
     el('p', { class: 'mKicker', text: c.kicker || 'At camp' }),
     (c.icon || c.device) && hasIcon(c.icon || c.device) ? el('div', { class: 'mCardIcon' }, iconEl(c.icon || c.device, 56, '')) : null,

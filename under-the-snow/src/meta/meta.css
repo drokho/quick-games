@@ -187,3 +187,11 @@ img.mShot { object-fit: cover; border-radius: 4px; border: 3px solid #f1ead8; bo
 .mNode .mRing.b { animation-delay: 1.2s; }
 @keyframes mRing { 0% { transform: translate(-50%, -50%) scale(1); opacity: .85; } 100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mNode .mRing { animation: none; opacity: .7; transform: translate(-50%, -50%) scale(1.45); } .mNode .mRing.b { display: none; } }
+
+/* the base: word of the next chapter (nextchapter.js, RUN only). Beside the second row of parts; the touch area runs down past it */
+.nextBtn { position: absolute; right: 64px; top: calc(max(8px, env(safe-area-inset-top)) + 33px); z-index: 2; min-height: 27px; padding: 0 12px; border: 1.5px solid #f2a516; border-radius: 9px; background: rgba(10, 19, 34, .82); color: #ffd58a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.nextBtn[hidden] { display: none; }
+.nextBtn::after { content: ''; position: absolute; inset: -2px -8px -7px; }
+.nextBtn:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+.mCard #mNextYes, .mCard #mNextNotify, .mCard #mNextNo { display: block; width: 100%; }
+.mCard #mNextNo { margin-top: 8px; }
