@@ -10,8 +10,9 @@ Minecraft names, textures, mobs or exact recipes.
 - **main.ts**: boot, title, `startWorld` (own worlds), `joinWorld` (a friend's world), `runWorld`, `quit`.
 - **game.ts**: the `Game` class: player physics, mining/placing (`use`, `breakBlock`), combat, hunger,
   day/night (`DAY_LEN`), chunk streaming, other players' avatars, `persist` (skipped for guests).
-- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`; 11 biomes from `pick()`: the newer mesa,
-  swamp, jungle, savanna and cherry grove are carved from the old plains/desert climates, `column()` gives height + biome), `world.ts` (blocks,
+- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`; 12 biomes: 11 from `pick()` (the newer mesa,
+  swamp, jungle, savanna and cherry grove are carved from the old plains/desert climates) plus the Abyss, `column()` gives height + biome;
+  `BIOME_NAME` has the names on screen), `world.ts` (blocks,
   edits as diffs, water, falling, crops, furnaces), `mesher.ts` (faces, AO, flood-fill light).
 - **Other worlds:** `world/realms.ts` (Glimmer Realm = dim 1, Underglow = dim 2: generators and sky palettes) and
   `portal.ts` (rings, opening, travel, arrival portals). `World.dim` says which world a World is; `world.reset(dim)`
@@ -58,6 +59,31 @@ Minecraft names, textures, mobs or exact recipes.
   (`entities.ts LOOK_KITS`, same meshes); it goes to guests as the 14th number (index 13) in the host's mob list (see **Mob list** below).
   Dev: `__gc.game.villagers.goVillage(dx, dy, dz, want)` (want: a style, 'city', 'village', 'water'),
   `.nearest(want)`, `.plan()`, `.stats(x, z, regions)`, `.debug()`.
+- **The Abyss (`world/abyss.ts`) and floating villages (`world/floatvillage.ts`):** biome `'abyss'` ("The Abyss"), a round hole
+  72-146 across cut into whatever biome is there: at most one per 288-block settlement region (the villages' grid), about one
+  region in 15 (`CHANCE` 0.18, never a city region, on land, not mountains; a few spots tried), centred so the hole, its rim and
+  the bridges stay inside the region (`regionAbyss`, cached; `abyssAt`/`abyssNear`/`isAbyss`). Hooks in gen.ts: `column()` calls
+  `abyssColumn` last (the land within 22 of the edge is raised to the rim height `lip` 42-54 and keeps its own biome; inside, sheer
+  stepped walls drop ~6.5 a block to a floor at y 1-3, `colH` unclamped), `biome()` asks `isAbyss` first, `chunk()` uses
+  `abyssGround` (striped stone/slate/ashstone/chalkstone walls, grassy top ledges), `abyssOre` (about three times the ore, lots of
+  glowing Sparkstone), `abyssPlants` (Crystal Clusters and glowshrooms on ledges) and `abyssChunk` (vines and Glow Vines down
+  the walls, the loose islets: a tree, a `LOOT.ruins` chest or crystals). The pool is water up to `ABYSS_WATER` (10), 7-9 deep:
+  landing in water already cancels fall damage (game.ts resets `fallStart` in water). No new blocks (glow_vine, crystal_cluster,
+  glowshroom are reused). structures.ts `siteIn` and castles.ts `findAt` drop sites near an abyss (`abyssNear`; bunkers 48 out).
+  A toast "You found The Abyss!" the first time you come near one each session (`abyssNotice`, from game.ts). **Floating
+  village:** villages.ts `plan()` asks `planFloating` first (undefined = no abyss here; null = too small, r < 40, or nothing fit).
+  It's an ordinary `Village` with style `'abyss'` (vcommon.ts: pine and mossy stone, slate gable roofs, cyan glass, lanterns),
+  18 under the rim: a round middle island (r 7) with a slate lantern pillar (the "well"), one or two long rim bridges (stepped,
+  climbing to the land, lamp posts, ropes of vines under them), and an island per house/farm (core = footprint + porch + 2, a
+  ragged edge, a fence round it except at bridges, an underside tapering to a point with roots and Glow Vines) joined to the
+  middle by a 3-wide plank bridge with fence rails, straight from its porch (ramped with steps when the island sits a block or two
+  higher or lower). The Mansion, a farm and a cottage (the salon) go first; houses spread round, then anywhere there's room.
+  Islands and bridges are kept in a WeakMap beside the plan (`floatPlan(v)` in dev); `drawFloatingVillage` (from `villageChunk`)
+  builds islands, bridges, then the houses and farms through vbuild.ts `drawPlaces` (the island tops as the ground).
+  Folk (villagers.ts hooks): outdoor routes go `hubLeg` (in along their bridge, round the pillar, out along the other), they stop
+  at any edge with no ground within 2 below (`floatEdge`), and one who falls anyway (a push) is put back home (`fellOff`); their
+  unstick search starts from the village height, not the pool floor. Dev: `__gc.game.villagers.goVillage(0, 20, 0, 'abyss')`;
+  in the console `(await import('/src/world/abyss.ts')).nearestAbyss(__gc.game.world.gen, x, z)`, `abyssStats(gen, n)`.
 - **Candy house + Good Witch:** `world/candyhouse.ts` is one more structure kind (`addStructureKind` in structures.ts puts it
   last, so it keeps clear of the rest; cherry grove only, region 224, about 300-450 blocks of grove per house). Its blocks
   are ids 243-253 (`candy_*`; sugar glass is pink tinted glass); breaking one sometimes drops a candy (`candyCrumb`). The

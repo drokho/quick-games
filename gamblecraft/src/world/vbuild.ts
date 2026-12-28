@@ -1050,3 +1050,20 @@ function drawCity(c: Ctx) {
   for (const f of v.farms) drawFarm(c, f, m);
   void (0 as unknown as Seg);
 }
+
+// ---------------------------------------------------------------- floating villages (floatvillage.ts)
+/** A floating village's houses and farms in chunk (cx, cz): `ground` gives the top of the island under a
+ *  column (there's no land under them: floatvillage.ts builds the islands and bridges first). */
+export function drawPlaces(gen: Generator, v: Village, cx: number, cz: number, blocks: Uint8Array, meta: Uint8Array, ground: (x: number, z: number) => number) {
+  const x0 = cx * CS, z0 = cz * CS;
+  const set: SetFn = (x, y, z, id, m = 0) => {
+    x -= x0; z -= z0;
+    if (x < 0 || x >= CS || z < 0 || z >= CS || y < 1 || y >= H - 1 || id === undefined) return;
+    const i = idx(x, y, z);
+    blocks[i] = id; meta[i] = m;
+  };
+  const c: Ctx = { gen, v, s: v.seed, x0, z0, x1: x0 + CS - 1, z1: z0 + CS - 1, set, put: set, h: ground };
+  for (const h of v.houses) drawBuilding(c, h);
+  const m = styleMats(v.style, 0);
+  for (const f of v.farms) drawFarm(c, f, m);
+}

@@ -18,6 +18,7 @@ import type { Generator } from './gen';
 import { CS, H, SEA, idx } from './gen';
 import type { GlimmerGen, UnderglowGen, ChunkGen } from './realms';
 import type { ChestState, World } from './world';
+import { abyssNear } from './abyss';
 
 export type StructureKind = 'pyramid' | 'ruins' | 'mineshaft' | 'portal' | 'shrine' | 'hut' | 'bunker';
 
@@ -1182,6 +1183,8 @@ function siteIn(g: ChunkGen, seed: number, def: KindDef, rx: number, rz: number)
     const z = rz * def.R + def.off + margin + Math.floor(hash3(rx, t + 50, rz, seed + def.salt) * span);
     site = def.find(g, x, z, seed);
   }
+  // not in (or right by) an abyss (abyss.ts); a bunker's maze reaches far under its shack
+  if (site && def.dim === 0 && abyssNear(g as Generator, site.x, site.z, site.x, site.z, def.kind === 'bunker' ? 48 : site.r + 8)) site = null;
   // keep clear of the kinds that come before this one in KINDS
   if (site) {
     for (const other of KINDS) {

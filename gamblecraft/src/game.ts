@@ -24,6 +24,7 @@ import { Weather } from './weather';
 import { Portals } from './portal';
 import { realmDaylight, realmSky } from './world/realms';
 import { Villagers } from './villagers';
+import { abyssNotice } from './world/abyss';
 // the Good Witch's candy house, her potions and their boosts (witch.ts, boosts.ts, world/candyhouse.ts)
 import { Witches, isWitch } from './witch';
 import { Boosts, POTION, isPotion, BOOSTS, SPRING_JUMP, FEATHER_FALL } from './boosts';
@@ -292,6 +293,7 @@ export class Game {
       const me = { id: 'me', x: this.body.x, y: this.body.y, z: this.body.z, heldId: this.inv.held?.id ?? 0, alive: this.alive && !this.creative };
       this.villagers.tick(dt);
       this.witches.tick(dt);
+      abyssNotice(this, dt); // "You found The Abyss!" (world/abyss.ts)
       this.castles.tick(dt); // castle raiders and town folk
       const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
       this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));

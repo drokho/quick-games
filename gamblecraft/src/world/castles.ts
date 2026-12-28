@@ -16,6 +16,7 @@ import type { Generator } from './gen';
 import { CS, H, SEA, idx } from './gen';
 import { chestMeta, LOOT, structuresNear } from './structures';
 import { villageAt } from './villages';
+import { abyssNear } from './abyss';
 
 /** Region size and grid offset of the castles' own grid (not shared with any other kind). */
 const R = 544, OFF = 211, SALT = 7301, TRIES = 40;
@@ -94,6 +95,7 @@ function findAt(g: Generator, x: number, z: number, key: string): CastleSite | n
   // clear of the other structures (structures.ts) and of villages and cities (villages.ts)
   const reach = CASTLE_RAD + 8;
   if (structuresNear(g, g.seed, 0, x - reach, z - reach, x + reach, z + reach).length) return null;
+  if (abyssNear(g, x - reach, z - reach, x + reach, z + reach, 24)) return null; // nor by an abyss (abyss.ts)
   for (let sz = z - reach; sz <= z + reach; sz += 16) for (let sx = x - reach; sx <= x + reach; sx += 16) if (villageAt(g, sx, sz, 10)) return null;
   const s = g.seed + SALT;
   const name = `Castle ${NAME_A[Math.floor(hash3(x, 3, z, s) * NAME_A.length)]}${NAME_B[Math.floor(hash3(x, 4, z, s) * NAME_B.length)]}`;

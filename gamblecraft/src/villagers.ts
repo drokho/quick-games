@@ -18,6 +18,7 @@ import { Mob, MOBS, Target, EXTRA_ANIM } from './entities';
 import { Generator, H } from './world/gen';
 import { House, Farm, Place, Village, Job, XZ, REGION, regionVillage, villageAt, houseFrame } from './world/villages';
 import { solidOf } from './world/vbuild';
+import { fellOff, floatEdge, hubLeg } from './world/floatvillage';
 import { World, pk } from './world/world';
 import { hash3, rng } from './noise';
 import { sfx } from './audio';
@@ -276,6 +277,7 @@ export class Villagers {
     const step = st.clock; st.clock = 0;
     st.taskT -= step; st.scared -= step; st.chatT -= step; st.workT -= step;
     const L = lookOf(m);
+    if (st.v.style === 'abyss' && fellOff(st.v, b, st.rest, st.home)) { st.route = []; st.goal = ''; } // fell from a floating village (floatvillage.ts)
 
     const day = g.dayLevel(), night = day < 0.3, rainy = g.weather.rain > 0.6;
     if (st.taskT <= 0) { st.task = this.pickTask(st); st.taskT = 18 + hash3(st.seed, g.day, Math.floor(st.taskT * 10), 5) * 25 + Math.random() * 8; }
@@ -300,6 +302,7 @@ export class Villagers {
         if (st.lastD - d < 0.3) this.unstick(m, st, tx, tz, st.route[0][2]);
         st.lastD = d;
       }
+      if (st.v.style === 'abyss' && floatEdge((x, y, z) => g.world.get(x, y, z), b, dx / (d || 1), dz / (d || 1))) { st.route = []; b.vx = b.vz = 0; return st.speed = 0; } // never off the edge of an island
       m.dir = Math.atan2(dx, dz);
       L.pose = 'walk';
       // up on a deck or a bridge: never step off the edge (the rails are only posts); stop and let unstick find a way
@@ -472,7 +475,7 @@ export class Villagers {
     }
     if (st.stuck >= 3 || ty !== undefined && st.stuck >= 2) {
       const gen = this.gen, cx = Math.floor(tx), cz = Math.floor(tz);
-      const y = gen ? standY(this.game.world, cx, ty !== undefined ? Math.floor(ty) - 1 : gen.height(cx, cz) - 4, cz) : null;
+      const y = gen ? standY(this.game.world, cx, ty !== undefined ? Math.floor(ty) - 1 : st.v.style === 'abyss' ? st.v.y - 4 : gen.height(cx, cz) - 4, cz) : null;
       if (y !== null) { b.x = tx; b.z = tz; b.y = y + 0.02; b.vx = b.vz = b.vy = 0; }
       st.route.shift(); st.stuck = 0; st.lastD = 99;
     }
@@ -730,7 +733,7 @@ function nearHouse(v: Village, h: House): House {
 /** From one outdoor point to another: in a village straight, round the well if it's in the way; in a
  *  city along the streets (to the nearest street, along it, round the fountain). */
 function outdoorLeg(v: Village, a: [number, number], b: [number, number]): Pt[] {
-  if (!v.grid) return ringLeg(v, a, b);
+  if (!v.grid) return v.style === 'abyss' ? hubLeg(v, a, b) : ringLeg(v, a, b);
   const g = v.grid;
   const snap = (p: [number, number]) => {
     let bx = 1e9, kx = 0, bz = 1e9, kz = 0;

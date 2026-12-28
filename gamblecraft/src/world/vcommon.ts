@@ -12,8 +12,8 @@ export type HouseKind = 'cottage' | 'farmhouse' | 'smithy' | 'library' | 'hut' |
   | 'apartment' | 'hotel' | 'townhall' | 'libtower' | 'tower' | 'market' | 'townhouse' | 'shop';
 export type XZ = [number, number];
 /** Building styles: one per overworld biome, plus the timber-framed plains style. */
-export type Style = 'plains' | 'timber' | 'forest' | 'birch' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'cherry' | 'desert' | 'savanna';
-export const STYLES: Style[] = ['plains', 'timber', 'forest', 'birch', 'snowy', 'mountains', 'mesa', 'swamp', 'jungle', 'cherry', 'desert', 'savanna'];
+export type Style = 'plains' | 'timber' | 'forest' | 'birch' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'cherry' | 'desert' | 'savanna' | 'abyss';
+export const STYLES: Style[] = ['plains', 'timber', 'forest', 'birch', 'snowy', 'mountains', 'mesa', 'swamp', 'jungle', 'cherry', 'desert', 'savanna', 'abyss'];
 
 /** Somewhere with one way in: a house's door or a farm's gate. y is its floor block. */
 export interface Place {
@@ -177,6 +177,11 @@ export function styleMats(style: Style, r: number): Mats {
       // Sunwood on golden grass, under thatch (hay) roofs
       return { ...base, wall: b('sunwood_planks', B.oak_planks), upper: b('sunwood_planks', B.oak_planks), corner: b('sunwood_log', B.oak_log), floor: b('sunwood_planks', B.oak_planks),
         steps: b('sunwood_steps', B.oak_steps), roof: B.hay, top: B.hay, trim: b('sunwood_log', B.oak_log), ground: b('golden_grass', B.grass), roofKind: 'thatch', slope: 7 };
+    case 'abyss':
+      // the floating villages (floatvillage.ts): dark pine over mossy stone, slate roofs, cyan-glass windows, lanterns
+      return { ...base, wall: B.pine_planks, upper: B.pine_planks, corner: B.polished_slate, base: b('mossy_stone_bricks', B.mossy_cobble), floor: B.pine_planks,
+        steps: B.stone_brick_steps, roof: B.slate, top: B.polished_slate, trim: B.pine_log, window: b('tinted_glass_cyan', B.window_pane), path: [B.pine_planks, B.pine_planks, B.oak_planks],
+        pathSteps: B.pine_steps, found: B.stone_bricks, post: B.fence, postH: 2, lamp: [B.hanging_lamp, 0], roofKind: 'gable', slope: 99, wet: 999 };
   }
 }
 /** The style for a biome (plains villages are cottages or timber-framed). */

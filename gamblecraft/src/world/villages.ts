@@ -19,6 +19,7 @@ import {
 import { planCity } from './city';
 import { drawSettlement } from './vbuild';
 import { addHairdresser } from './salon';
+import { drawFloatingVillage, planFloating } from './floatvillage';
 
 export type { Bridge, Farm, House, HouseKind, Job, Place, Rung, Style, TreeHouse, Village, XZ } from './vcommon';
 export { JOBS, houseFrame } from './vcommon';
@@ -55,6 +56,8 @@ export function villageAt(gen: Generator, x: number, z: number, pad = 0): Villag
 }
 
 function plan(gen: Generator, rx: number, rz: number): Village | null {
+  const fl = planFloating(gen, rx, rz); // an abyss region: a floating village, or none (floatvillage.ts)
+  if (fl !== undefined) return fl;
   const M = 58; // a village reaches at most ~46 from its centre: keep it well inside the region
   for (let k = 0; k < 24; k++) {
     const cx = rx * REGION + M + Math.floor(hash3(rx, 901 + k * 7, rz, gen.seed) * (REGION - 2 * M));
@@ -434,7 +437,7 @@ export function villageChunk(gen: Generator, cx: number, cz: number, blocks: Uin
   const x0 = cx * CS, z0 = cz * CS;
   const v = regionVillage(gen, Math.floor(x0 / REGION), Math.floor(z0 / REGION));
   if (!v || x0 + CS < v.minX - 4 || x0 > v.maxX + 4 || z0 + CS < v.minZ - 4 || z0 > v.maxZ + 4) return;
-  drawSettlement(gen, v, cx, cz, blocks, meta);
+  if (v.style === 'abyss') drawFloatingVillage(gen, v, cx, cz, blocks, meta); else drawSettlement(gen, v, cx, cz, blocks, meta);
 }
 /** Trees don't grow in settlements (gen.ts asks before planting one). */
 export function villageNoTree(gen: Generator, x: number, z: number) {

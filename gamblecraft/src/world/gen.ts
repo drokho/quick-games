@@ -7,13 +7,17 @@ import { placeStructures } from './structures';
 import { villageChunk, villageNoTree } from './villages';
 import { castleChunk } from './castles';
 import { farmGen } from '../farming';
+import { abyssChunk, abyssColumn, abyssGround, abyssOre, abyssPlants, inAbyss, isAbyss } from './abyss';
 
 export const CS = 16;
 export const H = 80;
 export const SEA = 28;
 export const idx = (x: number, y: number, z: number) => (y * CS + z) * CS + x;
 
-export type Biome = 'plains' | 'forest' | 'birch' | 'desert' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'savanna' | 'cherry';
+export type Biome = 'plains' | 'forest' | 'birch' | 'desert' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'savanna' | 'cherry' | 'abyss';
+/** What the biomes are called on screen. */
+export const BIOME_NAME: Record<Biome, string> = { plains: 'Plains', forest: 'Forest', birch: 'Birch Woods', desert: 'Desert', snowy: 'Snowy Lands', mountains: 'Mountains',
+  mesa: 'Mesa', swamp: 'Swamp', jungle: 'Jungle', savanna: 'Savanna', cherry: 'Cherry Grove', abyss: 'The Abyss' };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smoothstep = (a: number, b: number, v: number) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -148,6 +152,7 @@ export class Generator {
   private bands = new Uint8Array(40);
   biome(x: number, z: number): Biome {
     if (this.flat) return 'plains';
+    if (isAbyss(this, x, z)) return 'abyss'; // (abyss.ts: a giant hole, cut into whatever biome it's in)
     const { t, m, mt } = this.climate(x, z);
     return this.pick(t, m, mt);
   }
@@ -198,8 +203,9 @@ export class Generator {
       const w = clamp01(Math.min((t - SAV_T) / 0.06, -m / 0.06));
       h = h + (33 + (h - 31) * 0.75 - h) * w; // a little flatter and drier (fewer lakes), like the desert next door
     }
-    this.colH = Math.max(4, Math.min(H - 10, Math.floor(h)));
-    this.colBio = bio;
+    h = abyssColumn(this, x, z, h); // the Abyss (abyss.ts): the hole, and the land raised round its rim
+    this.colH = inAbyss ? Math.floor(h) : Math.max(4, Math.min(H - 10, Math.floor(h)));
+    this.colBio = inAbyss ? 'abyss' : bio;
   }
   /** Mesa terracotta for height y (the bands wave up and down a little across the land). */
   private bandAt(y: number, off: number) {
@@ -221,12 +227,14 @@ export class Generator {
     }
     const heights = new Int16Array(CS * CS);
     const biomes: Biome[] = [];
+    let hasAbyss = false;
     for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
       const wx = x0 + x, wz = z0 + z;
       this.column(wx, wz);
       const h = this.colH, bio = this.colBio;
       heights[z * CS + x] = h; biomes[z * CS + x] = bio;
       if (bio === 'mesa' || bio === 'swamp') { this.newGround(blocks, x, z, wx, wz, h, bio); continue; }
+      if (bio === 'abyss') { abyssGround(this, blocks, idx(x, 0, z), wx, wz, h); hasAbyss = true; continue; }
       const beach = h <= (bio === 'savanna' ? SEA : SEA + 1) && h >= SEA - 3;
       const gravelPatch = h < SEA - 3 && hash3(wx >> 2, 0, wz >> 2, s + 9) < 0.3;
       const rocky = bio === 'mountains' && h > 52;
@@ -285,13 +293,14 @@ export class Generator {
 
     // ores
     for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
-      const wx = x0 + x, wz = z0 + z;
+      const wx = x0 + x, wz = z0 + z, rich = biomes[z * CS + x] === 'abyss';
       for (let y = 1; y < heights[z * CS + x] - 2; y++) {
         const i = idx(x, y, z);
         if (blocks[i] !== B.stone && blocks[i] !== B.slate) continue;
         const r = hash3(wx >> 1, y >> 1, wz >> 1, s + 31);
         const r2 = hash3(wx, y, wz, s + 32);
         if (r2 < 0.35) continue;
+        if (rich) { const o = abyssOre(r, y); if (o) blocks[i] = o; continue; } // the abyss walls: three times the ore
         if (y < 14 && r < 0.004) blocks[i] = B.glimmer_ore;
         else if (y < 24 && r > 0.994) blocks[i] = B.gold_ore;
         else if (y < 32 && r > 0.004 && r < 0.0085) blocks[i] = B.spark_ore;
@@ -321,6 +330,7 @@ export class Generator {
         continue;
       }
       const r = hash3(wx, 1, wz, s + 3);
+      if (bio === 'abyss') { abyssPlants(this, blocks, idx(x, 0, z), wx, wz, h, top); continue; }
       if (bio === 'mesa' || bio === 'swamp' || bio === 'jungle' || bio === 'savanna' || bio === 'cherry') {
         this.newPlants(blocks, heights, x, z, wx, wz, h, bio, top, r);
         wildCotton(blocks, above, bio, wx, wz, s);
@@ -388,6 +398,7 @@ export class Generator {
       const kind = bio === 'birch' ? 'birch' : bio === 'snowy' || bio === 'mountains' ? 'pine' : hash3(wx, 9, wz, s) < 0.15 ? 'birch' : 'oak';
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
+    if (hasAbyss) abyssChunk(this, cx, cz, blocks, meta, heights, Uint8Array.from(biomes, b => (b === 'abyss' ? 1 : 0)), idx, CS, H); // vines down the walls, islets
     villageChunk(this, cx, cz, blocks, meta); // villages (villages.ts), which keep clear of the structures
     placeStructures(this, s, 0, cx, cz, blocks, meta); // pyramids, ruins, mineshafts, ruined portals (structures.ts)
     castleChunk(this, cx, cz, blocks, meta); // castles on the plains (castles.ts; they keep clear of villages and structures)
