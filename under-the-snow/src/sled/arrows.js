@@ -10,7 +10,7 @@ import { H, W, ctx, onScreen } from '../core/view.js';
 import { HUT_D } from '../world/buildings.js';
 import { dist } from '../core/util.js';
 import { MONSTERS } from '../registry.js';
-import { tutSign } from '../core/tutorial.js';
+import { tutSign, tutSled } from '../core/tutorial.js';
 import { homeSign, rider } from './ferry.js';
 import { gateAt } from './ride.js';
 import { raidPick } from '../raid/descent.js';
@@ -48,7 +48,7 @@ function ferryTargets() {
   else if (s.locked) { out.push({ id: 'garage', kind: 'garage', x: g.x, y: g.y + 14, up: 84, d: dist(g, p), pulse: true }); }
   else {
     add({ id: 'home', kind: 'home', x: G.pad.x, y: G.pad.y, up: 74, pulse: !!f || (G.fix.ready && !G.radio) });
-    if (!s.on && !s.fall && !s.over) out.push({ id: 'sled', kind: 'sled', x: s.x, y: s.y, up: 34, d: dist(s, p) });
+    if (!s.on && !s.fall && !s.over) out.push({ id: 'sled', kind: 'sled', x: s.x, y: s.y, up: 34, d: dist(s, p), pulse: tutSled() });
     if (!f) {
       const who = [...G.huts.filter(h => h.role && !h.found).map(h => ({ x: h.x, y: h.y + HUT_D / 2, up: 92, r: h.role })), ...(G.cocoons || []).filter(c => !c.freed).map(c => ({ x: c.x, y: c.y, up: 58, r: c.role, cocoon: true }))];
       who.sort((a, b) => dist(a, p) - dist(b, p)).forEach(q => add({ id: 'who-' + q.r.id, kind: 'who', x: q.x, y: q.y, up: q.up, col: q.r.color, letter: q.r.letter, cocoon: q.cocoon }));

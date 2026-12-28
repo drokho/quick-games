@@ -6,7 +6,7 @@ exports.open = async function (size, opts = {}) {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: opts.dsf || 1, hasTouch: true });
   const p = await ctx.newPage();
-  await p.addInitScript(() => { window.__ctl = 0; setInterval(() => { try { const box = document.getElementById('msg'), c = box && box.classList.contains('on') && box.querySelector('.msgCard'); const t = c && c.textContent; if (t && /size and position/.test(t)) { if (!window.__ctlOn) { window.__ctlOn = true; window.__ctl++; } } else window.__ctlOn = false; } catch (e) {} }, 60); });
+  await p.addInitScript(() => { window.__ctl = 0; setInterval(() => { try { const box = document.getElementById('msg'), c = box && box.classList.contains('on') && box.querySelector('.msgCard'); const t = c && c.textContent; if (t && /move and resize/.test(t)) { if (!window.__ctlOn) { window.__ctlOn = true; window.__ctl++; } } else window.__ctlOn = false; } catch (e) {} }, 60); });
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   if (opts.save) await p.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('under-the-snow-demo', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(opts.save));
   const T = { p, b, W, H, errs, fails: 0, n: 0 };
@@ -14,6 +14,10 @@ exports.open = async function (size, opts = {}) {
   T.arrows = () => p.evaluate(() => __test.trackerArrows().filter(a => !String(a.id).startsWith('beast')).map(a => ({ id: a.id, pulse: a.pulse, x: a.x, y: a.y })));
   T.ev = (f, a) => p.evaluate(f, a);
   T.check = (name, ok, extra) => { T.n++; if (!ok) T.fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? '  [' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) + ']' : '')); };
+  // the line low on the screen (it stops nothing): waits for it; and where it is, for checking it covers nothing it is about
+  T.hint = () => p.evaluate(() => { const e = document.getElementById('tutHint'); return e && !e.hidden && !e.classList.contains('off') ? e.textContent : null; });
+  T.waitHint = async (re, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const h = await T.hint(); if (h && re.test(h)) return h; await p.waitForTimeout(50); } return null; };
+  T.hintBox = () => p.evaluate(() => { const r = document.getElementById('tutHint').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
   T.shot = async name => { if (!process.env.SHOTS) return; await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOTS}/${opts.prefix || 's'}-${name}.png` }); };
   T.msg = () => p.evaluate(() => { const m = __test.message(); return m ? (m.text || m) : null; });
   T.waitMsg = async (re, ms = 20000, other) => {

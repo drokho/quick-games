@@ -278,6 +278,7 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 }
 /* a long message card (a page of field notes): smaller, left-aligned, keeps its line breaks */
 .msgCard p { white-space: pre-line; }
+.msgCard.parts p { text-wrap: pretty; }
 .msgCard.long p { font-size: clamp(15px, 4.2vw, 18px); font-weight: 650; line-height: 1.4; text-align: left; text-wrap: pretty; }
 /* a wide screen: there is room between the joystick and the buttons, so the minigame bar stays low */
 @media (min-width: 600px) { .mini, body.belt3 .mini { bottom: calc(40px + env(safe-area-inset-bottom)); } }

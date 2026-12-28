@@ -3,7 +3,7 @@ import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
 import { charge, hud } from '../core/hud.js';
-import { note } from '../core/messages.js';
+import { note, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
 import { Y, ctx } from '../core/view.js';
 import { TOP, drawPlain, drawRole } from './figure.js';
@@ -54,8 +54,8 @@ export function join(h) {
 export function joinParty(role, x, y, text, pop, from, more) {
   G.party.push({ role, x, y, fx: 0 });
   if (G.level && G.level.id) track('person_rescued', { level: G.level.id, from: from || 'hut', ...(more && more.start ? { start: true } : {}) });
-  const first = tutJoin(role);          // the first play explains the first rescue (core/tutorial.js)
-  if (first) note(first.text, first.opts); else if (ferrying()) joinWords(role, more && more.said); else note(text);
+  const first = tutJoin(role, from);          // the first play explains the first rescue (core/tutorial.js)
+  if (first) { if (!first.said) note(first.text, first.opts); } else if (ferrying()) joinWords(role, more && more.said); else note(text);
   G.pops.push({ x, y: y - 22, t: G.t, text: pop, gold: true, long: true });
   sfx.join(); buzz('medium');
   if (role.onJoin) role.onJoin(G.party[G.party.length - 1]);
@@ -64,7 +64,8 @@ export function joinParty(role, x, y, text, pop, from, more) {
     sfx.wake(); G.shake = 8;
     // name what woke: "A second leviathan woke up", "The tracker woke up"
     const said = woke.map(type => (G.beasts.filter(m => m.type === type).length + (G.away || []).filter(q => q.m.type === type).length > 1 ? 'A second ' + bareName(type) : capName(type))).join(' and ') + ' woke up';
-    if (!tutHides('woke')) setTimeout(() => { if (G.mode === 'play') note(said); }, 2600);   // (the first play says so on its own card)
+    const hid = tutHides('woke');
+    if (hid !== true) setTimeout(() => { if (G.mode === 'play') (hid === 'toast' ? toast : note)(said); }, 2600);   // (the first play says so on its own card)
   }
   if (allFound()) setTimeout(() => {
     if (G.mode !== 'play') return;

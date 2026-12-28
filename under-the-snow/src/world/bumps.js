@@ -78,7 +78,7 @@ export function updateDig(dt) {
     } else G.dig = null;
   } else G.dig = null;
   if (playing && !riding() && !G.digHint && G.started && !tutHides('dig') && G.bumps.some(q => !q.dug && Math.hypot(q.x - p.x, q.y - p.y) < 60)) {
-    G.digHint = true; note('A bump in the snow. Stand on it and keep still to dig it up');
+    G.digHint = true; note('Stand still on a bump to dig it up.');
   }
 }
 

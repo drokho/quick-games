@@ -51,7 +51,8 @@ export function openMsg() {
   box.classList.toggle('tut-clear', !!(n && n.clear)); box.classList.toggle('tut-live', !!(n && n.live));
   const ic = $('msgIcon'), icon = n && n.icon; ic.hidden = !icon; if (icon) ic.src = iconURL(icon, 44);   // (a page of notes shows the page)
   $('msgText').textContent = text; show('msg', true);
-  $('msgText').parentNode.classList.toggle('long', text.length > 170);   // a page of notes: smaller, left-aligned
+  $('msgText').parentNode.classList.toggle('long', text.length > 170);
+  $('msgText').parentNode.classList.toggle('parts', text.includes('\n'));     // (short lines apart: no last word left on a line by itself)   // a page of notes: smaller, left-aligned
   if (n) cardOpened(n);
   $('msgOk').textContent = q ? q.yes : 'OK'; $('msgNo').textContent = q ? q.no : ''; $('msgNo').hidden = !q;
   (q ? $('msgNo') : $('msgOk')).focus({ preventScroll: true });

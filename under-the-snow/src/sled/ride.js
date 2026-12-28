@@ -15,6 +15,7 @@ import { track } from '../core/analytics.js';
 import { noiseHit, sfx, sledEngine, tone } from '../core/audio.js';
 import { crack, puff, strokeTrail } from '../core/fx.js';
 import { note, toast } from '../core/messages.js';
+import { tutOff } from '../core/tutorial.js';
 import { moveDir } from '../core/input.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
@@ -139,7 +140,7 @@ export function sledSetup() {
 export const riding = () => !!G.sled && G.sled.on;
 export const sledBusy = () => !!G.sled && (G.sled.on || !!G.sled.fall);          // you are not on your own feet
 export const haulCount = () => Object.values(G.partsGot || {}).reduce((n, v) => n + v, 0);
-const first = (k, text) => { const T = G.level.toldCards || {}; if (T[k] || G.sled.told[k]) return false; G.sled.told[k] = 1; note(text); return true; };
+const first = (k, text) => { if (tutOff(k)) return true; const T = G.level.toldCards || {}; if (T[k] || G.sled.told[k]) return false; G.sled.told[k] = 1; note(text); return true; };
 
 // ---------- moving: called by movePlayer (party/player.js) in place of walking. True = dealt with. ----------
 export function sledMove(dt) {

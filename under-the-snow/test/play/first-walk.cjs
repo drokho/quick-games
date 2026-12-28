@@ -76,8 +76,8 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'f390';
   T.check('the Boost button restarts play, boosted', await T.ev(() => __test.tut.hold() === null && __G.boost > 0));
   // the controls card: once, after the last button lesson
   await T.monstersAway();
-  m = await T.waitMsg(/size and position/, 15000);
-  T.check('controls card after the boost lesson', m === 'You can change the size and position of the buttons at any time, and swap to a joystick that stays in one place.\n\nPress the pause button at the top of the screen, then Settings.', m);
+  m = await T.waitMsg(/move and resize/, 15000);
+  T.check('controls card after the boost lesson', m === 'You can move and resize the buttons.\n\nTap pause, then Settings.', m);
   await p.waitForTimeout(300);
   T.check('the pause button is lit while it shows', (await T.ev(() => __test.tut.lit())).join() === 'pauseBtn', await T.ev(() => __test.tut.lit()));
   T.check('the card is clear of the pause button', await T.ev(() => { const c = document.querySelector('.msgCard').getBoundingClientRect(), b = document.getElementById('pauseBtn').getBoundingClientRect(); return c.top >= b.bottom || c.bottom <= b.top; }));
@@ -106,7 +106,7 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'f390';
   // indoors (a supply building)
   const hut = await T.ev(() => { const G = __G, p = G.player, hs = G.huts.filter(h => !h.role && G.cocoons.every(c => Math.hypot(c.x - h.x, c.y - h.y) > 450)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); return { x: hs[0].x, y: hs[0].y }; });
   await T.place(hut.x, hut.y + 120); await T.walkTo(hut.x, hut.y + 22);
-  m = await T.waitMsg(/indoors/, 10000); T.check('indoors card in a supply building', !!m, m); await T.shot('13-indoors'); await T.ok();
+  m = await T.waitMsg(/Safe and warm/, 10000); T.check('indoors card in a supply building', !!m, m); await T.shot('13-indoors'); await T.ok();
   await p.waitForTimeout(1500); if (await T.msg()) { console.log('   (card: ' + (await T.msg()).slice(0, 60) + ')'); await T.ok(); }
   // the other two in buildings
   for (let i = 0; i < 2; i++) {
@@ -121,8 +121,8 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'f390';
     const c = await T.ev(() => ({ x: __G.cocoons[0].x, y: __G.cocoons[0].y }));
     await T.monstersAway(); await T.ev(() => { __G.warm = 100; __G.shake = 0; });
     await T.place(c.x, c.y + 230); await T.walkTo(c.x, c.y + 4);
-    m = await T.waitMsg(/Someone is alive in there/, 15000);
-    T.check('cocoon card, first time near one', m === "Someone is alive in there. The leviathans don't eat people. They wrap them up and keep them.\n\nThat is Ansel, the scientist. Stand on the cocoon and keep still, 15 seconds in all, to break it open. It is loud, cold work.", m);
+    m = await T.waitMsg(/alive in there/, 15000);
+    T.check('cocoon card, first time near one', m === "Ansel is alive in there!\n\nStand still on the cocoon until it breaks.", m);
     await p.waitForTimeout(300);
     T.check('game stopped while the cocoon card is up, no screen shake', (await T.frozen()) && await T.ev(() => __G.shake <= 0));
     const lay = await T.ev(() => { const c = __G.cocoons[0], s = __test.onScreen(c.x, c.y), r = document.querySelector('.msgCard').getBoundingClientRect(), sp = __test.tut.spot(); return { sx: s[0], sy: s[1], top: r.top, bottom: r.bottom, left: r.left, right: r.right, spot: sp, d: Math.hypot(c.x - __G.player.x, c.y - __G.player.y) }; });

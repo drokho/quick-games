@@ -199,7 +199,7 @@ function update(b, dt, heard) {
       b.state = 'charge'; b.st = 0; b.sweeps = 0; b.strikeT = 0;
       G.rings.push({ x: b.tx, y: b.ty, t: G.t, hot: true });
       // (said once a mission, without stopping the game)
-      if (playing && !G.spotTold && dp < 420) { G.spotTold = true; toast('The leviathan is coming to the spot where it heard you. Creep away from it!'); }
+      if (playing && !G.spotTold && dp < 420 && !(G.sled && G.sled.on)) { G.spotTold = true; toast("The leviathan heard you. Creep away, don't stop!"); }
     }
     b.st += dt;
     if (b.state === 'charge') {

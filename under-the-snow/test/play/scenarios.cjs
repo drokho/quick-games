@@ -3,7 +3,9 @@ const { open } = require('./lib.cjs');
 const size = process.argv[2] || '390x780', pre = process.argv[3] || 'sc390';
 const only = process.argv[4], WALK = !!process.env.WALK;      // WALK=1: the same on foot, as it was (`?walk`)
 const openIt = open; const start = (s, o) => openIt(s, { ...o, query: WALK ? '?walk' : '' });
-const intro = async (T) => { await T.load(); await T.p.click('#start'); await T.waitMsg(/parachuted/, 8000); await T.ok(); await T.ev(() => { __G.started = true; }); };
+// landed: on foot there is a card; on the snowmobile a line on the screen and no stop
+const landed = async T => { if (WALK) { const m = await T.waitMsg(/parachuted/, 8000); await T.ok(); return !!m; } return !!(await T.waitHint(/Drag .*walk/, 8000)); };
+const intro = async (T) => { await T.load(); await T.p.click('#start'); await landed(T); await T.ev(() => { __G.started = true; }); };
 const monster = async (T) => { await T.ev(() => __test.tut.bring()); await T.waitMsg(/BE QUIET/, 8000); await T.ok(); await T.p.waitForTimeout(600); await T.p.touchscreen.tap(T.W / 2, T.H * 0.3); await T.p.waitForTimeout(300); };
 const die = async (T) => { for (let i = 0; i < 8; i++) { await T.ev(() => { if (__G.mode === 'play') { __G.safe = 0; __test.grab(); } }); await T.p.waitForTimeout(150); if (await T.msg()) await T.ok(); } const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await T.ev(() => __test.meta.open().result))) { if (await T.msg()) await T.ok(); await T.p.waitForTimeout(200); } };
 // everyone (but `lost`) is at the helicopter with you: on foot, walked up to it; on the snowmobile, the last of them ridden in
@@ -25,8 +27,8 @@ S.death = async () => {
   T.check('steps seen are saved, intro not done', r.tut.done === false && r.tut.seen.land && r.tut.seen.monster && r.tut.seen.tools && !r.tut.seen.noise, r.tut);
   await T.shot('result');
   await p.click('#mResultAgain'); await p.waitForTimeout(3500);
-  r = await T.ev(() => ({ mode: __G.mode, tut: !!__G.tut, msg: __test.message(), beasts: __G.beasts.length, log: __test.messages().filter(m => /parachuted|BE QUIET/.test(m)).length, arrows: __test.trackerArrows().map(a => [a.id, a.pulse]), hint: __test.tut.hint() }));
-  T.check('Try again: level 1 again, intro on, steps already seen not repeated', r.mode === 'play' && r.tut && !r.msg && r.log === 2, r);
+  r = await T.ev(() => ({ mode: __G.mode, tut: !!__G.tut, msg: __test.message(), beasts: __G.beasts.length, log: __test.messages().filter(m => /parachuted|BE QUIET/.test(m)).length + (__G.tut && __G.tut.seen.land && !/parachuted/.test(__test.messages().join()) ? 1 : 0), arrows: __test.trackerArrows().map(a => [a.id, a.pulse]), hint: __test.tut.hint() }));
+  T.check('Try again: level 1 again, intro on, steps already seen not repeated', r.mode === 'play' && r.tut && !r.msg && r.log === 2 && !/lost out/i.test(r.hint || ''), r);
   T.check('the monster is there from the start now; still only the nearest tracker', r.beasts === 1 && r.arrows.filter(a => !String(a[0]).startsWith('beast')).length === 1 && (WALK || r.arrows.some(a => a[0] === 'garage')), r);
   // the unseen lessons still come: bring it close
   await T.ev(() => { const G = __G, b = G.beasts[0], q = G.player; G.started = true; G.time = 20; b.x = q.x; b.y = q.y - 170; b.hist = []; b.rest = 0; b.state = 'hunt'; b.react = 0; __test.setMove(() => [0, 1, 1]); });
@@ -58,19 +60,19 @@ S.padfail = async () => {
   const T = await start(size, { prefix: pre + '-padfail' }); const { p } = T;
   await intro(T); await monster(T); await T.monstersAway();
   await atPad(T);
-  let m = await T.waitMsg(/is fixing it/, 8000); T.check('fight begins', !!m); await T.ok();
+  let m = await T.waitMsg(WALK ? /is fixing it/ : /is fixing the helicopter/, 8000); T.check('fight begins', !!m); await T.ok();
   await T.ev(() => { __G.hp = 5; __G.safe = 0; __test.grab(); });
   await die(T);
   T.check('died in the last fight', await T.ev(() => __test.meta.open().result && __test.meta.save().tut.seen.fightBegun === 1 && !__test.meta.save().tut.seen.radio));
   await p.click('#mResultAgain');
-  m = await T.waitMsg(/RADIO button/, 10000);
+  m = await T.waitMsg(WALK ? /RADIO button/ : /Tap RADIO/, 10000);
   const h = await T.ev(() => ({ lit: __test.tut.lit(), radio: !document.getElementById('radio').hidden, t: __G.time }));
-  T.check('next try: the radio is explained on landing, its button lit', /went badly last time/.test(m || '') && h.radio && h.lit.join() === 'radio', { m, h });
+  T.check('next try: the radio is explained on landing, its button lit', (WALK ? /went badly last time/ : /Need another way out\?/).test(m || '') && h.radio && h.lit.join() === 'radio', { m, h });
   await T.shot('radio-again'); await T.ok();
   // and it works: call it
   await T.ev(() => { __G.started = true; }); await p.waitForTimeout(300);
   await T.tapEl('radio'); await p.waitForTimeout(300);
-  T.check('the Radio button asks, as usual', /Radio for pickup\?/.test((await T.msg()) || ''));
+  T.check('the Radio button asks, as usual', (WALK ? /Radio for pickup\?/ : /Call a helicopter\?/).test((await T.msg()) || ''));
   await T.end();
 };
 
@@ -79,9 +81,9 @@ S.grounded = async () => {
   await intro(T); await monster(T);
     await T.monstersAway();
   await atPad(T, 'pilot');
-  const m = await T.waitMsg(/RADIO button/, 8000);
+  const m = await T.waitMsg(WALK ? /RADIO button/ : /Tap RADIO/, 8000);
   const h = await T.ev(() => ({ lit: __test.tut.lit(), radio: !document.getElementById('radio').hidden }));
-  T.check('pilot taken: the helicopter can\'t be used, the radio is explained', /The pilot has been taken, and nobody else can fly the helicopter/.test(m || '') && h.radio && h.lit.join() === 'radio', { m, h });
+  T.check('pilot taken: the helicopter can\'t be used, the radio is explained', (WALK ? /The pilot has been taken, and nobody else can fly the helicopter/ : /The pilot has been taken\. Nobody else can fly\./).test(m || '') && h.radio && h.lit.join() === 'radio', { m, h });
   await T.shot('grounded'); await T.ok();
   await T.end();
 };
@@ -106,7 +108,7 @@ S.replay = async () => {
   await p.click('#replayIntro'); await p.waitForTimeout(500);
   r = await T.ev(() => ({ mode: __G.mode, tut: __G.tut && { practice: __G.tut.practice, seen: Object.keys(__G.tut.seen).length }, roles: __G.roles.length, belt: __G.belt, escape: __G.escape.id, ui: __ui.uiOpen() }));
   T.check('Replay: the intro again as practice, all four out there, helicopter back', r.mode === 'play' && r.tut && r.tut.practice && r.roles === 4 && r.belt.join() === 'noise' && r.escape === 'helicopter' && !r.ui, r);
-  const m = await T.waitMsg(/parachuted/, 8000); T.check('landing card again', !!m); await T.ok();
+  T.check('the landing is explained again', await landed(T));
   await T.ev(() => { __G.started = true; }); await p.waitForTimeout(200);
   await T.ev(() => { __G.lures -= 2; __G.boosts -= 1; });
   await p.click('#pauseBtn'); await p.waitForTimeout(200); await p.click('#quit'); await p.waitForTimeout(500);
@@ -148,7 +150,7 @@ S.layout = async () => {
   // a moved layout and the floating joystick: the lit buttons and the words still line up
   const T = await start(size, { prefix: pre + '-layout', save: { stick: 'float', stickChosen: true, hud: { tall: { boost: { x: 0.2, y: 0.55, s: 1.3 }, throw: { x: 0.5, y: 0.3, s: 0.8, a: 0.4 } }, wide: {} } } }); const { p, W, H } = T;
   await intro(T);
-  T.check('floating joystick: the hint says so', /Touch and drag anywhere/.test(await T.ev(() => __test.tut.hint() || '')));
+  T.check('floating joystick: the hint says so', (WALK ? /Touch and drag anywhere/ : /Drag anywhere/).test(await T.ev(() => __test.tut.hint() || '')));
   await T.shot('hint-float');
   await T.ev(() => __test.tut.bring()); await T.waitMsg(/BE QUIET/, 8000); await T.ok(); await p.waitForTimeout(600);
   let r = await T.ev(() => { const b = id => { const q = document.getElementById(id).getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom].map(Math.round); }; const c = document.getElementById('tutCoach').getBoundingClientRect(); const cs = getComputedStyle(document.getElementById('throw')); return { boost: b('boost'), thr: b('throw'), coach: [c.left, c.top, c.right, c.bottom].map(Math.round), op: cs.filter + '|' + cs.opacity, z: cs.zIndex }; });
@@ -186,12 +188,12 @@ S.restart = async () => {
   await p.click('#restartGame'); await p.waitForTimeout(200); await p.click('#startOverYes'); await p.waitForTimeout(300); await p.click('#introPlay'); await p.waitForTimeout(500);
   let r = await T.ev(() => ({ mode: __G.mode, tut: !!__G.tut, practice: __G.tut && __G.tut.practice, roles: __G.roles.length, open: __test.meta.open(), lv: Object.keys(__test.meta.save().levels).length }));
   T.check('menu Restart: save wiped, straight into the first play (not practice)', r.mode === 'play' && r.tut && !r.practice && r.roles === 4 && !r.open.briefing && !r.open.map, r);
-  const m = await T.waitMsg(/parachuted/, 8000); T.check('landing card', !!m); await T.ok();
+  T.check('the landing is explained', await landed(T));
   // pause > Restart mission keeps the intro going; Quit to map then the level from the map does too
   await T.ev(() => { __G.started = true; }); await p.waitForTimeout(200);
   await p.click('#pauseBtn'); await p.waitForTimeout(200); await p.click('#restart'); await p.waitForTimeout(3600);
   r = await T.ev(() => ({ mode: __G.mode, tut: !!__G.tut, msg: __test.message(), land: __G.tut && __G.tut.seen.land }));
-  T.check('pause > Restart mission: the intro goes on, the landing card is not repeated', r.mode === 'play' && r.tut && !r.msg && r.land === 1, r);
+  T.check('pause > Restart mission: the intro goes on, the landing card is not repeated', r.mode === 'play' && r.tut && !r.msg && r.land === 1 && !(await T.hint() || '').includes('lost out'), r);
   await T.ev(() => { __G.started = true; }); await p.waitForTimeout(200);
   await p.click('#pauseBtn'); await p.waitForTimeout(200); await p.click('#quit'); await p.waitForTimeout(500);
   T.check('pause > Quit to map: the map', await T.ev(() => __test.meta.open().map));

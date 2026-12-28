@@ -18,6 +18,7 @@ import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
 import { note } from '../core/messages.js';
 import { toast } from '../core/messages.js';
+import { tutName, tutWord } from '../core/tutorial.js';
 import { F, G } from '../core/state.js';
 import { $, clamp, dist, rand } from '../core/util.js';
 import { W, Y, ctx } from '../core/view.js';
@@ -95,7 +96,7 @@ export function seize(b, f) {
   G.shake = Math.max(G.shake, 9); puff(f.x, f.y, 22, 150, 0.7); crack(f.x, f.y, 10, 130);
   G.pops.push({ x: f.x, y: f.y - 26, t: G.t, text: theName(b).toUpperCase() + ' HAS ' + f.role.the.toUpperCase() + '!', long: true });
   sfx.grab(); tone(880, 440, 0.22, 0.5, 'sawtooth'); buzz('heavy');
-  if (!G.seizeTold) { G.seizeTold = true; note(`${capName(b)} has ${f.role.the}! You have ${SEIZE_TIME} seconds: throw a noisemaker or a stick near ${theName(b)}, or use a speed boost and run right into it.`); }
+  if (!G.seizeTold) { G.seizeTold = true; note(tutWord('held', tutName(f.role)) || `${capName(b)} has ${f.role.the}! You have ${SEIZE_TIME} seconds: throw a noisemaker or a stick near ${theName(b)}, or use a speed boost and run right into it.`); }
   hud();
 }
 // it lets go: they're shaken, and back in the line
@@ -166,7 +167,7 @@ function goUnder(quiet) {
   tone(220, 60, 0.3, 0.5, 'sawtooth'); buzz('heavy');
   if (h.script) { hud(); return; }                           // the descent says its own words (raid/descent.js)
   const job = f.role.id === (G.fix && G.fix.performer) && G.escape.id !== 'gone' ? ` You'll have to do ${f.role.id === 'mech' ? 'the repair' : 'the job'} yourself.` : '';
-  note(`${capName(b)} dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} ${capName(b)} has gone with them: it will be back in about a minute.`);
+  note(tutWord('taken', tutName(f.role)) || `${capName(b)} dragged ${f.role.the} away under the snow. ${cap(f.role.the)} is alive, and can be rescued if you come back for them. What they did for you has stopped.${job} ${capName(b)} has gone with them: it will be back in about a minute.`);
   hud();
 }
 // the monsters that have gone under with someone: off the map, silent, until their time is up

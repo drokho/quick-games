@@ -12,7 +12,7 @@ import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
 import { note, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
-import { tutBack, tutEveryone, tutGarage } from '../core/tutorial.js';
+import { tutBack, tutEveryone, tutGarage, tutWord } from '../core/tutorial.js';
 import { clamp, dist, rand } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
 import { buzz } from '../run.js';
@@ -183,7 +183,7 @@ export function mustWait(place, role) {
   if (place.toldBy !== f.role.id) {
     place.toldBy = f.role.id; place.met = true;
     const a = nameOf(role), b = nameOf(f.role);
-    note(`The snowmobile takes one passenger. ${a} is safe to wait here.\n\nTake ${b} back to the ${homeWord()} first, then come back for ${a}.`);
+    note(tutWord('wait', b, homeWord()) || `The snowmobile takes one passenger. ${a} is safe to wait here.\n\nTake ${b} back to the ${homeWord()} first, then come back for ${a}.`);
   }
   return true;
 }
@@ -238,14 +238,15 @@ function deliver(f) {
   sfx.join(); buzz('medium'); s.stop = false;
   const out = stillOut(), help = h ? (gone && h.textGone ? h.textGone(n) : h.text(n)) : '';
   if (out.length) {
-    const left = `${backCount()} back, ${out.length} still out there: ${listed(out.map(nameOf))}.`, first = tutBack(n, homeWord());
-    note(`${n} is safe at the ${homeWord()}.${first ? ' ' + first : ''}\n\n${help}${more}\n\n${left}`);
+    const short = tutBack(f.role, n, out.length); if (short) { note(short); hud(); return; }
+    const left = `${backCount()} back, ${out.length} still out there: ${listed(out.map(nameOf))}.`;
+    note(`${n} is safe at the ${homeWord()}.\n\n${help}${more}\n\n${left}`);
   } else {
     if (help && !G.tut) note(`${n} is safe at the ${homeWord()}.\n\n${help}${more}`);
     const all = tutEveryone();
     if (all) note(all.text, all.opts);
     else if (gone) note('Everyone you came for is back. Call for a pickup with the Radio button: the helicopter lands ' + (wayOut() === 'helicopter' ? 'right here.' : 'close by.'));
-    else if (!G.fix.started) toast('Everyone is back');
+    else if (!G.fix.started && !G.tut) toast('Everyone is back');
   }
   hud();
 }
@@ -276,7 +277,7 @@ export function ferryStep(dt) {
     s.y = g.y - 12 + 26 * g.k * g.k;
     if (g.k >= 1) {
       g.open = true; s.locked = false; s.armed = true; s.y = g.y + 14; sfx.thump(); puff(g.x, g.y + 20, 8, 70, 0.4);
-      const c = tutGarage(); if (c) { note(c.text, c.opts); for (const b of G.beasts) b.rest = Math.max(b.rest || 0, 7); }
+      if (tutGarage()) { for (const b of G.beasts) b.rest = Math.max(b.rest || 0, 7); }
     }
   }
   const f = rider();

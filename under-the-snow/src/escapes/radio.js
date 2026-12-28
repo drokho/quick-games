@@ -17,7 +17,7 @@ import { hud } from '../core/hud.js';
 import { inp } from '../core/input.js';
 import { ask, toast } from '../core/messages.js';
 import { F, G } from '../core/state.js';
-import { tutHides } from '../core/tutorial.js';
+import { tutHides, tutWord } from '../core/tutorial.js';
 import { $, clamp, clock, dist, rand } from '../core/util.js';
 import { Y, ctx, vis } from '../core/view.js';
 import { drawHeli } from './helicopter.js';
@@ -82,7 +82,7 @@ export function pickPoint(from) {
 export function askRadio() {
   if (!canCall()) return false;
   if (G.raid) { ask(`Call the base for a pickup? The helicopter can be here in ${WAIT.time} seconds. Every leviathan will hear the call.`, 'Call for pickup', 'Not yet', startRadio); return true; }
-  if (ferrying()) { ask(`Radio for pickup? A helicopter will come to the ${homeWord()} in ${callTime()} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
+  if (ferrying()) { ask(tutWord('call', callTime()) || `Radio for pickup? A helicopter will come to the ${homeWord()} in ${callTime()} seconds. Every monster will hear the call and come for you, indoors as well. It takes everyone who is back there, and whoever is with you. Anyone else stays out here for another try.`, 'Call for pickup', 'Not yet', startRadio); return true; }
   ask(`Radio for pickup? A helicopter will come to a spot about 300m away in ${RADIO_TIME} seconds. Every monster will hear the call and come for you, indoors as well. You and whoever is with you have to get there. Anyone who isn't with you stays out here.`,
     'Call for pickup', 'Not yet', startRadio);
   return true;
