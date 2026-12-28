@@ -2,7 +2,8 @@
 // the next phase of the game"). RUN only. RUN tells the players who LIKE a game when a public deploy is made with
 // `--announce`: always a message in its inbox, and sometimes a push. So signing up is liking the game and, if the phone
 // can, allowing notifications. The words here say what RUN *can* do and never promise a push.
-// - One card, once, at the end of the story: when the arrival report and the Chapter 2 card have been closed at the base.
+// - One card, once, at the end of the story: the airstrip's news (Chapter 2 is coming) and the asking are the same card, when the
+//   arrival report has been closed at the base (endCard). Nothing to ask, or no answer from RUN in time: the plain Chapter 2 card.
 // - A small "Next chapter" button at the base opens it again, for as long as there is something left to do.
 // - RUN draws the Like prompt and the phone draws the permission dialog. Nothing is given for either.
 // - On F12 (a kids' portal, no accounts, no pushes) and in the demo build none of this exists: `ON` is false, nothing is asked.
@@ -16,8 +17,9 @@ import { persist, save } from './save.js';
 import { clear, el } from './ui.js';
 
 const ON = import.meta.env.MODE !== 'pwa' && import.meta.env.MODE !== 'demo';
-const TITLE = 'The story isn\u2019t over.', CAN = 'RUN can tell you when the next chapter is ready.', INBOX = 'RUN can still leave a message in its inbox when the next chapter is ready.';
+const TITLE = 'The story isn\u2019t over.', CAN = 'RUN can tell you when the next chapter is ready.', NEWS = 'The mountain is lost, but from this airstrip you will fly to other places the leviathans have reached. ', INBOX = 'RUN can still leave a message in its inbox when the next chapter is ready.';
 const OFF_IN_SETTINGS = 'Notifications for RUN are turned off in your phone\u2019s settings. Turn them on there if you want them.';
+const WAIT = 1200;       // ms the end card waits for RUN's answers
 let btn = null, st = { can: false, liked: false, notify: 'unknown' }, asked = 0;
 
 const canAsk = () => st.notify === 'askable' || st.notify === 'quiet';
@@ -30,11 +32,13 @@ function fill(from) {
   return (box, close) => {
     let open = true;
     const done = () => { open = false; close(); draw(); look(); };
+    const end = from === 'end', first = end ? 'Chapter 2 is coming' : TITLE, news = end ? NEWS : '';
+    let kicker = end ? 'The airstrip' : 'Next chapter';
     const page = (title, text, yes, no) => {
       clear(box);
-      box.append(el('p', { class: 'mKicker', text: 'Next chapter' }), el('h2', { id: 'mCardTitle', text: title }), el('p', { class: 'mLead mCardText', id: 'mCardText', 'aria-live': 'polite', text }), yes);
+      box.append(el('p', { class: 'mKicker', text: kicker }), el('h2', { id: 'mCardTitle', text: title }), el('p', { class: 'mLead mCardText', id: 'mCardText', 'aria-live': 'polite', text }), yes);
       if (no) box.append(el('button', { class: 'mBtn ghost', id: 'mNextNo', type: 'button', text: 'Not now', onclick: done }));
-      yes.focus({ preventScroll: true });
+      kicker = 'Next chapter'; yes.focus({ preventScroll: true });
     };
     const last = (title, text) => page(title, text, el('button', { class: 'mBtn', id: 'mCardOk', type: 'button', text: 'OK', onclick: done }));
     // the button goes quiet while RUN's prompt is up; Not now still works, in case no answer ever comes
@@ -58,18 +62,24 @@ function fill(from) {
       if (canAsk()) page('Thanks for the like', `${CAN} Allow notifications and it may reach your phone too.`, notify, true);
       else last('Thanks for the like', st.notify === 'blocked' ? `${CAN} ${OFF_IN_SETTINGS}` : CAN);
     });
-    if (!st.liked) page(TITLE, `Like the game and ${CAN}`, like, true);
-    else if (canAsk()) page(TITLE, `You like the game, so ${CAN} Allow notifications and it may reach your phone too.`, notify, true);
-    else last(TITLE, st.notify === 'blocked' ? `You like the game, so ${CAN} ${OFF_IN_SETTINGS}` : CAN);
+    if (!st.liked) page(first, `${news}Like the game and ${CAN}`, like, true);
+    else if (canAsk()) page(first, end ? `${news}Turn on notifications and ${CAN}` : `You like the game, so ${CAN} Allow notifications and it may reach your phone too.`, notify, true);
+    else last(first, st.notify === 'blocked' ? `You like the game, so ${CAN} ${OFF_IN_SETTINGS}` : CAN);
     track('next_chapter_card', { from });
   };
 }
 
-// the end of the story: once, and never over anything else
-export async function offerNext() {
-  if (!ON || save().seen.nextChapter) return;
-  await look();
-  if (!(st.liked ? canAsk() : st.can) || !baseOpen() || basePanelOpen() || cardsOpen() || metaMenuOpen()) return;
+// The end of the story: the one card at the base. `plain` is the Chapter 2 card with OK (meta/raid/index.js), shown when there is
+// nothing to ask. RUN is asked while the arrival is being read (askEarly), so there is normally nothing to wait for.
+let early = null;
+export function askEarly() { if (ON && !save().seen.nextChapter) early = look(); }
+export async function endCard(plain) {
+  if (!ON || save().seen.nextChapter) { showCards([plain]); return; }
+  let known = false;
+  await Promise.race([(early || look()).then(() => { known = true; }), new Promise(r => setTimeout(r, WAIT))]);
+  early = null;
+  if (!baseOpen() || basePanelOpen() || cardsOpen() || metaMenuOpen()) return;       // (they have gone on already: the airstrip still says it)
+  if (!known || !(st.liked ? canAsk() : st.can)) { showCards([plain]); return; }
   save().seen.nextChapter = 1; persist();
   showCards([{ fill: fill('end') }]);
 }

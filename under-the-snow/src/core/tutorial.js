@@ -40,6 +40,7 @@ export const TUT = {
   driveHint: 700,         // the driving line goes once you have ridden this far
   doorHint: 520,          // the first person's building this near: how to get off
   signHint: 9,            // seconds the line about the yellow sign stays
+  creepRead: 4,           // seconds the creeping line is left to be read before the noisemaker's lesson, unless you are about to be caught
   creepHint: 12,          // seconds the creeping hint stays
   pulse: 7000,            // ms the other people's arrows pulse once they appear
   coldAt: 42,             // warmth at which the cold is explained
@@ -291,7 +292,7 @@ export function updateTutorial(dt) {
   } else {
     // 3 and 4. the first two times it gets close: the noisemaker, then the speed boost
     const close = F.nearHunting && F.near < TUT.closeAt && G.safe <= 0 && !G.inside && !G.seize && !msgs.open && !msgs.queue.length;
-    if (close && !t.seen.noise && G.time - t.toolsAt > 1.5 && !G.lure && !G.shot) { startHold('noise'); return; }
+    if (close && !t.seen.noise && (G.time - t.toolsAt > (fer() ? TUT.creepRead : 1.5) || (fer() && nearlyCaught())) && !G.lure && !G.shot) { startHold('noise'); return; }
     if (!fer() && close && t.seen.noise && !t.seen.boost && G.time - t.noiseAt > TUT.closeGap && G.boost <= 0 && !G.lure && !G.shot) { startHold('boost'); return; }
   }
 
@@ -329,7 +330,7 @@ function guide(dt) {
   if (t.tip) {
     if (t.tip.k === 'creep' && F.moved && !s.on && G.loud === 0 && !G.inside) t.crept += dt;
     // (creeping: until you have done it, or the snowmobile is there to get on, once there has been time to read it)
-    const gone = t.tip.k === 'creep' ? s.on || t.crept > 1.6 || (G.garage && G.garage.open && t.tip.until - G.time < TUT.creepHint - 3) : !G.inside;
+    const gone = t.tip.k === 'creep' ? s.on || t.crept > 1.6 || (G.garage && G.garage.open && t.tip.until - G.time < TUT.creepHint - TUT.creepRead) : !G.inside;
     if (gone || G.time > t.tip.until) t.tip = null; else return t.tip.text;
   }
   if (!t.seen.gWalk) { if (t.walked <= TUT.hintWalk && !s.on) return fixed ? W2.walkFixed : W2.walk; mark('gWalk'); }
@@ -351,6 +352,9 @@ function guide(dt) {
   if (f.aboard && t.signT < TUT.signHint) { t.signT += dt; return W2.home(homeWord()); }
   return null;
 }
+
+// one of them in the air at you, or this close with nothing in its way: the noisemaker is needed now
+const nearlyCaught = () => F.near < 110 || G.beasts.some(b => b.type === 'leviathan' && b.state === 'lunge' && dist(b, G.player) < TUT.closeAt + 40);
 
 // The monster's entrance: it comes up from just off to one side, crosses a little of the screen and stops to listen.
 function bringMonster() {
@@ -528,16 +532,20 @@ function placeHint() {
   const t = G.tut; if (!t || !t.hint || hintEl.hidden) return;
   const stop = !!msgs.open || !!t.hold;
   hintEl.classList.toggle('off', stop);
-  const g = stickGeom(), w = hintEl.offsetWidth, h = hintEl.offsetHeight;
+  hintEl.style.maxWidth = '';
+  const g = stickGeom(), w = hintEl.offsetWidth; let h = hintEl.offsetHeight;
   let x = (W - w) / 2, y = Math.max(H - 210 - h, Math.round(H * 0.62));   // (floating joystick: low in the middle, clear of the edge arrows and the buttons)
   if (g) { x = clamp(g.cx - w / 2, 8, W - w - 8); y = g.cy - g.r - h - 14; if (y < 120) y = Math.min(H - h - 8, g.cy + g.r + 12); }
-  // never over a button, and never over you: to the left of it if there is room, else above it
+  // never over a button, and never over you: to the left of it if there is room, else above it, else a narrow column beside it
   const py = G.player ? onScreen(G.player.x, G.player.y)[1] + 14 : 0, rs = [];
   for (const id of ['sledBtn', 'kit', 'boost', 'throw']) { const e = $(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) rs.push(r); }
   const hits = (a, b) => rs.filter(r => a < r.right + 6 && a + w > r.left - 6 && b < r.bottom + 6 && b + h > r.top - 6), over = hits(x, y);
   if (over.length) {
     const left = Math.max(8, Math.min(...over.map(r => r.left)) - w - 8), up = Math.min(...over.map(r => r.top)) - h - 8;
-    if (!hits(left, y).length) x = left; else if (up > py && !hits(x, up).length) y = up; else if (up > py && !hits(8, up).length) { x = 8; y = up; } else if (!hits(8, y + h).length && y + h * 2 < H - 8) { x = 8; y += h; }
+    if (!hits(left, y).length) x = left; else if (up > py && !hits(x, up).length) y = up; else if (up > py && !hits(8, up).length) { x = 8; y = up; } else {       // (a small screen: a narrow column beside them)
+      x = 8; hintEl.style.maxWidth = Math.max(104, Math.min(...rs.filter(r => r.top < y + h * 2.6 && r.bottom > y).map(r => r.left)) - 16) + 'px';
+      h = hintEl.offsetHeight; y = Math.min(y, H - h - 8);
+    }
   }
   hintEl.style.left = x + 'px'; hintEl.style.top = y + 'px';
 }

@@ -7,6 +7,8 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'ride';
   const T = await open(size, { prefix }); const { p, W, H } = T;
   const box = () => T.ev(() => { const r = document.querySelector('.msgCard').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
   const clear = (a, c) => !(a.x > c.left && a.x < c.right && a.y > c.top && a.y < c.bottom);
+  // is the line low on the screen clear of every button?
+  const free = async () => { const c = await T.hintBox(); return T.ev(c => ['kit', 'boost', 'throw', 'sledBtn', 'pauseBtn'].every(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return e.hidden || !r.width || r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom; }), c); };
   // walk, or steer the machine, to a place and stop there
   const go = (x, y, near = 12) => p.evaluate(([x, y, near]) => { window.__goal = { x, y }; __test.setMove(() => { const g = window.__goal, s = __G.sled, q = __G.player; if (!g || s.fall) return null; const dx = g.x - q.x, dy = g.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < near) return null; return [dx / d, dy / d, s.on ? Math.min(1, Math.max(0.25, d / 330)) : 1]; }); }, [x, y, near]);
   const till = (f, ms = 15000) => p.waitForFunction(f, null, { timeout: ms, polling: 50 }).then(() => true, () => false);
@@ -83,12 +85,12 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'ride';
   // 5. hurt, cold, indoors
   await T.ev(() => { const G = __G, b = G.beasts[0]; b.x = G.player.x + 30; b.y = G.player.y + 200; G.safe = 0; __test.grab(); });
   m = await T.waitMsg(/You're hurt/, 9000); T.check('caught while riding alone: thrown, then the Heal button with its card', !!m && await T.ev(() => !document.getElementById('kit').hidden && __test.tut.lit().join() === 'kit' && __G.sled.crashes > 0) && m === "You're hurt!\n\nTap HEAL to use a health pack.", m); await T.shot('13-hurt'); await T.ok(); await calm();
-  T.check('and the line says who knocked you off, and what to do', (await T.waitHint(/knocked/, 6000)) === 'The leviathan knocked you off! Get back on.'); await T.shot('14-knocked');
+  T.check('and the line says who knocked you off, and what to do', (await T.waitHint(/knocked/, 6000)) === 'The leviathan knocked you off! Get back on.'); T.check('the line covers no button', await free()); await T.shot('14-knocked');
   await T.ev(() => { const s = __G.sled, q = __G.player; s.x = q.x; s.y = q.y; s.fall = null; }); await toSled(); await T.ev(() => { __test.setMove(() => null); window.__goal = null; });
   await T.ev(() => { __G.warm = 40; }); m = await T.waitMsg(/getting cold/, 9000); T.check('cold card, word for word', m === "You're getting cold!\n\nGo inside a building to warm up.", m); await T.shot('15-cold'); await T.ok(); await calm();
   const hut = await T.ev(() => { const h = __G.huts.find(h => !h.role); return { x: h.x, y: h.y }; });
   await till(() => !__G.sled.fall, 5000); await T.ev(([x, y]) => { const G = __G, s = G.sled, q = G.player; s.on = false; s.x = x + 130; s.y = y + 150; s.v = s.vx = s.vy = 0; q.x = x; q.y = y + 120; G.path = [{ x: q.x, y: q.y }]; }, [hut.x, hut.y]);
-  await go(hut.x, hut.y + 58, 4); await p.waitForTimeout(1000); await go(hut.x, hut.y + 18, 4); m = await T.waitHint(/Safe and warm/, 12000); T.check('a supply building: one line, word for word', m === 'Safe and warm! Nothing can hear you in here.', m); await T.shot('16-indoors');
+  await go(hut.x, hut.y + 58, 4); await p.waitForTimeout(1000); await go(hut.x, hut.y + 18, 4); m = await T.waitHint(/Safe and warm/, 12000); T.check('a supply building: one line, word for word', m === 'Safe and warm! Nothing can hear you in here.', m); T.check('that line covers no button', await free()); await T.shot('16-indoors');
   // 6. the cocoon
   const c = await T.ev(() => ({ x: __G.cocoons[0].x, y: __G.cocoons[0].y }));
   await T.ev(([x, y]) => { const G = __G, s = G.sled, q = G.player; s.on = false; s.x = x + 60; s.y = y + 300; q.x = x; q.y = y + 230; G.path = [{ x: q.x, y: q.y }]; G.inside = null; G.scenery.length = 0; G.huts = G.huts.filter(h => h.role || Math.hypot(h.x - x, h.y - y) > 400); G.shake = 0; }, [c.x, c.y]); await calm(); await p.waitForTimeout(500);

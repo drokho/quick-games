@@ -22,7 +22,7 @@ import { allSaved, persist, save } from '../save.js';
 import { el, screen } from '../ui.js';
 import { playArrival } from './scenes.js';
 import { CINE_LEN, campJump, campReady } from '../../raid/camp.js';
-import { offerNext } from '../nextchapter.js';
+import { askEarly, endCard } from '../nextchapter.js';
 import { dressMate, rideReady } from '../../raid/sleds.js';
 import { prewarmMission } from '../../party/figure.js';
 import { RAID_DEV, fled, onFoot, castFor, fakeFinished, raid, raidActive, raidDone, raidDue } from './state.js';
@@ -135,7 +135,7 @@ async function descent(snap) {
 }
 function arrival() {
   const r = raid(), cast = r.cast || castFor(levels()), got = allSaved(), foot = fled(r), lost = r.lost || TAKEN.filter(k => cast.ids[k] && !(foot && k === 'mate')), ids = ['sci', ...lost].map(k => cast.ids[k]);
-  showScreen();
+  showScreen(); askEarly();
   playArrival(root, {
     cast, lost, foot,
     others: everyone(levels()).filter(q => got.has(q.id) && !ids.includes(q.id)).length,
@@ -144,7 +144,7 @@ function arrival() {
       track('base_arrived', { tries: r.tries });
       hideRaid();
       hooks.toBase();
-      showCards([CHAPTER_2], offerNext);
+      endCard(CHAPTER_2);
     }
   });
 }

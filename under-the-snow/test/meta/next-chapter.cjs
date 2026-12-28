@@ -19,16 +19,17 @@ let n = 0, ok = 0; const T = (t, v, x) => { n++; if (v) ok++; console.log((v ? '
   const card = async () => { const t = await cardNow(); if (t && /null|undefined/.test(t)) odd.push(t); return t; }, cardNow = () => p.evaluate(() => (document.querySelector('#mCards.on') ? document.querySelector('#mCards .mCard').innerText.replace(/\s*\n+\s*/g, ' | ').replace(/(tell me|turn on notifications)(not now)/i, '$1 | $2') : null));
   const entry = () => p.isVisible('#mNextChapter'), calls = () => p.evaluate(() => __host.calls.join());
   const shot = async name => { if (PX) { await p.waitForTimeout(300); await p.screenshot({ path: `${PX}/${name}.png` }); } };
-  // through the arrival's pages with the real buttons, up to the Chapter 2 card
+  // through the arrival's pages with the real buttons, up to the card at the base
   const arrive = async (h, size = [390, 780]) => { await fresh(size); await save('arrival'); await p.waitForTimeout(500); await load(); await p.evaluate(stub, h); await p.click('#start'); for (let i = 0; i < 14 && !(await card()); i++) { await p.waitForTimeout(450); if (await p.isVisible('#mRaidNext')) await p.click('#mRaidNext'); } await p.waitForTimeout(300); };
-  const end = async (h, size) => { await arrive(h, size); await p.click('#mCardOk'); await p.waitForTimeout(h.perm === 'hang' ? 4500 : 500); return card(); };
+  const end = async (h, size) => { await arrive(h, size); await p.waitForTimeout(400); return card(); };
+  // nothing to ask: the plain Chapter 2 card, closed with OK, and nothing behind it
+  const plain = async (name, c) => { T(name + ': the plain Chapter 2 card', /CHAPTER 2 IS COMING/i.test(c || '') && /snowmobile by the gate/.test(c || '') && !/like the game|tell me|not now/i.test(c || ''), c); await tap('#mCardOk'); await p.waitForTimeout(500); T(name + ': and no card after it', !(await card()), await card()); };
   // an old save, at the base already
   const base = async (h, size = [390, 780]) => { await fresh(size); await save('done'); await p.waitForTimeout(500); await load(); await p.evaluate(stub, h); await p.click('#start'); await p.waitForTimeout(h.perm === 'hang' ? 4700 : 900); };
   const tap = async id => { await p.click(id); await p.waitForTimeout(350); };
   let c;
 
-  await arrive({ like: 'liked', perm: 'askable' }); c = await card(); T('the Chapter 2 card first, nothing asked yet: ' + c, /CHAPTER 2/i.test(c) && !(await calls()), c);
-  await tap('#mCardOk'); c = await card(); T('then the card: ' + c, /The story isn.t over/i.test(c) && /Tell me/i.test(c) && /Not now/i.test(c) && !(await calls()), c); await shot('1-card-390'); T('it never says push', !/push/i.test(c));
+  await arrive({ like: 'liked', perm: 'askable' }); c = await card(); T('one card, the airstrip\'s news and the asking together, nothing asked yet: ' + c, /The airstrip \| Chapter 2 is coming \| The mountain is lost, .+ Like the game and RUN can tell you/i.test(c) && /Tell me/i.test(c) && /Not now/i.test(c) && !(await calls()), c); await shot('1-card-390'); T('it never says push', !/push/i.test(c));
   await tap('#mNextYes'); c = await card(); T('liked, askable: ' + c, /Turn on notifications/i.test(c) && (await calls()) === 'like', [c, await calls()]); await shot('2-liked-390');
   await tap('#mNextNotify'); c = await card(); T('allowed, from a tap of its own: ' + c, /Notifications are on/i.test(c) && (await calls()) === 'like,ask', [c, await calls()]); await shot('3-on-390');
   await tap('#mCardOk'); T('liked and allowed: the button is gone', !(await card()) && !(await entry()));
@@ -40,14 +41,16 @@ let n = 0, ok = 0; const T = (t, v, x) => { n++; if (v) ok++; console.log((v ? '
   c = await end({ like: 'suppressed' }); await tap('#mNextYes'); c = await card(); T('RUN holds its prompt back: ' + c, /You can also like the game from its page on RUN/.test(c), c); await shot('5-held-back-390'); await tap('#mCardOk'); T('and the button stays', await entry()); await tap('#mNextChapter'); await tap('#mNextYes'); T('pressed again it still answers', /from its page on RUN/.test(await card() || ''));
   c = await end({ like: 'reject' }); await tap('#mNextYes'); T('the call is refused: the same line', /from its page on RUN/.test(await card() || ''));
   c = await end({ like: 'hang' }); await tap('#mNextYes'); T('no answer: Not now still closes it', await p.isDisabled('#mNextYes')); await tap('#mNextNo'); T('closed', !(await card()));
-  c = await end({ can: false }); T('no Like prompt here: no card, no button', !c && !(await entry()), c);
-  c = await end({ state: 'reject', perm: 'reject' }); T('every question refused: no card, no button', !c && !(await entry()), c);
-  c = await end({ liked: true, perm: 'askable' }); T('already liked, notifications off: ' + c, /You like the game/i.test(c) && /Turn on notifications/i.test(c) && !/Tell me/i.test(c), c); await shot('6-already-liked-390');
+  c = await end({}); await tap('#mNextNo'); await p.click('#mBaseBack'); await p.waitForTimeout(300); c = await card(); T('the airstrip still opens the plain card: ' + c, /CHAPTER 2/i.test(c || '') && !/Tell me/i.test(c || ''), c); await tap('#mCardOk'); await tap('#mNextChapter'); c = await card(); T('and the button its own: ' + c, /The story isn.t over/i.test(c || '') && /Tell me/i.test(c || ''), c); await tap('#mNextNo');
+  c = await end({ can: false }); await plain('no Like prompt here', c); T('no Like prompt here: no button', !(await entry()));
+  c = await end({ state: 'reject', perm: 'reject' }); await plain('every question refused', c); T('every question refused: no button', !(await entry()));
+  c = await end({ perm: 'hang' }); T('one question never answered: asked early, so the card still comes', /CHAPTER 2/i.test(c || ''), c);
+  c = await end({ liked: true, perm: 'askable' }); T('already liked, notifications off: ' + c, /Chapter 2 is coming/i.test(c) && !/Like the game/i.test(c) && /Turn on notifications/i.test(c) && !/Tell me/i.test(c), c); await shot('6-already-liked-390');
   await p.evaluate(() => { __host.ask = 'denied'; }); await tap('#mNextNotify'); c = await card(); T('refused in the phone\'s dialog: ' + c, /Notifications stay off/i.test(c), c); await tap('#mCardOk');
   c = await end({ liked: true, ask: 'reject' }); await tap('#mNextNotify'); T('that call fails: the same', /Notifications stay off/i.test(await card() || ''));
   c = await end({ liked: true, ask: 'blocked' }); await tap('#mNextNotify'); T('blocked by then: ' + await card(), /phone.s settings/.test(await card() || ''));
-  c = await end({ liked: true, perm: 'granted' }); T('liked and allowed already: no card, no button', !c && !(await entry()), c);
-  c = await end({ liked: true, perm: 'blocked' }); T('liked and blocked: no card by itself', !c, c); await tap('#mNextChapter'); T('the button says where: ' + await card(), /phone.s settings/.test(await card() || '')); await shot('7-blocked-390');
+  c = await end({ liked: true, perm: 'granted' }); await plain('liked and allowed already', c); T('liked and allowed already: no button', !(await entry()));
+  c = await end({ liked: true, perm: 'blocked' }); await plain('liked and blocked', c); await tap('#mNextChapter'); T('the button says where: ' + await card(), /phone.s settings/.test(await card() || '')); await shot('7-blocked-390');
   for (const perm of ['granted', 'quiet', 'askable', 'blocked', 'unsupported', 'unknown', 'reject', 'hang']) { await base({ like: 'liked', perm }); T(`old save at the base, ${perm}: no card on load, the button is there`, !(await card()) && (await entry())); await tap('#mNextChapter'); await tap('#mNextYes'); c = await card(); const want = /quiet|askable/.test(perm) ? /Turn on notifications/i : perm === 'blocked' ? /settings/ : /Thanks for the like \| RUN can tell you when the next chapter is ready\. \| OK$/i; T(`   liked, then: ${c}`, want.test(c), c); }
   await base({ like: 'liked', perm: 'askable' }); await tap('#mNextChapter'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); T('Escape is Not now', !(await card()));
   await p.evaluate(() => { __host.liked = true; __host.perm = 'granted'; __test.meta.openBase(); }); await p.waitForTimeout(500); T('liked and allowed somewhere else: the button goes', !(await entry()));
