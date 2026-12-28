@@ -8,6 +8,7 @@ import { msgs } from '../core/messages.js';
 import { setTutorialHooks } from '../core/tutorial.js';
 import { G } from '../core/state.js';
 import { show } from '../core/util.js';
+import { initNext, nextEntry } from './nextchapter.js';
 import { resumeMission, setFlowHooks, setQuitHandler, startMission } from '../level.js';
 import { dropMission, initMidsave, waitingMission } from '../core/midsave.js';
 import { clock } from '../core/util.js';
@@ -57,6 +58,7 @@ export function openBase() {
   showBase(levels, { say: say && { ...say, last: due }, busy: () => cardsOpen() || reunionOpen() || metaMenuOpen() || uiOpen(), onSaid: () => { heard(); if (due) openBase(); },
     onBack: () => { if (due) { heard(); openBase(); } else if (mountainClosed()) showCards([CHAPTER_2]); else openMap(null); },
     onSled: () => openSledBriefing() });
+  nextEntry();
   if (raidWaitsForAnsel(levels) && !save().seen.anselNudge) { save().seen.anselNudge = 1; persist(); showCards([{ kicker: 'At camp', title: 'One of the first four is missing', text: 'Ansel, the scientist from the research team, is still in a cocoon on the pine slopes. The camp is not whole without him. Go back to "The research team" and cut him out.' }]); }
 }
 export function openBriefing(lv) {
@@ -226,7 +228,7 @@ function onKey(e) {
   const inButton = e.target && e.target.tagName === 'BUTTON' && (k === 'Enter' || k === ' ');
   e.stopPropagation();                             // the game underneath takes no keys while one of these is up
   if (inButton || e.repeat) return;
-  if (cardsOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); click('mCardOk'); } return; }
+  if (cardsOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); click('mCardOk'); } else if (k === 'Escape') click('mNextNo'); return; }
   if (reunionOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); click('mReunionOk'); } return; }
   if (sledOpen()) { if (sledKey(k)) e.preventDefault(); return; }
   if (mapOpen()) { if (mapKey(k)) e.preventDefault(); return; }
@@ -237,7 +239,7 @@ function onKey(e) {
 
 export function initMeta() {
   levels = LEVELS;
-  initSave(); initMidsave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards();
+  initSave(); initMidsave(); initOverworld(); initBriefing(); initBase(); initResult(); initCards(); initNext();
   track('game_open', { has_save: !!save().played });
   syncSaid(levels);
   syncOldSave(levels);     // a save from before devices: which monsters it has met

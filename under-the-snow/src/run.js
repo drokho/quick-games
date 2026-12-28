@@ -91,3 +91,22 @@ export function sendEvent(name, props) {
 export function sendFunnel(step, name, funnel, order) {
   try { const p = RundotGameAPI.analytics.trackFunnelStep(step, name, funnel, order); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
 }
+
+// WORD OF THE NEXT CHAPTER (meta/nextchapter.js is the one caller, on RUN only). RUN tells the players who like a game when
+// a deploy is announced; how loudly depends on the phone's notification permission. Every answer here is a plain value and
+// nothing rejects. Questions give up after 4 s; the two dialogs wait for the player, however long that takes.
+const ask = (f, or, ms = 4000) => new Promise(done => {
+  const no = () => done(or); if (ms) setTimeout(no, ms);
+  try { Promise.resolve(f()).then(v => done(v === undefined || v === null ? or : v), no); } catch (e) { no(); }
+});
+export const fans = {
+  // { can: the Like prompt works in this app, liked, notify: 'granted' | 'quiet' | 'askable' | 'blocked' | 'unsupported' | 'unknown' }
+  async state() {
+    const [can, like, notify] = await Promise.all([ask(() => RundotGameAPI.popups.canShowLikeDialog(), {}), ask(() => RundotGameAPI.popups.getLikeState(), {}), ask(() => RundotGameAPI.notifications.getPermissionStatusAsync(), 'unknown')]);
+    return { can: can.available === true, liked: like.isLiked === true, notify };
+  },
+  // 'liked' | 'dismissed' | 'unavailable' (RUN holds the prompt back: just asked, three a session, or not enabled)
+  async like() { const r = await ask(() => RundotGameAPI.popups.showLikeDialog(), {}, 0); return r.shown !== true ? 'unavailable' : r.liked === true ? 'liked' : 'dismissed'; },
+  // 'granted' | 'denied' | 'blocked' | 'unavailable'. It opens the phone's own dialog, so only ever from a tap.
+  async notify() { const o = (await ask(() => RundotGameAPI.notifications.requestPermissionAsync(), {}, 0)).outcome; return o === 'granted' || o === 'already_granted' ? 'granted' : o === 'denied' || o === 'blocked' ? o : 'unavailable'; }
+};

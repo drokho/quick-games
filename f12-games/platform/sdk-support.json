@@ -123,7 +123,7 @@
     ],
     "notifications": [
       "submitMessageAsync",
-      "cancelNotification"
+      "cancelNotification", "getPermissionStatusAsync", "requestPermissionAsync"
     ],
     "context": true,
     "popups": [

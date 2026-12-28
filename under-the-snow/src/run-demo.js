@@ -24,3 +24,5 @@ export async function topScores() { return null; }
 // no analytics in the demo build
 export function sendEvent() {}
 export function sendFunnel() {}
+// nobody to like the game or to be told about it outside RUN (meta/nextchapter.js is off here anyway)
+export const fans = { state: async () => ({ can: false, liked: false, notify: 'unsupported' }), like: async () => 'unavailable', notify: async () => 'unavailable' };
