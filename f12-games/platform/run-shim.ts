@@ -890,6 +890,9 @@ const api: Record<string, unknown> = {
   notifications: {
     submitMessageAsync: async () => ({ results: [] }),
     cancelNotification: async () => undefined,
+    // no pushes from here, so there is no permission to have or to ask for: the browser is never asked
+    getPermissionStatusAsync: async () => 'unsupported' as const,
+    requestPermissionAsync: async () => ({ outcome: 'unsupported' as const, status: 'unsupported' as const }),
   },
   log,
   error,
