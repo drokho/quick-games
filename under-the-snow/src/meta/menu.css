@@ -8,13 +8,13 @@
 #title.on { pointer-events: auto; }
 #title:not(.on) { visibility: hidden; }
 #title .menu-art {
-  position: absolute; left: 0; top: 0; width: 100%; height: 66%; object-fit: cover; object-position: 56% 46%;
+  position: absolute; left: 0; top: 0; width: 100%; height: 66%; object-fit: cover; object-position: 52% 90%;
   user-select: none; -webkit-user-drag: none; pointer-events: none; opacity: 0; transition: opacity .35s;
 }
 #title .menu-art.in { opacity: 1; }
 #title .menu-shade {
   position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(14, 22, 34, 0) 40%, rgba(14, 22, 34, .82) 58%, #0e1622 67%);
+  background: linear-gradient(to bottom, rgba(14, 22, 34, 0) 51%, rgba(14, 22, 34, .7) 60%, #0e1622 66%);
 }
 #title .menu-body {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -42,10 +42,14 @@
   #title .menu-body { gap: 8px; }
   #title .menu-links .mlink { padding: 8px 10px; }
 }
+/* squarer upright screens (tablets): less of the picture's height shows, so keep the fins in */
+@media (min-aspect-ratio: 7/10) and (orientation: portrait) {
+  #title .menu-art { object-position: 52% 70%; }
+}
 /* wide screens: the art on the left, the menu on the dark to the right of it */
 @media (orientation: landscape) {
   #title { justify-content: center; align-items: flex-end; }
-  #title .menu-art { width: min(58%, 115vh); height: 100%; object-position: 50% 50%; }
+  #title .menu-art { width: min(58%, 115vh); height: 100%; object-position: 52% 60%; }
   #title .menu-shade { background: linear-gradient(to right, rgba(14, 22, 34, 0) calc(min(58%, 115vh) - 22vh), #0e1622 min(58%, 115vh)); }
   #title .menu-body {
     width: calc(100% - min(58%, 115vh)); box-sizing: border-box; justify-content: center; height: 100%; gap: 10px;

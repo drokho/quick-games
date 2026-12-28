@@ -9,7 +9,7 @@ import worldArt from '../../art/gen/world.webp';
 
 const rnd = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-// THE GIANT, painted to look like the monster on the title card (meta/menu-art.jpg): a long wedge of a head that comes to
+// THE GIANT, painted to look like the monster on the first title card (art/card-key-art.png): a long wedge of a head that comes to
 // a point, a mouth of small pale teeth and a pale lower jaw, great blade fins down its back, snow and ice caked on it.
 // THE PROFILE ONLY EVER GETS THICKER GOING BACK (the owner, 27 Dec 2026: it was "thicker at what would be the eyebrow than
 // behind it, and headed toward the back it tapers, so it looks really weird"). `top` and `bot` each climb from the nose, fast
