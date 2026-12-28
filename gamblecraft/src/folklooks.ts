@@ -93,7 +93,8 @@ function headSide(o: Outfit, front: 'left' | 'right', L?: Looks): Paint {
 // Style 0 is the first face (12 x 12, `face` above). Styles 1-5 are the new choices, painted 16 x 16 on the
 // head's front (32 px per block, the same as the player's face): eyes set lower and wider apart, a small
 // mouth well clear of the cheeks, colours mixed from the skin so nothing is stark. `faceStyle` is the default.
-export const FACE_STYLES = ['Original', "Soft & Cute (kids' favourite)", 'Classic friendly', 'Cartoon big-eyes', 'Storybook', 'Realistic-lite'];
+export const FACE_STYLES = ['Original', "Soft & Cute (kids' favourite)", 'Classic friendly', 'Cartoon big-eyes', 'Storybook', 'Realistic-lite',
+  "Kids' look A (chunky)", "Kids' look B (fine)", "Kids' look C (chunky, anime eyes)"];
 let faceStyle = 0;
 export const getFaceStyle = () => faceStyle;
 
@@ -333,14 +334,126 @@ function styledFace(st: number, o: Outfit, sad: boolean, L?: Looks): Paint {
   };
 }
 
+// ---------------------------------------------------------------- the kids' look (styles 6-8)
+// Modelled on the skins the owner's kids like: hair is most of the head (a hair shell over the top, bangs
+// down to the eyes, locks beside the cheeks, long hair over the shoulders on girls), eyes sit low just under
+// the bangs with a dark lash line over a coloured iris, a gap of skin between them, soft blush, no mouth or
+// nose, smooth skin. A paints the face in chunky 8 x 8 cells, B in 16 x 16 pixels with finer strands and
+// eyes, C is A's chunky hair and face with B's anime eyes.
+const isKid = (st: number) => st >= 6;
+/** Fun hair colours for some folk in the kids' look: blue, pink, teal, green, lavender, mint, coral, navy. */
+const FUN_HAIR = [0x3a6ad0, 0xf07ab0, 0x2aa8a8, 0x4aa84a, 0xa080e0, 0x8ad8c0, 0xf08a6a, 0x2a3a7a];
+/** The shade of the hair strand in column x (any grid): base, lighter and darker strands. */
+const strand = (hair: number, x: number) => {
+  const k = [0, 1, 0, -1, 0, 1, 1, -1, 0, 1, 0, -1, 1, 0, -1, 0][((x % 16) + 16) % 16];
+  return k > 0 ? tone(hair, 1.16) : k < 0 ? tone(hair, 0.84) : hair;
+};
+const longKid = (L?: Looks) => !!L?.woman && (L.style === 'long' || L.style === 'curly');
+/** Where the bangs end (first row that isn't hair) in each column: 8 cells for A and C, 16 pixels for B. */
+const BANGS8 = { girl: [8, 4, 3, 5, 5, 4, 4, 8], boy: [6, 4, 4, 4, 5, 3, 4, 6] };
+const BANGS16 = {
+  girl: [16, 16, 8, 7, 8, 8, 9, 10, 10, 9, 8, 7, 8, 8, 16, 16],
+  boy: [11, 11, 8, 8, 7, 8, 9, 8, 9, 8, 7, 8, 8, 8, 11, 11],
+};
+function kidFace(st: number, o: Outfit, sad: boolean, L?: Looks): Paint {
+  return p => {
+    const fem = !!L?.woman, spare = L?.spare ?? 0, skin = o.skin, hair = o.hair;
+    const skinIx = L ? SKINS.indexOf(L.skin) : 3;
+    // darker skins get warm amber and hazel eyes, bright enough to show
+    const iris = skinIx >= 4 || skinIx < 0 ? [0xb07428, 0xc89038, 0x9a6a3a][spare % 3] : IRISES[spare % IRISES.length];
+    const u = st === 7 ? 1 : 2, cells = 16 / u;
+    const cell = (x: number, y: number, c: number) => p.rect(x * u, y * u, u, u, c);
+    p.rect(0, 0, 16, 16, skin);
+    for (let y = 0; y < 16; y++) { p.px(0, y, tone(skin, 0.95)); p.px(15, y, tone(skin, 0.95)); } // a touch of depth at the sides
+    // hair: bangs, a lock between the eyes, side locks (long on girls, past the cheeks)
+    const bald = L?.style === 'buzz';
+    const short = !fem && (L?.style === 'buzz' || L?.style === 'short');
+    const ends = u === 2 ? (fem ? BANGS8.girl : BANGS8.boy) : (fem ? BANGS16.girl : BANGS16.boy);
+    for (let x = 0; x < cells; x++) {
+      let end = ends[x];
+      if (bald) end = Math.min(end, u === 2 ? 3 : 6);
+      if (fem && !longKid(L) && (x === 0 || x === cells - 1)) end = u === 2 ? 6 : 13; // tied-up hair: shorter side locks
+      if (short && (x === 0 || x === cells - 1)) end = u === 2 ? 5 : 10;
+      for (let y = 0; y < end; y++) {
+        let c = strand(hair, x * u);
+        if (y === end - 1 && x > 0 && x < cells - 1) c = tone(c, 0.88); // the bang tips a shade darker
+        if (u === 1 && y === end - 3 && (x === 4 || x === 11)) c = tone(hair, 1.28); // a highlight
+        cell(x, y, c);
+      }
+      if (end < cells) cell(x, end, tone(skin, 0.9)); // the shadow under the bangs
+    }
+    // eyes: just under the bangs, a gap of skin between them
+    const lash = fem ? INK : mix(skin, INK, 0.8);
+    if (sad) {
+      for (const [a, b] of [[2, 5], [10, 13]]) { p.px(a, 10, lash); p.px(a + 1, 9, lash); p.px(b - 1, 9, lash); p.px(b, 10, lash); }
+      p.px(5, 11, 0x8ad0ff); p.px(5, 12, 0x6ab8f0);
+    } else if (st === 6) {
+      for (const x0 of [1, 5]) { cell(x0, 4, lash); cell(x0 + 1, 4, lash); }
+      cell(1, 5, mix(iris, WHITE, 0.28)); cell(2, 5, iris); cell(5, 5, iris); cell(6, 5, mix(iris, WHITE, 0.28));
+    } else {
+      // anime eyes, 4 wide: lash on top (a flick at the outer corner on girls), pupil inside, iris dark above and
+      // bright below, a light pixel at the outer bottom, a highlight
+      const dark = mix(iris, INK, 0.38), bright = mix(iris, WHITE, 0.18), light = mix(WHITE, skin, 0.22);
+      for (const [outer, dir] of [[2, 1], [13, -1]]) {
+        for (let i = 0; i < 4; i++) p.px(outer + dir * i, 8, lash);
+        if (fem) { p.px(outer - dir, 8, lash); p.px(outer - dir, 9, lash); }
+        p.px(outer, 9, dark); p.px(outer, 10, light);
+        p.px(outer + dir, 9, dark); p.px(outer + dir, 10, bright);
+        p.px(outer + dir * 2, 9, dark); p.px(outer + dir * 2, 10, bright);
+        p.px(outer + dir * 3, 9, INK); p.px(outer + dir * 3, 10, INK);
+        p.px(outer + dir * 2, 9, WHITE); // the highlight, toward the middle
+        if (fem) p.px(outer, 11, mix(skin, INK, 0.25)); // a soft lower lash
+      }
+    }
+    if (o.glasses) {
+      const G = 0xc8a040;
+      for (const x0 of [2, 10]) { for (let x = x0 - 1; x <= x0 + 4; x++) { p.px(x, 7, G); p.px(x, 12, G); } for (let y = 8; y < 12; y++) { p.px(x0 - 1, y, G); p.px(x0 + 4, y, G); } }
+      p.px(7, 9, G); p.px(8, 9, G);
+    }
+    // soft blush beside and under the eyes, the barest hint of a mouth
+    const bl = mix(skin, 0xf0607a, fem ? 0.3 : 0.16);
+    if (u === 2) { cell(1, 6, bl); cell(6, 6, bl); } else { p.rect(2, 12, 2, 1, bl); p.rect(12, 12, 2, 1, bl); p.px(1, 12, mix(skin, bl, 0.5)); p.px(14, 12, mix(skin, bl, 0.5)); }
+    p.px(sad ? 7 : 8, 14, tone(skin, 0.92));
+    if (o.beard !== undefined) for (let y = 13; y < 16; y++) for (let x = 2; x < 14; x++) if (y > 13 || (x < 6 || x > 9)) p.px(x, y, (x + y) % 3 ? o.beard : tone(o.beard, 0.9));
+  };
+}
+/** Hair over the head: a shell over the top half (its front is the top of the bangs, with a clip or goggles),
+ *  side panels, a back panel and (long hair) locks over the shoulders. */
+function kidHair(s: Shape, st: number, o: Outfit, L?: Looks) {
+  const hair = o.hair, fem = !!L?.woman, spare = L?.spare ?? 0, u = st === 7 ? 1 : 2;
+  const strands: Paint = p => { for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) p.px(x, y, strand(hair, Math.floor(x / u) * u)); };
+  const clip = fem ? CLIPS[(spare >> 2) & 7] : 0;
+  const goggles = !fem && (spare & 12) === 12;
+  const front: Paint = p => {
+    strands(p);
+    if (clip) { const x = p.w - 4, y = 2; p.px(x, y - 1, clip); p.px(x - 1, y, clip); p.px(x + 1, y, clip); p.px(x, y + 1, clip); p.px(x, y, 0xffe070); }
+    if (goggles) {
+      p.rect(0, 3, p.w, 1, 0x3a3030);
+      for (const x0 of [3, p.w - 7]) { p.rect(x0, 1, 4, 4, 0x6a5a48); p.rect(x0 + 1, 2, 2, 2, 0x8ad0e8); p.px(x0 + 1, 2, 0xe8f8ff); }
+    }
+  };
+  const FP = { pz: 32 };
+  if (L?.style !== 'buzz') s.box(0.52, 0.17, 0.5, 0, 0.425, 0, { all: strands, pz: front }, 0, FP);
+  // side panels down beside the face (longer on girls with their hair down)
+  const low = longKid(L) ? -0.16 : fem ? (L?.style === 'bob' ? 0.08 : 0.12) : L?.style === 'buzz' ? 0.36 : 0.2;
+  const h = 0.51 - low;
+  for (const sx of [-1, 1]) s.box(0.03, h, 0.5, sx * 0.262, low + h / 2, 0, strands);
+  if (fem) s.box(0.52, 0.51 - Math.min(low, 0.1), 0.03, 0, (0.51 + Math.min(low, 0.1)) / 2, -0.258, strands);
+  // long hair: locks over the shoulders and onto the chest
+  if (longKid(L)) for (const sx of [-1, 1]) s.box(0.08, 0.4, 0.09, sx * 0.225, -0.02, 0.2, strands);
+  // a bow on some girls
+  if (fem && !clip && (spare & 16)) { const B = [0xf05a8a, 0x5aa8f0, 0xf0d040, 0xa070e0][spare & 3]; s.box(0.14, 0.09, 0.06, 0.16, 0.52, 0.12, speckle(B)).box(0.05, 0.06, 0.07, 0.16, 0.52, 0.12, speckle(tone(B, 0.8))); }
+}
+
 function outfitKit(o: Outfit, seed: number, L?: Looks): () => Kit {
   return () => {
-    const S = new Skin(L ? 128 : 256, seed);
-    const skin = speckle(o.skin, [[tone(o.skin, 0.95), 0.08]]), hair = speckle(o.hair, [[tone(o.hair, 1.15), 0.2]]);
-    // the new face styles paint the front 16 x 16 (32 px per block, like the player's face)
-    const st = faceStyle, FP = st ? { pz: 32 } : undefined;
-    const front = (sad: boolean) => st ? styledFace(st, o, sad, L) : face(o, sad, L);
+    // the new face styles paint the front 16 x 16 (32 px per block, like the player's face); the kids' look has smooth skin
+    const st = faceStyle, FP = st ? { pz: 32 } : undefined, kid = isKid(st);
+    const S = new Skin(L && !kid ? 128 : 256, seed); // (the kids' look's hair boxes need the bigger texture)
+    const skin = kid ? speckle(o.skin) : speckle(o.skin, [[tone(o.skin, 0.95), 0.08]]), hair = speckle(o.hair, [[tone(o.hair, 1.15), 0.2]]);
+    const front = (sad: boolean) => kid ? kidFace(st, o, sad, L) : st ? styledFace(st, o, sad, L) : face(o, sad, L);
     const head = new Shape(S, 24).box(0.5, 0.5, 0.48, 0, 0.25, 0, { all: skin, pz: front(false), px: headSide(o, 'left', L), nx: headSide(o, 'right', L), nz: hair, py: hair, ny: skin }, 0, FP);
+    if (kid) kidHair(head, st, o, L);
     if (L) hairBoxes(head, L, o.hair);
     o.hat(head);
     const sad = new Shape(S, 24).box(0.5, 0.5, 0.012, 0, 0.25, 0.246, { all: skin, pz: front(true) }, 0, FP).build();
@@ -487,6 +600,11 @@ function lookOutfit(job: VillagerKind, L: Looks): Outfit {
   if (L.woman) o.beard = undefined;
   if (job === 'librarian') o.glasses = !L.woman || L.style === 'bun' || L.old;
   if (job === 'hairdresser') o.hat = HAIR_CLIP;
+  if (isKid(faceStyle)) {
+    // the kids' look: fun hair colours on some (never the grey-haired), beards only on the old
+    if (!L.old && (L.spare ?? 0) % 4 === 3) { o.hair = FUN_HAIR[((L.spare ?? 0) >> 2) & 7]; o.brow = tone(o.hair, 0.75); }
+    if (!L.old) o.beard = undefined;
+  }
   if (L.woman && L.dress) {
     const D = DRESS[job];
     const dress: Paint = p => { cloth(D.c)(p); if (D.dots !== undefined) for (let y = 1; y < p.h; y += 3) for (let x = (y % 2) * 2; x < p.w; x += 4) p.px(x, y, D.dots); D.over?.(p); };
@@ -501,7 +619,7 @@ function lookOutfit(job: VillagerKind, L: Looks): Outfit {
 }
 const lookKit = (job: VillagerKind) => (look: number): Kit => outfitKit(lookOutfit(job, decodeLook(look)), 1000 + look, decodeLook(look))();
 FOLK.forEach((k, i) => { KITS[k] = outfitKit(OUTFITS[k], 300 + i); LOOK_KITS[k] = lookKit(k); });
-/** Switches every villager's face style (0-5, see FACE_STYLES). Folk already out need `Entities.refreshLooks(FOLK)`;
+/** Switches every villager's face style (0-8, see FACE_STYLES). Folk already out need `Entities.refreshLooks(FOLK)`;
  *  dev builds: `__gc.setFaceStyle(n)` does both. */
 export function setFaceStyle(n: number) {
   faceStyle = Math.max(0, Math.min(FACE_STYLES.length - 1, Math.floor(n)));
