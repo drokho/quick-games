@@ -82,7 +82,7 @@ export function move(world: World, b: Body, dt: number, step = 0) {
   if (!b.onGround && b.vy <= 0 && overlaps(world, b.x - r, b.y - 0.02, b.z - r, b.x + r, b.y, b.z + r)) b.onGround = true;
 }
 
-export interface Hit { x: number; y: number; z: number; id: number; /** the empty cell in front of the face that was hit */ px: number; py: number; pz: number; face: number; dist: number; /** how high up the block the ray hit it (0..1) */ hy?: number }
+export interface Hit { x: number; y: number; z: number; id: number; /** the empty cell in front of the face that was hit */ px: number; py: number; pz: number; face: number; dist: number; /** how far along the ray it hit the block's real shape (dist is where the ray entered its cell) */ bd?: number; /** how high up the block the ray hit it (0..1) */ hy?: number }
 
 /** A block's boxes; window panes also reach out to what they join. */
 function blockBoxes(world: World, x: number, y: number, z: number, id: number): number[][] {
@@ -120,7 +120,7 @@ export function raycast(world: World, ox: number, oy: number, oz: number, dx: nu
       const sel = boxes.length ? boxes : [[0, 0, 0, 1, 1, 1]];
       for (const b of sel) {
         const tb = rayBox(ox, oy, oz, dx, dy, dz, x + b[0], y + b[1], z + b[2], x + b[3], y + b[4], z + b[5]);
-        if (tb !== null) return { x, y, z, id, px, py, pz, face, dist: t, hy: oy + dy * tb - y };
+        if (tb !== null) return { x, y, z, id, px, py, pz, face, dist: t, bd: tb, hy: oy + dy * tb - y };
       }
     }
     px = x; py = y; pz = z;

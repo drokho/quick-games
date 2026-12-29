@@ -210,8 +210,13 @@ Minecraft names, textures, mobs or exact recipes.
   track couple (`couple`/`merge`, momentum kept, `flip` = a car facing against its train); shears tap = unhook behind it.
   Tap = ride / fuel an engine with coal or charcoal (90 s each, a block of coal 810 s) / open a chest cart (host only);
   hold = a shove, 4 quick hits break it into its item. Walking into a cart pushes it. Riding: `Game.updatePlayer` calls
-  `carts.ride` (controls: engine throttle on forward/back, -0.4..1 of 13 b/s, jump stops; a plain cart gets a little push)
-  and returns early; `seatRider` puts your body on the seat (the engine's is in the cab), Get off / Shift / B = `dismount`
+  `carts.ride` (controls: engine throttle on forward/back, -0.4..1 of 13 b/s, jump stops; a plain cart gets a little push,
+  3 b/s² up to 4 b/s) and returns early. Forward/back are **the way you look along the track** (`lookSign`: your look,
+  built like the camera's, dotted with the car's `fwd`; nearly across it keeps the last sign), so `c.push` (+1 = toward
+  the car's front) and the throttle are resolved on the rider's side and guests send the result in `'thr'`. Pushing (or
+  driving) for 1.2 s without moving 0.3 shows "Look the other way along the track and push!" once a ride. A pushed train
+  gets off Stop Track at up to 2.5 b/s (the brake doesn't hold or slow it then). Tapping a cart: `Game.target` compares
+  the cart with the block's real shape (`Hit.bd`), so the rail under a cart doesn't hide it; `seatRider` puts your body on the seat (the engine's is in the cab), Get off / Shift / B = `dismount`
   (hud `riding` class). Camera (`Carts.camera` from `updateCamera`): eye on the seat, all 3 views; `settings.coasterCam`
   'roll' (default) turns with the cart (smoothed, `camQ`; your yaw is then relative to the cart) or 'level' keeps it
   upright (Settings > Coaster camera). Your third-person body and friends' avatars sit in the cart (`seatSelf`,

@@ -249,6 +249,8 @@ export class Carts {
   private clackD = 0;
   private wantRide: Car | null = null;
   private tipShown = false;
+  /** Riding: the way you last looked along the car (+1 its front), and the push-but-stuck hint. */
+  private lookDir = 1; private pushT = 0; private pushHinted = false; private pushFrom = new THREE.Vector3();
   /** Dev: stops the carts moving (for pictures). */
   frozen = false;
 
@@ -376,7 +378,7 @@ export class Carts {
       if (id === B.boost_rail) boosts++; else if (id === B.brake_rail) brakes++;
     }
     a /= n;
-    let v = tr.v;
+    let v = tr.v, pushing = 0;
     const sv = Math.sign(v);
     // engines (fuelled): drive toward their front at the throttle's speed; throttle 0 brakes
     for (const c of tr.cars) {
@@ -387,14 +389,16 @@ export class Carts {
         if (c.throttle !== 0) c.fuel = Math.max(0, c.fuel - dt);
       }
       // a rider leaning on a plain cart gets it rolling slowly
-      if (c.push && c.kind !== 2) { const d = c.push * (c.flip ? -1 : 1); if (v * d < 4) a += d * 3 / n; }
+      if (c.push && c.kind !== 2) { const d = c.push * (c.flip ? -1 : 1); pushing = d; if (v * d < 4) a += d * 3 / n; }
     }
     if (boosts) { const d = Math.abs(v) > 0.2 ? sv : 1; if (Math.abs(v) < BOOST_V) a += d * BOOST_A * boosts / n; }
     v += a * dt;
     // rolling and air: always toward stopping, never past it
-    const drag = (0.25 + 0.005 * v * v) * dt + (brakes ? BRAKE_A * brakes / n * dt : 0);
+    // (Stop Track holds a train, but a rider's push gets it off at a walking pace)
+    const pushOff = pushing !== 0 && v * pushing >= 0 && Math.abs(v) < 2.5;
+    const drag = (0.25 + 0.005 * v * v) * dt + (brakes && !pushOff ? BRAKE_A * brakes / n * dt : 0);
     v = Math.abs(v) <= drag ? 0 : v - Math.sign(v) * drag;
-    if (brakes && Math.abs(v) < 0.4) v = 0;
+    if (brakes && !pushing && Math.abs(v) < 0.4) v = 0;
     v = Math.max(-VMAX, Math.min(VMAX, v));
     tr.v = v;
     if (!v) return;
@@ -802,11 +806,12 @@ export class Carts {
     this.relMode = false;
     this.camQ.copy(c.rq);
     this.syncLookMode();
+    this.lookDir = 1; this.pushT = 0; this.pushHinted = false;
     if (!quiet) {
       synthTone(440, 0.06, 0.15, 'triangle'); synthTone(660, 0.08, 0.12, 'triangle', 0, 0.06);
       const tip = c.kind === 2
-        ? (g.input.touch ? 'Driving! ▲ speeds up, ▼ slows down and backs up, ⤒ stops. Tap Get off to climb out.' : 'Driving! W speeds up, S slows down and backs up, Space stops. Shift gets off.')
-        : (g.input.touch ? 'All aboard! ▲ gives the cart a push. Tap Get off to climb out.' : 'All aboard! W gives the cart a push. Shift gets off.');
+        ? (g.input.touch ? 'Driving! ▲ drives the way you look, ▼ slows down and backs up, ⤒ stops. Tap Get off to climb out.' : 'Driving! W drives the way you look, S slows down and backs up, Space stops. Shift gets off.')
+        : (g.input.touch ? 'All aboard! ▲ pushes the cart the way you look. Tap Get off to climb out.' : 'All aboard! W pushes the cart the way you look. Shift gets off.');
       g.ui.toast(tip);
     }
     g.ui.hud();
@@ -868,19 +873,40 @@ export class Carts {
     this.prevSneak = inp.sneak;
     this.syncLookMode();
     if (menu || dt <= 0) return;
-    const f = inp.move.z;
+    // forward/back are the way you look along the track, not the car's own front: a cart facing a track end (or the
+    // buffer) still goes when you look the open way and push
+    const f = inp.move.z * this.lookSign(c);
     if (c.kind === 2) {
       if (f > 0.3) c.throttle = Math.min(1, c.throttle + dt * 0.7);
       else if (f < -0.3) c.throttle = Math.max(-0.4, c.throttle - dt * 0.9);
       if (inp.jumpPressed) c.throttle = 0;
       if (Math.abs(c.throttle) < 0.02 && Math.abs(f) < 0.3) c.throttle = 0;
-      if (c.fuel <= 0 && f > 0.3) this.say('Out of fuel! Tap the engine with coal or charcoal.');
+      if (c.fuel <= 0 && Math.abs(f) > 0.3) this.say('Out of fuel! Tap the engine with coal or charcoal.');
     } else c.push = f > 0.3 ? 1 : f < -0.3 ? -1 : 0;
+    // pushing (or driving) and not getting anywhere (a track end or a buffer that way): say how, once a ride
+    if (c.kind === 2 ? c.fuel > 0 && Math.abs(f) > 0.3 && c.throttle !== 0 : c.push) {
+      if (this.pushT === 0) this.pushFrom.copy(c.pos);
+      this.pushT += dt;
+      if (this.pushT > 1.2) {
+        if (c.pos.distanceTo(this.pushFrom) < 0.3 && !this.pushHinted) { this.pushHinted = true; this.say(c.kind === 2 ? 'Look the other way along the track and drive!' : 'Look the other way along the track and push!', true); }
+        this.pushT = 0;
+      }
+    } else this.pushT = 0;
     if (this.puppet) {
       this.sendT += dt;
       const v = c.kind === 2 ? Math.round(c.throttle * 20) / 20 : c.push;
       if (v !== this.sentThr || this.sendT > 0.6) { this.sentThr = v; this.sendT = 0; this.send(['thr', c.id, v]); }
     }
+  }
+  /** +1 when you look toward the car's front (along the track), -1 toward its back; looking across it keeps the last. */
+  private lookSign(c: Car): number {
+    const g = this.game;
+    EUL.set(g.pitch, g.yaw, 0, 'YXZ');
+    Q1.setFromEuler(EUL);
+    if (this.relMode) Q1.premultiply(Q_TURN).premultiply(this.camQ);
+    const d = V2.set(0, 0, -1).applyQuaternion(Q1).dot(c.fwd);
+    if (Math.abs(d) > 0.15) this.lookDir = d > 0 ? 1 : -1;
+    return this.lookDir;
   }
   /** Keeps you in your seat (and in the right place for loading chunks and for friends). */
   private seatRider() {

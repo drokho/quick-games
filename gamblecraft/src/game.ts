@@ -935,9 +935,9 @@ export class Game {
       if (hit && far(hit.dist, this.reach)) hit = null;
       if (mr && far(mr.dist, Math.min(this.reach, 4))) mr = null;
     }
-    // carts (carts.ts) in front of everything else
+    // carts (carts.ts) in front of everything else (against a block's real shape: the thin rail under a cart doesn't hide it)
     const cr = this.carts.ray(o, d, Math.min(this.reach, 4));
-    if (cr && (!hit || cr.dist < hit.dist) && (!mr || cr.dist < mr.dist) && !(this.view === 1 && this.camTmp.copy(o).addScaledVector(d, cr.dist).distanceTo(this.eyeP) > 4)) return { hit: null, mob: null, cart: cr.car };
+    if (cr && (!hit || cr.dist < (hit.bd ?? hit.dist)) && (!mr || cr.dist < mr.dist) && !(this.view === 1 && this.camTmp.copy(o).addScaledVector(d, cr.dist).distanceTo(this.eyeP) > 4)) return { hit: null, mob: null, cart: cr.car };
     if (mr && (!hit || mr.dist < hit.dist)) return { hit: null, mob: mr.mob };
     return { hit, mob: null };
   }
