@@ -313,7 +313,11 @@ Minecraft names, textures, mobs or exact recipes.
   `cleanAppearance` for ones from the network); `restyle(group, a)` re-dresses a model in place.
   `ui/wardrobe.ts myAppearance(game)` is your own look. Friends get it in the `me` message (`look`, sent again when it changes).
 - **ui/wardrobe.ts**: the bag's 👗 Wardrobe tab (a small separate three.js preview that only runs while shown; boy/girl,
-  skin, six slots; tap clothes to wear them), the Sink, and the hairdresser's chair (`openSalon`: 12 styles, 12 colours,
+  skin, six slots; tap clothes to wear them; `wardrobeTop` is the half shared with creative). In creative the
+  panel's last chip is 👗 Wardrobe (menus.ts `openCreative`, `.cwd` hides the block grid and hotbar) and
+  `creativeCloset` lists every design in the colour picked on its colour row (✨ = own colours) plus all armour,
+  free: tapping puts it straight into `inv.wear` / `inv.armor`, tapping it again or its slot clears it (nothing goes
+  to the bag), so it saves and shows to friends like survival's. The Sink, and the hairdresser's chair (`openSalon`: 12 styles, 12 colours,
   free). Every village and city has a **hairdresser** (job `hairdresser`, `MOB_KINDS` index 19, after `horse`; a woman
   or a man like the other folk; conquered castle towns get one too, as castle.ts spawns every `FOLK` kind): `world/salon.ts`
   `addHairdresser` (planning, called from villages.ts and city.ts) and `furnishSalon` / `furnishCitySalon` (called from

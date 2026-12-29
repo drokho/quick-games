@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { avatar, restyle, appearanceOf, Appearance } from '../avatar';
 import { CLOTHES, CLOTH_COLORS, DYE_MIX, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, WEAR_SLOTS, WEAR_NAMES, WEAR_ICONS, defaultLook, hairOf, Look } from '../clothesData';
-import { I, itemDef, itemName } from '../items';
+import { I, ITEMS, itemDef, itemName } from '../items';
 import { iconURL } from '../textures';
 import { sfx } from '../audio';
 import { saveSettings } from '../save';
@@ -73,10 +73,10 @@ export function preview(box: HTMLElement, get: () => Appearance): Preview {
   return p;
 }
 
-// ---------------------------------------------------------------- the Wardrobe tab
-/** Fills the bag's Wardrobe tab. Returns the preview so the bag can start and stop it with the tab. */
-export function wardrobeTab(m: Menus, box: HTMLElement): Preview {
-  const g = m.game, inv = g.inv;
+/** The wardrobe's top half, the same in survival and creative: the turning preview, boy or girl, skin,
+ * the six clothing slots (tap one to take it off) and your hair. `side` is for anything extra beside it. */
+function wardrobeTop(m: Menus, box: HTMLElement, takeOff: (i: number) => void) {
+  const g = m.game;
   const top = el('div', 'wtop', box);
   const pv = preview(top, () => myAppearance(g));
   const side = el('div', 'wside', top);
@@ -104,13 +104,23 @@ export function wardrobeTab(m: Menus, box: HTMLElement): Preview {
   // the six slots
   const grid = el('div', 'wslots', side);
   WEAR_SLOTS.forEach((slot, i) => {
-    const s = m.slotEl(grid, () => inv.wear[i], () => takeOff(i), 'armorslot wslot');
+    const s = m.slotEl(grid, () => g.inv.wear[i], () => takeOff(i), 'armorslot wslot');
     s.dataset.label = WEAR_NAMES[slot];
     s.dataset.icon = WEAR_ICONS[slot];
   });
   const hairName = el('div', 'baghelp center', side);
   const drawHair = () => { const l = lookOf(g); hairName.innerHTML = `Hair: <b>${HAIR_STYLES[hairOf(l)].name}</b>, ${HAIR_COLORS[l.hc]?.name ?? ''}. <small>A village hairdresser can change it for free!</small>`; };
   drawHair();
+  return { pv, grid, side, drawHair };
+}
+
+// ---------------------------------------------------------------- the Wardrobe tab
+/** Fills the bag's Wardrobe tab (survival) or the creative panel's one. Returns the preview so the menu can
+ * start and stop it with the tab. In creative every design in every colour is free (`creativeCloset`). */
+export function wardrobeTab(m: Menus, box: HTMLElement): Preview {
+  const g = m.game, inv = g.inv;
+  if (g.creative) return creativeCloset(m, box);
+  const { pv, grid, drawHair } = wardrobeTop(m, box, i => takeOff(i));
   el('div', 'baghelp', box, '<b>Tap</b> clothes in your bag to put them on. <b>Tap</b> something you\'re wearing to take it off. Armour goes on top of clothes.');
   const list = el('div', 'grid9 wbag', box);
   const empty = el('div', 'empty', box, 'No clothes yet! Look in village chests, or weave some at a <b>Loom</b> from cotton (wild cotton grows in the grass).');
@@ -141,6 +151,76 @@ export function wardrobeTab(m: Menus, box: HTMLElement): Preview {
     empty.style.display = n ? 'none' : '';
     list.style.display = n ? '' : 'none';
     grid.querySelectorAll('.slot').forEach(x => (x as HTMLDivElement & { draw?: () => void }).draw?.());
+    pv.update(); drawHair();
+  };
+  draw();
+  return { update: draw, start: pv.start, stop: pv.stop };
+}
+
+// ---------------------------------------------------------------- the creative closet
+/** The colour the creative closet shows (-1: each design's own colour). Kept between openings. */
+let closetCol = -1;
+const ARMOR_SLOTS = ['head', 'chest', 'legs', 'feet'], ARMOR_NAMES = ['Head', 'Body', 'Legs', 'Feet'];
+/** Creative's Wardrobe: the same top half as survival's, but the list is every piece of clothing in the
+ * colour picked on the colour row, free. Tap one to wear it (tap it again, or its slot, to take it off;
+ * nothing goes to your bag). Armour is free here too, with its own four slots. */
+function creativeCloset(m: Menus, box: HTMLElement): Preview {
+  const g = m.game, inv = g.inv;
+  const takeOff = (i: number) => { if (!inv.wear[i]) return; inv.wear[i] = null; sfx.click(); inv.changed(); draw(); };
+  const { pv, grid, side, drawHair } = wardrobeTop(m, box, takeOff);
+  // armour: four slots under the clothes (tap to take it off)
+  const arm = el('div', 'armor warmor', side);
+  ARMOR_SLOTS.forEach((_, i) => {
+    const s = m.slotEl(arm, () => inv.armor[i], () => { if (inv.armor[i]) { inv.armor[i] = null; sfx.click(); inv.changed(); draw(); } }, 'armorslot');
+    s.dataset.label = ARMOR_NAMES[i];
+  });
+  el('div', 'baghelp', box, '<b>Creative:</b> every outfit is free! <b>Pick a colour</b>, then <b>tap</b> clothes to put them on. <b>Tap</b> something you\'re wearing to take it off.');
+  const sw = el('div', 'swatches wcols', box);
+  const list = el('div', 'grid9 wbag', box);
+  el('div', 'sub', box, '🛡️ Armour <small>(it protects you, and goes over your clothes)</small>');
+  const alist = el('div', 'grid9 wbag', box);
+  const armors = ITEMS.filter(d => d && d.armor).map(d => d.id);
+  const same = (a: Slot, id: number, d: number | undefined) => !!a && a.id === id && (a.d ?? -1) === (d ?? -1);
+  const draw = () => {
+    sw.innerHTML = '';
+    const own = el('button', 'swatch own' + (closetCol < 0 ? ' on' : ''), sw, '✨');
+    own.title = 'Their own colours';
+    own.onclick = () => { sfx.click(); closetCol = -1; draw(); };
+    CLOTH_COLORS.forEach((c, i) => {
+      const b = el('button', 'swatch' + (closetCol === i ? ' on' : ''), sw);
+      b.style.background = hex(c.hex); b.title = c.name;
+      b.onclick = () => { sfx.click(); closetCol = i; draw(); };
+    });
+    list.innerHTML = '';
+    for (const d of ITEMS) {
+      if (!d || !d.cloth) continue;
+      const w = WEAR_SLOTS.indexOf(d.cloth.slot);
+      const col = closetCol < 0 ? undefined : closetCol;
+      const s: Slot = { id: d.id, n: 1, d: col };
+      const worn = same(inv.wear[w], d.id, col);
+      const t = el('div', 'slot' + (worn ? ' worn' : ''), list, slotHTML(s, true));
+      t.title = itemName(d.id);
+      t.onclick = () => {
+        m.info(s);
+        if (worn) { inv.wear[w] = null; sfx.click(); } else { inv.wear[w] = { ...s }; sfx.pop(); }
+        inv.changed(); draw();
+      };
+    }
+    alist.innerHTML = '';
+    for (const id of armors) {
+      const a = ARMOR_SLOTS.indexOf(itemDef(id).armor!.slot);
+      const worn = inv.armor[a]?.id === id;
+      const s: Slot = { id, n: 1, d: 0 };
+      const t = el('div', 'slot' + (worn ? ' worn' : ''), alist, slotHTML(s, true));
+      t.title = itemName(id);
+      t.onclick = () => {
+        m.info(s);
+        if (worn) { inv.armor[a] = null; sfx.click(); } else { inv.armor[a] = { ...s }; sfx.pop(); }
+        inv.changed(); draw();
+      };
+    }
+    grid.querySelectorAll('.slot').forEach(x => (x as HTMLDivElement & { draw?: () => void }).draw?.());
+    arm.querySelectorAll('.slot').forEach(x => (x as HTMLDivElement & { draw?: () => void }).draw?.());
     pv.update(); drawHair();
   };
   draw();

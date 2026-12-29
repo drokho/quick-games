@@ -368,6 +368,17 @@ p.warn { flex: none; }
 .salon .swatches { max-width: 300px; }
 .hairstyles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 @media (max-width: 480px) { .wprev { width: 120px; } .wside { flex-basis: 170px; } }
+/* creative's 👗 Wardrobe tab (menus.ts openCreative): shown in place of the block grid and the hotbar */
+.cward { display: none; flex-direction: column; gap: 10px; }
+.menu.cwd .cward { display: flex; }
+.menu.cwd .cgrid, .menu.cwd .chb { display: none; }
+.chip.cwchip { background: #8a4a8a; }
+.chip.cwchip.on { background: #e0a020; }
+.wcols .swatch { width: 40px; height: 40px; }
+.swatch.own { background: conic-gradient(#d8343a, #f8d038, #3a8a3e, #3a5ad8, #8a4ac8, #d8343a); font-size: 18px; line-height: 1; padding: 0; }
+.warmor { justify-content: center; }
+.warmor .slot { width: var(--wslot); height: var(--wslot); }
+.sub small { font-size: 14px; opacity: 0.75; }
 /* "what is this?" popup for a tapped slot (menus.ts info): above the panel, or over its title bar; never takes taps */
 .itip { position: absolute; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; display: flex; align-items: center; gap: 10px;
   background: rgba(10,16,30,0.92); border: 3px solid #e0a020; border-radius: 12px; padding: 6px 14px 6px 8px; width: max-content; box-sizing: border-box;
@@ -380,3 +391,4 @@ p.warn { flex: none; }
 .itip.over img { width: 30px; height: 30px; }
 .itip.over b { font-size: 16px; }
 .itip.over small { font-size: 13px; }
+.cward .wbag .slot.worn { border-color: #e0a020; background: rgba(224,160,32,0.25); }

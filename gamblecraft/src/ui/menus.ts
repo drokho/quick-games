@@ -420,10 +420,18 @@ export class Menus implements GameUI {
     // Rides: a button that builds the test coaster in front of you (carts.ts buildHere; host or single player only)
     const coaster = el('button', 'btn green coasterbtn', body, '🎢 Build a coaster here');
     coaster.onclick = () => { sfx.click(); this.closeMenu(true); this.coasterConfirm(); };
+    // the 👗 Wardrobe tab (ui/wardrobe.ts, every outfit free in creative) replaces the blocks and the hotbar while shown
+    const ward = el('div', 'cward ward', body);
+    let wpv: ReturnType<typeof wardrobeTab> | null = null;
+    this.onClose = () => wpv?.stop();
     const draw = () => {
       tabs.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', (c as HTMLElement).dataset.g === this.ctab));
+      const wd = this.ctab === 'Wardrobe';
+      this.open?.classList.toggle('cwd', wd);
+      if (wd) { wpv ??= wardrobeTab(this, ward); wpv.update(); wpv.start(); } else wpv?.stop();
       coaster.style.display = this.ctab === 'Rides' && g.creative && !g.net?.isGuest ? '' : 'none';
       grid.innerHTML = '';
+      if (wd) return;
       for (const id of CREATIVE[this.ctab]) {
         const t = el('div', 'slot ctile', grid);
         t.innerHTML = `<img src="${iconURL(id)}" draggable="false">`;
@@ -439,12 +447,12 @@ export class Menus implements GameUI {
         };
       }
     };
-    for (const name of Object.keys(CREATIVE)) {
-      const c = el('button', 'chip', tabs, name); c.dataset.g = name;
+    for (const name of [...Object.keys(CREATIVE), 'Wardrobe']) {
+      const c = el('button', 'chip' + (name === 'Wardrobe' ? ' cwchip' : ''), tabs, name === 'Wardrobe' ? '👗 Wardrobe' : name); c.dataset.g = name;
       c.onclick = () => { sfx.click(); this.ctab = name; draw(); };
     }
-    el('div', 'baghelp', body, 'Tap a block to put it in your <b>selected</b> hotbar slot (the one with the white border). Tap a hotbar slot below to pick a different one.');
-    const hb = el('div', 'grid9 hb', body);
+    el('div', 'baghelp chb', body, 'Tap a block to put it in your <b>selected</b> hotbar slot (the one with the white border). Tap a hotbar slot below to pick a different one.');
+    const hb = el('div', 'grid9 hb chb', body);
     for (let i = 0; i < 9; i++) {
       const s = this.slotEl(hb, () => g.inv.slots[i], () => {
         if (this.cursor) this.tapSlot(g.inv.slots, i);
@@ -453,7 +461,7 @@ export class Menus implements GameUI {
       this.refreshSel(s, i);
     }
     this.refresh = () => hb.querySelectorAll('.slot').forEach((s, i) => this.refreshSel(s as HTMLElement, i));
-    const row = el('div', 'rbtns', body);
+    const row = el('div', 'rbtns chb', body);
     const clear = el('button', 'btn red', row, 'Empty this slot');
     clear.onclick = () => { g.inv.slots[g.inv.sel] = null; g.inv.changed(); sfx.click(); this.redraw(); };
     const clearAll = el('button', 'btn', row, 'Empty the hotbar');
