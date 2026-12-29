@@ -304,7 +304,8 @@ function clearSpot(x, y) { return x > 34 && x < MAP_W - 34 && y > 64 && y < sout
 function getOff(h, at) {
   const s = G.sled, p = G.player, toward = at ? Math.atan2(at.y - s.y, at.x - s.x) : h ? Math.atan2(doorSpot(h).y - s.y, doorSpot(h).x - s.x) : s.a + Math.PI / 2;
   let to = null;
-  for (const d of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const x = s.x + Math.cos(toward + d) * 19, y = s.y + Math.sin(toward + d) * 19; if (clearSpot(x, y)) { to = { x, y }; break; } }
+  for (const d of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const x = s.x + Math.cos(toward + d) * 19, y = s.y + Math.sin(toward + d) * 19; if (clearSpot(x, y) && !(raiding() && raidBlocks(s.x, s.y, x, y))) {      // (never over the snow fence)
+      to = { x, y }; break; } }
   if (!to) return;
   s.on = false; s.v = s.vx = s.vy = 0; s.armed = false; s.armT = 0; s.still = 0; s.lean = 0; s.mk = null;
   p.x = to.x; p.y = to.y; p.fx = Math.cos(toward); p.fy = Math.sin(toward); G.path = [{ x: p.x, y: p.y }];
