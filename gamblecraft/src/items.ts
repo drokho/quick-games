@@ -195,6 +195,16 @@ item('cotton', 'Cotton', 'cotton_ball');
 CLOTHES.forEach((c, i) => item(c.key, c.name, `cloth_${c.look}`, { stack: 1, cloth: { slot: c.slot, i } }));
 // ---- pets (pets.ts): a bone (Mudlumps drop them) tames puppies. Appended last so every older id stays put.
 item('bone', 'Bone', 'bone');
+// ---- the sea (sea.ts, fishing.ts, boats.ts): fish to catch and cook, a fishing rod, and a boat of each wood.
+// Appended last so every older id stays put. `raw_fish` is what tames a cat (pets.ts).
+item('raw_fish', 'Raw Fish', 'fish_item', { food: { hunger: 2 }, tint: '#8aa8c0' });
+item('cooked_fish', 'Cooked Fish', 'fish_cooked', { food: { hunger: 6 } });
+item('tropical_fish', 'Reef Darter', 'fish_tropical', { food: { hunger: 1 } });
+item('fishing_rod', 'Fishing Rod', 'fishing_rod', { stack: 1, uses: 64, fuel: 10 });
+/** Boats: one item per wood, in BOAT_WOODS order (boats.ts keeps the index as the boat's wood). */
+export const BOAT_WOODS: [string, string, string][] = [['oak', 'Oak', '#b08850'], ['birch', 'Birch', '#e0cf98'], ['pine', 'Pine', '#7a5a34'],
+  ['jungle', 'Jungle', '#b0703e'], ['sunwood', 'Sunwood', '#c8743a'], ['blossom', 'Blossom', '#e8a8b0']];
+BOAT_WOODS.forEach(([k, n, c]) => item(`boat_${k}`, `${n} Boat`, 'boat', { stack: 1, tint: c, fuel: 20 }));
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
@@ -210,6 +220,7 @@ export const TAGS: Record<string, number[]> = {
   wool: BLOCKS.filter(b => b && b.key.startsWith('wool_')).map(b => b.id),
   cobbles: [B.cobble, B.mossy_cobble],
   meat_raw: [I.raw_meat, I.raw_chicken],
+  fish: [I.raw_fish, I.cooked_fish, I.tropical_fish],
   flower: [B.red_flower, B.yellow_flower, B.blue_flower, B.pink_tulip, B.orange_tulip, B.daisy],
 };
 /** Clothing items, by their index in CLOTHES. */

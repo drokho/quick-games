@@ -10,7 +10,7 @@ Minecraft names, textures, mobs or exact recipes.
 - **main.ts**: boot, title, `startWorld` (own worlds), `joinWorld` (a friend's world), `runWorld`, `quit`.
 - **game.ts**: the `Game` class: player physics, mining/placing (`use`, `breakBlock`), combat, hunger,
   day/night (`DAY_LEN`), chunk streaming, other players' avatars, `persist` (skipped for guests).
-- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`; 12 biomes: 11 from `pick()` (the newer mesa,
+- **world/**: `gen.ts` (terrain, caves, ores, trees; 16x16x80 chunks, `SEA=28`; 16 biomes (with the 4 sea ones from world/ocean.ts): 11 from `pick()` (the newer mesa,
   swamp, jungle, savanna and cherry grove are carved from the old plains/desert climates) plus the Abyss, `column()` gives height + biome;
   `BIOME_NAME` has the names on screen), `world.ts` (blocks,
   edits as diffs, water, falling, crops, furnaces), `mesher.ts` (faces, AO, flood-fill light).
@@ -166,6 +166,27 @@ Minecraft names, textures, mobs or exact recipes.
   guests' taps go in `pet` messages (`[op, id, value]`: 1 food, 2 sit, 3 name, 4 dye to the host; 5 yours now to a guest;
   6 owners list to everyone), and every game draws a shoulder bird on its owner's shoulder itself. Item: **Bone** (item 467,
   after the clothes; Mudlumps drop 0-2). Dev: `__gc.game.pets.debugSpawn(kind, n, coat)`, `.debug()`.
+- **The sea (`world/ocean.ts`, `sea.ts`, `fishing.ts`, `boats.ts`, art in `oceanArt.ts`):** oceans come from one slow noise of
+  their own (`oceanWeight`, seed + 4242, scale 900, `COAST` 0.3; none within ~200 of 0,0 so spawn stays on land): `column()`
+  sinks the land to a floor 20-27 down (`oceanHeight`, before the abyss) and `oceanBiome` names it: `'warm_ocean'` (Coral Sea:
+  reefs of coral blocks 161-164 with sea fans 165-168, which glow a little), `'ocean'` (Deep Blue Sea: kelp forests), `'cold_ocean'`
+  (Frosty Sea: ice floes) and `'beach'` (Sandy Beach) where the floor meets the water line. Floors are sand/gravel/clay with sea
+  grass (160) and kelp (159); `oceanPlants` in the surface pass, `oceanChunk` adds the odd shipwreck (one per 160-block cell, a
+  `LOOT.ruins` chest; dev `nearestWreck(gen, x, z)`). **Wet plants** (`BlockDef.wet`, `isWet`, `isWaterish` in blocks.ts) stand in
+  water: the mesher draws water round them and no water face against them, game.ts/entities.ts count them as water, and
+  `World.set(…, 0)` on one leaves water. Creatures (`sea.ts`, MOB_KINDS 23-29 (after the pets' 20-22): Silverfin `fish`, Rosefin `salmon`, Reef Darter
+  `reef_fish` (32 looks = colour * 4 + pattern, LOOK_KITS), Puffball `puffer`, Bubblefin `dolphin`, Sandshell Turtle `turtle`,
+  Inkpuff `squid`) move themselves through `Mob.own` (entities.ts calls it instead of walking them; `brain` is a stub so they
+  don't count as farm animals): schools, fleeing, flopping on land (gone after 45 s), puffing, ink clouds, a Bubblefin within 6
+  makes you swim 2.1x (`sea.swimBoost`); Bubblefins and turtles are never hurt (`sea.hit`/`gentle`). The host spawns them every
+  1.5 s by biome and depth (at most ~15 fish, 3 squid, 2 dolphins, 2-3 turtles) and drops them past 80 blocks; never saved. Their
+  mob row's index 10 is flags (1 flopping, 2 puffed, 4 inking). **Fishing rod** (471): tap to cast (a float on a line), a bite dips
+  and splashes after 5-17 s, tap within 1.4 s; fish, junk or treasure fly to you as a drop (all local). Raw Fish 468 (it tames a Whiskit),
+  Cooked Fish 469 (furnace), Reef Darter item 470; the Fisher trades fish. **Boats** (472-477, one per wood in `BOAT_WOODS`, five
+  planks): MOB_KINDS 30 `'boat'`, the wood is its look (index 13), moved by `Mob.own`; tap water to put one down, tap it to get in,
+  row with the horse's controls (camera-relative), Get off / Shift climbs out, 3 hits make it an item. `save.boats`
+  (`BoatSave`, `r: 1` = you were in it: you're seated again on load); riders send [boat id, heading] like horses (`boats.seat`),
+  guests' puts/breaks are `boat` messages. Dev: `__gc.game.sea.debug()`, `.debugSpawn(kind, n)`, `__gc.game.boats.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural art, see **Block textures** below); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped

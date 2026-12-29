@@ -2,7 +2,7 @@
 // in dark caves) Gloomlings and Mudlumps come out, and they fade away in the morning sun.
 
 import * as THREE from 'three';
-import { B, block, isGrassy } from './blocks';
+import { B, block, isGrassy, isWaterish } from './blocks';
 import { I, isBlockItem, itemDef } from './items';
 import { Body, move, rayBox } from './physics';
 import { atlasListeners, faceTiles, itemCanvas, tileUV } from './textures';
@@ -15,13 +15,15 @@ import type { FarmState } from './farming';
 import type { HorseState } from './horses';
 import type { PetState } from './pets';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind | 'horse' | 'dog' | 'cat' | 'bird';
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind | 'horse' | 'dog' | 'cat' | 'bird' | SeaMobKind;
+/** The sea's creatures and boats (sea.ts, boats.ts: their MOBS entries are added there). */
+export type SeaMobKind = 'fish' | 'salmon' | 'reef_fish' | 'puffer' | 'dolphin' | 'turtle' | 'squid' | 'boat';
 /** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
 export type RaiderKind = 'raider_footman' | 'raider_archer' | 'raider_captain';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
 export type VillagerKind = 'farmer' | 'smith' | 'librarian' | 'shepherd' | 'fisher' | 'builder' | 'hairdresser';
 interface MobDef { name: string; hp: number; w: number; h: number; speed: number; hostile: boolean; drops: [string, number, number][] }
-export const MOBS: Record<MobKind, MobDef> = {
+export const MOBS = {
   sheep: { name: 'Sheep', hp: 8, w: 0.85, h: 1.25, speed: 1.1, hostile: false, drops: [['wool_white', 1, 2], ['raw_meat', 1, 1]] },
   pig: { name: 'Pig', hp: 10, w: 0.85, h: 0.9, speed: 1.1, hostile: false, drops: [['raw_meat', 1, 3]] },
   cow: { name: 'Cow', hp: 10, w: 0.9, h: 1.35, speed: 1, hostile: false, drops: [['raw_meat', 1, 2], ['leather', 0, 2]] },
@@ -49,7 +51,7 @@ export const MOBS: Record<MobKind, MobDef> = {
   dog: { name: 'Pupkin', hp: 20, w: 0.55, h: 0.95, speed: 2.4, hostile: false, drops: [] },
   cat: { name: 'Whiskit', hp: 12, w: 0.42, h: 0.7, speed: 2.2, hostile: false, drops: [] },
   bird: { name: 'Peeplet', hp: 6, w: 0.3, h: 0.42, speed: 1.6, hostile: false, drops: [] },
-};
+} as Partial<Record<MobKind, MobDef>> as Record<MobKind, MobDef>; // (the sea kinds are added by sea.ts and boats.ts)
 
 export interface Mob {
   kind: MobKind; body: Body; yaw: number; hp: number; group: THREE.Group; mats: { m: THREE.MeshBasicMaterial; c: THREE.Color }[];
@@ -85,6 +87,8 @@ export interface Mob {
   climbY?: number;
   /** On a ladder right now (drawn climbing; sent to guests as the 15th number of its row). */
   climbing?: boolean;
+  /** Moves and draws itself (sea.ts swimmers, boats.ts boats): called instead of the walking update, on the host / single player. */
+  own?: (m: Mob, dt: number, daylight: number) => void;
 }
 /** Is a body inside a ladder block (feet or chest), like the player's `onLadder`? */
 export function inLadder(w: World, b: Body) {
@@ -95,7 +99,9 @@ export function inLadder(w: World, b: Body) {
 export const CLIMB = 2;
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser', 'dog', 'cat', 'bird'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser', 'dog', 'cat', 'bird',
+  // the sea (sea.ts, boats.ts)
+  ...(['fish', 'salmon', 'reef_fish', 'puffer', 'dolphin', 'turtle', 'squid', 'boat'] as MobKind[])];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;
@@ -736,7 +742,7 @@ export const REGROW = 240;
 
 const HURT = new THREE.Color(0xff3030);
 /** Light a creature like the world around it (and flash red when hurt, fade in the sun). */
-function shadeMob(m: Mob, br: number) {
+export function shadeMob(m: Mob, br: number) {
   for (const x of m.mats) {
     x.m.color.copy(x.c).multiplyScalar(br);
     if (m.hurt > 0) x.m.color.lerp(HURT, 0.55);
@@ -918,6 +924,7 @@ export class Entities {
     // ---- creatures
     if (!this.puppet) for (const m of this.mobs) {
       if (m.ridden) continue; // horses.ts moves a ridden horse
+      if (m.own) { m.own(m, dt, daylight); continue; } // swimmers and boats (sea.ts, boats.ts) move themselves
       const d = MOBS[m.kind], b = m.body;
       const dist0 = Math.hypot(player.x - b.x, player.z - b.z);
       // castle raiders (keep) and fed or born farm animals (farm.keep, put away by farming.ts) aren't dropped here
@@ -966,7 +973,7 @@ export class Entities {
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       m.yaw += dy * Math.min(1, dt * 6);
-      const inWater = w.get(Math.floor(b.x), Math.floor(b.y + 0.3), Math.floor(b.z)) === B.water;
+      const inWater = isWaterish(w.get(Math.floor(b.x), Math.floor(b.y + 0.3), Math.floor(b.z)));
       const k = b.onGround ? 1 : 0.3;
       const tx = Math.sin(m.dir) * speed, tz = Math.cos(m.dir) * speed;
       b.vx += (tx - b.vx) * Math.min(1, dt * 8 * k);
@@ -1007,7 +1014,7 @@ export class Entities {
       o.age += dt; o.delay -= dt;
       const b = o.body;
       if (o.age > 300 || b.y < -10) { this.removeDrop(o); continue; }
-      const inWater = w.get(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z)) === B.water;
+      const inWater = isWaterish(w.get(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z)));
       b.vy = inWater ? Math.min(b.vy + 12 * dt, 1) : b.vy - 18 * dt;
       if (b.onGround) { b.vx *= 0.85; b.vz *= 0.85; }
       move(w, b, dt);

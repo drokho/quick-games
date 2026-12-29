@@ -1,7 +1,7 @@
 // Turns a chunk into triangles: only faces you can see, with soft corner shadows (ambient occlusion)
 // and flood-filled sun and torch light baked into each corner.
 
-import { B, BLOCKS, WALLPAPER, WOOL_COLORS, block, boxesOf, DIR4, hatchBox, isOpaque, lightOf, paneArms, POT_PLANTS, rotBox, rotFace, TORCH_WALL } from '../blocks';
+import { B, BLOCKS, WALLPAPER, WOOL_COLORS, block, boxesOf, DIR4, hatchBox, isOpaque, isWet, lightOf, paneArms, POT_PLANTS, rotBox, rotFace, TORCH_WALL } from '../blocks';
 import { cropTile, isStem, plantTile, WET_FARMLAND } from '../farming';
 import { faceTiles, metaTiles, tileUV, VARIES } from '../textures';
 import { CS, H } from './gen';
@@ -99,6 +99,7 @@ let queue = new Int32Array(RR * (H + 1));
 /** Extra light lost going through a block (water and leaves dim the light a little). */
 const EXTRA = new Uint8Array(256);
 EXTRA[B.water] = 1; EXTRA[B.oak_leaves] = 1; EXTRA[B.birch_leaves] = 1; EXTRA[B.pine_leaves] = 1; EXTRA[B.ice] = 1;
+for (let id = 1; id < 256; id++) if (isWet[id]) EXTRA[id] = 1; // underwater plants: water dims the light the same
 EXTRA[B.jungle_leaves] = 1; EXTRA[B.sunwood_leaves] = 1; EXTRA[B.blossom_leaves] = 1; EXTRA[B.curtain] = 1;
 /** Leaves that sway, see through when fancy and have a '_fast' tile; glazed terracotta turns its pattern with meta & 3. */
 const LEAF = new Uint8Array(256), TURNS = new Uint8Array(256);
@@ -212,6 +213,16 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
     if (nid === id && (BLOCKS[id].cutout || id === B.water)) return isLeaf(id) && fancy;
     return true;
   };
+  /** Water's sides: an underwater plant's cell is water too (blocks.ts isWet), so no face between them. */
+  const water = (y: number, i: number, wx: number, wz: number, x: number, z: number) => {
+    const above = ids[ri(x, y + 1, z)];
+    const top = above === B.water || isWet[above] ? 1 : 0.875;
+    for (let f = 0; f < 6; f++) {
+      const n = N[f], nid = ids[ri(x + n[0], y + n[1], z + n[2])];
+      if (y + n[1] < 0 || opq[nid] || nid === B.water || isWet[nid] || (nid === B.ice && f === 2)) continue;
+      box(waterBuf, f, y, wx, wz, 0, 0, 0, 1, top, 1, 'water', i);
+    }
+  };
 
   for (let y = 0; y < yMax; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const i = ri(x, y, z), id = ids[i];
@@ -239,15 +250,8 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         if (dv) { cubeFace(solidBuf, f, x, y, z, wx, wz, decoTile(dv), kind); continue; }
         cubeFace(isGlass[id] ? glassBuf : solidBuf, f, x, y, z, wx, wz, tl[f], kind, TURNS[id] ? metas[i] & 3 : 0);
       }
-    } else if (d.shape === 'liquid') {
-      const above = ids[ri(x, y + 1, z)];
-      const top = above === B.water ? 1 : 0.875;
-      for (let f = 0; f < 6; f++) {
-        const n = N[f], nid = ids[ri(x + n[0], y + n[1], z + n[2])];
-        if (y + n[1] < 0 || opq[nid] || nid === B.water || (nid === B.ice && f === 2)) continue;
-        box(waterBuf, f, y, wx, wz, 0, 0, 0, 1, top, 1, 'water', i);
-      }
-    } else shape(d.shape, id, i, x, y, z, wx, wz);
+    } else if (d.shape === 'liquid') water(y, i, wx, wz, x, z);
+    else { shape(d.shape, id, i, x, y, z, wx, wz); if (isWet[id]) water(y, i, wx, wz, x, z); }
   }
   return { solid: solidBuf.out(), water: waterBuf.out(), glass: glassBuf.out() };
 }

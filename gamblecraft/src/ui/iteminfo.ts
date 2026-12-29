@@ -27,6 +27,7 @@ function special(id: number): string | null {
     const b = BOOSTS[boost], t = b.secs >= 60 ? `${Math.round(b.secs / 60)} min` : `${b.secs} s`;
     return `Potion · hold to drink: ${b.name} (${BOOST_SAYS[boost]}) for ${t}`;
   }
+  if (key.startsWith('boat_')) return 'Boat · tap water to put it down, tap it to get in, tap Get off to climb out. Hit it 3 times to pick it up';
   if (key.startsWith('paint_')) return 'Paint · tap a side of a block to paint it';
   if (key.startsWith('wallpaper_')) return 'Wallpaper · tap a side of a block to paper it. Tap again to change the pattern';
   const by: Record<string, string> = {
@@ -44,7 +45,11 @@ function special(id: number): string | null {
     workbench: 'Block · tap it to make bigger things', furnace: 'Block · tap it to cook food and melt ore',
     chest: 'Block · tap it to keep things in it', torch: 'Block · lights up the dark', ladder: 'Block · put it on a wall and climb it',
     bucket: 'Tap water with it to fill it', water_bucket: 'Tap to pour out the water', egg: 'Use it to bake a cake',
-    glass_bottle: 'The Good Witch fills these with potions', golden_apple: 'Food · hold to eat. Very filling!',
+    glass_bottle: 'The Good Witch fills these with potions',
+    fishing_rod: 'Tap water to cast. When the float dips and splashes, tap fast to reel in a fish!',
+    raw_fish: 'Food · hold to eat, or cook it in a furnace. Cats love it', cooked_fish: 'Food · hold to eat. Yummy!',
+    tropical_fish: 'A bright reef fish · cook it, eat it or swap it with a Fisher', kelp: 'Plant · grows under water',
+    sea_grass: 'Plant · grows under water', golden_apple: 'Food · hold to eat. Very filling!',
   };
   return by[key] ?? null;
 }

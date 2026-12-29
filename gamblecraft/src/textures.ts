@@ -3250,5 +3250,8 @@ export const atlasCanvas = () => { ensureAtlas(); return atlas; };
 export const tileCount = () => tiles.size;
 export { mix };
 
-// make sure every block's textures exist
-for (const d of BLOCKS) if (d) for (const n of faceTiles(d.id)) if (!tiles.has(n)) console.warn('block', d.key, 'missing tile', n);
+/** Tiles drawn in other files (oceanArt.ts), appended after these: `make(T, r)` returns T x T RGBA floats for any T
+ *  (painted at TILE_RES, shrunk for Normal detail). Call while modules load, before the atlas is built. */
+export function addTile(name: string, make: (size: number, r: () => number) => Float32Array) { hdtile(name, r => make(T, r)); }
+// make sure every block's textures exist (once every file has added its tiles)
+setTimeout(() => { for (const d of BLOCKS) if (d) for (const n of faceTiles(d.id)) if (!tiles.has(n)) console.warn('block', d.key, 'missing tile', n); }, 0);

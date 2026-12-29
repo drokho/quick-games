@@ -1,7 +1,7 @@
 // The live world: loaded chunks, the player's edits, chests and furnaces, and things that change
 // over time (falling sand, flowing water, growing crops and saplings).
 
-import { B, block, isOpaque, isSolid, SAPLING_KIND, STORAGE, TORCH_WALL } from '../blocks';
+import { B, block, isOpaque, isSolid, isWet, SAPLING_KIND, STORAGE, TORCH_WALL } from '../blocks';
 import { CS, H, idx, treeShape } from './gen';
 import { ChunkGen, makeGen } from './realms';
 import { hash3 } from '../noise';
@@ -196,6 +196,7 @@ export class World {
     if (!c) return false;
     const lx = x - cx * CS, lz = z - cz * CS, i = idx(lx, y, lz);
     const old = c.blocks[i];
+    if (!id && isWet[old]) { id = B.water; meta = 0; } // an underwater plant leaves water behind (blocks.ts isWet)
     if (old === id && c.meta[i] === meta) return true;
     c.blocks[i] = id; c.meta[i] = meta;
     if (id && y + 1 > c.top) c.top = y + 1;
@@ -329,7 +330,7 @@ export class World {
     }
     if (d.needsFloor && id !== B.lily) {
       const below = this.get(x, y - 1, z);
-      const ok = id === B.cactus ? below === B.cactus || below === B.sand || below === B.red_sand : isSolid[below] || below === B.farmland || floorOk(id, below);
+      const ok = id === B.cactus ? below === B.cactus || below === B.sand || below === B.red_sand : isSolid[below] || below === B.farmland || floorOk(id, below) || (isWet[id] === 1 && below === id);
       if (!ok) { this.set(x, y, z, 0); this.onBreak?.(x, y, z, id); }
       return;
     }

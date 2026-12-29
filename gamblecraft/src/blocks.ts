@@ -40,6 +40,8 @@ export interface BlockDef {
   creative: boolean;
   /** Seconds it burns in a furnace. */
   fuel: number;
+  /** Grows under water (kelp, sea grass, coral fans: world/ocean.ts): its cell counts as water, and breaking it leaves water. */
+  wet?: boolean;
 }
 
 const defaults: Omit<BlockDef, 'id' | 'key' | 'name' | 'tex'> = {
@@ -293,6 +295,16 @@ def(250, 'candy_pot', 'Bubbling Pot', { t: 'candy_pot_top', s: 'candy_pot', b: '
 def(251, 'candy_jar_shelf', 'Candy Jar Shelf', { t: 'blossom_planks', s: 'candy_jar_shelf' }, { hardness: 2, tool: 'axe' });
 def(252, 'candy_peppermint', 'Peppermint Block', 'candy_peppermint', candy);
 def(253, 'candy_wafer', 'Wafer Block', { t: 'candy_wafer_top', s: 'candy_wafer' }, { hardness: 1, tool: 'axe' });
+// ---- the sea (ids 159-168; world/ocean.ts, sea.ts): kelp, sea grass, reef corals and sea fans. Wet plants stand in water:
+// their cell counts as water (swimming, the water mesh) and breaking one leaves water behind (world.ts set).
+const seaPlant = { ...plant, drop: 'self', wet: true, replaceable: false };
+def(159, 'kelp', 'Kelp', 'kelp', seaPlant);
+def(160, 'sea_grass', 'Sea Grass', 'sea_grass', seaPlant);
+/** Reef coral colours: blocks 161-164, sea fans 165-168 (the same order). */
+export const CORALS: [string, string][] = [['pink', 'Rose'], ['yellow', 'Sun'], ['blue', 'Sky'], ['purple', 'Plum']];
+CORALS.forEach(([k, n], i) => def(161 + i, `coral_${k}`, `${n} Coral`, `coral_${k}`, { hardness: 1.5, tool: 'pick' }));
+// sea fans glow softly, so the reefs down in the deep blue still show their colours
+CORALS.forEach(([k, n], i) => def(165 + i, `sea_fan_${k}`, `${n} Sea Fan`, `sea_fan_${k}`, { ...seaPlant, light: 7 }));
 /** Every sapling, and the tree kind it grows into (world.ts growTree, gen.ts growTreeShape). */
 export const SAPLING_KIND: Record<number, string> = {
   [B.oak_sapling]: 'oak', [B.birch_sapling]: 'birch', [B.pine_sapling]: 'pine',
@@ -307,6 +319,10 @@ export const lightOf = new Uint8Array(256);
 export const isCutout = new Uint8Array(256);
 /** Portal surfaces: the block-picking ray goes through them (tap the frame behind). */
 export const isPortal = new Uint8Array(256);
+/** Underwater plants (BlockDef.wet): their cell is water too. */
+export const isWet = new Uint8Array(256);
+/** Water, or a plant growing in it (swimming, fishing, boats). */
+export const isWaterish = (id: number) => id === B.water || isWet[id] === 1;
 for (let i = 0; i < 256; i++) {
   const d = BLOCKS[i];
   if (!d) continue;
@@ -315,6 +331,7 @@ for (let i = 0; i < 256; i++) {
   lightOf[i] = d.light;
   isCutout[i] = d.cutout ? 1 : 0;
   isPortal[i] = d.shape === 'portal' ? 1 : 0;
+  isWet[i] = d.wet ? 1 : 0;
 }
 
 export const block = (id: number) => BLOCKS[id] ?? BLOCKS[0];

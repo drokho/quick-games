@@ -7,6 +7,7 @@ import { placeStructures } from './structures';
 import { villageChunk, villageNoTree } from './villages';
 import { castleChunk } from './castles';
 import { farmGen } from '../farming';
+import { OCEAN_NAMES, iceFloe, isSea, oceanBiome, oceanChunk, oceanHeight, oceanPlants, oceanWeight } from './ocean';
 import { abyssChunk, abyssColumn, abyssGround, abyssOre, abyssPlants, inAbyss, isAbyss } from './abyss';
 
 export const CS = 16;
@@ -14,10 +15,11 @@ export const H = 80;
 export const SEA = 28;
 export const idx = (x: number, y: number, z: number) => (y * CS + z) * CS + x;
 
-export type Biome = 'plains' | 'forest' | 'birch' | 'desert' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'savanna' | 'cherry' | 'abyss';
+export type Biome = 'plains' | 'forest' | 'birch' | 'desert' | 'snowy' | 'mountains' | 'mesa' | 'swamp' | 'jungle' | 'savanna' | 'cherry' | 'abyss'
+  | 'ocean' | 'warm_ocean' | 'cold_ocean' | 'beach'; // the seas (world/ocean.ts)
 /** What the biomes are called on screen. */
 export const BIOME_NAME: Record<Biome, string> = { plains: 'Plains', forest: 'Forest', birch: 'Birch Woods', desert: 'Desert', snowy: 'Snowy Lands', mountains: 'Mountains',
-  mesa: 'Mesa', swamp: 'Swamp', jungle: 'Jungle', savanna: 'Savanna', cherry: 'Cherry Grove', abyss: 'The Abyss' };
+  mesa: 'Mesa', swamp: 'Swamp', jungle: 'Jungle', savanna: 'Savanna', cherry: 'Cherry Grove', abyss: 'The Abyss', ...OCEAN_NAMES };
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smoothstep = (a: number, b: number, v: number) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -153,6 +155,14 @@ export class Generator {
   biome(x: number, z: number): Biome {
     if (this.flat) return 'plains';
     if (isAbyss(this, x, z)) return 'abyss'; // (abyss.ts: a giant hole, cut into whatever biome it's in)
+    if (oceanWeight(this, x, z) > 0) {
+      // the seas depend on the height (ocean.ts): ask the whole column, leaving column()'s results as they were
+      const saved = [this.colH, this.colBio, this.colRise] as const;
+      this.column(x, z);
+      const b = this.colBio;
+      [this.colH, this.colBio, this.colRise] = saved as [number, Biome, number];
+      return b;
+    }
     const { t, m, mt } = this.climate(x, z);
     return this.pick(t, m, mt);
   }
@@ -203,9 +213,11 @@ export class Generator {
       const w = clamp01(Math.min((t - SAV_T) / 0.06, -m / 0.06));
       h = h + (33 + (h - 31) * 0.75 - h) * w; // a little flatter and drier (fewer lakes), like the desert next door
     }
+    const ow = oceanWeight(this, x, z); // the seas (ocean.ts): the land sinks to a sea floor 20-27 down
+    h = oceanHeight(this, x, z, h, ow);
     h = abyssColumn(this, x, z, h); // the Abyss (abyss.ts): the hole, and the land raised round its rim
-    this.colH = inAbyss ? Math.floor(h) : Math.max(4, Math.min(H - 10, Math.floor(h)));
-    this.colBio = inAbyss ? 'abyss' : bio;
+    this.colH = inAbyss ? Math.floor(h) : Math.max(ow > 0 ? 2 : 4, Math.min(H - 10, Math.floor(h)));
+    this.colBio = inAbyss ? 'abyss' : oceanBiome(ow, this.colH, t) ?? bio;
   }
   /** Mesa terracotta for height y (the bands wave up and down a little across the land). */
   private bandAt(y: number, off: number) {
@@ -235,7 +247,7 @@ export class Generator {
       heights[z * CS + x] = h; biomes[z * CS + x] = bio;
       if (bio === 'mesa' || bio === 'swamp') { this.newGround(blocks, x, z, wx, wz, h, bio); continue; }
       if (bio === 'abyss') { abyssGround(this, blocks, idx(x, 0, z), wx, wz, h); hasAbyss = true; continue; }
-      const beach = h <= (bio === 'savanna' ? SEA : SEA + 1) && h >= SEA - 3;
+      const beach = bio === 'beach' || (h <= (bio === 'savanna' ? SEA : SEA + 1) && h >= SEA - 3);
       const gravelPatch = h < SEA - 3 && hash3(wx >> 2, 0, wz >> 2, s + 9) < 0.3;
       const rocky = bio === 'mountains' && h > 52;
       for (let y = 0; y <= h; y++) {
@@ -256,7 +268,7 @@ export class Generator {
         } else if (y < 22 && hash3(wx >> 3, y >> 3, wz >> 3, s + 77) < 0.18) id = B.slate;
         blocks[idx(x, y, z)] = id;
       }
-      for (let y = h + 1; y <= SEA; y++) blocks[idx(x, y, z)] = y === SEA && bio === 'snowy' ? B.ice : B.water;
+      for (let y = h + 1; y <= SEA; y++) blocks[idx(x, y, z)] = y === SEA && (bio === 'snowy' || (bio === 'cold_ocean' && iceFloe(this, wx, wz))) ? B.ice : B.water;
     }
 
     // caves: worm-like tunnels where two noises are both near zero
@@ -325,6 +337,7 @@ export class Generator {
       if (h + 1 >= H) continue;
       const top = blocks[idx(x, h, z)], above = idx(x, h + 1, z);
       if (blocks[above] !== 0) {
+        if (isSea(bio)) { oceanPlants(this, blocks, idx(x, 0, z), wx, wz, h, bio); continue; } // kelp, sea grass, reefs (ocean.ts)
         if (blocks[above] === B.water && h === SEA - 1 && hash3(wx, 7, wz, s) < 0.02 && SEA + 1 < H) blocks[idx(x, SEA + 1, z)] = B.lily;
         else if (bio === 'swamp' && blocks[above] === B.water && h >= SEA - 3 && hash3(wx, 7, wz, s) < 0.1) blocks[idx(x, SEA + 1, z)] = B.lily;
         continue;
@@ -399,6 +412,7 @@ export class Generator {
       this.tree(blocks, tx, h + 1, tz, kind, hash3(wx, 10, wz, s));
     }
     if (hasAbyss) abyssChunk(this, cx, cz, blocks, meta, heights, Uint8Array.from(biomes, b => (b === 'abyss' ? 1 : 0)), idx, CS, H); // vines down the walls, islets
+    oceanChunk(this, cx, cz, blocks, meta, idx, CS); // shipwrecks on the sea floor (ocean.ts)
     villageChunk(this, cx, cz, blocks, meta); // villages (villages.ts), which keep clear of the structures
     placeStructures(this, s, 0, cx, cz, blocks, meta); // pyramids, ruins, mineshafts, ruined portals (structures.ts)
     castleChunk(this, cx, cz, blocks, meta); // castles on the plains (castles.ts; they keep clear of villages and structures)

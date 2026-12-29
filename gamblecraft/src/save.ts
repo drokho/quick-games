@@ -58,6 +58,8 @@ export interface WorldSave {
   horses?: import('./horses').HorseSave[];
   /** Tamed pets (pets.ts): kind, seed (coat), where and which world, owner, name, collar, sitting, baby. */
   pets?: import('./pets').PetSave[];
+  /** Boats (boats.ts): wood, where, heading, key, and r = 1 for the one you were sitting in. */
+  boats?: import('./boats').BoatSave[];
 }
 
 export interface Settings {

@@ -3,7 +3,7 @@
 // 2x2 recipes work anywhere; bigger ones need a workbench.
 
 import { TERRACOTTA, WOOL_COLORS } from './blocks';
-import { I, TAGS, TIERS, itemDef } from './items';
+import { BOAT_WOODS, I, TAGS, TIERS, itemDef } from './items';
 import { CLOTHES } from './clothesData';
 
 export interface Recipe {
@@ -208,6 +208,10 @@ for (const c of CLOTHES) {
   RECIPES[RECIPES.length - 1].loom = true;
 }
 
+// ---- the sea (fishing.ts, boats.ts): a fishing rod, and a boat from five planks of one wood
+r('fishing_rod', 1, 'Tools', ['  S', ' SL', 'S L'], { S: 'stick', L: 'string' });
+for (const [k] of BOAT_WOODS) r(`boat_${k}`, 1, 'Useful', ['P P', 'PPP'], { P: `${k}_planks` });
+
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],
   ['oak_log', 'charcoal'], ['birch_log', 'charcoal'], ['pine_log', 'charcoal'],
@@ -219,6 +223,7 @@ export const SMELTS: Smelt[] = [
   ['terracotta', 'glazed_terracotta'], ...TERRACOTTA.map(([c]) => [`terracotta_${c}`, `glazed_terracotta_${c}`]),
 ].map(([a, b]) => ({ input: I[a], out: I[b] }));
 SMELTS.push({ input: I.stone_bricks, out: I.cracked_stone_bricks });
+SMELTS.push({ input: I.raw_fish, out: I.cooked_fish }, { input: I.tropical_fish, out: I.cooked_fish }); // the sea (fishing.ts)
 export const smeltOf = (id: number) => SMELTS.find(s => s.input === id);
 
 /** Seconds to smelt one item. */

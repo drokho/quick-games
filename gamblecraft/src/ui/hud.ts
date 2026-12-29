@@ -189,7 +189,7 @@ export class Hud {
     const g = this.game, inv = g.inv;
     this.root.classList.toggle('is-touch', g.input.touch);
     this.root.classList.toggle('creative', g.creative);
-    this.root.classList.toggle('riding', !!g.horses?.riding);
+    this.root.classList.toggle('riding', !!g.horses?.riding || !!g.boats?.riding);
     if (this.root.classList.contains('flying') !== g.flying) {
       this.root.classList.toggle('flying', g.flying);
       this.jumpBtn.innerHTML = g.flying ? '<span>⇧</span>' : '<span>⤒</span>';

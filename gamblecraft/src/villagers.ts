@@ -82,7 +82,9 @@ const POOLS: Record<Job, (Trade | null)[]> = {
   shepherd: [T([['wool_white', 1], ['dye_red', 1]], ['wool_red', 2]), T([['wool_white', 1], ['dye_blue', 1]], ['wool_blue', 2]), T([['wool_white', 1], ['dye_yellow', 1]], ['wool_yellow', 2]),
     T([['wheat_item', 4]], ['wool_white', 2]), T([['wool_white', 3], ['oak_planks', 3]], ['bed_item', 1]), T([['wool_white', 2]], ['string', 4]), T([['wool_white', 1], ['dye_black', 1]], ['wool_black', 2])],
   fisher: [T([['string', 2]], ['cooked_meat', 2]), T([['bread', 2]], ['cooked_chicken', 2]), T([['raw_meat', 3], ['coal', 1]], ['cooked_meat', 3]),
-    T([['bucket', 1]], ['water_bucket', 1]), T([['seeds', 6]], ['lily', 2]), T([['raw_chicken', 3], ['coal', 1]], ['cooked_chicken', 3])],
+    T([['bucket', 1]], ['water_bucket', 1]), T([['seeds', 6]], ['lily', 2]), T([['raw_chicken', 3], ['coal', 1]], ['cooked_chicken', 3]),
+    // the sea (fishing.ts): fish to buy and sell, and a rod
+    T([['raw_fish', 4]], ['bread', 3]), T([['bread', 2]], ['cooked_fish', 3]), T([['tropical_fish', 2]], ['gold_bar', 1]), T([['string', 3], ['oak_planks', 2]], ['fishing_rod', 1])],
   builder: [T([['cobble', 8]], ['stone_bricks', 8]), T([['oak_log', 2]], ['oak_planks', 12]), T([['sand', 4], ['coal', 1]], ['glass', 4]),
     T([['clay_ball', 8]], ['bricks', 2]), T([['stone_bricks', 4]], ['mossy_stone_bricks', 4]), T([['oak_planks', 6]], ['door_item', 2]), T([['cobble', 6]], ['cobble_steps', 8])],
   hairdresser: [], // haircuts are free (ui/wardrobe.ts openSalon)

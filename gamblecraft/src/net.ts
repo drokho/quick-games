@@ -213,7 +213,7 @@ export class Net {
       this.posT = 0;
       const r = (v: number) => Math.round(v * 100) / 100;
       // 8th and 9th numbers (newer games): the horse you're riding and its heading (horses.ts)
-      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0, g.dim, ...g.horses.posExtra()];
+      const p = [r(g.body.x), r(g.body.y), r(g.body.z), r(g.yaw), r(g.pitch), g.inv.held?.id ?? 0, g.dim, ...(g.horses.riding ? g.horses.posExtra() : g.boats.posExtra())]; // (or the boat you're in: boats.ts)
       const s = p.join(',');
       if (s !== this.lastPos) { this.lastPos = s; this.send('pos', p); }
     }
@@ -257,6 +257,8 @@ export class Net {
   horse(d: unknown, to?: string) { this.send('horse', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
   /** Pets (pets.ts): like horse. */
   pet(d: unknown, to?: string) { this.send('pet', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
+  /** Boats (boats.ts): a guest puts a boat down or breaks one; the host does it. Older hosts ignore it. */
+  boat(d: unknown) { if (this.isGuest) this.send('boat', d, this.hostId || undefined); }
 
   // ---------------------------------------------------------------- incoming
   private recv(raw: unknown) {
@@ -397,6 +399,7 @@ export class Net {
       case 'castle': if (g) g.castles.onNet(d, this.nameOf(m.from), this.names.get(m.from)?.color ?? 0, !this.isGuest); break;
       case 'horse': g?.horses.recv(m.from, d); break;
       case 'pet': g?.pets.recv(m.from, d); break;
+      case 'boat': g?.boats.recv(m.from, d); break;
       case 'emote': { const i = num(d, 0, PHRASES.length - 1); if (i !== null) this.showEmote(m.from, i); break; }
       case 'left': this.gone(m.from); break;
     }
