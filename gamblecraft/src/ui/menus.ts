@@ -397,6 +397,21 @@ export class Menus implements GameUI {
     this.redraw(); after();
   }
 
+  /** The Rides tab's coaster button: builds straight away, unless it would knock down blocks someone built;
+   *  then a panel asks first (there's no undo). Trees and hills in the way are cleared without asking. */
+  private coasterConfirm() {
+    const g = this.game, r = g.carts.checkHere();
+    if (typeof r === 'string') { this.toast(r); return; }
+    if (!r.built) { g.carts.buildHere(); return; }
+    const body = this.panel('🎢 The coaster needs room!', 'coaster');
+    el('p', 'coasterask', body, `It will knock down <b>${r.built} block${r.built === 1 ? '' : 's'}</b> you built in front of you.${r.nature ? '<br>Trees and hills in the way get cleared too.' : ''}<br>Build it anyway?`);
+    const row = el('div', 'rowbtns', body);
+    const no = el('button', 'btn big', row, 'Cancel');
+    no.onclick = () => { sfx.click(); this.closeMenu(); };
+    const yes = el('button', 'btn green big', row, 'Build it');
+    yes.onclick = () => { sfx.click(); this.closeMenu(true); g.carts.buildHere(); };
+  }
+
   private openCreative() {
     const g = this.game;
     const body = this.panel('Every Block', 'creative', true);
@@ -404,7 +419,7 @@ export class Menus implements GameUI {
     const grid = el('div', 'cgrid', body);
     // Rides: a button that builds the test coaster in front of you (carts.ts buildHere; host or single player only)
     const coaster = el('button', 'btn green coasterbtn', body, '🎢 Build a coaster here');
-    coaster.onclick = () => { sfx.click(); this.closeMenu(true); g.carts.buildHere(); };
+    coaster.onclick = () => { sfx.click(); this.closeMenu(true); this.coasterConfirm(); };
     const draw = () => {
       tabs.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', (c as HTMLElement).dataset.g === this.ctab));
       coaster.style.display = this.ctab === 'Rides' && g.creative && !g.net?.isGuest ? '' : 'none';

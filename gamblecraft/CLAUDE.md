@@ -222,7 +222,10 @@ Minecraft names, textures, mobs or exact recipes.
   host `['in'|'out'|'thr'|'hit'|'fuel'|'cut', id, ...]` and `['place', kind, x, y, z, dir]`; a cart a guest breaks comes
   back as `['drop', items, x, y, z]`. Net adds `myId`. Recipes (Useful): 8 track (iron, sticks), 6 Zoom (gold, spark dust),
   4 Stop (iron, cobble), Cart, Chest Cart, Puffer Engine; creative tab **Rides**, with a **🎢 Build a coaster here** button
-  (creative, host or single player; hidden for guests) -> `Carts.buildHere` -> `buildCoaster(X, Z, rot, Y?)`: the test
+  (creative, host or single player; hidden for guests) -> menus.ts `coasterConfirm`: `Carts.checkHere` (a dry run,
+  `buildCoaster(..., dry)`) counts what it would knock down; blocks someone built (anything not in `NATURAL`: terrain,
+  ores, trees, plants, snow, water) open a "The coaster needs room!" panel (Build it / Cancel; no undo), natural ones
+  are cleared without asking -> `Carts.buildHere` -> `buildCoaster(X, Z, rot, Y?)`: the test
   coaster (99 joined cells: a hilltop station with a Cart waiting, a ladder up its back and oak steps down beside the drop,
   Zoom runway, a vertical loop, a corkscrew loop, Stop Track, an iron buffer) plus a 13-cell siding with a Puffer Engine and
   2 Carts. `coasterSpot()` puts its start 6 ahead, turned to the nearest of 4 ways you look (`FWD4`; the ride lies to the

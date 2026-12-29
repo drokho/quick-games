@@ -90,6 +90,11 @@ const STEP_CLIMB: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const TREE = new Set(BLOCKS.filter(b => b && /_(log|leaves|wood)$/.test(b.key)).map(b => b.id));
 /** Blocks the coaster won't clear away (it gives up instead): chests, furnaces, stoves, beds; also anything unbreakable. */
 const KEEP = new Set([B.chest, B.furnace, B.furnace_lit, B.stove, B.stove_lit, B.bed]);
+/** Natural blocks (terrain, ores, trees, plants, snow, water): clearing them needs no asking. Everything else
+ *  counts as built by someone, and the button asks first (ui/menus.ts coasterConfirm). */
+const NATURAL = new Set(BLOCKS.filter(b => b && (b.shape === 'cross' || b.wet || /^(grass|dirt|stone|sand|gravel|clay|snow|ice|water|lava|deepstone|slate|sandstone|red_sand|terracotta|mud|reed|cactus|pumpkin|melon|dead_bush|lily|sugar_cane|berry_bush|rosestone|ashstone|chalkstone|palestone|duskstone|crystal_cluster|glimmer_crystal|shroom_stem|sparkstone|vines|glow_vine)$|_ore$|_log$|leaves|grass|_cap$|moss/.test(b.key))).map(b => b.id));
+/** What a coaster would knock down: blocks someone built, and natural ones (trees, hills). */
+export interface CoasterCount { built: number; nature: number }
 export interface CoasterSpots {
   start: [number, number, number]; runway: [number, number, number]; loop: [number, number, number]; loopTop: [number, number, number];
   cork: [number, number, number]; end: [number, number, number]; siding: [number, number, number];
@@ -1098,11 +1103,18 @@ export class Carts {
     const [fx, fz] = FWD4[rot];
     return { x: Math.floor(g.body.x) + fx * 6 - fz, z: Math.floor(g.body.z) + fz * 6 + fx, rot };
   }
-  /** The creative Rides tab's "Build a coaster here" button (host or single player). */
+  /** The button's first step: what building here would knock down, or why it can't go here (nothing changes). */
+  checkHere(): CoasterCount | string {
+    if (this.puppet) return 'Only the host can build a coaster.';
+    const s = this.coasterSpot(), r = this.buildCoaster(s.x, s.z, s.rot, undefined, true);
+    return typeof r === 'string' || 'built' in r ? r : { built: 0, nature: 0 };
+  }
+  /** The creative Rides tab's "Build a coaster here" button (host or single player), once it's been checked. */
   buildHere(): boolean {
     const g = this.game;
     if (this.puppet) { this.say('Only the host can build a coaster.', true); return false; }
     const s = this.coasterSpot(), r = this.buildCoaster(s.x, s.z, s.rot);
+    if (typeof r !== 'string' && 'built' in r) return false;
     if (typeof r === 'string') { this.say(r, true); return false; }
     sfx.place('stone'); synthTone(523, 0.08, 0.15, 'triangle'); synthTone(784, 0.12, 0.15, 'triangle', 0, 0.09);
     this.say('Built a coaster! Hop in the cart 🎢', true);
@@ -1117,8 +1129,9 @@ export class Carts {
    * right. It clears a box (about 70 x 9 x 14) for the track, stands on stone supports filled down to the ground, and
    * every block goes through World.set, so it saves and reaches friends like any edit. Host or single player.
    * Returns its key spots, or why it couldn't be built (a chest, a portal, a friend or a cart in the way, deep water).
+   * `dry`: changes nothing, just counts what it would knock down (built blocks and natural ones).
    */
-  buildCoaster(X: number, Z: number, rot: number, atY?: number): CoasterSpots | string {
+  buildCoaster(X: number, Z: number, rot: number, atY?: number, dry = false): CoasterSpots | CoasterCount | string {
     const g = this.game, w = g.world;
     const [fx, fz] = FWD4[rot & 3], rx = -fz, rz = fx;
     const WX = (x: number, z: number) => X + x * fx + z * rx, WZ = (x: number, z: number) => Z + x * fz + z * rz;
@@ -1156,6 +1169,15 @@ export class Carts {
     for (const o of g.others.values()) if ((o.dim ?? 0) === g.dim && inBox(o.x, o.y, o.z)) return 'A friend is standing there. Try another spot!';
     if (this.allCars().some(c => inBox(c.pos.x, c.pos.y, c.pos.z))) return 'There\'s a cart in the way. Try another spot!';
     if (inBox(g.body.x, g.body.y, g.body.z)) return 'Step back a little first!';
+    if (dry) {
+      const count: CoasterCount = { built: 0, nature: 0 };
+      const tally = (id: number) => { if (id && id !== B.water) { if (NATURAL.has(id)) count.nature++; else count.built++; } };
+      for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {
+        for (let y = 0; y < TALL; y++) tally(w.get(WX(x, z), Y + y, WZ(x, z)));
+        for (let y = TALL; Y + y < H && block(w.get(WX(x, z), Y + y, WZ(x, z))).gravity; y++) tally(w.get(WX(x, z), Y + y, WZ(x, z)));
+      }
+      return count;
+    }
 
     // every change goes through World.set (saved, and sent to friends); send them in batches
     let n = 0;
