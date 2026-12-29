@@ -10,11 +10,12 @@
 //   campData(levels, seen)           the object the camp scene draws from (meta/camp/scene.js `set`)
 import { iconEl } from '../core/icons.js';
 import { LORE, heardLine } from '../monsters/lore.js';
-import { DEVICES, SUPPLIES } from '../world/devices.js';
+import { DEVICES, SUPPLIES, kitText } from '../world/devices.js';
 import { beltPicker, journal as deskJournal, partsTrays, photoBoard, workshopList } from './camp/desk.js';
 import { UPGRADES, belt, build, buildMakes, buyUpgrade, canAfford, costOf, journal, kitCap, known, owned, parts, setBelt, slots, upLevel, upgradeCost } from './gear.js';
-import { everyone, freedHome, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
+import { bonusesNow, bringsBonus, everyone, freedHome, isOpen, relativeOf, sorted, stateOf, wasCocooned } from './progress.js';
 import { allSaved, levelRec, save } from './save.js';
+import { MEDIC_PACK } from '../party/people/medic.js';
 import { el } from './ui.js';
 import { ANSEL, fled, mountainClosed, raid, raidDone } from './raid/state.js';
 
@@ -62,12 +63,13 @@ export function beltJump() {
 
 // The workshop: what you hold, what can be built, and the camp's upgrades. It repaints itself after
 // a build; onChange() lets the camp redraw (parts, counts, the new prop for an upgrade).
-export function workshopView(onChange) {
+export function workshopView(onChange, levels) {
+  const medic = levels && bonusesNow(levels).some(b => b.type === 'medic'), kit = medic ? { ...SUPPLIES.kit, text: kitText(MEDIC_PACK) } : SUPPLIES.kit;
   const box = el('div', { class: 'deskShop', id: 'mShop' });
   const paint = () => {
     const have = deskParts(parts()), two = buildMakes() > 1;
     const item = (id, d, color) => { const cost = costOf(id), can = canAfford(cost); return { id, name: d.name, count: owned(id), color, desc: d.text + (two ? ' Makes 2 at a time.' : ''), cost: deskParts(cost), can, why: can ? '' : 'Not enough parts', button: 'Build' }; };
-    const items = [...known().map(id => item(id, DEVICES[id], DEVICES[id].color)), item('boost', SUPPLIES.boost, BOOST_COLOR), item('kit', SUPPLIES.kit, KIT_COLOR)];
+    const items = [...known().map(id => item(id, DEVICES[id], DEVICES[id].color)), item('boost', SUPPLIES.boost, BOOST_COLOR), item('kit', kit, KIT_COLOR)];
     const ups = Object.values(UPGRADES).map(u => {
       const cost = upgradeCost(u.id), n = upLevel(u.id), can = !!cost && canAfford(cost);
       return { id: 'up-' + u.id, up: u.id, icon: { pack: 'kit', tools: 'tools', slot: 'belt' }[u.id], name: u.name + (u.costs.length > 1 ? ` (${n} of ${u.costs.length})` : ''), color: '#f2c531', desc: u.text, cost: cost ? deskParts(cost) : {}, can, why: cost ? 'Not enough parts' : '', button: cost ? 'Buy' : 'Done' };
@@ -115,10 +117,10 @@ export function labView(levels, o = {}) {
 // ---- people ----
 // a few lines about a person, as the camp tells it
 function linesOf(levels, q, state) {
-  const r = relativeOf(levels, q), got = allSaved(), home = state === 'saved';
+  const r = relativeOf(levels, q), got = allSaved(), home = state === 'saved', gives = bringsBonus(levels, q);
   return [
-    home ? (q.benefit ? `Gives you: ${q.benefit}.` : 'Safe at camp.') : state === 'taken' ? `Dragged away on "${q.level.name}". ${q.name} is alive in a cocoon there: go back and break the cocoon open.` : `Not found yet. Look on "${q.level.name}".`,
-    !home && q.benefit ? `At camp, ${q.name} gives you: ${q.benefit}.` : '',
+    home ? (gives ? `Gives you: ${q.benefit}.` : 'Safe at camp.') : state === 'taken' ? `Dragged away on "${q.level.name}". ${q.name} is alive in a cocoon there: go back and break the cocoon open.` : `Not found yet. Look on "${q.level.name}".`,
+    !home && gives ? `At camp, ${q.name} gives you: ${q.benefit}.` : '',
     q.harder ? `On a mission: ${q.harder}.` : '',
     r ? (got.has(r.id) && home ? `Together with ${r.name}.` : home ? `Waiting for ${r.name}, who is still out on "${r.level.name}".` : got.has(r.id) ? `${r.name} is waiting for ${q.name} here.` : `Family: ${r.name}.`) : '',
     home ? `Saved on "${q.level.name}".` : '',

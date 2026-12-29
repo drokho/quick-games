@@ -4,6 +4,7 @@ import { toast } from '../core/messages.js';
 import { TRAIL_BANDS, crack, drawSlab, puff, slab, slabPath, strokeTrail } from '../core/fx.js';
 import { F, G } from '../core/state.js';
 import { angDiff, clamp, dist, rand } from '../core/util.js';
+import { PING_HARK, SWEEP_SLOW, SWEEP_SLOWED } from '../world/devices.js';
 import { K, Y, ctx } from '../core/view.js';
 import { prefersPlayer } from './noise.js';
 import { catchWho } from '../party/losses.js';
@@ -107,9 +108,11 @@ function update(b, dt, heard) {
   // it hears you on the snow within hearR, which grows with how fast you're going. At the quiet
   // pace or slower it hears nothing at all; nor inside a building, nor over a noisemaker.
   b.rest = Math.max(0, (b.rest || 0) - dt);
+  if (b.slowed > 0 && Math.random() < dt * 9) puff(b.x, b.y, 2, 60, 0.45);
+  b.slowed = Math.max(0, (b.slowed || 0) - dt); b.hark = Math.max(0, (b.hark || 0) - dt);      // a trail sweeper's snow in its way; a ground pinger's thump (world/devices.js)
   // (digging scrapes: one that's close hears that too)
   const ride = G.sled && !calm ? sledHunt(b, dt, dp) : null;             // you are on the snowmobile: how it goes after that (sled/ride.js)
-  const hearsYou = !calm && !(ride && ride.deaf) && playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
+  const hearsYou = !calm && b.hark <= 0 && !(ride && ride.deaf) && playing && !dropping() && !G.lure && G.safe <= 0 && b.rest <= 0 && ((G.loud > 0 && (dp < hearR || (b.state === 'hunt' && dp < hearR * 1.6))) || (G.digging && !G.inside && dp < DIG_HEAR));
   // The last fight. Fixing the helicopter is loud: it hears that from a long way off. If it can
   // hear you as well, it goes for you only if you're the nearer, louder noise (see PULL). Once it
   // has gone for the pad it stays on it (b.camp), fixing or not, until you pull it off.
@@ -143,6 +146,7 @@ function update(b, dt, heard) {
       crack(b.x, b.y, 10, 120); puff(b.x, b.y, 12, 110, 0.6);
     }
   }
+  else if (b.hark > 0) { want = 0; grip = 9; b.state = 'listen'; b.st = 0; b.camp = false; b.wp = null; }       // stopped dead: something thumped, and it is working out what
   else if (G.lure && Math.hypot(G.lure.x - b.x, G.lure.y - b.y) < (G.lure.r || lureR)) {
     // the rattle drowns you out: it goes for the noise and sits on it
     const d = Math.hypot(G.lure.x - b.x, G.lure.y - b.y);
@@ -256,7 +260,8 @@ function update(b, dt, heard) {
   b.sp += (want - b.sp) * Math.min(1, dt * grip);
   // under bare lake ice it has to break its way along: slower there (not in the air on a lunge)
   const ice = G.lake && b.state !== 'lunge' && bareIce(b.x, b.y) ? LAKE.iceSlow : 1;
-  b.x += Math.cos(b.a) * b.sp * ice * dt; b.y += Math.sin(b.a) * b.sp * ice * dt;
+  const go = b.sp * ice * (b.slowed > 0 && b.state !== 'lunge' ? SWEEP_SLOWED : 1);        // (pushing through what a trail sweeper threw back at it)
+  b.x += Math.cos(b.a) * go * dt; b.y += Math.sin(b.a) * go * dt;
   if (calm) keepOff(b, WAIT.clear * 0.8);
   b.wob += dt * (b.state === 'wander' ? 5 : 13);
   // how far it has pushed up through the snow, how much of its back shows, and its ear fins
@@ -509,8 +514,23 @@ function drawReach(b) {
     ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, CATCH_R + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
 }
+// What a device has done to it, for as long as it lasts (world/devices.js). A tag in a ring that runs out, drawn over the dark like the
+// other tags: "?" while it listens, a snowflake while it is slowed. Slowed, snow is heaped on it too, drawn with it, so the night falls on that.
+export function drawHark(b) {
+  const hark = b.hark > 0; if (!hark && !(b.slowed > 0)) return;
+  const x = b.x, y = Y(b.y) - 48, r = 13, left = hark ? b.hark / PING_HARK : b.slowed / SWEEP_SLOW; ctx.fillStyle = '#24364f'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, left)); ctx.stroke();
+  if (hark) { ctx.fillStyle = '#ffffff'; ctx.font = '900 17px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.5); ctx.textBaseline = 'alphabetic'; }
+  else { ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = i * 1.0472 + 0.5236, c = Math.cos(a) * 7.5, n = Math.sin(a) * 7.5; ctx.beginPath(); ctx.moveTo(x - c, y - n); ctx.lineTo(x + c, y + n); ctx.stroke(); } }
+  ctx.lineCap = 'butt';
+}
+function drawHeap(b) {
+  const k = Math.min(1, b.slowed);
+  for (let i = 0; i < 9; i++) { const a = i * 0.9 + 0.3, r = 6 + (i * 37 % 14), s = (4.5 + (i * 53 % 4)) * k, x = b.x + Math.cos(a) * r * 1.4, y = Y(b.y + Math.sin(a) * r) - 10; ctx.fillStyle = '#aebccd'; ctx.beginPath(); ctx.arc(x, y + 1.8, s, 0, 7); ctx.fill(); ctx.fillStyle = '#eef3f8'; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill(); }
+}
 // which noise it's after during the escape's job: the job (gold H) or you (red !)
 function drawTag(b) {
+  if (b.hark > 0) return;
   const you = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge';
   if (b.state !== 'pad' && !you) return;
   const tx = b.x, ty = Y(b.y) - 46 - Math.abs(Math.sin(G.t * 5)) * 3;
@@ -522,7 +542,10 @@ function drawTag(b) {
 // its arrow at the edge of the screen. With someone who shows a monster's mood (the scientist) you can
 // tell whether it has heard you: red and flashing when it's after something, grey and steady when it isn't.
 function marker(b) {
-  const alert = b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge';
+  // (while a device has hold of it the arrow says so too: riding, it is usually behind you and off the screen)
+  if (b.hark > 0) return { x: b.x, y: b.y, color: '#3f5f8a', letter: '?', id: 'beast', danger: false, alert: false };
+  const alert = !(b.slowed > 0) && (b.state === 'hunt' || b.state === 'charge' || b.state === 'lunge');
+  if (b.slowed > 0) return { x: b.x, y: b.y, color: '#7d93ad', letter: '!', id: 'beast', danger: true, alert: false };
   const calm = partyShows('monsterMood') && !alert;
   // (gold: it's going for the helicopter, not for you)
   if (b.state === 'pad') return ({ x: b.x, y: b.y, color: '#c98a00', letter: '!', id: 'beast', danger: false, alert: false, pad: true });
@@ -554,7 +577,7 @@ export const leviathan = {
   marker,
   shape: beastParts,                // (monster) => what drawFlat and drawUpright need
   drawTrail, drawFlat, drawReach,
-  drawUpright(b, shape, put) { for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s)); },
+  drawUpright(b, shape, put) { for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s)); if (b.slowed > 0) put(b.y + 14, () => drawHeap(b)); },
   drawTag,
   drawCatch: drawJaws               // the catch that ends a run
 };

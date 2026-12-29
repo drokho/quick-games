@@ -36,9 +36,10 @@ export const G = {
   // the mission being played (see level.js): its definition, the people to find, the way out
   level: null, roles: [], escape: null, woken: [],
   // what the people you've already saved give you this mission (set in reset() from the level's `bonuses`):
-  // speed (x walking speed), fixTime (x the escape job's seconds), medicEvery (x the medic's recharge),
+  // speed (x walking speed), fixTime (x the escape job's seconds), medicEvery (x the medic's recharge, on foot),
+  // steer (x how sharply the snowmobile turns), kitHeal (health on top of what a health pack gives),
   // lures / boosts (extra to start with), shows ({ hearRing, monsterMood } on from the start)
-  bonus: { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} }
+  bonus: { speed: 1, fixTime: 1, medicEvery: 1, steer: 1, kitHeal: 0, lures: 0, boosts: 0, shows: {} }
 };
 
 // This frame: set by update() in level.js as it goes, read by the pieces it calls.

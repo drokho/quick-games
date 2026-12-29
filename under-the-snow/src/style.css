@@ -313,3 +313,5 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 /* a level on the snowmobile (sled/ferry.js): somebody who is with you and not back yet */
 .party i.along { box-shadow: 0 0 0 3px #f7b733; opacity: 1; border-style: solid; }
 @media (max-width: 340px) { .sledbtn { width: 112px; font-size: 13px; } }
+/* with a third belt place its button is where Get on / Get off stands: that moves over beside it, above the health packs */
+body.belt3 .sledbtn { right: calc(94px + env(safe-area-inset-right)); }

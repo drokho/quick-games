@@ -87,6 +87,14 @@ export function bonusesNow(levels) {
   return Object.keys(count).map(type => ({ type, count: count[type], text: PEOPLE[type].benefit.text, name: PEOPLE[type].name }));
 }
 
+// Is this the person their kind's bonus comes from? One of each kind counts, so nobody is promised a second one: once somebody of
+// the kind is home it is the first of them; before that, any of them.
+export function bringsBonus(levels, q) {
+  if (!q.benefit) return false;
+  const got = allSaved(), first = everyone(levels).find(o => o.type === q.type && got.has(o.id));
+  return !first || first.id === q.id;
+}
+
 // A result's `saved` / `lost` lists as this level's person ids. They may arrive as person ids
 // ('l1-mech') or as kinds ('mech'); a kind stands for everyone of that kind on the level.
 export function idsFrom(lv, list) {

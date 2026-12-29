@@ -82,7 +82,7 @@ export function reset() {
   const stock = G.level.loot.stock || {};
   G.lures = stock.lures ?? START_LURES; G.boosts = stock.boosts ?? START_BOOSTS; G.lure = null; G.shot = null;
   // what the people already saved give you (a level's `bonuses`: [{ type, count }], set by src/meta/); see G.bonus in core/state.js
-  G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
+  G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, steer: 1, kitHeal: 0, lures: 0, boosts: 0, shows: {} };
   for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
   G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
   G.freed = [];                   // types broken out of a cocoon this mission (world/cocoons.js)

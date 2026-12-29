@@ -20,7 +20,7 @@ export const LORE = {
       'We tested the tracker. Walked a loop, then watched from the roof. The tracker followed the loop exactly, slower where the prints were old. Where Petra crossed bare ice it stopped and circled, lost. Standing still does nothing against the tracker: the trail is already laid.',
       'If the tracker follows prints, take the prints away. A weighted mat dragged behind you fills them in as you go. A blower motor and a relay would do the job. I have drawn the design up. Someone get this page to the camp.'
     ],
-    built: 'read the pages about the tracker and built a TRAIL SWEEPER. It wipes your prints around you and you leave none for 20 seconds: the tracker loses your trail.'
+    built: 'read the pages about the tracker and built a TRAIL SWEEPER. It wipes your tracks and you leave none for 20 seconds: the tracker loses your trail. It also throws snow behind you, and a leviathan chasing you slows down for 4 seconds.'
   },
   lurker: {
     name: 'the lurker', device: 'ping',
@@ -28,7 +28,7 @@ export const LORE = {
     pages: [
       'Far shore, day 2. Ilse dug at a drift for the supply cache and the drift opened. A third kind: pale, broad, all mouth. We call it the lurker. It was not hunting anything. The lurker had been lying there shaped like every other bump on the slope, and it struck when she stood on it. Lurkers do not listen and they do not follow: they feel footfalls. Kaya crept past one and it never stirred; I walked past and it had my boot. A lurker rears first. Turn aside. The live ones breathe: watch the bumps. A hard thump on the ground makes every one of them flinch. Build something that thumps.'
     ],
-    built: 'read the pages about the lurker and built a GROUND PINGER. It thumps the snow: every lurker near you shows itself for 40 seconds, with a ring for how close you can walk, and is slow to strike while it shows.'
+    built: 'read the pages about the lurker and built a GROUND PINGER. It thumps the snow. Leviathans near you stop to listen for 3 seconds, and lurkers near you show themselves for 40.'
   }
 };
 export const STORY = {

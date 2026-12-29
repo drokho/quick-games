@@ -23,6 +23,7 @@ import { HP_MAX } from '../party/player.js';
 import { PANIC_EVERY, PANIC_HEAR, PANIC_LOUD, PANIC_R } from '../party/people/panicker.js';
 import { MONSTERS } from '../registry.js';
 import { HUT_D, HUT_W } from '../world/buildings.js';
+import { gainDevice, takeGains } from '../world/devices.js';
 import { placeCocoons } from '../world/cocoons.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { terrainLayout, terrainShape } from '../world/terrain/index.js';
@@ -73,10 +74,12 @@ const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' a
 // what each kind of person does from the moment they are back: words, and what happens then
 const shorter = () => { if (!G.fix.started) G.fix.total = Math.round(G.fix.total * FERRY.fixCut); };
 export const HELP = {
-  sci: { text: n => `${n} reads the instruments from here: you now see how close you can get to a leviathan before it hears you.` },
+  // (with a scientist already at camp the instruments are read for you from the start: this one builds you something instead)
+  sci: { text: n => (G.bonus.shows.hearRing ? `${n} has built you a noisemaker out of spare parts.` : `${n} reads the instruments from here: you now see how close you can get to a leviathan before it hears you.`),
+    start() { if (!G.bonus.shows.hearRing) return; const text = gainDevice('noise'); G.pops.push({ x: G.pad.x, y: G.pad.y - 62, t: G.t, text, gold: true, long: true, items: takeGains() }); } },
   mech: { text: n => `${n} has gone over the snowmobile. It is a little faster now.`, start() { G.sled.tune = FERRY.tuned; } },
   pilot: { text: n => (wayOut() === 'helicopter' ? `${n} is getting the helicopter ready. Fixing it will take a quarter less time.` : `${n} is on the radio, talking a helicopter in through the mountains. If you call for a pickup, the helicopter comes in 40 seconds, not 60.`),
-    textGone: n => `${n} is watching the sky for you.` + (wayOut() === 'helicopter' ? '' : ' If you call for a pickup, the helicopter comes in 40 seconds, not 60.'), start() { if (wayOut() === 'helicopter') shorter(); else G.radioFast = true; } },
+    textGone: n => `${n} is watching the sky for you. If you call for a pickup, the helicopter comes in 40 seconds, not 60.`, start() { if (wayOut() === 'helicopter' && !isGone()) shorter(); else G.radioFast = true; } },
   medic: { text: n => `${n} will patch you up every time you come back here.` },
   driver: { text: n => `${n} is clearing the snow off the cab, quietly, by hand. Digging out the truck will take a quarter less time.`, textGone: n => `${n} is keeping an eye on the road for you.`, start: shorter },
   lock: { text: n => `${n} is taking a good look at the lock. Forcing the door will take a quarter less time.`, textGone: n => `${n} is keeping the garage warm for you.`, start: shorter },

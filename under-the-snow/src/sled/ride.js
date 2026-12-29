@@ -163,7 +163,7 @@ function ride(dt, dir) {
   if (s.stop === 'home') { dir = null; if (s.v < 40 || !aboard()) s.stop = false; }     // bringing someone in: it pulls up by itself (sled/ferry.js)
   else if (s.stop) { dir = null; if (s.v < 16) { s.stop = false; getOff(); return; } }
   if (dir) {
-    const d = angDiff(s.a, Math.atan2(dir[1], dir[0])), k = clamp(s.v / SLED.top, 0, 1), rate = (SLED.turnSlow + (SLED.turnFast - SLED.turnSlow) * k) * (two ? FERRY.turn : 1) * (icy ? I.turn : 1);
+    const d = angDiff(s.a, Math.atan2(dir[1], dir[0])), k = clamp(s.v / SLED.top, 0, 1), rate = (SLED.turnSlow + (SLED.turnFast - SLED.turnSlow) * k) * (G.bonus.steer || 1) * (two ? FERRY.turn : 1) * (icy ? I.turn : 1);
     turn = clamp(d, -rate * dt, rate * dt); s.a += turn;
     // (pointed well away from where it is going it eases off by itself, so a turn is tighter: one thumb is enough)
     want = top * dir[2] * (Math.abs(d) > 2 ? 0.22 : 1 - 0.42 * Math.min(1, Math.abs(d) / 1.6));

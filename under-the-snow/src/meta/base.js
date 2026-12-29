@@ -61,7 +61,7 @@ function onTap(id, detail) {
       { lead: raidDone() ? 'The pages you brought down from the mountain, and what the lab made of them.' : 'Every page you bring back tells the lab what is out there. The lab builds something to match.' }));
     seen.pages = save().pages.length; seen.known = [...known()]; persist();
   } else if (id === 'workshop' || id === 'parts') {
-    show('workshop', panel('The workshop', workshopView(), closePanel));
+    show('workshop', panel('The workshop', workshopView(null, levels), closePanel));
   } else if (id === 'board' || id === 'person') {
     show('board', panel(raidDone() ? 'The missing' : 'Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: raidDone() ? 'Everyone who is not here. Tap a photo to see who they are.' : 'Tap a photo to see who they are.' }));
     seen.people = peopleMark(peopleNow(levels)); persist();

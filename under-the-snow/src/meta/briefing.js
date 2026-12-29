@@ -5,7 +5,7 @@
 // Start needs nothing else.
 import { ESCAPES, PEOPLE } from '../registry.js';
 import { deskButton, panel, paper, photoBoard, section } from './camp/desk.js';
-import { attemptFor, peopleOf, relativeOf, inCocoon, startsCocooned, stateOf, statusOf, zoneName, zoneOf } from './progress.js';
+import { attemptFor, bringsBonus, peopleOf, relativeOf, inCocoon, startsCocooned, stateOf, statusOf, zoneName, zoneOf } from './progress.js';
 import { allSaved, levelRec } from './save.js';
 import { clear, el, names, screen } from './ui.js';
 import { beltJump, beltView } from './workshop.js';
@@ -26,7 +26,7 @@ function noteOf(levels, lv, q) {
   const s = stateOf(lv, q);
   return [
     s === 'saved' ? 'Saved: at camp.' : s === 'taken' ? `Dragged away on an earlier try. ${q.name} is alive in a cocoon: your tracker points to the cocoon. Stand on it and keep still, 15 seconds in all, to break it open.` : startsCocooned(lv, q) ? `Taken before you got here. ${q.name} is alive in a cocoon: your tracker points to the cocoon. Stand on it and keep still, 15 seconds in all, to break it open.` : 'Waiting to be found.',
-    q.kind === 'useful' && q.benefit ? `At camp: ${q.benefit}.` : '',
+    q.kind === 'useful' && bringsBonus(levels, q) ? `At camp: ${q.benefit}.` : '',
     familyLine(levels, q) || '',
     q.harder ? `Harder: ${q.harder}.` : ''
   ].filter(Boolean);

@@ -15,6 +15,7 @@ import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
 import { drawTrackedPrints } from '../monsters/tracker.js';
 import { MONSTERS } from '../registry.js';
+import { drawHark } from '../monsters/leviathan.js';
 import { drawHearRings } from '../party/waves.js';
 import { drawRaidGoalFlat, drawRaidGoalUp, drawRaidHud } from '../raid/descent.js';
 import { drawCampFar, drawCampGlow, drawCampOver } from '../raid/camp.js';
@@ -114,6 +115,7 @@ export function draw(quiet) {
   drawRideGlow();                 // the raid: the other machines' lamps (raid/sleds.js)
   drawCampGlow();                 // the camp in the game's view (raid/camp.js): what shows over the dark
   // which noise each monster is after while the escape's job is going on
+  if (G.mode === 'play') for (const b of beasts) drawHark(b);
   if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
   ctx.restore();
   if (!NIGHT.on) drawDusk();

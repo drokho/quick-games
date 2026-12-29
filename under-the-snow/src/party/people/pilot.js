@@ -7,6 +7,6 @@ export const pilot = {
   joinText: 'everyone walks 10% faster',
   speed: PILOT_SPEED, monsterEdge: PILOT_EDGE,
   // at camp: what a saved pilot gives every later mission
-  benefit: { text: 'Everyone walks 3% faster', apply(run) { run.speed *= 1.03; } }
+  benefit: { text: 'The snowmobile turns 5% sharper', apply(run) { run.steer *= 1.05; } }
 };
 PEOPLE.pilot = pilot;

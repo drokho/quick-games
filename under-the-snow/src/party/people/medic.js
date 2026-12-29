@@ -7,6 +7,7 @@ import { PEOPLE } from '../../registry.js';
 
 export const MEDIC_RANGE = 150;      // the medic gives everyone a burst of speed when one that's after you gets this close...
 export const MEDIC_EVERY = 25;       // ...at most once every this many seconds
+export const MEDIC_PACK = 10;        // at camp, for good: what every health pack heals on top
 export const MEDIC_BURST = 4;        // seconds his burst lasts (a boost, a bit shorter)
 
 // The medic's burst: the same thing for a little less time, when a leviathan that's after you closes in.
@@ -23,7 +24,7 @@ export const medic = {
   joinText: 'gives everyone a burst of speed when a monster gets close',
   recharge: { cd: 'medicCd', every: MEDIC_EVERY, readyText: 'BURST READY', color: '#ffc21f' },
   // at camp: what a saved medic gives every later mission
-  benefit: { text: 'The medic\'s speed burst recharges 20% faster', apply(run) { run.medicEvery *= 0.8; } },
+  benefit: { text: `Health packs heal ${MEDIC_PACK} more`, apply(run) { run.kitHeal += MEDIC_PACK; } },
   // a white coat with a red cross
   look(x, y, fx, step, sc) { drawRole(medic, x, y, fx, step, sc); },
   onMonsterNear(f, b, dp, kind) {
