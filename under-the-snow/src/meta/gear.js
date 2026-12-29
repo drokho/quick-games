@@ -64,9 +64,19 @@ export function toggleBelt(id) {
 // Sets the belt outright (the camp's belt picker): kinds the camp knows, no more than your slots.
 export function setBelt(ids) {
   const k = known();
-  save().belt = [...new Set(ids)].filter(id => k.includes(id)).slice(0, slots()); persist();
+  save().belt = [...new Set(ids)].filter(id => k.includes(id)).slice(0, slots()); save().seen.beltSet = 1; persist();
   track('belt_set', { ids: save().belt });
   return belt();
+}
+
+// IS THERE A CHOICE TO MAKE that has not been pointed out? True once you own something that is not on your belt, until the tip
+// at camp has been read (meta/base.js) or you have changed the belt yourself. A new game owns two kinds and carries both, so this
+// is the third kind: the trail sweeper, on level 4 or just after it. A save from before `beltSet` shows it by its belt: left
+// alone, the belt is the noisemaker and the newest kind (see invent()).
+export const spare = () => { const b = belt(); return known().filter(id => owned(id) > 0 && !b.includes(id)); };
+export function beltTipDue() {
+  const s = save(), b = belt(), k = known();
+  return !s.seen.beltTip && !s.seen.beltSet && spare().length > 0 && b.includes('noise') && b.includes(k[k.length - 1]);
 }
 
 // ---- the workshop ----
@@ -130,13 +140,14 @@ function invent(levels, monster, early) {
   const s = save(), lore = LORE[monster], id = lore.device, d = DEVICES[id], n = early ? GIFT_EARLY : GIFT_LATE;
   s.known.push(id); addOwned(id, n);
   // the belt defaults to the noisemaker and the newest device
-  let b = belt().filter(x => x !== id);
+  let b = belt().filter(x => x !== id); const had = b;
   if (b.length >= slots()) b = b.includes('noise') ? ['noise', ...b.filter(x => x !== 'noise')].slice(0, slots() - 1) : b.slice(0, slots() - 1);
   s.belt = [...b, id]; persist();
+  const off = had.filter(x => !b.includes(x) && owned(x) > 0).map(x => DEVICES[x].name.toLowerCase());
   track('scientist_device', { id, path: early ? 'page' : 'after_first_mission' });
   const who = scientist(levels);
   return { device: id, monster, early, count: n, title: `New device: ${d.name}`,
-    text: `${who} ${early ? lore.built : `has seen what ${lore.name} does now, and built a ${d.name.toUpperCase()}. ${d.text}`}\n\n${n} are on your belt. The workshop at camp can build more.` };
+    text: `${who} ${early ? lore.built : `has seen what ${lore.name} does now, and built a ${d.name.toUpperCase()}. ${d.text}`}\n\n${n} are on your belt.${off.length ? ` The ${off.join(' and ')} came off to make room. You can swap them.` : ''} The workshop at camp can build more.` };
 }
 // Before a level: a monster on it that you found a page about, and have no device for yet. Returns the cards to show.
 export function inventBefore(levels, lv) {

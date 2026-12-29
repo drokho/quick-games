@@ -108,6 +108,18 @@
 .deskDevCount { font-size: 16px; font-weight: 900; }
 .deskTick { flex: 0 0 auto; min-width: 62px; padding: 6px 8px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1.5px rgba(243, 234, 214, .4); }
 .deskDev.on .deskTick { background: #f2c531; color: #1d130a; box-shadow: none; }
+.deskTick span, .deskTick small { display: block; }
+.deskTick small { margin-top: 1px; font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.desk p.deskAsk { margin: 0 0 4px; font-size: clamp(15px, 4.1vw, 17px); font-weight: 700; line-height: 1.3; color: #f3ead6; }
+.desk p.deskBeltSay { min-height: 1.35em; margin: 9px 0 0; font-size: clamp(14px, 3.8vw, 16px); font-weight: 800; line-height: 1.35; color: #f2c531; }
+/* the belt and what the last tap did stay in sight while the devices under them scroll */
+.deskWorn { position: sticky; top: 0; z-index: 2; margin: 0 -8px; padding: 10px 8px 7px; background: rgba(20, 13, 8, .95); border-radius: 0 0 8px 8px; }
+.deskWorn + .deskShelf { margin-top: 5px; }
+.deskOff { position: absolute; left: 4px; top: 1px; font-style: normal; font-size: 16px; font-weight: 800; line-height: 1; color: rgba(243, 234, 214, .75); }
+/* the briefings, when there is a choice to make: what is on the belt, and a tap goes down to it */
+.deskBeltJump { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; border: 2px solid #f2c531; background: rgba(60, 42, 14, .7); color: #f3ead6; font: inherit; font-size: clamp(14px, 3.8vw, 16px); font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; }
+.deskBeltJump span { flex: 1; min-width: 0; }
+.deskBeltJump b { color: #f2c531; }
 @media (max-width: 350px) { .deskBody { padding: 10px 9px 18px; } .deskTick { min-width: 54px; } .deskHave { display: block; margin-left: 0; } }
 
 /* pieces the real camp and briefing add (meta/workshop.js, meta/briefing.js) */

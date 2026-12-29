@@ -49,6 +49,17 @@ export function beltView(levels, lv, onChange) {
     el('p', { class: 'deskSmall', id: 'mBeltAlways', text: `Always with you: ${owned('boost')} speed boosts and ${kitsCarried()} health packs (you can carry ${kitCap()}; you own ${owned('kit')}).` }));
 }
 
+// At the top of a briefing (a level's, or a supply run's), once you own more kinds than you carry: what is on the belt, and a
+// tap goes down to the picker, which is below everything else. Null while there is nothing to choose between.
+export function beltJump() {
+  if (known().length <= slots()) return null;
+  const words = el('span', {}), fill = () => { const b = belt(); words.replaceChildren('On your belt: ' + (b.length ? b.map(id => DEVICES[id].name).join(', ') : 'nothing')); };
+  fill();
+  const go = el('button', { class: 'deskBeltJump', id: 'mBeltJump', type: 'button', onclick: () => { const to = document.getElementById('mBelt'); if (to) to.closest('.deskSec').scrollIntoView({ block: 'start' }); } }, words, el('b', { text: 'Change' }));
+  go.refresh = fill;
+  return go;
+}
+
 // The workshop: what you hold, what can be built, and the camp's upgrades. It repaints itself after
 // a build; onChange() lets the camp redraw (parts, counts, the new prop for an upgrade).
 export function workshopView(onChange) {

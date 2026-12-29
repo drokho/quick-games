@@ -12,7 +12,7 @@
 import { BASE_DRAWN, BASE_SITE, CAMP_DRAWN, CAMP_SITE, createCamp } from './camp/scene.js';
 import { RAID_DEV, raidDone } from './raid/state.js';
 import { deskButton, panel, section } from './camp/desk.js';
-import { known } from './gear.js';
+import { beltTipDue, known } from './gear.js';
 import { menuButton } from './metamenu.js';
 import { photoImg } from './photos.js';
 import { el, screen } from './ui.js';
@@ -66,6 +66,7 @@ function onTap(id, detail) {
     show('board', panel(raidDone() ? 'The missing' : 'Everyone', boardView(levels, { pick: detail && detail.id }), closePanel, { lead: raidDone() ? 'Everyone who is not here. Tap a photo to see who they are.' : 'Tap a photo to see who they are.' }));
     seen.people = peopleMark(peopleNow(levels)); persist();
   } else if (id === 'belt') {
+    tipRead();
     show('belt', panel('Your belt', beltView(levels, null), closePanel, { lead: 'These go with you on every level until you change them.', foot: [deskButton('Done', closePanel)] }));
   }
 }
@@ -104,6 +105,27 @@ function speak() {
   }, 250);
 }
 
+// THE BELT CAN BE CHANGED: said once, the first time you own something you are not carrying (beltTipDue in meta/gear.js). The belt's
+// places in the bar light up and one line points down at them. It waits its turn behind whoever is speaking and any card, stops
+// nothing, and stays until the belt is tapped (the line opens it too) or you leave. Left before it could be read: it comes again.
+let tipEl = null, tipTimer = 0, tipFor = 0;
+const beltBar = () => camp.el.querySelector('.campBelt');
+function tipGone() { clearInterval(tipTimer); tipTimer = 0; if (tipEl) { tipEl.remove(); tipEl = null; } for (const c of [campA, campB, campP]) if (c) c.el.querySelector('.campBelt').classList.remove('tip'); }
+function tipRead() { if (tipEl || beltTipDue()) { save().seen.beltTip = 1; persist(); } tipGone(); }
+function tipBelt() {
+  tipGone(); if (!beltTipDue() || (opts.say && opts.say.last)) return;       // (not on the last evening: the raid is next)
+  let quiet = 0; tipFor = 0;
+  tipTimer = setInterval(() => {
+    if (!baseOpen()) { tipGone(); return; }
+    if (!beltTipDue() && !tipEl) { tipGone(); return; }
+    if (open || sayEl || document.hidden || (opts.busy && opts.busy())) { quiet = 0; return; }
+    if (tipEl) { tipFor += 0.25; if (tipFor >= 2.5 && !save().seen.beltTip) { save().seen.beltTip = 1; persist(); } return; }
+    if ((quiet += 0.25) < 0.75) return;
+    tipEl = el('button', { class: 'campTip', id: 'mBeltTip', type: 'button', onclick: () => onTap('belt') }, el('span', { role: 'status', text: 'You have a device you\u2019re not carrying. Tap your belt to swap.' }));
+    camp.el.querySelector('.campView').append(tipEl); beltBar().classList.add('tip');
+  }, 250);
+}
+
 // o: { onBack(), say: { day, who, text, last (the raid follows it) } or null, onSaid(), busy(): something lies over the camp }
 export function showBase(lv, o) {
   levels = lv; opts = o || {};
@@ -112,8 +134,8 @@ export function showBase(lv, o) {
   pickScene();
   camp.set(campData(levels, seenNow()));
   camp.start();
-  speak();
+  speak(); tipBelt();
 }
-export function hideBase() { hush(); if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); if (campP) campP.stop(); root.classList.remove('on'); }
+export function hideBase() { hush(); tipGone(); if (open) { open.remove(); open = null; } campA.stop(); campB.stop(); if (campP) campP.stop(); root.classList.remove('on'); }
 export const baseOpen = () => root.classList.contains('on');
 export const basePanelOpen = () => !!open;

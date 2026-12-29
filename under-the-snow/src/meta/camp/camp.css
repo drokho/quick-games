@@ -53,3 +53,12 @@
 @keyframes campSay { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (max-width: 350px) { .campSayFace { width: 44px; height: 44px; } .campSayWords span { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .campSay { animation: none; } }
+/* the belt can be changed (meta/base.js): its places light up, and a line points down at them */
+.campTip { position: absolute; z-index: 3; left: 8px; bottom: 12px; width: min(330px, calc(100% - 16px)); min-height: 48px; padding: 10px 14px; text-align: left; border-radius: 12px; border: 2px solid #f2a516; background: #0a1322; color: #eef3fa; font: inherit; font-size: 16px; font-weight: 700; line-height: 1.3; cursor: pointer; animation: campTip .35s ease-out; }
+.campTip::after { content: ''; position: absolute; left: 62px; bottom: -9px; width: 14px; height: 14px; background: #0a1322; border: solid #f2a516; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.campTip:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.campBelt.tip .campSlot.dev { border-color: #f2a516; animation: campTipSlot 1.1s ease-in-out infinite alternate; }
+@keyframes campTip { from { opacity: 0; transform: translateY(8px); } }
+@keyframes campTipSlot { from { box-shadow: 0 0 0 1px rgba(242, 165, 22, .35); } to { box-shadow: 0 0 0 4px rgba(242, 165, 22, .75); } }
+@media (max-width: 350px) { .campTip { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .campTip { animation: none; } .campBelt.tip .campSlot.dev { animation: none; box-shadow: 0 0 0 3px rgba(242, 165, 22, .75); } }

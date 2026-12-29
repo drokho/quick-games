@@ -20,7 +20,7 @@ import { bankGear, belt, kitCap, known, owned, partsText } from '../gear.js';
 import { bonusesNow } from '../progress.js';
 import { persist, save } from '../save.js';
 import { clear, clockText, el, screen } from '../ui.js';
-import { beltView } from '../workshop.js';
+import { beltJump, beltView } from '../workshop.js';
 import { RAID_DEV, raidDone } from '../raid/state.js';
 
 let root = null, hooks = {}, runNo = 0, timers = [];
@@ -37,7 +37,9 @@ export function openSledBriefing() {
   const start = deskButton('Ride out', () => playSled()), back = deskButton('Base', () => hooks.toBase(), { ghost: true });
   start.id = 'mSledStart'; back.id = 'mSledBack';
   const best = rec().best;
+  const jump = beltJump();
   const p = panel('Supply run', [
+    jump,
     paper('Outside the wall', [
       'Eight cabins stand empty in the snow round the base. Whoever lived there left in a hurry, and left things behind: parts for the workshop, and supplies.',
       el('p', { text: 'Take the snowmobile. Go as far as you dare, and come back when you like. You keep what you find only if you bring it back through the gate.' }),
@@ -46,8 +48,8 @@ export function openSledBriefing() {
     section('What is out there', paper('', [
       'The two cabins near the base hold a little. The three beyond them hold more. The three furthest out hold the most.',
       el('p', { text: 'The leviathans hear the engine from a long way off, and they come from any side. Flat out on open snow you are faster than they are. They gain on you when you slow down, and trees and rocks slow them. The longer you are out, the more of them come.' })])),
-    section('Your belt', beltView(levels(), null), el('p', { class: 'deskSmall', text: 'If a leviathan catches you, a crew from the base brings you in. You lose what you found on that run, and nothing you already own.' }))
-  ], null, { foot: [back, start] });
+    section('Your belt', beltView(levels(), null, () => jump && jump.refresh()), el('p', { class: 'deskSmall', text: 'If a leviathan catches you, a crew from the base brings you in. You lose what you found on that run, and nothing you already own.' }))
+  ].filter(Boolean), null, { foot: [back, start] });
   p.dataset.panel = 'sled-briefing';
   root.append(p); p.querySelector('.deskBody').scrollTop = 0; start.focus({ preventScroll: true });
 }

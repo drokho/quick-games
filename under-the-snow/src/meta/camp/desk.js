@@ -172,19 +172,25 @@ export function workshopList(items, onBuild, have = {}) {
 // `fixed` are the things that are always with you: [{ name, count, color }] (boost, health packs).
 export function beltPicker(owned, belt, onChange, o = {}) {
   const slots = o.slots || 2; let on = belt.filter(id => owned.some(d => d.id === id)).slice(0, slots);
-  const strip = el('div', { class: 'deskBelt' }), shelf = el('div', { class: 'deskShelf' }), say = el('p', { class: 'deskNote', 'aria-live': 'polite' });
+  const strip = el('div', { class: 'deskBelt' }), shelf = el('div', { class: 'deskShelf' }), say = el('p', { class: 'deskNote deskBeltSay', 'aria-live': 'polite' });
   const dev = id => owned.find(d => d.id === id);
-  const flip = id => { if (on.includes(id)) on = on.filter(v => v !== id); else { if (on.length >= slots) on = on.slice(1); on = [...on, id]; } draw(); const d = dev(id); say.textContent = on.includes(id) ? `${d.name} is on your belt.` + (d.desc ? ' ' + d.desc : '') : `${d.name} stays at camp.`; if (onChange) onChange([...on]); };
+  // what a tap did is said in one line under the belt: what came off as well as what went on
+  const flip = id => {
+    const was = on;
+    if (on.includes(id)) on = on.filter(v => v !== id); else { if (on.length >= slots) on = on.slice(1); on = [...on, id]; }
+    draw(); say.textContent = [...was.filter(v => !on.includes(v)).map(v => `${dev(v).name} is off.`), on.includes(id) ? `${dev(id).name} is on.` : ''].filter(Boolean).join(' ');
+    if (onChange) onChange([...on]);
+  };
   function draw() {
     strip.replaceChildren(
-      ...Array.from({ length: slots }, (_, i) => { const d = dev(on[i]); return el('button', { class: 'deskSlot' + (d ? '' : ' empty'), type: 'button', 'data-slot': i, 'aria-label': d ? `${d.name}, ${d.count}. Tap to take off the belt` : 'Empty belt slot', onclick: () => d && flip(d.id) }, d ? mark(d, 22) : null, el('span', { text: d ? d.short || d.name : 'Empty' }), d ? el('b', { text: String(d.count) }) : null); }),
+      ...Array.from({ length: slots }, (_, i) => { const d = dev(on[i]); return el('button', { class: 'deskSlot' + (d ? '' : ' empty'), type: 'button', 'data-slot': i, 'aria-label': d ? `${d.name}, ${d.count}. Tap to take off the belt` : 'Empty belt slot', onclick: () => { if (d) flip(d.id); else say.textContent = 'Tap a device below to put it here.'; } }, d ? mark(d, 22) : null, el('span', { text: d ? d.short || d.name : 'Empty' }), d ? el('b', { text: String(d.count) }) : null, d ? el('i', { class: 'deskOff', 'aria-hidden': 'true', text: '\u00d7' }) : null); }),
       el('i', { class: 'deskBuckle', 'aria-hidden': 'true' }),
       ...(o.fixed || []).map(f => el('div', { class: 'deskSlot fixed', 'aria-label': `${f.name}, ${f.count}, always with you` }, mark(f, 22), el('span', { text: f.name }), el('b', { text: String(f.count) }))));
     shelf.replaceChildren(...owned.map(d => el('button', { class: 'deskDev' + (on.includes(d.id) ? ' on' : '') + (d.count ? '' : ' none'), type: 'button', 'data-id': d.id, 'aria-pressed': on.includes(d.id) ? 'true' : 'false', onclick: () => flip(d.id) },
-      mark(d, 30), el('span', { class: 'deskDevName' }, el('b', { text: d.name }), d.desc ? el('small', { text: d.desc }) : null), el('span', { class: 'deskDevCount', text: '×' + d.count }), d.isNew ? el('em', { class: 'deskNew', text: 'New' }) : null, el('span', { class: 'deskTick', 'aria-hidden': 'true', text: on.includes(d.id) ? 'On belt' : 'Take' }))));
+      mark(d, 30), el('span', { class: 'deskDevName' }, el('b', { text: d.name }), d.desc ? el('small', { text: d.desc }) : null), el('span', { class: 'deskDevCount', text: '×' + d.count }), d.isNew ? el('em', { class: 'deskNew', text: 'New' }) : null, el('span', { class: 'deskTick', 'aria-hidden': 'true' }, el('span', { text: on.includes(d.id) ? '\u2713 On' : 'Put on' }), on.includes(d.id) ? el('small', { text: 'Tap to take off' }) : null))));
   }
   draw();
-  return el('div', { class: 'deskPicker' }, el('p', { class: 'deskTally', text: `Pick ${slots} kinds to carry` }), strip, shelf, say);
+  return el('div', { class: 'deskPicker' }, el('p', { class: 'deskAsk', text: `Tap a device to put it on your belt. You can carry ${slots}.` }), el('div', { class: 'deskWorn' }, strip, say), shelf);
 }
 
 // a page laid on the desk for a briefing or a notice: paper(title, [lines]) -> element

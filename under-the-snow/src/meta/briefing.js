@@ -8,7 +8,7 @@ import { deskButton, panel, paper, photoBoard, section } from './camp/desk.js';
 import { attemptFor, peopleOf, relativeOf, inCocoon, startsCocooned, stateOf, statusOf, zoneName, zoneOf } from './progress.js';
 import { allSaved, levelRec } from './save.js';
 import { clear, el, names, screen } from './ui.js';
-import { beltView } from './workshop.js';
+import { beltJump, beltView } from './workshop.js';
 
 let root = null;
 export function initBriefing() { root = screen('mBrief', 'Mission briefing'); }
@@ -58,13 +58,15 @@ export function showBriefing(levels, lv, opts) {
     : el('p', { class: 'deskSmall', id: 'mBriefPage', text: 'A page of notes is in one of the chests here. Each chest you open makes the next likelier to hold it; the sixth is certain.' });
   const start = deskButton('Start', opts.onStart), back = deskButton(opts.backLabel || 'Map', opts.onBack, { ghost: true });
   start.id = 'mBriefStart'; back.id = 'mBriefBack';
+  const jump = beltJump();
   const p = panel(lv.name, [
+    jump,
     paper(zoneName(zoneOf(lv)), job, { tilt: true }),
     section('Out there', el('p', { class: 'deskSmall', text: 'Tap a photo to see who they are.' }), board),
     section('The way out', paper('', way)),
-    section('Your belt', beltView(levels, lv), page,
+    section('Your belt', beltView(levels, lv, () => jump && jump.refresh()), page,
       el('p', { class: 'deskSmall', id: 'mBriefStock', text: 'What you get out with comes back with you. Parts and anything you find that is not on your belt go to camp, if you get out.' }))
-  ], null, { foot: [back, start] });
+  ].filter(Boolean), null, { foot: [back, start] });
   p.dataset.panel = 'briefing';
   clear(root);
   root.append(p);
