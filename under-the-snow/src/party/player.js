@@ -19,7 +19,7 @@ import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { litShadow } from './light.js';
-import { easeCold, easeHp, easeHurt, easeWarm } from '../sled/ease.js';
+import { easeCold, easeHp, easeHurt, easeWarm, waitingThere } from '../sled/ease.js';
 import { ferrying, takesPassenger } from '../sled/ferry.js';
 import { drawSledFlat, drawSledUp, riding, sledBusy, sledMove, throwRider } from '../sled/ride.js';
 
@@ -173,7 +173,7 @@ export function updateWarmth(dt) {
     if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
     G.warm = easeWarm(clamp(G.warm + easeCold(rate) * dt, 0, 100));      // (level 1 is kinder: sled/ease.js)
     // freezing: a shiver every second or so while the warning is up
-    if (G.warm <= FREEZE_AT) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
+    if (G.warm <= FREEZE_AT && !waitingThere()) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
     G.safe = Math.max(0, G.safe - dt);
     if (G.warm <= 0) die('froze');
   }

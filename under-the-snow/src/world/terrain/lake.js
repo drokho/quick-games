@@ -5,6 +5,7 @@
 //     Creeping across is silent. That is what the leviathan is for.
 //   - Out on the ice it is colder: you lose a little warmth all the time.
 //   - No dig bumps and almost no trees on the ice.
+import { easeWarm } from '../../sled/ease.js';
 import { noiseHit, tone } from '../../core/audio.js';
 import { note } from '../../core/messages.js';
 import { F, G } from '../../core/state.js';
@@ -111,7 +112,7 @@ function update(dt) {
   L.crackT = Math.max(0, L.crackT - dt); L.crackSfx -= dt;
   if (!F.playing || dropping()) return;
   if (out && G.started) {
-    if (!G.cocoon) G.warm = Math.max(0, G.warm - L.opts.chill * (G.sled && G.sled.on ? LAKE.engine : 1) * dt);
+    if (!G.cocoon) G.warm = easeWarm(Math.max(0, G.warm - L.opts.chill * (G.sled && G.sled.on ? LAKE.engine : 1) * dt));
     if (!L.told && !G.sled) { L.told = true; note('The frozen lake. Bare ice takes no footprints. The dark patches are thin ice: WALK on one and it cracks loudly. Creep across them.'); }
   }
   // thin ice: walking on it (not creeping) cracks it, and that carries a long way

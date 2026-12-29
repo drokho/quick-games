@@ -1,5 +1,5 @@
-// AN EASIER START (the owner, 2026-12-29: "make level 1 easier"). Only a level with `ease` in its data has any of this (level 1,
-// levels/level-1.js); everywhere else each of these gives back what it was given. The leviathan plays by the same rules as on the
+// AN EASIER START (the owner, 2026-12-29: "make level 1 easier"). Only a level with `ease` in its data has this (level 1,
+// levels/level-1.js); everywhere else each of these gives back what it was given, but for easeWarm's waiting (below). The leviathan plays by the same rules as on the
 // other levels: it hears the same noise from as far off and charges the exact spot it last heard. What changes is how fast it is,
 // how much it hurts, how quickly you get cold, and how far you ride. Two parts:
 //   early  nobody is back yet: one slow leviathan that can knock you off and frighten you, but cannot end the mission or take
@@ -17,8 +17,14 @@ export const easeEarly = () => !!E() && !!G.sled && !G.party.some(f => f.safe) &
 const get = (k, each = 1) => { const v = E()[k], n = clamp(G.level.easeN || 0, 0, 3); return (Array.isArray(v) ? v[easeEarly() ? 0 : 1] : v) * Math.pow(each, n); };
 
 export const easeCold = rate => (E() && rate < 0 ? rate * get('cold', 0.9) : rate);
-// (and beside the way out, for good: "hold out here" has you stand there a minute for the pickup)
-export const easeWarm = w => (E() && (easeEarly() || (G.pad && Math.hypot(G.player.x - G.pad.x, G.player.y - G.pad.y) < 300)) ? Math.max(w, E().warmFloor) : w);
+// How cold you can get. On every level: waiting for the helicopter you called, or for the repair (or the digging, or the door) that is
+// under way, beside it, the cold cannot end it. "Hold out here" and "keep the leviathans out of the ring" have you wait there for up to a
+// minute, and standing still froze you in 11 seconds. Nor can it on a first play before anybody is found: the first card says to be
+// quiet, and people stand still. On level 1 also until somebody is back, and anywhere near the way out.
+export const WAIT_COLD = { floor: 10, r: 210 };      // (r: from the middle of it: the ring, and where you leave the snowmobile beside it)
+const by = (o, r) => !!o && Math.hypot(G.player.x - o.x, G.player.y - o.y) < r;
+export const waitingThere = () => !!G.sled && ((!!G.fix.started && !G.fix.ready && by(G.pad, WAIT_COLD.r)) || by(G.radio, WAIT_COLD.r));
+export const easeWarm = w => (waitingThere() || (G.tut && !G.tut.seen.rescue) || (E() && (easeEarly() || by(G.pad, 300))) ? Math.max(w, WAIT_COLD.floor) : w);
 export const easeHurt = hp => (E() ? Math.round(get('hurt', 0.9)) : hp);
 export const easeHp = hp => (E() && easeEarly() ? Math.max(hp, E().hpFloor) : hp);
 export const easeChase = (v, b) => (E() ? v * get('chase', 0.96) * (b.second ? E().second : 1) : v);
