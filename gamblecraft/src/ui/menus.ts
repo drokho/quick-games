@@ -11,7 +11,7 @@ import { saveSettings } from '../save';
 import type { Game, GameUI } from '../game';
 import { el, Hud, slotHTML } from './hud';
 import { settingsPanel } from './settingsPanel';
-import { Net, PHRASES, COLORS, randomPlayerName } from '../net';
+import { Net, PHRASES, COLORS, MAX_PLAYERS, randomPlayerName } from '../net';
 import type { Mob } from '../entities';
 import { JOB_ICON, JOB_NAME } from '../villagers';
 import { witchTrade } from '../witch';
@@ -582,7 +582,7 @@ export class Menus implements GameUI {
     const body = this.panel('Play with friends', 'friends');
     const net = g.net as Net | null;
     if (!net) {
-      el('p', 'center', body, 'Open this world so up to 3 friends can join. They tap <b>Join a friend</b> on the GambleCraft title screen and type your code.');
+      el('p', 'center', body, `Open this world so up to ${MAX_PLAYERS - 1} friends can join. They tap <b>Join a friend</b> on the GambleCraft title screen and type your code.`);
       identityPicker(body, g.settings, () => void saveSettings(g.settings));
       const go = el('button', 'btn green big', body, 'Open my world');
       go.onclick = async () => {
@@ -607,11 +607,13 @@ export class Menus implements GameUI {
     const list = el('div', 'plist', body);
     const draw = () => {
       list.innerHTML = '';
-      el('div', 'pl', list, `<i style="background:${COLORS[g.settings.color] ?? COLORS[0]}"></i>${g.settings.name} (you)`);
+      // up to 10 players: two columns from 6 on, so the list still fits a phone
+      list.classList.toggle('many', net.room.players.length > 5);
+      el('div', 'pl', list, `<i style="background:${COLORS[g.settings.color] ?? COLORS[0]}"></i><span>${g.settings.name} <small>(you)</small></span>`);
       for (const p of net.room.players) {
         if (p.id === net.room.playerId) continue;
         const info = net.names.get(p.id);
-        el('div', 'pl', list, `<i style="background:${COLORS[info?.color ?? 0]}"></i>${info?.name ?? 'Joining…'}`);
+        el('div', 'pl', list, `<i style="background:${COLORS[info?.color ?? 0]}"></i><span>${info?.name ?? 'Joining…'}</span>`);
       }
       if (net.room.players.length <= 1 && !net.isGuest) el('div', 'pl wait', list, 'Waiting for friends to join…');
     };

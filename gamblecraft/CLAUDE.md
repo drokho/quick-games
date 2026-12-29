@@ -329,7 +329,7 @@ Minecraft names, textures, mobs or exact recipes.
   `r.slice(10, 13)` only for kinds with a `MOB_SYNC` entry (horses), so older guests (which read `r.slice(10)` for horses
   only) still work, and rows from older hosts (7, 8, 10 or 13 numbers) give no look (default outfit). Only creatures within
   64 blocks of a player are sent (`Game.playerSpots()`). `MOB_KINDS` is append-only (guests get kinds by index).
-- **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of 4, a
+- **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of `MAX_PLAYERS` = 10, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
   host's save under their name. No free text anywhere: names are preset words and talking is
   `PHRASES` only (kids' platform rules). **Worlds on your Wi-Fi:** an open world is announced to the
@@ -337,6 +337,20 @@ Minecraft names, textures, mobs or exact recipes.
   relay matches devices by a hashed public IP (same internet connection). Joins from that list need
   the host's ✓ (`Net.onAsk`, `letIn`/`refuse`; Y/N keys on PC), and the host ignores messages from
   anyone it hasn't let in. When the relay lacks the `nearby` action, the list and toggle just hide.
+  **Ten players:** `MAX_PLAYERS` (net.ts) is the room size everywhere (createRoom, the nearby list's default, the
+  join "full" message, the Friends panel text). The live F12 relay takes 10 (it allows up to 16 a room and locks the
+  room when full: "This playdate is full"); on RUN, `createOptions.maxPlayers` can only lower a room type's cap
+  (default 10). `COLORS` has 12 player colours (append only; castle.ts `COLOR_WOOL` matches them, `COLOR_NAMES` for
+  toasts). Colours are each player's own pick, so `Net.fixColor` settles clashes: the host keeps theirs, otherwise the
+  player whose id sorts first does, and the other takes the first free colour for that visit (`settings.color` is
+  lent and given back on `leave`). The Friends panel list goes to two columns from 6 players (`.plist.many`).
+  **Network load** (everything regular is one broadcast, never per guest): host `mobs` 4/s (~55 bytes a creature,
+  ~1.7 KB in a city), `cart` 10/s only while carts are near someone (an empty list once, then every 2 s), `time`
+  every 4 s, `pos` from everyone up to ~6/s (the shim keeps only the latest `pos`/`me`/`state` per send, one send per
+  180 ms). Per guest only on joining or a portal: the world in 40 KB parts. The relay takes at most 40 messages per
+  send, and a single message much over 40 KB fails the whole send ("Can't reach the game database"), so keep
+  messages under 40 KB (the world head with every chest in it is the one to watch). With 10 players the relay gets
+  about 40-55 polls a second for one room.
 - **ui/**: `hud.ts`, `menus.ts` (bag + recipe book, chests, furnace, pause, friends, emotes),
   `title.ts` (worlds, new world, join keypad), `settingsPanel.ts`.
   Tapping any menu slot (or a wardrobe/sink tile) also shows a fading "what is this?" popup (`Menus.info`, text from

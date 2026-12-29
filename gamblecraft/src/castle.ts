@@ -34,7 +34,7 @@ export interface CastleSave { name: string; dead: number[]; by?: string; color?:
 const ROLE_KIND: Record<Post['role'], RaiderKind> = { footman: 'raider_footman', archer: 'raider_archer', captain: 'raider_captain' };
 const isRaider = (k: MobKind): k is RaiderKind => k === 'raider_footman' || k === 'raider_archer' || k === 'raider_captain';
 /** Player colours (net.ts COLORS) as wool. */
-const COLOR_WOOL = [B.wool_red, B.wool_blue, B.wool_lime, B.wool_yellow, B.wool_purple, B.wool_pink, B.wool_cyan, B.wool_orange];
+const COLOR_WOOL = [B.wool_red, B.wool_blue, B.wool_lime, B.wool_yellow, B.wool_purple, B.wool_pink, B.wool_cyan, B.wool_orange, B.wool_white, B.wool_brown, B.wool_black, B.wool_green];
 const ACTIVE_CAP = 16, NEAR = 48, FAR = 64;
 
 // ---------------------------------------------------------------- looks
@@ -577,7 +577,7 @@ export class Castles {
     } else if (o.t === 'won' && !host && site && typeof o.by === 'string') {
       const st = this.state(site);
       if (st.by !== undefined) return;
-      st.by = o.by.slice(0, 40); st.color = Math.max(0, Math.min(7, Math.floor(Number(o.color) || 0)));
+      st.by = o.by.slice(0, 40); st.color = Math.max(0, Math.min(COLOR_WOOL.length - 1, Math.floor(Number(o.color) || 0)));
       this.won2(site, st.by, st.color);
     } else if (o.t === 'cap' && !host && site) {
       const st = this.state(site);

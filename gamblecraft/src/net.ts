@@ -41,13 +41,19 @@ export async function nearbyWorlds(): Promise<NearbyRoom[] | null> {
   if (!rt?.nearbyRooms) return null;
   try {
     const r = await rt.nearbyRooms();
-    return Array.isArray(r) ? r.filter(x => x && typeof x.code === 'string').map(x => ({ code: x.code, host: cleanName(x.host), players: Number(x.players) || 0, maxPlayers: Number(x.maxPlayers) || 4 })) : [];
+    return Array.isArray(r) ? r.filter(x => x && typeof x.code === 'string').map(x => ({ code: x.code, host: cleanName(x.host), players: Number(x.players) || 0, maxPlayers: Number(x.maxPlayers) || MAX_PLAYERS })) : [];
   } catch (e) { return /unknown action/i.test(String((e as Error)?.message)) ? null : []; }
 }
 
+/** How many can play in one world: the host and 9 friends. The F12 relay allows up to 16 a room; on RUN, createOptions can
+ *  only lower a room type's cap (10 by default). */
+export const MAX_PLAYERS = 10;
+
 export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const PHRASES = ['Hi! 👋', 'Follow me!', 'Look at this!', 'Help!', 'Nice! ⭐', 'Come here!', 'Wait for me!', 'Bye! 👋'];
-export const COLORS = ['#e04848', '#3a7ae0', '#3ab04a', '#f0b020', '#a050e0', '#ff7ab0', '#20b8c0', '#f07a20'];
+/** Player colours (append only: saves and messages keep the index; castle.ts COLOR_WOOL matches them). 12, so 10 players never share. */
+export const COLORS = ['#e04848', '#3a7ae0', '#3ab04a', '#f0b020', '#a050e0', '#ff7ab0', '#20b8c0', '#f07a20', '#f4f4f4', '#8a5a32', '#2e2e3a', '#1f7a3a'];
+export const COLOR_NAMES = ['red', 'blue', 'green', 'yellow', 'purple', 'pink', 'aqua', 'orange', 'white', 'brown', 'black', 'dark green'];
 const ADJ = ['Brave', 'Happy', 'Speedy', 'Clever', 'Mighty', 'Sneaky', 'Jolly', 'Cosmic', 'Lucky', 'Fluffy', 'Silly', 'Sunny'];
 const ANIMAL = ['Fox', 'Panda', 'Otter', 'Tiger', 'Owl', 'Bunny', 'Dragon', 'Koala', 'Penguin', 'Wolf', 'Llama', 'Turtle'];
 export const randomPlayerName = () => `${ADJ[Math.floor(Math.random() * ADJ.length)]} ${ANIMAL[Math.floor(Math.random() * ANIMAL.length)]}`;
@@ -140,7 +146,7 @@ export class Net {
 
   // ---------------------------------------------------------------- starting
   static async host(game: Game, me: Me): Promise<Net> {
-    const room = await realtime().createRoom('world', { createOptions: { maxPlayers: 4 } });
+    const room = await realtime().createRoom('world', { createOptions: { maxPlayers: MAX_PLAYERS } });
     const n = new Net(room, me);
     n.attach(game);
     await n.show(true);
@@ -174,8 +180,35 @@ export class Net {
     game.net = this;
     game.world.isGuest = this.isGuest;
     game.ents.puppet = this.isGuest;
+    this.ownColor = game.settings.color;
     for (const m of this.early.splice(0)) this.recv(m);
     this.lookKey = ''; // the outfit goes out on the next tick
+    this.fixColor();
+  }
+  /** The colour picked in Settings, given back when you leave (fixColor may lend you another one). */
+  private ownColor = -1;
+  /** Two players with the same colour: the host keeps theirs, otherwise the one whose id sorts first does, and
+   *  the other takes the first free colour for this visit (everyone runs the same rule, so it settles at once). */
+  private fixColor() {
+    const g = this.game;
+    if (!g || this.ended) return;
+    const mine = this.me.color, myId = this.room.playerId, taken = new Set<number>();
+    let yield_ = false;
+    for (const p of this.room.players) {
+      if (p.id === myId) continue;
+      const c = this.names.get(p.id)?.color;
+      if (c === undefined) continue;
+      taken.add(c);
+      if (c === mine && this.isGuest && (p.id === this.hostId || (this.hostId && p.id < myId))) yield_ = true;
+    }
+    if (!yield_) return;
+    const free = COLORS.findIndex((_, i) => !taken.has(i));
+    if (free < 0) return;
+    this.me.color = free; g.settings.color = free; g.handKey = -1;
+    this.lookKey = '';
+    this.send('me', this.meMsg());
+    g.ui.toast(`A friend already has your colour, so you're ${COLOR_NAMES[free]} in this world.`);
+    this.onStatus?.();
   }
   /** Who we are: name, colour and (newer games) what we look like; older games ignore the look. */
   private meMsg(): Me {
@@ -281,6 +314,7 @@ export class Net {
         this.names.set(m.from, { name: cleanName(o?.name), color: num(o?.color, 0, COLORS.length - 1) ?? 0, look });
         const other = g?.others.get(m.from);
         if (other) { other.label.textContent = this.names.get(m.from)!.name; if (look) restyle(other.group, look); }
+        this.fixColor();
         this.onStatus?.();
         break;
       }
@@ -288,7 +322,7 @@ export class Net {
         // someone new: tell them who we are and where we stand
         this.lastPos = ''; this.send('me', this.meMsg());
         if (!this.isGuest && g) {
-          const who: Me = { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, 7) ?? 0 };
+          const who: Me = { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, COLORS.length - 1) ?? 0 };
           this.names.set(m.from, who);
           // from the Wi-Fi list: anyone on the same internet could see it, so the host says yes first
           if ((d as { via?: string })?.via === 'nearby' && !this.welcomed.has(m.from)) {
@@ -447,6 +481,7 @@ export class Net {
     this.worldDone?.(null);
   }
   leave() {
+    if (this.game && this.ownColor >= 0) { this.game.settings.color = this.ownColor; this.game.handKey = -1; }
     if (!this.ended) { if (this.shown) void this.show(false); this.ended = true; this.room.leave(); }
     const g = this.game;
     if (g) {

@@ -12,7 +12,7 @@ import { loadEdits, loadSettings, loadWorld, Settings, texHigh, WorldInfo, World
 import { setAtlasRes } from './textures';
 import { setVolume, unlockAudio } from './audio';
 import { el } from './ui/hud';
-import { Net, applyEdits } from './net';
+import { Net, applyEdits, MAX_PLAYERS } from './net';
 import { lootKeyProblems } from './world/structures';
 import { FOLK, FACE_STYLES, getFaceStyle, setFaceStyle as setFolkFaceStyle } from './folklooks';
 
@@ -51,7 +51,7 @@ async function joinWorld(code: string, nearby = false) {
   catch (e) {
     const m = String((e as Error)?.message ?? e);
     if (/said not right now|didn't answer/.test(m)) throw e;
-    if (/not.?found|no such|unknown|full|closed/i.test(m)) throw new Error(/full/i.test(m) ? 'That world is full (4 players).' : 'No world has that code. Check the letters with your friend.');
+    if (/not.?found|no such|unknown|full|closed/i.test(m)) throw new Error(/full/i.test(m) ? `That world is full (${MAX_PLAYERS} players).` : 'No world has that code. Check the letters with your friend.');
     if (/fetch|network|failed|offline/i.test(m)) throw new Error('Can\'t reach the internet right now.');
     throw new Error(m);
   }

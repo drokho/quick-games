@@ -112,7 +112,8 @@ export class Game {
   private crunchT = 0;
   /** Starts a swing; while digging this keeps the arm or tool chopping. */
   private swingAgain() { if (this.swing <= 0) this.swing = 1; }
-  private handKey = -1;
+  /** The held item drawn in first person (-1 = draw it again, e.g. net.ts after a colour change). */
+  handKey = -1;
   /** The shield jolts back when it catches a blow (1 counting down to 0). */
   private shieldHit = 0;
   private bowTex = new Map<number, THREE.Texture>();

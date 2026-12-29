@@ -1026,8 +1026,12 @@ export class Carts {
       const rider = c.rider === 'me' ? (net.myId ?? '') : c.rider;
       rows.push([c.id, c.kind, r(c.pos.x), r(c.pos.y), r(c.pos.z), r(Q1.x), r(Q1.y), r(Q1.z), r(Q1.w), r(vel[0]), r(vel[1]), r(vel[2]), rider, Math.round(c.fuel), r(c.throttle), r(sp)]);
     }
+    // no carts near anyone: say so once (and every 2 s for late joiners), not ten times a second
+    if (!rows.length && this.emptyDim === g.dim && (this.emptyT += 0.1) < 2) return;
+    this.emptyDim = rows.length ? -1 : g.dim; this.emptyT = 0;
     net.cart(['s', g.dim, rows]);
   }
+  private emptyDim = -1; private emptyT = 0;
   /** Messages: the host's list (to guests), and guests' taps (to the host). */
   recv(from: string, d: unknown) {
     const g = this.game;
