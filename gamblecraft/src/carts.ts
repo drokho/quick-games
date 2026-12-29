@@ -17,7 +17,8 @@
 // every game seats that player's avatar in it. Saved in `save.carts` (trains, couplings, fuel, who rides).
 
 import * as THREE from 'three';
-import { B, isSolid } from './blocks';
+import { B, BLOCKS, STORAGE, block, isSolid, torchMetaFor } from './blocks';
+import { H } from './world/gen';
 import { I } from './items';
 import { pathAt, sample, neighbour, isRail, mountFor, placeRail, railsLosingSupport, railEnds, railMeta, DV, SHAPES, RAIL_LINES } from './rails';
 import { Skin, Shape, Paint, Paints, speckle, both, tone, skinMaterial } from './entities';
@@ -82,6 +83,18 @@ interface CarSave { k: number; c?: [number, number, number]; s?: number; dir?: 1
 export interface CartSave { t: { v: number; d?: number; c: CarSave[] }[] }
 
 const tmp = { p: [0, 0, 0], n: [0, 0, 0], t: [0, 0, 0] };
+/** The test coaster: the four ways it can face (x, z), and steps' meta by the way they climb (blocks.ts boxesOf). */
+const FWD4: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const STEP_CLIMB: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+/** Trunks and leaves (ignored when finding the ground: the coaster clears them away). */
+const TREE = new Set(BLOCKS.filter(b => b && /_(log|leaves|wood)$/.test(b.key)).map(b => b.id));
+/** Blocks the coaster won't clear away (it gives up instead): chests, furnaces, stoves, beds; also anything unbreakable. */
+const KEEP = new Set([B.chest, B.furnace, B.furnace_lit, B.stove, B.stove_lit, B.bed]);
+export interface CoasterSpots {
+  start: [number, number, number]; runway: [number, number, number]; loop: [number, number, number]; loopTop: [number, number, number];
+  cork: [number, number, number]; end: [number, number, number]; siding: [number, number, number];
+  x: number; y: number; z: number; rot: number; cart: number; engine: number; edits: number;
+}
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
 const Q_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const EUL = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -1076,26 +1089,93 @@ export class Carts {
   /** Guests: nothing to simulate (the host moves the carts). */
   private puppetTick(dt: number) { void dt; }
 
-  // ---------------------------------------------------------------- dev: a demo coaster (window.__gc.game.carts.demo())
+  // ---------------------------------------------------------------- the test coaster (creative Rides tab; dev: demo())
+  /** Where a coaster built from where you stand goes: its start 6 blocks ahead, turned to the nearest of the four
+   *  directions you look, with the station's ladder right in front of you. */
+  coasterSpot(): { x: number; z: number; rot: number } {
+    const g = this.game, d = g.renderer.camera.getWorldDirection(V1);
+    const rot = Math.abs(d.x) >= Math.abs(d.z) ? (d.x >= 0 ? 0 : 2) : (d.z >= 0 ? 1 : 3);
+    const [fx, fz] = FWD4[rot];
+    return { x: Math.floor(g.body.x) + fx * 6 - fz, z: Math.floor(g.body.z) + fz * 6 + fx, rot };
+  }
+  /** The creative Rides tab's "Build a coaster here" button (host or single player). */
+  buildHere(): boolean {
+    const g = this.game;
+    if (this.puppet) { this.say('Only the host can build a coaster.', true); return false; }
+    const s = this.coasterSpot(), r = this.buildCoaster(s.x, s.z, s.rot);
+    if (typeof r === 'string') { this.say(r, true); return false; }
+    sfx.place('stone'); synthTone(523, 0.08, 0.15, 'triangle'); synthTone(784, 0.12, 0.15, 'triangle', 0, 0.09);
+    this.say('Built a coaster! Hop in the cart 🎢', true);
+    g.ui.hud();
+    return true;
+  }
   /**
-   * Builds a test coaster next to you: a hilltop start, a drop, a runway with Zoom Track, a vertical loop, a corkscrew
-   * loop (it moves sideways as it goes round), then Stop Track at the end. Returns its key spots.
+   * Builds the test coaster: a station on a hilltop (a ladder up its back, steps down beside the drop) with a Cart
+   * waiting, the drop, a runway with Zoom Track, a vertical loop, a corkscrew loop (it shifts sideways as it goes
+   * round), then Stop Track at the end; a short siding beside the runway holds a Puffer Engine with two Carts.
+   * (X, Z) is the first track cell, `rot` the way the ride runs (0 +x, 1 +z, 2 -x, 3 -z); the rest of it lies to the
+   * right. It clears a box (about 70 x 9 x 14) for the track, stands on stone supports filled down to the ground, and
+   * every block goes through World.set, so it saves and reaches friends like any edit. Host or single player.
+   * Returns its key spots, or why it couldn't be built (a chest, a portal, a friend or a cart in the way, deep water).
    */
-  demo(at?: [number, number, number]) {
-    if (!import.meta.env.DEV) return null;
+  buildCoaster(X: number, Z: number, rot: number, atY?: number): CoasterSpots | string {
     const g = this.game, w = g.world;
-    const X = at?.[0] ?? Math.floor(g.body.x) + 3, Z = at?.[2] ?? Math.floor(g.body.z) + 3;
-    for (let cx = Math.floor((X - 2) / 16); cx <= Math.floor((X + 70) / 16); cx++) for (let cz = Math.floor((Z - 3) / 16); cz <= Math.floor((Z + 9) / 16); cz++) w.load(cx, cz);
-    let top = 0;
-    for (let x = X - 1; x <= X + 66; x += 3) for (let z = Z - 1; z <= Z + 6; z += 2) top = Math.max(top, w.surface(x, z));
-    const Y = at?.[1] ?? Math.min(58, top + 3);
-    // clear the space and lay a deck
-    for (let x = X - 1; x <= X + 66; x++) for (let z = Z - 1; z <= Z + 6; z++) {
-      for (let y = Y; y <= Y + 13; y++) if (w.get(x, y, z)) w.set(x, y, z, 0);
+    const [fx, fz] = FWD4[rot & 3], rx = -fz, rz = fx;
+    const WX = (x: number, z: number) => X + x * fx + z * rx, WZ = (x: number, z: number) => Z + x * fz + z * rz;
+    /** A local direction (DV index) turned into the world's. */
+    const turn = (d: number) => {
+      const v = DV[d], a = v[0] * fx + v[2] * rx, b = v[0] * fz + v[2] * rz;
+      return DV.findIndex(u => u[0] === a && u[1] === v[1] && u[2] === b);
+    };
+    // the box it takes, local: x -3..66 (ladder, station .. buffer), z -2..6, 14 high
+    const X0 = -3, X1 = 66, Z0 = -2, Z1 = 6, TALL = 14;
+    const ax = [WX(X0, Z0), WX(X1, Z1)], az = [WZ(X0, Z0), WZ(X1, Z1)];
+    const minX = Math.min(...ax), maxX = Math.max(...ax), minZ = Math.min(...az), maxZ = Math.max(...az);
+    for (let cx = Math.floor(minX / 16); cx <= Math.floor(maxX / 16); cx++) for (let cz = Math.floor(minZ / 16); cz <= Math.floor(maxZ / 16); cz++) w.load(cx, cz);
+    // its height: the ground at the station (tree trunks and leaves don't count; they're cleared away)
+    const ground = (x: number, z: number) => {
+      for (let y = H - 1; y > 0; y--) { const id = w.get(x, y, z); if (isSolid[id] && !TREE.has(id)) return y; }
+      return 0;
+    };
+    let Y = atY ?? 0;
+    if (atY === undefined) {
+      let top = 0;
+      for (let x = X0; x <= 12; x++) for (let z = Z0; z <= 1; z++) top = Math.max(top, ground(WX(x, z), WZ(x, z)));
+      Y = Math.max(4, Math.min(H - TALL - 2, top + 1));
     }
+    // things it mustn't wreck
+    let wet = 0;
+    for (let x = minX; x <= maxX; x++) for (let z = minZ; z <= maxZ; z++) for (let y = Y - 1; y < Y + TALL; y++) {
+      const id = w.get(x, y, z);
+      if (!id) continue;
+      if (KEEP.has(id) || STORAGE[id] || block(id).hardness < 0) return 'There\'s a chest or something special in the way. Try another spot!';
+      if (id === B.water || block(id).wet) wet++;
+    }
+    if (wet > 40) return 'Too much water here. Try it on dry land!';
+    const inBox = (x: number, y: number, z: number) => x >= minX - 0.3 && x <= maxX + 1.3 && z >= minZ - 0.3 && z <= maxZ + 1.3 && y >= Y - 2 && y <= Y + TALL;
+    for (const o of g.others.values()) if ((o.dim ?? 0) === g.dim && inBox(o.x, o.y, o.z)) return 'A friend is standing there. Try another spot!';
+    if (this.allCars().some(c => inBox(c.pos.x, c.pos.y, c.pos.z))) return 'There\'s a cart in the way. Try another spot!';
+    if (inBox(g.body.x, g.body.y, g.body.z)) return 'Step back a little first!';
+
+    // every change goes through World.set (saved, and sent to friends); send them in batches
+    let n = 0;
+    const put = (x: number, y: number, z: number, id: number, meta = 0) => { if (w.set(x, y, z, id, meta) && ++n % 800 === 0) g.net?.flush(); };
+    const L = (x: number, y: number, z: number, id: number, meta = 0) => put(WX(x, z), Y + y, WZ(x, z), id, meta);
+    const solidAt = (x: number, y: number, z: number) => isSolid[w.get(WX(x, z), Y + y, WZ(x, z))] === 1;
+    /** Stone from under (x, y, z) down to the ground, so it stands on any land (and over water). */
+    const fillDown = (x: number, y: number, z: number) => { for (let k = y - 1, i = 0; Y + k > 0 && i < 40 && !solidAt(x, k, z); k--, i++) L(x, k, z, B.stone_bricks); };
+    // clear the box, and anything that would fall into it
+    for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {
+      for (let y = 0; y < TALL; y++) if (w.get(WX(x, z), Y + y, WZ(x, z))) L(x, y, z, 0);
+      for (let y = TALL; Y + y < H && block(w.get(WX(x, z), Y + y, WZ(x, z))).gravity; y++) L(x, y, z, 0);
+    }
+
+    // a way in: trunks and leaves between you and the ladder go too
+    for (let x = -6; x < X0; x++) for (let z = -2; z <= 0; z++) for (let y = 0; y < 4; y++) if (TREE.has(w.get(WX(x, z), Y + y, WZ(x, z)))) L(x, y, z, 0);
+
     const cells: { x: number; y: number; z: number; m: number; ends: [number, number, number][] }[] = [];
-    // ends as [dir, mount, rise]
-    const add = (x: number, y: number, z: number, m: number, ends: [number, number, number][]) => cells.push({ x: X + x, y: Y + y, z: Z + z, m, ends });
+    // ends as [dir, mount, rise], all local
+    const add = (x: number, y: number, z: number, m: number, ends: [number, number, number][]) => cells.push({ x, y, z, m, ends });
     const PX = 0, NX = 1, PY = 2, NY = 3, PZ = 4, NZ = 5, F = NY, C = PY;
     const flat = (x0: number, x1: number, y: number, z: number) => { for (let x = x0; x <= x1; x++) add(x, y, z, F, [[NX, F, 0], [PX, F, 0]]); };
     // 1. hilltop start and the drop
@@ -1129,34 +1209,98 @@ export class Carts {
     add(45, 0, 4, F, [[PY, NX, 0], [PX, F, 0]]);
     // 5. home straight with Stop Track at the end, and a buffer
     flat(46, 64, 0, 4);
+    // 6. the siding beside the runway (not joined to the ride), for the engine and its carts
+    flat(12, 24, 0, 3);
     const boostAt = new Set([`13,0`, `14,0`, `26,0`, `27,0`, `40,1`, `41,1`, `50,4`]), brakeAt = new Set([59, 60, 61, 62, 63, 64].map(x => `${x},4`));
-    const railIds = new Map<string, number>();
     for (const c of cells) {
-      // find the shape with these ends
+      // the shape with these ends, turned to face the way the ride runs
+      const want = c.ends.map(([d, m, r]) => [turn(d), turn(m), r] as [number, number, number]), mount = turn(c.m);
       let meta = -1;
       for (let s = 0; s < SHAPES && meta < 0; s++) {
-        const m = railMeta(c.m, s), e = railEnds(m)!;
+        const m = railMeta(mount, s), e = railEnds(m)!;
         const match = (a: { d: number; m: number; r: number }, b: [number, number, number]) => a.d === b[0] && a.m === b[1] && a.r === b[2];
-        if ((match(e[0], c.ends[0]) && match(e[1], c.ends[1])) || (match(e[0], c.ends[1]) && match(e[1], c.ends[0]))) meta = m;
+        if ((match(e[0], want[0]) && match(e[1], want[1])) || (match(e[0], want[1]) && match(e[1], want[0]))) meta = m;
       }
-      if (meta < 0) { console.warn('demo: no shape for', c); continue; }
-      const rx = c.x - X, rz = c.z - Z, key = `${rx},${rz}`;
-      const id = c.y === Y && boostAt.has(key) ? B.boost_rail : c.y === Y && brakeAt.has(key) ? B.brake_rail : B.rail;
-      railIds.set(`${c.x},${c.y},${c.z}`, 1);
-      // its supports: stone bricks under the track, polished slate for the loops' walls and ceilings
+      if (meta < 0) { console.warn('coaster: no shape for', c, rot); continue; }
+      const key = `${c.x},${c.z}`, x = WX(c.x, c.z), y = Y + c.y, z = WZ(c.x, c.z);
+      const id = c.y === 0 && boostAt.has(key) ? B.boost_rail : c.y === 0 && brakeAt.has(key) ? B.brake_rail : B.rail;
+      // its supports: stone bricks under the track (down to the ground), polished slate for the loops' walls and ceilings
       const ends = railEnds(meta)!;
       const sup = [meta & 7, ...(ends[1].m !== (meta & 7) ? [ends[1].m] : []), ...(ends[0].m !== (meta & 7) ? [ends[0].m] : [])];
       for (const s of sup) {
-        const sx = c.x + DV[s][0], sy = c.y + DV[s][1], sz = c.z + DV[s][2];
-        if (!isSolid[w.get(sx, sy, sz)]) w.set(sx, sy, sz, c.y === Y && s === NY ? B.stone_bricks : B.polished_slate);
+        const sx = x + DV[s][0], sy = y + DV[s][1], sz = z + DV[s][2];
+        if (!isSolid[w.get(sx, sy, sz)]) put(sx, sy, sz, c.y === 0 && s === NY ? B.stone_bricks : B.polished_slate);
+        if (c.y === 0 && s === NY) fillDown(c.x, -1, c.z);
       }
-      w.set(c.x, c.y, c.z, id, meta);
+      put(x, y, z, id, meta);
     }
-    // the hill's tower under the slopes, and a buffer block at the end
-    for (let x = 0; x <= 11; x++) { const ty = x <= 3 ? 8 : 7 - (x - 4); for (let y = 0; y < ty; y++) if (!w.get(X + x, Y + y, Z)) w.set(X + x, Y + y, Z, B.stone_bricks); }
-    w.set(X + 65, Y, Z + 4, B.iron_block);
-    const spot = (x: number, y: number, z: number) => [X + x, Y + y, Z + z];
-    return { start: spot(1, 8, 0), runway: spot(16, 0, 0), loop: spot(34, 0, 0), loopTop: spot(36, 4, 0), cork: spot(45, 0, 1), end: spot(60, 0, 4), y: Y, x: X, z: Z };
+    // the hill's tower under the slopes, with steps beside it down to the runway (they climb toward the station)
+    const stepMeta = STEP_CLIMB.findIndex(([a, b]) => a === -fx && b === -fz);
+    for (let x = 0; x <= 11; x++) {
+      const ty = x <= 3 ? 8 : 7 - (x - 4);
+      for (let y = 0; y < ty; y++) if (!solidAt(x, y, 0)) L(x, y, 0, B.stone_bricks);
+      fillDown(x, 0, 0);
+      if (x >= 4) { for (let y = 0; y < ty; y++) L(x, y, -1, B.stone_bricks); L(x, ty, -1, B.oak_steps, stepMeta); fillDown(x, 0, -1); }
+    }
+    for (const x of [12, 13]) { if (!solidAt(x, -1, -1)) L(x, -1, -1, B.stone_bricks); fillDown(x, -1, -1); }
+    // the station: a plank deck beside the start, a fence along its edge and behind the track's end, a ladder up its back
+    for (let x = -1; x <= 3; x++) {
+      for (let y = 0; y < 7; y++) L(x, y, -1, B.stone_bricks);
+      L(x, 7, -1, B.oak_planks); fillDown(x, 0, -1);
+      L(x, 8, -2, B.fence);
+    }
+    for (let y = 0; y < 8; y++) L(-1, y, 0, B.stone_bricks);
+    fillDown(-1, 0, 0);
+    L(-1, 8, 0, B.fence);
+    const ladder = torchMetaFor(fx, fz);
+    for (let y = 7; Y + y > 0 && !(y < 0 && solidAt(-2, y, -1)); y--) L(-2, y, -1, B.ladder, ladder);
+    L(65, 0, 4, B.iron_block);
+    g.net?.flush();
+    // a Cart waiting at the station, and a Puffer Engine with two Carts on the siding
+    const spot = (x: number, y: number, z: number): [number, number, number] => [WX(x, z), Y + y, WZ(x, z)];
+    const ahead: [number, number, number] = [fx, 0, fz];
+    const cart = this.spawnTrain([0], ...spot(1, 8, 0), ahead);
+    const engine = this.spawnTrain([2, 0, 0], ...spot(22, 0, 3), ahead);
+    return {
+      start: spot(1, 8, 0), runway: spot(16, 0, 0), loop: spot(34, 0, 0), loopTop: spot(36, 4, 0), cork: spot(45, 0, 1), end: spot(60, 0, 4),
+      siding: spot(22, 0, 3), y: Y, x: X, z: Z, rot: rot & 3, cart: cart?.id ?? -1, engine: engine?.id ?? -1, edits: n,
+    };
+  }
+  /** New cars on the track at a cell, the first facing along `ahead`, the rest lined up behind it (one train). */
+  private spawnTrain(kinds: CartKind[], x: number, y: number, z: number, ahead: [number, number, number]): Car | null {
+    const path = pathAt(this.game.world, x, y, z);
+    if (!path) return null;
+    sample(path, path.total / 2, tmp);
+    const dir: 1 | -1 = tmp.t[0] * ahead[0] + tmp.t[1] * ahead[1] + tmp.t[2] * ahead[2] >= 0 ? 1 : -1;
+    const cars = kinds.map(k => this.makeCar(k));
+    cars[0].tp = { x, y, z, s: path.total / 2, dir };
+    const tr: Train = { cars, v: 0 };
+    this.lineUp(tr);
+    for (const c of cars) this.place(c);
+    this.trains.push(tr);
+    return cars[0];
+  }
+  /** Dev: builds the test coaster beside you (at: its start; rot: 0 +x .. 3 -z). Returns its key spots. */
+  demo(at?: [number, number, number], rot = 0) {
+    if (!import.meta.env.DEV) return null;
+    const g = this.game, [fx, fz] = FWD4[rot & 3];
+    const X = at?.[0] ?? Math.floor(g.body.x) + fx * 6 - fz * 3, Z = at?.[2] ?? Math.floor(g.body.z) + fz * 6 + fx * 3;
+    return this.buildCoaster(X, Z, rot, at?.[1]);
+  }
+  /** Dev: follows the track both ways from a cell; how many cells it joins and the ends that join nothing. */
+  walkTrack(x: number, y: number, z: number) {
+    if (!import.meta.env.DEV) return null;
+    const w = this.game.world, seen = new Set<string>(), loose: number[][] = [], todo = [[x, y, z]];
+    while (todo.length) {
+      const [cx, cy, cz] = todo.pop()!, k = `${cx},${cy},${cz}`;
+      if (seen.has(k) || !isRail(w.get(cx, cy, cz))) continue;
+      seen.add(k);
+      for (const e of [0, 1] as const) {
+        const nb = neighbour(w, cx, cy, cz, w.getMeta(cx, cy, cz), e);
+        if (nb) todo.push([nb.x, nb.y, nb.z]); else loose.push([cx, cy, cz, e]);
+      }
+    }
+    return { cells: seen.size, loose };
   }
   /** Dev: every car's state. */
   debug() {

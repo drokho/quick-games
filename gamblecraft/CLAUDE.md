@@ -221,9 +221,18 @@ Minecraft names, textures, mobs or exact recipes.
   quaternion, velocity, rider player id, fuel, throttle, speed; guests ease toward it, ahead by its velocity); guests ->
   host `['in'|'out'|'thr'|'hit'|'fuel'|'cut', id, ...]` and `['place', kind, x, y, z, dir]`; a cart a guest breaks comes
   back as `['drop', items, x, y, z]`. Net adds `myId`. Recipes (Useful): 8 track (iron, sticks), 6 Zoom (gold, spark dust),
-  4 Stop (iron, cobble), Cart, Chest Cart, Puffer Engine; creative tab **Rides**. Dev: `__gc.game.carts.demo()` builds a test
-  coaster beside you (hill, Zoom runway, a vertical loop, a corkscrew loop, Stop Track) and returns its spots;
-  `.spawn(kind, x, y, z, dir)`, `.board(id)`, `.setSpeed(id, v)`, `.frozen`, `.debug()`.
+  4 Stop (iron, cobble), Cart, Chest Cart, Puffer Engine; creative tab **Rides**, with a **🎢 Build a coaster here** button
+  (creative, host or single player; hidden for guests) -> `Carts.buildHere` -> `buildCoaster(X, Z, rot, Y?)`: the test
+  coaster (99 joined cells: a hilltop station with a Cart waiting, a ladder up its back and oak steps down beside the drop,
+  Zoom runway, a vertical loop, a corkscrew loop, Stop Track, an iron buffer) plus a 13-cell siding with a Puffer Engine and
+  2 Carts. `coasterSpot()` puts its start 6 ahead, turned to the nearest of 4 ways you look (`FWD4`; the ride lies to the
+  right). It lays the local plan through `turn()` (local dirs/mounts -> world) and picks each meta by matching `railEnds`,
+  clears a box (local x -3..66, z -2..6, 14 high; plus sand/gravel above, and tree blocks on the way to the ladder),
+  puts stone under the track filled down to the ground (`fillDown`, max 40), and gives up with a toast for chests,
+  furnaces, stoves, beds, storage furniture, unbreakable blocks, >40 water cells, a friend or a cart in the box. Every
+  block goes through `World.set` (so saved and sent to friends like any edit; `net.flush()` every 800). Dev:
+  `__gc.game.carts.demo(at?, rot?)` builds it beside you and returns its spots; `.walkTrack(x, y, z)` counts joined
+  cells and loose ends; `.spawn(kind, x, y, z, dir)`, `.board(id)`, `.setSpeed(id, v)`, `.frozen`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural art, see **Block textures** below); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped

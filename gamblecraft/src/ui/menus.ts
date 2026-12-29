@@ -402,8 +402,12 @@ export class Menus implements GameUI {
     const body = this.panel('Every Block', 'creative', true);
     const tabs = el('div', 'chips', body);
     const grid = el('div', 'cgrid', body);
+    // Rides: a button that builds the test coaster in front of you (carts.ts buildHere; host or single player only)
+    const coaster = el('button', 'btn green coasterbtn', body, '🎢 Build a coaster here');
+    coaster.onclick = () => { sfx.click(); this.closeMenu(true); g.carts.buildHere(); };
     const draw = () => {
       tabs.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', (c as HTMLElement).dataset.g === this.ctab));
+      coaster.style.display = this.ctab === 'Rides' && g.creative && !g.net?.isGuest ? '' : 'none';
       grid.innerHTML = '';
       for (const id of CREATIVE[this.ctab]) {
         const t = el('div', 'slot ctile', grid);
