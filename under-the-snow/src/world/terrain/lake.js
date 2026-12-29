@@ -111,7 +111,7 @@ function update(dt) {
   L.crackT = Math.max(0, L.crackT - dt); L.crackSfx -= dt;
   if (!F.playing || dropping()) return;
   if (out && G.started) {
-    G.warm = Math.max(0, G.warm - L.opts.chill * (G.sled && G.sled.on ? LAKE.engine : 1) * dt);
+    if (!G.cocoon) G.warm = Math.max(0, G.warm - L.opts.chill * (G.sled && G.sled.on ? LAKE.engine : 1) * dt);
     if (!L.told && !G.sled) { L.told = true; note('The frozen lake. Bare ice takes no footprints. The dark patches are thin ice: WALK on one and it cracks loudly. Creep across them.'); }
   }
   // thin ice: walking on it (not creeping) cracks it, and that carries a long way

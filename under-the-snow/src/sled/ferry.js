@@ -29,6 +29,7 @@ import { terrainLayout, terrainShape } from '../world/terrain/index.js';
 import { onIce } from '../world/terrain/lake.js';
 import { coverOff, drawCover, drawCoverFlat, drawPoles, drawRoad } from './places.js';
 import { drawFall, drawSledAt, fallHeight, prewarmSled } from './art.js';
+import { easeEarly, easeHold } from './ease.js';
 import { SLED, landing, strew, throwRider } from './ride.js';
 
 export const FERRY = {
@@ -51,9 +52,10 @@ export const FERRY = {
 //   home [x, y as shares of the map, +-x, +-y]   start: what the machine is found in (sled/places.js), side and down: how far from
 //   home it is, land: how far beyond it you come down   first: [nearest, furthest] of the first person from home and [2] how far they
 //   are from the machine; ring: the others   apart: between people   huts, hutApart: the supply buildings   trees, groves, rocks
+//   lane: this far either side of the line from the machine to the first person and on home, nothing stands in the way
 //   road: a road through the wood, clear of trees   where: 'ice' or 'shore', where the people are on a lake
 export const PLAN = { home: [0.5, 0.45, 350, 150], start: 'garage', side: [250, 900], down: [1350, 1600], land: [400, 460], first: [1350, 2100, 1200], ring: [1750, 2800], apart: 1300, huts: [750, 2950], hutApart: 620,
-  trees: 720, groves: 40, rocks: 0.24, gap: 120, road: 0, where: null, nearStart: 420 };
+  trees: 720, groves: 40, rocks: 0.24, gap: 120, lane: 0, road: 0, where: null, nearStart: 420 };
 export const plan = () => ({ ...PLAN, ...((G.level && G.level.plan) || {}) });
 export const ferrying = () => !!G.sled && !!G.sled.ferry;
 // the one person who is with you: walking, riding or in the air (not one a leviathan has hold of)
@@ -137,7 +139,11 @@ export function makeFerryMap() {
     if (!away(x, y, 95) || !clear(x, y) || G.bumps.some(b => Math.hypot(b.x - x, b.y - y) < 170)) continue;
     G.bumps.push({ x, y, v: Math.random() });
   }
+  // (the first ride out and back, kept open: level 1)
+  const one = G.huts.find(h => h.role), near = (x, y, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - a.x - dx * k, y - a.y - dy * k); };
+  const door = one && { x: one.x, y: one.y + 90 };
   strew((x, y) => {
+    if (P.lane && door && (near(x, y, gar, door) < P.lane || near(x, y, door, pad) < P.lane)) return false;
     if (Math.hypot(x - pad.x, y - pad.y) < 340 || Math.hypot(x - start.x, y - start.y) < 90) return false;
     if (G.road && Math.abs(x - roadAt(y)) < 88) return false;
     if (Math.abs(x - gar.x) < 230 && y > gar.y - 170 && y < gar.y + 330) return false;                                     // the garage and the snow in front of it
@@ -215,11 +221,11 @@ export function passengerThrown(why, a, side) {
 }
 // A leviathan has caught the machine with someone behind you: it goes for them. False = it has you, as when you are alone.
 export function takesPassenger(b) {
-  const f = aboard(); if (!f || f.keep || G.seize ||        // (`keep` on someone in G.party: nothing ever takes them; you are thrown off together)
+  const f = aboard(); if (!f || f.keep || easeEarly() || G.seize ||        // (`keep` on someone in G.party: nothing ever takes them; you are thrown off together. Nor the first one on level 1)
      G.time - G.seizeAt <= SEIZE_GAP) return false;
   throwRider('monster', b); f.fall = null; f.aboard = false; f.x = b.x; f.y = b.y;
   seize(b, f);
-  if (G.seize) G.seize.t = -FERRY.hold;                   // (you have to get up first)
+  if (G.seize) G.seize.t = -easeHold(FERRY.hold);                   // (you have to get up first)
   return true;
 }
 const homeSpot = n => { const a = [2.45, 0.7, 2.0, 1.15, 2.9, 0.25][n % 6], far = wayOut() === 'truck' ? 1.24 : 1; return { x: G.pad.x + Math.cos(a) * 84 * far, y: G.pad.y + Math.sin(a) * 78 }; };

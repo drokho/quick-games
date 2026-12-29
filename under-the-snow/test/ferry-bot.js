@@ -2,7 +2,7 @@
 //   look: how far ahead it sees (seconds of travel); lapse: seconds between moments of not looking; use: tools; draw: rides round to
 //   pull leviathans off the repair; stay: () => true while it should stand still.
 window.ferryBot = (o = {}) => {
-  const look = o.look || 1.25; let chill = false, blind = 0, last = 0, bAt = -9, lAt = -9, off = 0, offT = 0, goal = null, ang = 0;
+  const look = o.look || 1.25; let chill = false, blind = 0, last = 0, bAt = -9, lAt = -9, off = 0, offT = 0, goal = null, ang = 0, round = null;
   const R = o => (o.rock ? 10.5 : 5.5) * o.s, doorX = h => h.x + ({ shed: -0.19, radio: -0.19 }[h.kind] || 0);
   __test.setMove(() => {
     const G = __G, s = G.sled, p = G.player; if (!s || G.mode !== 'play') return null;
@@ -46,13 +46,17 @@ window.ferryBot = (o = {}) => {
     const home = with_ || !out.length;
     if (!s.on) {
       const c = G.cocoons.find(c => !c.freed && Math.hypot(c.x - p.x, c.y - p.y) < 130);
-      if (G.warm < 22) chill = true; else if (G.warm > 80) chill = false;
-      if (c && !with_ && (chill || (hunt && nd < 150))) { const a = Math.atan2(p.y - c.y, p.x - c.x) + 0.5, k = nb && nd < 200 ? Math.atan2(p.y - nb.y, p.x - nb.x) : a; return steer(p.x + Math.cos(nd < 200 ? k : a) * 90, p.y + Math.sin(nd < 200 ? k : a) * 90, chill ? 1 : 0.3, 5, 90); }
+      if (G.warm < 22 && !o.literal) chill = true; else if (G.warm > 80) chill = false;
+      if (c && !with_ && (chill || (hunt && nd < 150 && !o.literal))) { const a = Math.atan2(p.y - c.y, p.x - c.x) + 0.5, k = nb && nd < 200 ? Math.atan2(p.y - nb.y, p.x - nb.x) : a; return steer(p.x + Math.cos(nd < 200 ? k : a) * 90, p.y + Math.sin(nd < 200 ? k : a) * 90, chill ? 1 : 0.3, 5, 90); }
       if (c && !with_) return Math.hypot(c.x - p.x, c.y - p.y) < 10 ? null : to(c.x, c.y, 1);
       if (G.inside) { const h = G.inside; if (h.role && !h.found && !with_) return to(h.x, h.y); if (h.chest && !h.open) return to(h.x - 24, h.y - 14); const cx = doorX(h); return Math.abs(p.x - cx) > 3 && p.y < h.y + 40 ? to(cx, h.y + 14) : to(cx, h.y + 90); }
       const h = !with_ && G.huts.find(h => h.role && !h.found && Math.hypot(doorX(h) - p.x, h.y + 58 - p.y) < 130);
       if (h) { const cx = doorX(h); if (p.y < h.y + 36) return steer(h.x + (p.x < h.x ? -80 : 80), h.y + 90, 1, 5, 100); if (p.y < h.y + 50 && Math.abs(p.x - cx) > 9) return to(p.x, h.y + 70); return p.y > h.y + 46 && Math.abs(p.x - cx) > 3 ? to(cx, h.y + 56) : to(cx, h.y - 10); }
-      return steer(s.x, s.y, 1, 5, 150);
+      if (!o.literal) return steer(s.x, s.y, 1, 5, 150);
+      // on foot to the machine: round a building that stands between, by the side it is nearer to; the last bit straight (it may stand against a wall)
+      const b = G.huts.find(h => [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].some(k => Math.abs(p.x + (s.x - p.x) * k - h.x) < 50 && Math.abs(p.y + (s.y - p.y) * k - h.y) < 40));
+      if (b) { if (!round || round.h !== b) round = { h: b, sd: s.x + p.x >= 2 * b.x ? 1 : -1 }; const cx = b.x + round.sd * 72; return Math.abs(p.x - cx) > 10 && Math.abs(p.y - b.y) >= 38 ? (Math.abs(p.y - b.y) < 46 ? to(p.x + round.sd * 40, b.y + Math.sign(p.y - b.y) * 60) : to(cx, p.y)) : to(cx, s.y); }
+      round = null; return Math.hypot(s.x - p.x, s.y - p.y) < 130 ? to(s.x, s.y) : steer(s.x, s.y, 1, 5, 150);
     }
     if (with_ && !with_.aboard) return null;
     let tx, ty, near = 0;

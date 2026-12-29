@@ -24,6 +24,7 @@ import { capName } from './monsters/names.js';
 import { DROP_TIME, HP_MAX, PACE, dropping, movePlayer, startDrop, updateDeath, updateDrop, updateSteps, updateWarmth } from './party/player.js';
 import { prewarmMission } from './party/figure.js';
 import { raidSetup, updateRaid } from './raid/descent.js';
+import { easeJob } from './sled/ease.js';
 import { SLED, sledSetup, sledStep } from './sled/ride.js';
 import { updatePeople, updateTrain } from './party/train.js';
 import { ESCAPES, MONSTERS, PEOPLE } from './registry.js';
@@ -84,7 +85,7 @@ export function reset() {
   // what the people already saved give you (a level's `bonuses`: [{ type, count }], set by src/meta/); see G.bonus in core/state.js
   G.bonus = { speed: 1, fixTime: 1, medicEvery: 1, lures: 0, boosts: 0, shows: {} };
   for (const b of current.bonuses || []) { const k = PEOPLE[b.type]; if (k && k.benefit) k.benefit.apply(G.bonus, b.count); }
-  G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts;
+  G.fix.total = Math.round(G.fix.total * G.bonus.fixTime * 10) / 10; G.lures += G.bonus.lures; G.boosts += G.bonus.boosts; G.fix.total = easeJob(G.fix.total);
   G.freed = [];                   // types broken out of a cocoon this mission (world/cocoons.js)
   resetLosses(); resetRadio();   // nobody taken, no pickup called
   G.holes = []; G.dig = null; G.digging = false; G.dug = 0; G.sticks = stock.sticks || 0; G.sq = null; G.finds = []; G.digLog = [];
@@ -184,6 +185,7 @@ function endMission(outcome, extra) {
     parts: { ...G.partsGot },                         // parts picked up (banked only if you got out)
     page: !!(G.page && G.page.found),                 // this level's page was found (kept whatever the outcome)
     used: { ...G.used },
+    home: G.party.filter(f => f.safe).length,         // how many were back at the way out (on the snowmobile)
     by: outcome === 'died' && G.jaws ? G.jaws.type : null,   // the kind of monster that caught you (for the result's title)
     people: G.roles.map(r => ({ id: r.id, type: r.id, status: lostIds.includes(r.id) ? 'taken' : escaped && withYou.includes(r.id) ? 'saved' : 'left' })),
     sled: G.sled && !G.sled.ferry && !G.sled.raid ? { cabins: G.huts.filter(h => h.open).length, of: G.huts.length, crashes: G.sled.crashes, far: Math.round(G.sled.far / 10) } : undefined,   // a supply run (meta/sled/index.js)

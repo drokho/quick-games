@@ -50,16 +50,23 @@ let n = 0, fails = 0; const check = (name, ok, x) => { n++; if (!ok) fails++; co
       const t0 = await p.evaluate(() => __G.time), on = await p.on_(() => __G.sled.on && __G.party[0].aboard, 9000); check('crash: you both get back on', on, await p.evaluate(t => +(__G.time - t).toFixed(1), t0));
     }),
     part('taken', async p => {
-      await p.go({ with: 'medic' }); const hit = () => p.evaluate(() => { const G = __G, m = G.beasts[0]; G.seizeAt = -999; m.x = G.player.x; m.y = G.player.y; m.hist = []; __test.grab(); return { seize: !!G.seize, on: G.sled.on, hp: G.hp, fall: !!G.sled.fall }; });
+      await p.go({ with: 'medic', safe: ['pilot'] }); const hit = () => p.evaluate(() => { const G = __G, m = G.beasts[0]; G.seizeAt = -999; m.x = G.player.x; m.y = G.player.y; m.hist = []; __test.grab(); return { seize: !!G.seize, on: G.sled.on, hp: G.hp, fall: !!G.sled.fall }; });
       const a = await hit(); check('taken: a leviathan goes for the passenger, and you are thrown clear', a.seize && !a.on && a.hp === 100 && a.fall, a);
-      await p.on_(() => !__G.sled.fall); const left = await p.evaluate(() => +(3 - __G.seize.t).toFixed(1)); check('taken: once you are up there are close to 3 seconds left', left > 2.5 && left < 3.3, left);
-      await p.evaluate(() => __test.throwLure()); check('taken: a noisemaker makes it let go', await p.on_(() => !__G.seize && __G.saves === 1 && __G.lost.length === 0, 4000)); await back(p); check('taken: and the medic gets back on with you', await p.on_(() => __G.sled.on && __G.party[0].aboard, 12000));
+      await p.on_(() => !__G.sled.fall); const left = await p.evaluate(() => +(3 - __G.seize.t).toFixed(1)); check('taken: once you are up there are close to 4 seconds left (3 on the other levels)', left > 3.6 && left < 4.6, left);
+      await p.evaluate(() => __test.throwLure()); check('taken: a noisemaker makes it let go', await p.on_(() => !__G.seize && __G.saves === 1 && __G.lost.length === 0, 4000)); await back(p); check('taken: and the medic gets back on with you', await p.on_(() => __G.sled.on && __G.party.find(f => f.role.id === 'medic').aboard, 12000));
       await p.evaluate(() => { __G.lure = __G.shot = null; }); await hit(); await p.evaluate(() => __test.setMove(() => null)); check('taken: too late, and the medic is dragged away', await p.on_(() => __G.lost.includes('medic') && !__G.haul, 12000));
-      const c = await p.evaluate(() => ({ party: __G.party.length, away: __G.away.length })); check('taken: the leviathan is gone with them for a while', c.party === 0 && c.away === 1, c);
+      const c = await p.evaluate(() => ({ party: __G.party.filter(f => !f.safe).length, away: __G.away.length })); check('taken: the leviathan is gone with them for a while', c.party === 0 && c.away === 1, c);
     }),
     part('alone', async p => {
-      await p.go({}); const a = await p.evaluate(() => { const G = __G, m = G.beasts[0]; m.x = G.player.x; m.y = G.player.y; __test.grab(); return { hp: G.hp, on: G.sled.on }; }); check('alone: a catch costs health and throws you, as on a supply run', a.hp === 76 && !a.on, a);
+      await p.go({ safe: ['pilot'] }); const a = await p.evaluate(() => { const G = __G, m = G.beasts[0]; m.x = G.player.x; m.y = G.player.y; __test.grab(); return { hp: G.hp, on: G.sled.on }; }); check('alone: a catch costs health and throws you, as on a supply run', a.hp === 86 && !a.on, a);
       await p.on_(() => !__G.sled.fall); await p.evaluate(() => { __G.safe = 0; __G.hp = 5; __test.grab(); }); check('alone: the last one ends the mission', await p.on_(() => __G.mode === 'meta', 9000) && await p.evaluate(() => __test.meta.lastChange().outcome === 'died'));
+    }),
+    part('gentle', async p => {
+      await p.go({ with: 'medic' }); const a = await p.evaluate(async () => { const G = __G, m = G.beasts[0], out = []; for (let i = 0; i < 12; i++) { G.safe = 0; G.seizeAt = -999; G.sled.on = true; G.sled.fall = null; G.party[0].aboard = true; G.party[0].fall = null; m.x = G.player.x; m.y = G.player.y; m.fed = false; __test.grab(); out.push(G.hp); } G.warm = 1; await new Promise(r => setTimeout(r, 500)); return { out, warm: Math.round(G.warm), seize: !!G.seize, mode: G.mode }; });
+      check('gentle: until the first person is back a leviathan knocks you off, but cannot end it or take your passenger, and nor can the cold', a.mode === 'play' && !a.seize && a.out[0] === 90 && a.out[11] === 30 && a.warm >= 9, a);
+      const b = await p.evaluate(() => { const G = __G, lv = __test.LEVELS; return { one: G.fix.total, eased: lv.map(l => !!l.ease) }; }); check('gentle: only on level 1, and the repair there is shorter', b.one === 18 && b.eased.join() === 'true,false,false,false,false', b);
+      const c = await p.evaluate(() => { const M = __test.meta, r = []; for (const t of [0, 1, 2, 5]) { const s = M.save(); s.levels['level-1'] = { saved: [], taken: [], tries: t, escapes: 0, bestTime: 0 }; M.play('level-1'); r.push(__G.level.easeN + ':' + __G.fix.total); } const s = M.save(); s.levels['level-1'].escapes = 1; M.play('level-1'); r.push('' + __G.level.easeN); return r; });
+      check('gentle: each time it is lost it is a little easier, up to three times, and not once it has been beaten', c.join() === '0:18,1:17,2:15,3:14,0', c);
     }),
     part('frozen', async p => { await p.go({ with: 'mech', safe: ['pilot'] }); await p.evaluate(() => { __G.warm = 1; __G.sled.on = false; __G.party.forEach(f => { f.aboard = false; }); __G.player.x += 30; }); check('frozen: the cold ends it, and nobody is saved', await p.on_(() => __G.mode === 'meta', 9000) && await p.evaluate(() => __test.meta.lastChange().outcome === 'froze' && __test.meta.save().levels['level-1'].saved.length === 0)); }),
     part('one', async p => {
@@ -82,7 +89,7 @@ let n = 0, fails = 0; const check = (name, ok, x) => { n++; if (!ok) fails++; co
     part('reload', async p => {
       await p.go({ with: 'medic', safe: ['pilot'] }); const a = await p.evaluate(() => { __test.midsave.now(); const s = __G.sled; return { x: s.x | 0, y: s.y | 0, n: __G.scenery.length, g: [__G.garage.x | 0, __G.garage.open] }; }); await p.waitForTimeout(300); await p.boot(); await p.click('#start'); await p.waitForTimeout(400); const ask = await p.textContent('#resumeAskText'); await p.click('#resumeYes'); await p.waitForTimeout(500);
       const r = await p.evaluate(() => { const G = __G, s = G.sled; return { x: s.x | 0, y: s.y | 0, n: G.scenery.length, g: [G.garage.x | 0, G.garage.open], on: s.on, who: G.party.map(f => f.role.id + (f.safe ? '+' : f.aboard ? '^' : '')).sort(), mode: G.mode }; });
-      check('reload: Continue is back on the machine with the medic behind you and the pilot safe', r.mode === 'play' && r.on && r.who.join() === 'medic^,pilot+' && r.n > 800 && r.g.join() === a.g.join() && Math.hypot(r.x - a.x, r.y - a.y) < 60, { ask, a, r });
+      check('reload: Continue is back on the machine with the medic behind you and the pilot safe', r.mode === 'play' && r.on && r.who.join() === 'medic^,pilot+' && r.n > 400 && r.g.join() === a.g.join() && Math.hypot(r.x - a.x, r.y - a.y) < 60, { ask, a, r });
     }),
     part('maps', async p => {
       const r = await p.evaluate(async () => { __test.autoDismiss = true; const out = { bad: [], home: [], near: [], first: [], coc: [], trees: [] }; const s = __test.meta.save(); s.tut.done = true;

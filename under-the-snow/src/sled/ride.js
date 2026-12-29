@@ -36,6 +36,7 @@ import { raidBlocks } from '../raid/descent.js';
 import { gateLean } from '../raid/sleds.js';
 import { capName, theName } from '../monsters/names.js';
 import { FERRY, aboard, boarding, drawFerryFlat, drawFerryUp, ferryPlate, ferrySetup, ferryStep, ferrying, garageStops, gotOff, gotOn, inGarage, passengerThrown, passengerStep, rider, within } from './ferry.js';
+import { easeChase, easeCrash, easeDaze, easeRest, easeRun } from './ease.js';
 import { drawFall, drawSledAt, drawSledKnocked, drawSledShadow, fallHeight, lampAt } from './art.js';
 
 export const SLED = {
@@ -221,7 +222,7 @@ function strikes() {
 }
 function collide(q) {
   const s = G.sled, into = -(s.vx * q.nx + s.vy * q.ny);
-  if (into > SLED.crashAt) { throwRider(q.h ? 'building' : q.tree ? 'tree' : 'rock'); return; }
+  if (into > easeCrash(SLED.crashAt)) { throwRider(q.h ? 'building' : q.tree ? 'tree' : 'rock'); return; }
   // a slow knock, or a glancing one: it is turned aside along whatever it hit
   if (into > 34 && s.bumpT <= 0) { s.bumpT = 0.4; sfx.thump(); G.shake = Math.max(G.shake, 2 + into / 30); buzz('light'); crack(s.x - q.nx * 8, s.y - q.ny * 8, 3, 60); }
   s.vx += q.nx * (into + 14); s.vy += q.ny * (into + 14);
@@ -256,7 +257,7 @@ export function throwRider(why, by) {
   if (s.ferry || s.raid) passengerThrown(why, a, side);
   G.boost = 0; prewarm('player');
   // whatever hit you needs a while to come round again, and the others lose you for a moment: time to get back on
-  for (const b of G.beasts) { const d = dist(b, s); b.run = 0; if (b.type !== 'leviathan') { MONSTERS[b.type].daze(b); if (b.type === 'tracker') b.blind = Math.max(b.blind, SLED.daze); continue; } b.daze = Math.max(b.daze || 0, SLED.daze + (caught && d < 110 ? 2.5 : 0)); b.state = 'wander'; b.st = 0; b.strikeT = 0; if (d < 420) { const g = Math.atan2(b.y - s.y, b.x - s.x); b.wp = { x: clamp(s.x + Math.cos(g) * 280, 60, MAP_W - 60), y: clamp(s.y + Math.sin(g) * 280, 60, MAP_H - 60) }; b.wt = 4; } }
+  for (const b of G.beasts) { const d = dist(b, s); b.run = 0; if (b.type !== 'leviathan') { MONSTERS[b.type].daze(b); if (b.type === 'tracker') b.blind = Math.max(b.blind, SLED.daze); continue; } b.daze = Math.max(b.daze || 0, easeDaze(SLED.daze) + (caught && d < 110 ? 2.5 : 0)); b.state = 'wander'; b.st = 0; b.strikeT = 0; if (d < 420) { const g = Math.atan2(b.y - s.y, b.x - s.x); b.wp = { x: clamp(s.x + Math.cos(g) * 280, 60, MAP_W - 60), y: clamp(s.y + Math.sin(g) * 280, 60, MAP_H - 60) }; b.wt = 4; } }
   // (nothing can catch you while you are in the air and finding your feet)
   G.safe = Math.max(G.safe, SLED.tumble + SLED.up + (caught ? SAFE_TIME : 0.8));
   G.shake = 11; puff(s.x, s.y, 24, 160, 0.7); crack(s.x, s.y, 10, 140); if (!caught) sfx.thud(); noiseHit(1400, 1, 0.3, 0.25, 'lowpass'); buzz('heavy');
@@ -385,11 +386,11 @@ export function sledHunt(b, dt, dp) {
   const late = s.raid ? 0.6 : s.ferry ? 0.7 * G.party.length / (G.roles.length || 4) : clamp(G.time / 210, 0, 1);
   if (b.state === 'hunt') {
     b.run = (b.run || 0) + dt;
-    if (b.run > SLED.tire[0] + (SLED.tire[1] - SLED.tire[0]) * late) { b.run = 0; b.tired = SLED.rest[0] + (SLED.rest[1] - SLED.rest[0]) * late; return { deaf: true }; }
+    if (b.run > easeRun(SLED.tire[0] + (SLED.tire[1] - SLED.tire[0]) * late)) { b.run = 0; b.tired = easeRest(SLED.rest[0] + (SLED.rest[1] - SLED.rest[0]) * late); return { deaf: true }; }
   } else b.run = Math.max(0, (b.run || 0) - dt);
   // One speed, well under the machine's: flat out on open snow you leave it behind. It gains when you slow, turn hard, hit
   // something or stop. Staying out longer brings more of them, from more sides; never faster ones.
-  let speed = s.v < 60 ? SLED.creepUp : SLED.chase;
+  let speed = easeChase(s.v < 60 ? SLED.creepUp : SLED.chase, b);
   // roots and rock slow it: weave, and it falls back
   for (const o of G.scenery) { const dx = o.x - b.x, dy = o.y - b.y, R = solidR(o) + 8; if (dx < R && dx > -R && dy < R && dy > -R) { b.snag = 0.45; if (Math.random() < dt * 12) crack(b.x, b.y, 2, 90); break; } }
   b.snag = Math.max(0, (b.snag || 0) - dt);

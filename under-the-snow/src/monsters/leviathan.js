@@ -14,6 +14,7 @@ import { DIG_HEAR } from '../world/bumps.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { WAIT, keepOff, vigilSwim, waiting } from '../raid/vigil.js';
 import { LAKE, bareIce } from '../world/terrain/lake.js';
+import { easeChase, easeReact } from '../sled/ease.js';
 import { SLED, sledHunt } from '../sled/ride.js';
 
 export const CATCH_R = 14;           // how close its head has to get to grab someone
@@ -77,7 +78,7 @@ export const curveAt = table => { const k = curvePos(), i = Math.min(3, Math.flo
 export const lungeFrom = () => Math.ceil(LUNGE_FROM * (G.roles.length || 4) / 4);
 export const hearing = () => curveAt(CURVE.guess);
 export const listenTime = () => curveAt(CURVE.listen);
-export const reactTime = () => curveAt(CURVE.react);
+export const reactTime = () => easeReact(curveAt(CURVE.react));
 export const restTime = () => curveAt(CURVE.rest);
 export const huntSpeed = () => PLAYER_SPEED * curveAt(CURVE.speed) * partyEdge();
 export const huntTurn = () => curveAt(CURVE.turn);
@@ -124,7 +125,7 @@ function update(b, dt, heard) {
   if (forPad) b.camp = true;
   if (b.hunting || !fight) b.camp = false;
   const chase = ride && !ride.deaf && b.hunting ? ride : null;
-  const hs = chase ? chase.speed : huntSpeed() * (b.second ? SECOND_SPEED : 1), ht = chase ? chase.turn : huntTurn();
+  const hs = chase ? chase.speed : easeChase(huntSpeed() * (b.second ? SECOND_SPEED : 1), b), ht = chase ? chase.turn : huntTurn();
   let want, grip = 3.2;
   b.lungeCd -= dt; b.closeCd -= dt;
   if (calm) { want = vigilSwim(b, dt); grip = 3; }

@@ -189,7 +189,7 @@ Lays the level out and plays it; returns a promise of the result when the missio
 They run against a dev server (`npx vite --mode demo --port 4270`; `URL=` or the first argument for another address). Start a fresh server after editing: a page loaded across an edit can hold two copies of a module.
 - `play/first-ride.cjs <size>`: the first play on the snowmobile, every card word for word. `play/scenarios.cjs <size> <prefix> [names]`: its branches (death, the radio, Skip, Replay, old saves, moved buttons, Restart). `play/first-walk.cjs` and `WALK=1 play/scenarios.cjs`: the same on foot (`?walk`).
 - `play/old-saves.cjs <older dist-pwa> <newer dist-pwa>`: missions and a finished raid saved by an older build, opened in the new one. **On foot is still reachable this way**, so it has to keep working: a mission saved before the snowmobile goes on as it was, and only the next one is ridden.
-- `ferry-check.cjs`, `ferry-levels.cjs`: the levels ridden by a scripted rider. `sled-check.cjs`: supply runs.
+- `ferry-check.cjs`, `ferry-levels.cjs`: the levels ridden by a scripted rider. `ferry-beginners.cjs`: how new players do on level 1 (or `LEVEL=level-2`), many games, not drawn. `play/literal.cjs`: does doing just what the cards say get you killed? `sled-check.cjs`: supply runs.
 - `raid/pickup.cjs`: the ten seconds of the pickup, whatever you do in them.
 - `raid/slope.cjs`, `raid/dodge.cjs`: is there always a way down, and what gets you clear of the giant.
 - `raid/ride.cjs`, `raid/ride-ways.cjs`: the escape on the snowmobiles, end to end (`DROP=` ids not home) and its other ways. `raid/foot.cjs`, `raid/foot-ways.cjs`: the escape on foot (`?raidfoot`). `raid/saves.cjs`, `raid/camp-lines.cjs`, `raid/camp-paths.cjs`.
@@ -1010,7 +1010,7 @@ The owner, after playing the supply runs: "I think the snow mobile needs to be i
 - **State:** `G.sled` with `ferry: true` (so everything in `sled/ride.js` applies: riding, crashes, the chase, the headlight), `G.garage`, and flags on the people in `G.party`: `aboard`, `fall`, `safe` (back, waiting at `home`), or none (walking behind you). `rider()` is the one person with you. `allFound()` means everyone is BACK on such a level.
 - **The map** (`makeFerryMap`): the way out in the middle, the garage 1350 to 1600 below it, your landing about 450 from the garage, people 1350 to 2800 from the middle.
 - **`plan` on the level** (over `PLAN` in ferry.js) says where everything goes and what the machine is found in (`start`: garage, drift, chute, tarp, left; `sled/places.js`). What makes each level its own:
-  - 1, the pines: as the owner played and loved it. Do not change its numbers.
+  - 1, the pines: made easier on 2026-12-29 at the owner's word (see "Level 1 made easier" below).
   - 2, the old road: a thick wood, one winding road with no trees on it, marked by orange poles (`G.road`). The truck. Hank says he will not go without his mother.
   - 3, the open slopes: hardly a tree, long rides, two leviathans from the start. The garage is needed because a snowmobile carries two and there are five of you.
   - 4, the frozen lake: bare ice (`SLED.ice`: slides, turns wide, slow to stop, no track left). The tracker follows the machine's track (`mark()` puts it in `G.prints` with `m`); a track that crosses itself after `TR.loop` of riding sends the tracker round in circles, whichever part of it the tracker reaches first; bare ice, a building and the trail sweeper lose it too. Thin ice cracks under a machine faster than `CREEP_V`.
@@ -1020,4 +1020,38 @@ The owner, after playing the supply runs: "I think the snow mobile needs to be i
 - **The radio's pickup** comes to the way out, and takes everyone who is back and whoever is with you.
 - **The first play** has its own words (`TEXT.ferry` in `core/tutorial.js`) and leaves out the speed boost lesson and the line of followers.
 - **Saved missions:** a mission saved on a walking level carries its own level with it and goes on as it was.
+
+### Level 1 made easier (2026-12-29; the owner: "Yeah make level 1 easier")
+RUN's numbers since 2.8.0: 7 new players started, 3 found somebody, nobody got out. Three of their missions ended after 72, 74 and 131 seconds with too few hits to have been caught for good (1 to 4 between them, a health pack used), no boost ever used, a crash about every 15 seconds.
+- **What was killing them was the cold.** Standing still on the snow froze you in 11.1 s from full warmth, and the cocoon's card says to stand still until it breaks, which took 15 s: done to the letter it killed you 4 s before the end, on every level.
+- **On every level now:** no warmth is lost while you are breaking a cocoon (`G.cocoon` in `updateWarmth`, and the lake's chill). It is heard as before, what is done is kept, and away from it the cold is as it was. `test/play/literal.cjs` does what the cards say and nothing else, on all five levels.
+- **On level 1 only: `ease` in `levels/level-1.js`, read in `sled/ease.js`** (pairs are [until the first person is back, after that]; no other level has it, and each hook gives back what it was given there). Hearing, the charge at the exact last sound, and the boosts and noisemakers are the same as everywhere.
+
+| | Was | Now: first person not back yet | Now: after |
+|---|---|---|---|
+| Health a hit costs | 24 | 10, never below 30 left | 14 |
+| Leviathan after the machine | 185 | 144 | 167 (the second one 147) |
+| Beat before it comes for you | 0.7 s falling to 0.46 | +0.6 s | +0.25 s |
+| It rests between chases | 9 s falling to 4 | x1.8 | x1.5 |
+| Left alone after a fall | 5.5 s | 9.9 s | 9.4 s |
+| Cold | 9 a second standing | x0.35, never below 10 warmth | x0.35, never below 10 by the helicopter |
+| Your passenger can be taken | yes, 1.7 s and then 3 | no | yes, 2.8 s and then 3 |
+| Speed into a tree that throws you | 118 | 160 | 160 |
+| Cocoon / repair | 15 s / 30 s | | 9 s / 18 s |
+| First person from the garage / trees | about 1200 / 720 and 40 groves | about 700, with the way there and home clear | 470 and 22 groves |
+
+- **Lost it before?** `level.easeN` (`meta/flow.js`: tries since it was last beaten, up to 3) takes about another 4 to 10% off each time. The player is never told. In the first play the second leviathan still wakes only when the fourth person is found.
+- **Scripted beginners** (`test/ferry-beginner.js`, `node test/ferry-beginners.cjs <fresh dev server> 60`: late, shaky, frightened, doing what the cards say; 60 new games of each kind, up to three tries):
+
+| Rider | Got out first try, was | Now | By the third try, was | Now |
+|---|---|---|---|---|
+| lost (closest to RUN's numbers) | 0% | 72% | 0% | 100% |
+| shaky | 2% | 72% | 3% | 97% |
+| usual (tools now and then) | 2% | 88% | 7% | 100% |
+| bare (never uses a tool) | 0% | 73% | 0% | 98% |
+| steady (careful, uses tools) | 3% | 97% | 15% | 100% |
+
+- **Watch:** level 2 is now a big step up. The same riders get out of it first try 0% (lost), 10%, 37% (usual) and 90% (steady) of the time, 30 of each.
+- **Still true on levels 2 to 5:** waiting on foot for the radio's pickup ("hold out here", 60 s) or for the repair freezes you in 11 s, and sitting still on the machine in 33 s.
+- **`mission_end`** also sends `died`, `froze`, `quit` (0 or 1) and `home` (how many were back), because RUN's reports only add up numbers.
 - **Checks:** `node test/ferry-check.cjs` (level 1) and `test/ferry-levels.cjs` (2 to 5), against the dev server; `test/ferry-bot.js` is the scripted player.

@@ -11,6 +11,7 @@
 // For a new monster: call catchWho(m, radius) where the leviathan does (it returns the player, a
 // follower, or null) and pass the answer to grab(m, who) in party/player.js; and if you want it to
 // fall for decoys and the radio, chase `m.prey` ({x, y}) when it is set (see the leviathan).
+import { easeEarly } from '../sled/ease.js';
 import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { sfx, tone, noiseHit } from '../core/audio.js';
@@ -81,6 +82,7 @@ export function catchWho(m, R) {
   if (m.prey && m.prey !== p && m.prey.decoy && dist(m, m.prey) < R) return m.prey;
   if (G.inside) return null;                                 // the line is indoors with you
   if (G.raid) return null;                                   // on the descent the line is only ever taken where the story says (raid/descent.js)
+  if (easeEarly()) return null;                              // nor the very first person on level 1 (sled/ease.js)
   const t = tail();
   if (t && G.time - G.seizeAt > SEIZE_GAP && kind.isChasing(m) && dist(m, t) < Math.min(R, TAIL_R)) return t;
   return null;

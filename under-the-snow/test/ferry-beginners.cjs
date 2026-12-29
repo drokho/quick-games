@@ -1,0 +1,21 @@
+// How new players do on level 1: whole missions by the scripted beginners in ferry-beginner.js, not drawn, several pages at once.
+//   npx vite --mode demo --port 4290 &   node test/ferry-beginners.cjs [http://localhost:4290/] [players of each kind] [kinds, by commas]
+//   LEVEL=level-2: another level (guide off).   TRIES=1   TUNE='js run in the page before each player'
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const URL = process.argv[2] || 'http://localhost:4290/', N = +(process.argv[3] || 30), KINDS = (process.argv[4] || 'usual,shaky,bare,steady').split(','), PAGES = +(process.env.PAGES || 3), TRIES = +(process.env.TRIES || 3), LEVEL = process.env.LEVEL || 'level-1';
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), med = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? Math.round(b[Math.floor(b.length / 2)]) : null; }, q90 = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? Math.round(b[Math.floor(b.length * 0.9)]) : null; }, avg = a => (a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : 0);
+(async () => {
+  const b = await chromium.launch(), jobs = KINDS.flatMap(k => Array.from({ length: N }, () => k)), res = {}; KINDS.forEach(k => { res[k] = []; }); const errs = new Set();
+  await Promise.all(Array.from({ length: PAGES }, async () => {
+    const p = await (await b.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true })).newPage(); p.on('pageerror', e => errs.add(e.message));
+    const boot = async () => { await p.goto(URL); await p.waitForFunction(() => window.__test && __test.meta, null, { timeout: 60000 }); await p.waitForTimeout(500); await p.click('#warnOk'); await p.evaluate(read('ferry-bot.js')); await p.evaluate(read('ferry-beginner.js')); if (process.env.TUNE) await p.evaluate(`window.__tune = () => { ${process.env.TUNE} }`); }; await boot();
+    while (jobs.length) { const k = jobs.shift(); try { const r = await p.evaluate(([k, t, l]) => playNew(k, t, l), [k, TRIES, LEVEL]); res[k].push(r); if (r[r.length - 1].out === 'stuck') { if (process.env.DEBUG) console.log(await p.evaluate(() => { const G = __G, s = G.sled, q = G.player, c = G.cocoons[0]; return JSON.stringify({ k: G.mode, time: Math.round(G.time), on: s.on, fall: !!s.fall, locked: s.locked, warm: Math.round(G.warm), hp: G.hp, inside: G.inside && [G.inside.kind, !!G.inside.role, Math.round(q.x - G.inside.x), Math.round(q.y - G.inside.y)], sled: [Math.round(s.x - q.x), Math.round(s.y - q.y)], coc: c && [c.freed, c.t, Math.round(c.x - q.x), Math.round(c.y - q.y)], party: G.party.map(f => [f.role.id, !!f.safe, !!f.aboard, !!f.seized, !!f.fall]), lost: G.lost, seize: !!G.seize, haul: !!G.haul, radio: G.radio && [Math.round(G.radio.t), Math.round(G.radio.x - q.x), Math.round(G.radio.y - q.y)], fix: [G.fix.started, G.fix.self, G.fix.done], pad: [Math.round(G.pad.x - q.x), Math.round(G.pad.y - q.y)] }); })); await boot(); } } catch (e) { errs.add(e.message.split('\n')[0]); } }
+  }));
+  for (const k of KINDS) {
+    const R = res[k], f = R.map(r => r[0]), won = n => R.filter(r => r.slice(0, n).some(q => q.out === 'escaped')).length, lose = f.filter(q => q.out !== 'escaped'), n = R.length;
+    console.log(`${k.padEnd(7)} n ${n}  won 1st ${won(1)} (${Math.round(100 * won(1) / n)}%)  by 2nd ${won(2)}  by 3rd ${won(3)} (${Math.round(100 * won(3) / n)}%)  all 4 home on a win ${f.filter(q => q.out === 'escaped' && q.saved === 4).length}/${won(1)}`);
+    console.log(`        found first ${med(f.map(q => q.find))}s (slowest tenth ${q90(f.map(q => q.find))}s)  first home ${med(f.map(q => q.home))}s (${q90(f.map(q => q.home))}s)  repair starts ${med(f.map(q => q.fix))}s  mission ${med(f.filter(q => q.out === 'escaped').map(q => q.time))}s  crashes ${avg(f.map(q => q.crashes))}  knocked off ${avg(f.map(q => q.downs))}  hits ${avg(f.map(q => q.grabs))}  taken ${avg(f.map(q => q.lost))}`);
+    if (lose.length) console.log(`        lost: ${JSON.stringify(lose.reduce((m, q) => { const w = q.out + ' with ' + q.safe + ' home' + (q.fix ? ', repairing' : q.find === null ? ', nobody found' : ''); m[w] = (m[w] || 0) + 1; return m; }, {}))}`);
+  }
+  if (errs.size) console.log('ERRORS', [...errs].slice(0, 4)); await b.close();
+})();
