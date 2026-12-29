@@ -508,8 +508,9 @@ export class Farming {
   }
 
   // ---- hearts and puffs
-  private burst(m: Mob, n: number) { this.emit(m, n, false); }
-  private puff(m: Mob) { this.emit(m, 5, true); sfx.fade(); }
+  /** Hearts floating up from a creature (pets.ts uses them too). */
+  burst(m: Mob, n: number) { this.emit(m, n, false); }
+  puff(m: Mob) { this.emit(m, 5, true); sfx.fade(); }
   private emit(m: Mob, n: number, puff: boolean) {
     if (this.bits.length > 40) return;
     if (!heartMat) heartMat = spriteMat(c => {

@@ -32,6 +32,7 @@ import { fillCandyChest, candyCrumb } from './world/candyhouse';
 import { Castles } from './castle';
 import { Farming, farmDrops, farmlandWetAt, plantWhat, slowsYou } from './farming';
 import { Horses } from './horses';
+import { Pets } from './pets';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -143,6 +144,8 @@ export class Game {
     deco?(x: number, y: number, z: number, face: number, v: number): void;
     /** Horses (horses.ts): a 'horse' message (guests: to the host; the host: to one friend or everyone), and a friend's name. */
     horse?(d: unknown, to?: string): void; nameOf?(id: string): string;
+    /** Pets (pets.ts): a 'pet' message, like horse. */
+    pet?(d: unknown, to?: string): void;
   } | null = null;
   others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement; ride?: number; rideYaw?: number }>();
   stats = { show: false };
@@ -160,6 +163,8 @@ export class Game {
   farming: Farming;
   /** Horses: taming, riding (horses.ts). */
   horses: Horses;
+  /** Pets: puppies, kittens and little birds (pets.ts). */
+  pets: Pets;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -179,6 +184,7 @@ export class Game {
     this.castles = new Castles(this);
     this.farming = new Farming(this);
     this.horses = new Horses(this);
+    this.pets = new Pets(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -299,12 +305,13 @@ export class Game {
       this.witches.tick(dt);
       abyssNotice(this, dt); // "You found The Abyss!" (world/abyss.ts)
       this.castles.tick(dt); // castle raiders and town folk
-      const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight)];
-      this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
+      const targets = [me, ...this.netTargets(), ...this.villagers.targets(daylight), ...this.pets.targets()];
+      this.ents.update(dt, targets, daylight, this.net?.isGuest ? 0 : cap, (d, m, who) => this.pets.attacked(m, who, d) || (who === 'me' ? this.hurtBy(d, m) : who.startsWith('vil:') ? this.villagers.scare(who) : this.net?.hurtOther(who, d, m)), o => this.pickup(o));
       this.farming.tick(dt);
       if (this.arrows.dim !== this.dim) { this.arrows.clear(); this.arrows.dim = this.dim; }
       this.arrows.update(dt, me, daylight, (m, d, a) => this.arrowHit(m, d, a), () => sfx.thunk(), () => this.pickupArrow());
       this.horses.tick(dt);
+      this.pets.tick(dt);
     }
     this.net?.tick(dt);
     this.updateOthers(dt);
@@ -979,6 +986,7 @@ export class Game {
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; }
     if (isWitch(m)) { this.witches.poke(m, this.body.x, this.body.z); return; } // nor is the Good Witch
     if (this.horses.isHorse(m)) { this.horses.hit(m, this.body.x, this.body.z); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; } // never hurt: a wild one runs off
+    if (this.pets.isPet(m)) { this.pets.hit(m, this.body.x, this.body.z); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; } // nor are pets (pets.ts)
     this.input.haptic('medium'); // once per hit (attackCd keeps a held finger to about 2 a second)
     const tool = this.inv.held ? itemDef(this.inv.held.id).tool : undefined;
     const dmg = tool ? tool.damage : 1;
@@ -1017,6 +1025,7 @@ export class Game {
     if (this.villagers.isVillager(m)) { this.villagers.poke(m, this.body.x, this.body.z); return; } // village folk are never hurt
     if (isWitch(m)) { this.witches.poke(m, this.body.x, this.body.z); return; }
     if (this.horses.isHorse(m)) { this.horses.hit(m, this.body.x - a.vx, this.body.z - a.vz); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; }
+    if (this.pets.isPet(m)) { this.pets.hit(m, this.body.x - a.vx, this.body.z - a.vz); if (this.net?.isGuest && this.ents.puppet) this.net.hitMob(m, 0); return; }
     sfx.mobHurt(m.kind);
     m.hurt = 0.3;
     if (this.net?.isGuest && this.ents.puppet) { this.net.hitMob(m, dmg); return; } // the host decides, as for a hit
@@ -1044,7 +1053,7 @@ export class Game {
   /** After a creature is hit (by you, or by a friend: then `by` is their id and they get the loot). */
   mobDamaged(m: Mob, by: string | null) {
     if (this.villagers.isVillager(m) || isWitch(m)) { m.hp = MOBS[m.kind].hp; return; }
-    if (this.horses.isHorse(m)) { m.hp = Math.max(m.hp, 1); return; } // horses are never hurt by players (net 'hit' already made it run)
+    if (this.horses.isHorse(m) || this.pets.isPet(m)) { m.hp = Math.max(m.hp, 1); return; } // horses are never hurt by players (net 'hit' already made it run)
     if (m.hp <= 0) {
       this.castles.defeated(m); // a raider poofs and stays beaten (castle.ts)
       if (by) this.net?.loot(by, m);
@@ -1173,6 +1182,7 @@ export class Game {
       if (isWitch(mob) && this.ui.openWitch) { this.input.release(); this.input.exitLock(); this.ui.openWitch(mob); return; }
       // horses: treats (wheat and apples go here, never to farm breeding), saddle, armour, climbing on (horses.ts)
       if (this.horses.use(mob)) return;
+      if (this.pets.use(mob)) { this.swing = 1; return; } // pets: food, dye, sit / follow (pets.ts)
       if (held?.id === I.shears && mob.kind === 'sheep') { this.shear(mob); return; }
       if (this.farming.feed(mob)) { this.swing = 1; return; } // their food: breeding (farming.ts)
       if (held?.id === I.bow) return; // the bow shoots (hold), it doesn't bonk

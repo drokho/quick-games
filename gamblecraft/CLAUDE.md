@@ -135,6 +135,37 @@ Minecraft names, textures, mobs or exact recipes.
   sneak button is). Multiplayer: the mob list carries 3 more numbers at indexes 10-12, after farming's baby and love (`MOB_SYNC`: seed, flags, trust), guests' taps go in
   `horse` messages ([op, id, value]), and the rider's position message adds [horse id, heading]: every game seats that
   horse under the rider's avatar (`horses.seat` from `updateOthers`). Dev: `__gc.game.horses.debugHerd(n)`, `.debug()`.
+- **Pets (`pets.ts`):** GambleCraft's own puppy **Pupkin** (kind `'dog'`), kitten **Whiskit** (`'cat'`) and little bird
+  **Peeplet** (`'bird'`): `MOB_KINDS` indexes 20-22, appended after `hairdresser`; `PetState` on `Mob.pet`, the `seed` picks
+  the coat (6 per kind, `COATS`) and how many feeds it takes (2-4). Wild ones: the host tries every 7 s (40% skip, at most 4
+  wild near you), dogs in forest/birch/snowy, cats on plains and in villages (`villageAt`), birds in jungle/cherry; wild
+  ones despawn like other creatures. Taming: tap with its food (`DOG_FOOD` raw meat / bone / cooked meat, `CAT_FOOD` raw
+  drumstick until the ocean adds `raw_fish` (it switches by itself if `I.raw_fish` exists), `BIRD_FOOD` seeds); each feed
+  fills a trust heart (label over it), a grey puff until it's yours, then hearts (`farming.burst`, now public), a random
+  collar colour and name, and the **name picker** (`.petnames`: 4 preset names from `PET_NAMES` + 🎲, no free text;
+  sneak-tap your pet to reopen it). Tapping with a dye recolours the collar (red/yellow/blue/white/black). Empty-hand tap
+  toggles sit / follow. Tamed pets follow their owner ('' = the world's owner, else a friend's name, like horses), hop
+  next to them past 20 blocks (`hopTo`) and come through portals with you (`travel`, from portal.ts: their save record gets
+  `d` = the new dim and `p` null = "arrive by the owner"). Players never hurt pets (`attack`/`arrowHit`/`mobDamaged` hand
+  them to `pets.hit`; a wild one runs off), and pets never faint (hp stays >= 1). **Dogs** go for hostile creatures near
+  their owner or that hit them (`attacked`, wired into game.ts's onAttack callback; `nearFoe`, `bite` 4 dmg, kills go
+  through `mobDamaged` at the end of the frame); a fighting dog is a target (`targets()`, ids `pet:<mobId>`) so the monster
+  fights back; under 30% hp it runs back to you (`scared`). **Cats** purr and sometimes (70%, once per in-game day) drop a
+  present by you in the morning (`second`; host's own cats only). **Birds** fly to your right shoulder (`birdFly`: mode 0
+  ground, 1 flying, 2 shoulder; `Mob.ridden` while flying/perched so entities.ts leaves it alone), flap above you while you
+  fall, hop down while you sneak, and are hidden on your own shoulder in first person. Feeding a tamed pet heals it, then
+  (full health) puts it in love 30 s: two of a kind meet and a baby is born (tamed, same owner, a parent's coat, grows up in
+  10 min, 5 min cooldown; pets.ts has its own breeding, not farming's). Animations in `petAnim` (`EXTRA_ANIM`): idle, walk,
+  sit (back legs folded), happy (`joy`: hop, fast wag, tongue out), bird flapping. Looks: fur, faces and eyes are painted on a
+  master canvas 8x the texture size and shrunk by halves with smoothing (`master`); the collar is its own white mesh tinted
+  by its material colour (`m.mats[1]`), with a gold tag in the kit. Sounds in code (`petSfx`: bark, yip, whimper, pant, meow,
+  purr, chirp, song, flap) and `IDLE_CALLS`. Saves: `save.pets` (`PetSave`: kind, seed, where, dim, owner, name index,
+  collar, sit, baby, cooldown, hp, gift day), recorded each second; sitting pets are dropped past 72 and come back within 56,
+  following pets are `keep`. Multiplayer: the row stays 15 numbers; pet state is the kind's `MOB_SYNC` at 10-12
+  (`[seed, flags 1 tamed|2 sit|4 baby|8 love|16 happy|32 shoulder|64 flying, collar | name << 4 | trust << 11]`), owners and
+  guests' taps go in `pet` messages (`[op, id, value]`: 1 food, 2 sit, 3 name, 4 dye to the host; 5 yours now to a guest;
+  6 owners list to everyone), and every game draws a shoulder bird on its owner's shoulder itself. Item: **Bone** (item 467,
+  after the clothes; Mudlumps drop 0-2). Dev: `__gc.game.pets.debugSpawn(kind, n, coat)`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural art, see **Block textures** below); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
@@ -220,7 +251,7 @@ Minecraft names, textures, mobs or exact recipes.
 - **Mob list (host -> guests, entities.ts `mobList` / `mobRow`, read by `applyMobs`):** every row is 15 numbers
   `[id, kind, x, y, z, yaw, fade, shorn, baby, love, x10, x11, x12, look, climbing]` (14: 1 while on a ladder, for the
   climbing pose; older guests read only the first 14). 10-12 are the kind's `MOB_SYNC` extras
-  (horses: seed, flags, trust) and zeros for every other kind, so the folk look is always at 13. Guests unpack
+  (horses: seed, flags, trust; pets: seed, flags, collar/name/trust) and zeros for every other kind, so the folk look is always at 13. Guests unpack
   `r.slice(10, 13)` only for kinds with a `MOB_SYNC` entry (horses), so older guests (which read `r.slice(10)` for horses
   only) still work, and rows from older hosts (7, 8, 10 or 13 numbers) give no look (default outfit). Only creatures within
   64 blocks of a player are sent (`Game.playerSpots()`). `MOB_KINDS` is append-only (guests get kinds by index).

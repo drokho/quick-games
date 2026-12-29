@@ -13,8 +13,9 @@ import { sfx } from './audio';
 import { applyFarmBits, farmBits } from './farming';
 import type { FarmState } from './farming';
 import type { HorseState } from './horses';
+import type { PetState } from './pets';
 
-export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind | 'horse';
+export type MobKind = 'sheep' | 'pig' | 'cow' | 'chicken' | 'gloomling' | 'mudlump' | 'twinkit' | 'lanternbug' | VillagerKind | RaiderKind | 'horse' | 'dog' | 'cat' | 'bird';
 /** The Grimwood Raiders who hold the castles (castle.ts runs them through `brain`). */
 export type RaiderKind = 'raider_footman' | 'raider_archer' | 'raider_captain';
 /** Village folk (villagers.ts): one kind per job, so each has its own outfit. */
@@ -26,7 +27,7 @@ export const MOBS: Record<MobKind, MobDef> = {
   cow: { name: 'Cow', hp: 10, w: 0.9, h: 1.35, speed: 1, hostile: false, drops: [['raw_meat', 1, 2], ['leather', 0, 2]] },
   chicken: { name: 'Chicken', hp: 4, w: 0.45, h: 0.7, speed: 1.2, hostile: false, drops: [['raw_chicken', 1, 1], ['feather', 0, 2]] },
   gloomling: { name: 'Gloomling', hp: 10, w: 0.8, h: 0.8, speed: 2.6, hostile: true, drops: [['goo', 1, 2]] },
-  mudlump: { name: 'Mudlump', hp: 16, w: 0.75, h: 1.7, speed: 1.7, hostile: true, drops: [['string', 0, 2], ['clay_ball', 0, 2]] },
+  mudlump: { name: 'Mudlump', hp: 16, w: 0.75, h: 1.7, speed: 1.7, hostile: true, drops: [['string', 0, 2], ['clay_ball', 0, 2], ['bone', 0, 2]] },
   // the other worlds' own creatures (both friendly)
   twinkit: { name: 'Twinkit', hp: 6, w: 0.55, h: 0.85, speed: 1.4, hostile: false, drops: [['sparkdust', 1, 2]] },
   lanternbug: { name: 'Lanternbug', hp: 8, w: 0.75, h: 0.6, speed: 0.9, hostile: false, drops: [['glowshroom', 1, 1]] },
@@ -44,6 +45,10 @@ export const MOBS: Record<MobKind, MobDef> = {
   // horses (horses.ts): never hurt by players, never drop anything
   horse: { name: 'Horse', hp: 30, w: 1.1, h: 1.6, speed: 1.6, hostile: false, drops: [] },
   hairdresser: { name: 'Hairdresser', hp: 20, w: 0.6, h: 1.85, speed: 1.3, hostile: false, drops: [] },
+  // pets (pets.ts): never hurt by players, never drop anything
+  dog: { name: 'Pupkin', hp: 20, w: 0.55, h: 0.95, speed: 2.4, hostile: false, drops: [] },
+  cat: { name: 'Whiskit', hp: 12, w: 0.42, h: 0.7, speed: 2.2, hostile: false, drops: [] },
+  bird: { name: 'Peeplet', hp: 6, w: 0.3, h: 0.42, speed: 1.6, hostile: false, drops: [] },
 };
 
 export interface Mob {
@@ -66,6 +71,8 @@ export interface Mob {
   farm?: FarmState;
   /** Horses (horses.ts): coat, trust, tack. */
   horse?: HorseState;
+  /** Pets (pets.ts): kind, coat, owner, name, collar, sitting. */
+  pet?: PetState;
   /** Being ridden: horses.ts moves and draws it (skipped here, never removed for being far or missing from the host's list). */
   ridden?: boolean;
   /** Taps and hits at the crosshair go past it (the horse you're sitting on). */
@@ -88,7 +95,7 @@ export function inLadder(w: World, b: Body) {
 export const CLIMB = 2;
 export interface Target { id: string; x: number; y: number; z: number; heldId: number; alive: boolean }
 // (new kinds go at the end: guests get creatures by their index here)
-export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser'];
+export const MOB_KINDS: MobKind[] = ['sheep', 'pig', 'cow', 'chicken', 'gloomling', 'mudlump', 'twinkit', 'lanternbug', 'farmer', 'smith', 'librarian', 'shepherd', 'fisher', 'builder', 'witch' as MobKind, 'raider_footman', 'raider_archer', 'raider_captain', 'horse', 'hairdresser', 'dog', 'cat', 'bird'];
 export interface Drop { id: number; n: number; d?: number; body: Body; mesh: THREE.Object3D; age: number; delay: number; mats: THREE.Material[] }
 
 let nextMobId = 1;

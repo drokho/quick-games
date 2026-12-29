@@ -255,6 +255,8 @@ export class Net {
   emote(i: number) { this.send('emote', i); this.showEmote(this.room.playerId, i); }
   /** Horses (horses.ts): a guest's tap goes to the host; the host answers one friend or tells everyone. */
   horse(d: unknown, to?: string) { this.send('horse', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
+  /** Pets (pets.ts): like horse. */
+  pet(d: unknown, to?: string) { this.send('pet', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
 
   // ---------------------------------------------------------------- incoming
   private recv(raw: unknown) {
@@ -394,6 +396,7 @@ export class Net {
         break;
       case 'castle': if (g) g.castles.onNet(d, this.nameOf(m.from), this.names.get(m.from)?.color ?? 0, !this.isGuest); break;
       case 'horse': g?.horses.recv(m.from, d); break;
+      case 'pet': g?.pets.recv(m.from, d); break;
       case 'emote': { const i = num(d, 0, PHRASES.length - 1); if (i !== null) this.showEmote(m.from, i); break; }
       case 'left': this.gone(m.from); break;
     }

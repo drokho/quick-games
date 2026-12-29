@@ -35,6 +35,7 @@ function special(id: number): string | null {
     glowcap_bricks: 'Block · a ring of these + a Glowshroom inside makes an Underglow portal',
     glowshroom: 'Plant it inside a ring of Glowcap Bricks to open the Underglow portal',
     glimmer_portal: 'Stand in it to travel to the Glimmer Realm', underglow_portal: 'Stand in it to travel to the Underglow',
+    bone: 'Feed it to a wild Pupkin (a puppy) to make friends. Mudlumps drop them',
     saddle: 'Tap a tame horse with it, then tap the horse to ride', horse_armor: 'Tap a tame horse to protect it',
     bed_item: 'Place it, then tap it at night to sleep till morning', arrow: 'Shoot these with a Bow',
     seeds: 'Seeds · tap farmland to plant wheat', pumpkin_seeds: 'Seeds · tap farmland to plant pumpkins',

@@ -56,6 +56,8 @@ export interface WorldSave {
   farm?: { a: [string, number, number, number, number, number, number][] };
   /** Tamed horses (horses.ts): seed (coat, name), where, owner ('' = you), saddle, armour. */
   horses?: import('./horses').HorseSave[];
+  /** Tamed pets (pets.ts): kind, seed (coat), where and which world, owner, name, collar, sitting, baby. */
+  pets?: import('./pets').PetSave[];
 }
 
 export interface Settings {

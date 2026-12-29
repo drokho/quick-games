@@ -193,6 +193,8 @@ item('horse_armor', 'Horse Armour', 'horse_armor', { stack: 1 });
 item('cotton_seeds', 'Cotton Seeds', 'cotton_seeds', { places: B.cotton_plant });
 item('cotton', 'Cotton', 'cotton_ball');
 CLOTHES.forEach((c, i) => item(c.key, c.name, `cloth_${c.look}`, { stack: 1, cloth: { slot: c.slot, i } }));
+// ---- pets (pets.ts): a bone (Mudlumps drop them) tames puppies. Appended last so every older id stays put.
+item('bone', 'Bone', 'bone');
 
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
