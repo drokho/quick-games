@@ -124,7 +124,7 @@ function diff(a, b, path, out) {
     const p = await mk(); const e0 = errs.length;
     await seed(p); await playLevel(p, 'level-1');
     const st = await p.evaluate(async kind => {
-      const G = __G; __test.addPeople(['sci', 'mech', 'pilot']); await new Promise(r => setTimeout(r, 300)); G.time = 77;
+      const G = __G; __test.addPeople(['sci', 'mech', 'pilot']); await new Promise(r => setTimeout(r, 300)); G.time = 77; G.level = { ...G.level, ease: null };      // (with somebody back: until then level 1 cannot be lost, sled/ease.js)
       if (kind === 'died') { G.lost.push('pilot'); G.party = G.party.filter(f => f.role.id !== 'pilot'); await new Promise(r => setTimeout(r, 1300)); G.hp = 1; G.safe = 0; __test.grab(); }
       if (kind === 'froze') { G.warm = 0.01; }
       if (kind === 'escaped') { __test.addPeople(); __test.atExit(100, 3000); await new Promise(r => setTimeout(r, 200)); __test.win(); }

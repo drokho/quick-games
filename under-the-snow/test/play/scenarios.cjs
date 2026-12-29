@@ -7,7 +7,8 @@ const openIt = open; const start = (s, o) => openIt(s, { ...o, query: WALK ? '?w
 const landed = async T => { if (WALK) { const m = await T.waitMsg(/parachuted/, 8000); await T.ok(); return !!m; } return !!(await T.waitHint(/Drag .*walk/, 8000)); };
 const intro = async (T) => { await T.load(); await T.p.click('#start'); await landed(T); await T.ev(() => { __G.started = true; }); };
 const monster = async (T) => { await T.ev(() => __test.tut.bring()); await T.waitMsg(/BE QUIET/, 8000); await T.ok(); await T.p.waitForTimeout(600); await T.p.touchscreen.tap(T.W / 2, T.H * 0.3); await T.p.waitForTimeout(300); };
-const die = async (T) => { for (let i = 0; i < 8; i++) { await T.ev(() => { if (__G.mode === 'play') { __G.safe = 0; __test.grab(); } }); await T.p.waitForTimeout(150); if (await T.msg()) await T.ok(); } const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await T.ev(() => __test.meta.open().result))) { if (await T.msg()) await T.ok(); await T.p.waitForTimeout(200); } };
+// (level 1 cannot be lost until somebody is back, sled/ease.js: that is switched off for it)
+const die = async (T) => { await T.ev(() => { __G.level = { ...__G.level, ease: null }; }); for (let i = 0; i < 8; i++) { await T.ev(() => { if (__G.mode === 'play') { __G.safe = 0; __test.grab(); } }); await T.p.waitForTimeout(150); if (await T.msg()) await T.ok(); } const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await T.ev(() => __test.meta.open().result))) { if (await T.msg()) await T.ok(); await T.p.waitForTimeout(200); } };
 // everyone (but `lost`) is at the helicopter with you: on foot, walked up to it; on the snowmobile, the last of them ridden in
 const atPad = (T, lost) => T.ev(([walk, lost]) => {
   __test.addPeople(); const G = __G; G.tut.seen.rescue = 1; G.tut.seen.back = 1; G.tut.padShown = true; if (lost) { G.lost.push(lost); G.party = G.party.filter(f => f.role.id !== lost); }
