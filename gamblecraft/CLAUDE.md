@@ -187,6 +187,43 @@ Minecraft names, textures, mobs or exact recipes.
   row with the horse's controls (camera-relative), Get off / Shift climbs out, 3 hits make it an item. `save.boats`
   (`BoatSave`, `r: 1` = you were in it: you're seated again on load); riders send [boat id, heading] like horses (`boats.seat`),
   guests' puts/breaks are `boat` messages. Dev: `__gc.game.sea.debug()`, `.debugSpawn(kind, n)`, `__gc.game.boats.debug()`.
+- **Rails and carts (`rails.ts`, `carts.ts`):** blocks 169 Rail Track (`rail`), 170 Zoom Track (`boost_rail`, speeds carts to
+  16 b/s), 171 Stop Track (`brake_rail`, stops and holds them); tapping Zoom/Stop with an empty hand swaps one for the
+  other (`Carts.tapBlock`; no Redstone). Shape `'rail'`, not solid; picking uses thin plates (`railPickBoxes`, physics.ts
+  `blockBoxes`). **Meta = `mount | shape << 3`**: mount (0-5, mesher face order) is the direction to the block it's fixed to
+  (3 floor, 2 ceiling, others walls); shape 0-21 is counted round `PERP[mount]`: 0-1 straights, 2-5 flat curves, 6-9 slopes
+  (floor only), 10-13 inner corners (floor->wall, wall->ceiling... the corners of a loop; they need the second block too),
+  14-21 twists (a quarter barrel roll onto the next face). Each end has a port (`portOf`: R = 0.5 - 1/16 in from its face);
+  pieces join where ports meet (`neighbour`: straight on, a slope's step, or over a block's edge, a sharp bend). `buildPath`
+  turns a piece into a short polyline with normals (cached by cell in `pathAt`). Placing (`placeRail` from game.ts
+  `placeMeta`): the mount is the face you tap (`mountFor`), the shape the one joining the most neighbours (ties: straight,
+  the way you look), and neighbours with a free end are turned toward it (a floor rail under a new wall rail becomes an
+  inner corner, a flat end under a rail one higher becomes a slope). Rails whose block goes fall off (`railsLosingSupport`,
+  from a `World.onEdit` listener). The mesher draws them (`drawRail`): a cut-out sleeper strip plus two raised rails along
+  the path; tiles `rail`, `rail_boost`, `rail_brake` (painted by `paintRailTile`, registered last in textures.ts).
+  **Carts** (items 478 Cart, 479 Chest Cart, 480 Puffer Engine; `KINDS` 0-2) are not mobs: `Carts` keeps `trains` (cars front
+  to back + one speed). Physics in fixed 1/120 s steps (max 12 a frame): gravity along the track (G 20, averaged over the
+  cars), rolling drag, Zoom/Stop, engines; the first car is moved along the track (`advance`) and the rest are placed
+  `GAP` (1.3) behind each other along it (`lineUp`), so trains follow loops. Track end: a bump back. Upside down
+  (normal.y < -0.25) slower than `GRIP` (4 b/s): the train `derail`s, each car flies as a `Body` (physics.ts `move`), turns
+  upright and gets back on any floor rail it lands on; slow on a wall it just rolls back. End cars that touch along the
+  track couple (`couple`/`merge`, momentum kept, `flip` = a car facing against its train); shears tap = unhook behind it.
+  Tap = ride / fuel an engine with coal or charcoal (90 s each, a block of coal 810 s) / open a chest cart (host only);
+  hold = a shove, 4 quick hits break it into its item. Walking into a cart pushes it. Riding: `Game.updatePlayer` calls
+  `carts.ride` (controls: engine throttle on forward/back, -0.4..1 of 13 b/s, jump stops; a plain cart gets a little push)
+  and returns early; `seatRider` puts your body on the seat (the engine's is in the cab), Get off / Shift / B = `dismount`
+  (hud `riding` class). Camera (`Carts.camera` from `updateCamera`): eye on the seat, all 3 views; `settings.coasterCam`
+  'roll' (default) turns with the cart (smoothed, `camQ`; your yaw is then relative to the cart) or 'level' keeps it
+  upright (Settings > Coaster camera). Your third-person body and friends' avatars sit in the cart (`seatSelf`,
+  `seatOther` from `updateOthers`). Engine smoke puffs are pooled sprites. Saves: `save.carts.t` = trains `{ v, d?, c: [{ k,
+  c: cell, s, dir, f?, fu?, th?, it?, r? (you were riding), free? }] }`; other worlds' trains are parked until you go back.
+  Multiplayer: the host simulates; `'cart'` messages: host -> all `['s', dim, rows]` every 0.1 s (row: id, kind, x, y, z,
+  quaternion, velocity, rider player id, fuel, throttle, speed; guests ease toward it, ahead by its velocity); guests ->
+  host `['in'|'out'|'thr'|'hit'|'fuel'|'cut', id, ...]` and `['place', kind, x, y, z, dir]`; a cart a guest breaks comes
+  back as `['drop', items, x, y, z]`. Net adds `myId`. Recipes (Useful): 8 track (iron, sticks), 6 Zoom (gold, spark dust),
+  4 Stop (iron, cobble), Cart, Chest Cart, Puffer Engine; creative tab **Rides**. Dev: `__gc.game.carts.demo()` builds a test
+  coaster beside you (hill, Zoom runway, a vertical loop, a corkscrew loop, Stop Track) and returns its spots;
+  `.spawn(kind, x, y, z, dir)`, `.board(id)`, `.setSpeed(id, v)`, `.frozen`, `.debug()`.
 - **blocks.ts / items.ts / recipes.ts**: the content tables. Add a block in blocks.ts and its tile in
   `textures.ts` (procedural art, see **Block textures** below); add a recipe in recipes.ts.
 - **render.ts** (shaders, sky), **physics.ts**, **inventory.ts**, **entities.ts** (creatures, dropped
