@@ -115,6 +115,7 @@ export async function play(lv, resume) {
   } else {
     gear = loadoutFor(levels, lv);
     def = { ...lv, attempt: attemptFor(levels, lv), loot: { ...lv.loot, radio: true, ...gear }, bonuses: bonusesNow(levels).map(b => ({ type: b.type, count: b.count })) };
+    if (lv.ease) { const r = levelRec(lv.id); def.easeN = r.escapes > 0 ? 0 : Math.min(3, r.tries || 0); }      // (lost before: a little easier each time, sled/ease.js)
     if (lv.ferry) def.toldCards = { ...(s.seen.ferry || {}) };      // (the snowmobile's own cards already shown: sled/ride.js)
     if (tut) def = introDef(def, lv, tut);
     markMet(lv); persist();
@@ -140,6 +141,7 @@ export async function play(lv, resume) {
   enterMeta();
   const used = res.used || {}, devUsed = {}; for (const k in used) if (k !== 'boost' && k !== 'kit') devUsed[k] = used[k];
   track('mission_end', { level: lv.id, outcome: res.outcome, method: res.outcome === 'escaped' ? res.method || 'none' : 'none', seconds: Math.round(res.time || 0), saved: (res.saved || []).length, taken: (res.taken || res.lost || []).length,
+    died: +(res.outcome === 'died'), froze: +(res.outcome === 'froze'), quit: +(res.outcome === 'quit'), home: res.home || 0,      // (as numbers: RUN's reports only add those up)
     replay, intro: !!tut, first_clear: res.outcome === 'escaped' && firstClear, page_found: !!res.page, boosts_used: used.boost || 0, heals_used: used.kit || 0, devices_used: devUsed });
   if (tut && tut.practice) {
     // the intro replayed for practice: nothing is banked, whatever happened

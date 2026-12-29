@@ -19,6 +19,7 @@ import { BODY_R, clearOfScenery } from '../world/props.js';
 import { BOOST_SPEED } from '../world/items.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { litShadow } from './light.js';
+import { easeCold, easeHp, easeHurt, easeWarm, waitingThere } from '../sled/ease.js';
 import { ferrying, takesPassenger } from '../sled/ferry.js';
 import { drawSledFlat, drawSledUp, riding, sledBusy, sledMove, throwRider } from '../sled/ride.js';
 
@@ -168,10 +169,11 @@ export function updateWarmth(dt) {
     let rate = !p.moving ? -WARM_LOSS : G.boost > 0 && pace > PACE.quiet ? WARM_MAX_GAIN : warmRate(pace);
     if (G.sled && sledBusy()) rate = G.sled.v > 20 || G.sled.fall ? 0 : -3;      // riding, the engine keeps you as warm as you are; sitting still on it you cool slowly
     if (G.inside) rate = Math.max(rate, INSIDE_GAIN);
+    if (G.cocoon && rate < 0) rate = 0;            // breaking someone out of a cocoon is work: you get no colder while you are at it
     if (G.heat > 0 && rate < 0) rate = 0;          // a heat pack: nothing is lost while it lasts
-    G.warm = clamp(G.warm + rate * dt, 0, 100);
+    G.warm = easeWarm(clamp(G.warm + easeCold(rate) * dt, 0, 100));      // (level 1 is kinder: sled/ease.js)
     // freezing: a shiver every second or so while the warning is up
-    if (G.warm <= FREEZE_AT) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
+    if (G.warm <= FREEZE_AT && !waitingThere()) { G.coldT -= dt; if (G.coldT <= 0) { G.coldT = 1.1; sfx.shiver(); } } else G.coldT = 0;
     G.safe = Math.max(0, G.safe - dt);
     if (G.warm <= 0) die('froze');
   }
@@ -193,8 +195,8 @@ export function grab(b, who) {
   if (who !== G.player) { seize(b, who); return; }   // one of your people: it drags them off (party/losses.js)
   if (riding() && takesPassenger(b)) return;         // someone was riding behind you: it goes for them (sled/ferry.js)
   G.grabs++; G.grabbed = who === G.player ? 'you' : who.role.id;
-  const hurt = grabHurt(grabCost());
-  G.hp -= hurt;
+  const hurt = easeHurt(grabHurt(grabCost()));
+  G.hp = easeHp(G.hp - hurt);
   track('player_caught', { level: G.level.id, monster: b.type, fatal: G.hp <= 0 });
   if (G.hp <= 0) { G.hp = 0; b.fed = true; die('caught', b); hud(); return; }
   G.safe = SAFE_TIME;

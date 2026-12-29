@@ -12,6 +12,7 @@ import { DEVICES, devCount, devGoing, devSecs } from '../world/devices.js';
 import { tutHides, tutTrack } from './tutorial.js';
 import { raidGateMarker } from '../raid/descent.js';
 import { drawSigns } from '../sled/arrows.js';
+import { waitingThere } from '../sled/ease.js';
 import { sledButtonText } from '../sled/ride.js';
 
 // the belt's buttons: [button id, count id, label id] for each place
@@ -88,7 +89,7 @@ export function hud() {
   document.body.classList.toggle('belt3', play && G.belt.length > 2);
   txt('kits', G.kits); $('kit').classList.toggle('none', G.kits < 1);
   // freezing: big blue words and the sides of the screen pulsing
-  const cold = play && G.started && G.warm <= FREEZE_AT;
+  const cold = play && G.started && G.warm <= FREEZE_AT && !waitingThere();      // (waiting beside the way out the cold cannot end it, and the words would send you away from it: sled/ease.js)
   $('freeze').classList.toggle('on', cold); $('chill').classList.toggle('on', cold);
   if (cold) txt('freezeTxt', "Move, or you'll freeze to death");
 }

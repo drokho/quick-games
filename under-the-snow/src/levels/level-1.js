@@ -41,6 +41,10 @@ export const LEVEL_1 = {
     on: true,
     mapSize: [6800, 8000],
     loot: { supplyHuts: 11, bumps: 26 },
+    // the first person is a short, clear ride from the garage and on the way home; fewer trees everywhere (sled/ferry.js PLAN)
+    plan: { first: [850, 1500, 700], trees: 470, groves: 22, lane: 85 },
+    // kinder than the other levels (the owner, 2026-12-29): sled/ease.js. [until the first person is back, after that]
+    ease: { cold: [0.35, 0.35], hurt: [10, 14], hpFloor: 30, chase: [0.78, 0.9], second: 0.88, react: [0.6, 0.25], rest: [1.8, 1.5], run: [0.7, 0.8], daze: [1.8, 1.7], hold: 2.8, cocoon: 9, crashAt: 160, job: 0.6 },
     briefing: { text: 'A drilling company\'s research team went quiet on the pine slopes two nights ago. You will be dropped near their garage, where the company says a snowmobile is waiting. It carries one passenger: find all four and bring them back to the helicopter, one at a time. The helicopter won\'t start until someone fixes it. The leviathan has already taken one of them: Ansel is alive in a cocoon out on the snow.' }
   },
   // what the briefing card says before you drop in

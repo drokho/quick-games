@@ -23,6 +23,7 @@ import { dropping } from '../party/player.js';
 import { joinParty } from '../party/train.js';
 import { tutCocoon } from '../core/tutorial.js';
 import { mustWait, plan, roadAt } from '../sled/ferry.js';
+import { easeCocoon } from '../sled/ease.js';
 import { riding } from '../sled/ride.js';
 import { heardLine } from '../monsters/lore.js';
 import { PEOPLE } from '../registry.js';
@@ -31,6 +32,7 @@ import { MAP_H, MAP_W } from './map.js';
 import { bareIce, thinAt } from './terrain/lake.js';
 
 export const COCOON_TIME = 15;       // seconds of standing still on it, in all, to break someone out
+export const cocoonTime = () => easeCocoon(COCOON_TIME);       // (shorter on level 1: sled/ease.js)
 export const COCOON_R = 24;          // how close to its middle you have to stand
 export const COCOON_HINT = 110;      // this close to one for the first time, a card says what it is
 export const START_NEAR = 240;       // a cocoon someone starts the level in is no farther than this from a supply building's door
@@ -71,7 +73,9 @@ export function placeCocoons(start) {
   }
 }
 
-// (every frame, right after updateDig) working on one: stand on it and keep still
+// (every frame, right after updateDig) working on one: stand on it and keep still. While you are at it you do not get
+// colder (updateWarmth in party/player.js reads G.cocoon): the card says to stand still until it breaks, and at the usual cold that
+// killed you 4 seconds before it did
 export function updateCocoons(dt) {
   G.cocoon = null;
   if (!G.cocoons || !G.cocoons.length) return;
@@ -85,7 +89,7 @@ export function updateCocoons(dt) {
       G.cocoonTold = true;
       const first = tutCocoon(c);            // the first play explains what a cocoon is (core/tutorial.js)
       if (first) note(first.text, first.opts);
-      else note(`That is ${c.role.the}, in a cocoon${c.start ? ', alive' : ''}. Stand on the cocoon and keep still to break them out: ${COCOON_TIME} seconds in all. You can step away and come back, the cracks stay. Breaking a cocoon is cold work, and any monster close by will hear it.`);
+      else note(`That is ${c.role.the}, in a cocoon${c.start ? ', alive' : ''}. Stand on the cocoon and keep still to break them out: ${cocoonTime()} seconds in all. You can step away and come back, the cracks stay. Breaking a cocoon is cold work, and any monster close by will hear it.`);
     }
     if (d >= COCOON_R || F.dir) continue;
     G.cocoon = c; G.digging = true;              // (heard like digging: monsters/noise.js, DIG_HEAR)
@@ -95,16 +99,16 @@ export function updateCocoons(dt) {
       c.tick = 0.21; sfx.scrape();
       for (let i = 0; i < 2; i++) { const a = rand(-2.7, -0.4); G.parts.push({ x: c.x + rand(-9, 9), y: c.y, vx: Math.cos(a) * rand(30, 80), vy: rand(-14, 14), life: 0.45, max: 0.45, r: rand(1.1, 2.4), z: rand(8, 26) }); }
     }
-    if (Math.floor(c.t) > was && c.t < COCOON_TIME) {
+    if (Math.floor(c.t) > was && c.t < cocoonTime()) {
       // another second done: a crack, and chips of ice
       noiseHit(rand(2200, 3200), 6, 0.2, 0.07); tone(rand(520, 700), 180, 0.1, 0.09, 'square'); buzz('light');
       crack(c.x, c.y, 2, 70); G.shake = Math.max(G.shake, 1.5);
     }
-    if (c.t >= COCOON_TIME) breakOut(c);
+    if (c.t >= cocoonTime()) breakOut(c);
   }
 }
 function breakOut(c) {
-  c.t = COCOON_TIME; c.freed = true; c.openT = G.t; G.cocoon = null;
+  c.t = cocoonTime(); c.freed = true; c.openT = G.t; G.cocoon = null;
   puff(c.x, c.y, 26, 150, 0.8); crack(c.x, c.y, 14, 150); G.shake = Math.max(G.shake, 7);
   noiseHit(1800, 3, 0.4, 0.3); tone(300, 90, 0.25, 0.3, 'sawtooth');
   (G.freed || (G.freed = [])).push(c.role.id);
@@ -207,7 +211,7 @@ function picture(role, stage) {
   o.drawImage(half, 0, 0, out.width, out.height);
   return (cache[key] = out);
 }
-export const cocoonStage = c => c.freed ? COCOON_STAGES : Math.min(COCOON_STAGES - 1, Math.floor(c.t / COCOON_TIME * COCOON_STAGES));
+export const cocoonStage = c => c.freed ? COCOON_STAGES : Math.min(COCOON_STAGES - 1, Math.floor(c.t / cocoonTime() * COCOON_STAGES));
 // (tests, and anything that wants a bigger view) the picture of a cocoon at a stage
 export const cocoonPicture = (id, stage) => picture(PEOPLE[id], stage);
 
@@ -238,7 +242,7 @@ export function drawCocoonsFlat() {
     if (c.freed || G.mode !== 'play') continue;
     // how far along it is: a ring in segments, one a second
     if (c.t > 0 || G.cocoon === c || dist(c, G.player) < 70) {
-      const n = COCOON_TIME, gap = 0.05, step = Math.PI * 2 / n;
+      const n = cocoonTime(), gap = 0.05, step = Math.PI * 2 / n;
       ctx.lineCap = 'butt'; ctx.lineWidth = 5;
       for (let i = 0; i < n; i++) {
         const a0 = -Math.PI / 2 + i * step + gap, full = c.t >= i + 1, part = clamp(c.t - i, 0, 1);

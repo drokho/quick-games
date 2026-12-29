@@ -83,7 +83,7 @@ const check = (name, ok, extra) => { n++; if (!ok) fails++; console.log((ok ? 'P
   await p.evaluate(() => { const r = __test.meta.save().raid; r.stage = 'cutscene'; __test.meta.persist(); });
   await boot(); await p.click('#start'); await p.waitForTimeout(700);
   check('seen before: the cutscene has a Skip button', !!(await p.$('#mRaidSkip')));
-  await p.click('#mRaidSkip'); await p.waitForTimeout(900);
+  await p.click('#mRaidSkip'); await p.waitForFunction(() => __G.mode === 'play' && !!__G.raid && !__G.raid.cine, null, { timeout: 12000 }).catch(() => {}); await p.waitForTimeout(300);      // (the ride's art is made first: how long that takes is the machine's business)
   check('Skip goes to the descent', (await st()).mode === 'play' && !!(await st()).g);
 
   // ---- an older save that had already finished the mountain: nothing until the camp is visited
