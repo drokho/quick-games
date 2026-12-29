@@ -5,6 +5,7 @@ import { B, BLOCKS, WALLPAPER, WOOL_COLORS, block, boxesOf, DIR4, hatchBox, isOp
 import { cropTile, isStem, plantTile, WET_FARMLAND } from '../farming';
 import { faceTiles, metaTiles, tileUV, VARIES } from '../textures';
 import { CS, H } from './gen';
+import { drawRail } from '../rails';
 import { ck, DECO, DECO_PAPER, World } from './world';
 
 export interface MeshData {
@@ -486,6 +487,16 @@ function moreShapes(s: string, id: number, m: number, i: number, x: number, y: n
         card(b, wx, y, wz, 0.25, 0.25, 0.75, 0.75, t, i, 0.75, 5 / 16);
         card(b, wx, y, wz, 0.25, 0.75, 0.75, 0.25, t, i, 0.75, 5 / 16);
       }
+      return;
+    }
+    case 'rail': {
+      // track on a floor, wall or ceiling (rails.ts): a cut-out sleeper strip and two raised rails along the path
+      const sk = Math.round(sky[i] * 17), bl = Math.round(blk[i] * 17);
+      drawRail(id, m, wx, y, wz, (c, uv, f, tile) => {
+        const [u0, v0, u1, v1] = tileUV(tile), w = code(f, 0);
+        for (let k = 0; k < 4; k++) b.vert(c[k][0], c[k][1], c[k][2], u0 + (u1 - u0) * uv[k][0], v0 + (v1 - v0) * uv[k][1], sk, bl, 255, w);
+        b.quad(false);
+      });
       return;
     }
     case 'table': case 'chair': case 'couch': case 'nightstand': case 'desk': case 'curtain':

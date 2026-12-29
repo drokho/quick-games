@@ -187,6 +187,8 @@ export class Net {
   private lookT = 0;
 
   get code() { return this.room.roomCode; }
+  /** This player's id in the room (carts.ts says who rides which cart by it). */
+  get myId() { return this.room.playerId; }
   get count() { return this.room.players.length; }
 
   private send(kind: string, data: unknown, to?: string) {
@@ -259,6 +261,8 @@ export class Net {
   pet(d: unknown, to?: string) { this.send('pet', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
   /** Boats (boats.ts): a guest puts a boat down or breaks one; the host does it. Older hosts ignore it. */
   boat(d: unknown) { if (this.isGuest) this.send('boat', d, this.hostId || undefined); }
+  /** Carts (carts.ts): the host's list goes to everyone; a guest's taps go to the host. Older games ignore 'cart'. */
+  cart(d: unknown, to?: string) { this.send('cart', d, to ?? (this.isGuest ? this.hostId || undefined : undefined)); }
 
   // ---------------------------------------------------------------- incoming
   private recv(raw: unknown) {
@@ -400,6 +404,7 @@ export class Net {
       case 'horse': g?.horses.recv(m.from, d); break;
       case 'pet': g?.pets.recv(m.from, d); break;
       case 'boat': g?.boats.recv(m.from, d); break;
+      case 'cart': g?.carts.recv(m.from, d); break;
       case 'emote': { const i = num(d, 0, PHRASES.length - 1); if (i !== null) this.showEmote(m.from, i); break; }
       case 'left': this.gone(m.from); break;
     }

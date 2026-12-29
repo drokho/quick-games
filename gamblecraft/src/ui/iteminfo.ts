@@ -19,6 +19,8 @@ const BOOST_SAYS: Record<string, string> = {
   hearty: '4 golden hearts', tough: 'get hurt less', star: 'you can\'t be hurt', sugar: 'a quick sugar rush',
 };
 
+/** More hand-written lines, by item key, added by other modules (rails and carts). */
+export const ITEM_LINES: Record<string, string> = {};
 /** Hand-written lines for special items, by key. */
 function special(id: number): string | null {
   const key = itemDef(id).key;
@@ -51,7 +53,7 @@ function special(id: number): string | null {
     tropical_fish: 'A bright reef fish · cook it, eat it or swap it with a Fisher', kelp: 'Plant · grows under water',
     sea_grass: 'Plant · grows under water', golden_apple: 'Food · hold to eat. Very filling!',
   };
-  return by[key] ?? null;
+  return by[key] ?? ITEM_LINES[key] ?? null;
 }
 
 /** The popup's two lines: bold name (with the count) and what it is or does. */

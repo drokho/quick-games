@@ -4,6 +4,7 @@ import { B, BLOCKS, block, WALLPAPER, WOOL_COLORS } from './blocks';
 import { itemDef, isBlockItem, PAINT_HEX } from './items';
 import { rng } from './noise';
 import { CLOTH_ART, CLOTH_COLORS, CLOTHES } from './clothesData';
+import { paintRailTile } from './rails';
 
 /** Block tile detail: every block tile is drawn for a 32 x 32 atlas cell. "High" texture detail keeps that (a 1024 px
  *  atlas); "Normal" (Fast graphics, weak tablets) shrinks every tile to 16 x 16 (a 512 px atlas, as before). */
@@ -1626,7 +1627,7 @@ function drawShapeIcon(g: P, id: number, meta = 0): boolean {
       isoBox([0.18, 0, 0.18, 0.82, 0.55, 0.82], 'planter_top', 'planter_side', 'planter_side');
       return true;
     }
-    case 'ladder': case 'pane': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
+    case 'ladder': case 'pane': case 'rail': g.drawImage(tileCanvases.get(f[0])!, 0, 0, ICON, ICON); return true;
     // home furniture: the same boxes as in the world (mesher.ts furniture), far ones first
     case 'table':
       for (const [lx, lz] of [[1, 1], [13, 1], [1, 13], [13, 13]]) isoBox(b16([lx, 0, lz, lx + 2, 13, lz + 2]), W, W, W);
@@ -3249,6 +3250,11 @@ export const atlasCanvas = () => { ensureAtlas(); return atlas; };
 /** How many tiles the atlas holds (it has room for COLS * COLS). */
 export const tileCount = () => tiles.size;
 export { mix };
+
+// rails (rails.ts): cut-out track tiles, the rails running along the tile
+for (const [name, kind] of [['rail', 'rail'], ['rail_boost', 'boost'], ['rail_brake', 'brake']] as const) {
+  hdtile(name, r => { const im = newImg(); paintRailTile(kind, T, r, (x, y, c, a = 255) => setp(im, x, y, c, a)); return im; });
+}
 
 /** Tiles drawn in other files (oceanArt.ts), appended after these: `make(T, r)` returns T x T RGBA floats for any T
  *  (painted at TILE_RES, shrunk for Normal detail). Call while modules load, before the atlas is built. */

@@ -49,6 +49,7 @@ export function settingsPanel(box: HTMLElement, s: Settings, changed: () => void
   slider('Look speed', '', 0.3, 2.5, 0.1, () => s.sensitivity, v => { s.sensitivity = v; }, v => `${v.toFixed(1)}×`);
   seg('Turn the look upside down', '', [[false, 'Normal'], [true, 'Inverted']], () => s.invertY, v => { s.invertY = v; });
   seg('Auto-jump', 'Hop up steps by walking into them', [[true, 'On'], [false, 'Off']], () => s.autoJump, v => { s.autoJump = v; });
+  seg('Coaster camera', 'Riding carts round loops. Roll turns the picture upside down with the cart; Level keeps it upright', [['roll', 'Roll'], ['level', 'Level']], () => s.coasterCam ?? 'roll', v => { s.coasterCam = v as Settings['coasterCam']; });
   seg('Button size', 'Touch screens', [[0.8, 'Small'], [1, 'Medium'], [1.25, 'Big']], () => s.controlSize, v => { s.controlSize = v; });
   el('h3', 'sethead', box, 'Sound');
   slider('Volume', '', 0, 1, 0.1, () => s.volume, v => { s.volume = v; }, v => `${Math.round(v * 100)}%`);

@@ -60,6 +60,8 @@ export interface WorldSave {
   pets?: import('./pets').PetSave[];
   /** Boats (boats.ts): wood, where, heading, key, and r = 1 for the one you were sitting in. */
   boats?: import('./boats').BoatSave[];
+  /** Carts and trains on the Rail Track (carts.ts): each train's cars in order, speed, fuel, who rides. */
+  carts?: import('./carts').CartSave;
 }
 
 export interface Settings {
@@ -74,6 +76,8 @@ export interface Settings {
   texDetail?: 'auto' | 'normal' | 'high';
   /** Boy or girl, skin, hair style and colour (clothesData.ts Look; the wardrobe and the hairdresser change it). */
   look?: Look;
+  /** Riding carts round loops: 'roll' (or unset) turns the camera upside down with the cart, 'level' keeps it upright. */
+  coasterCam?: 'roll' | 'level';
 }
 /** Old or small tablets (Kindle Fire and the like): touch screens with few cores. */
 export const weakDevice = () => matchMedia('(pointer: coarse)').matches && ((navigator.hardwareConcurrency || 4) <= 4 || /Silk|KF[A-Z]{2,4}/.test(navigator.userAgent));

@@ -36,6 +36,7 @@ import { Pets } from './pets';
 import { Sea } from './sea';
 import { Boats } from './boats';
 import { Fishing } from './fishing';
+import { Carts, Car } from './carts';
 
 export const DAY_LEN = 720; // seconds for a whole day and night
 /** Seconds to draw the bow all the way. */
@@ -119,9 +120,9 @@ export class Game {
   /** Your own body, drawn only in the third-person views. Local only: friends already see you through their own updateOthers. */
   private self: { group: THREE.Group; key: string; held: number; heldMats: THREE.Material[]; walk: number } | null = null;
   /** Where your eyes are (the third-person camera sits away from them; reach is measured from them). */
-  private eyeP = new THREE.Vector3();
+  eyeP = new THREE.Vector3();
   /** How far the third-person camera is from your eyes right now (pulled in by walls). */
-  private camDist = 0;
+  camDist = 0;
   private camTmp = new THREE.Vector3();
   private running = false;
   private last = 0;
@@ -151,6 +152,8 @@ export class Game {
     pet?(d: unknown, to?: string): void;
     /** Boats (boats.ts): a guest puts a boat down or breaks one (to the host). */
     boat?(d: unknown): void;
+    /** Carts (carts.ts): 'cart' messages; this player's id in the room; how many are in it. */
+    cart?(d: unknown, to?: string): void; myId?: string; count?: number;
   } | null = null;
   others = new Map<string, { dim?: number; group: THREE.Group; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; name: string; label: HTMLDivElement; ride?: number; rideYaw?: number }>();
   stats = { show: false };
@@ -174,6 +177,8 @@ export class Game {
   sea: Sea;
   boats: Boats;
   fishing: Fishing;
+  /** Carts on the Rail Track: riding, trains, the engine (carts.ts, rails.ts). */
+  carts: Carts;
 
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, save: WorldSave, world: World, public settings: Settings) {
     this.renderer = new Renderer(canvas);
@@ -197,6 +202,7 @@ export class Game {
     this.sea = new Sea(this);
     this.boats = new Boats(this);
     this.fishing = new Fishing(this);
+    this.carts = new Carts(this);
     this.ents.realm = world.dim;
     this.time = save.time; this.day = save.day;
     const p = save.player;
@@ -221,6 +227,7 @@ export class Game {
   teleport(x: number, y: number, z: number, yaw?: number) {
     this.horses?.dismount(false); // portals and the like: off the horse first
     this.boats?.dismount(false); // (and out of the boat)
+    this.carts?.dismount(false);
     Object.assign(this.body, { x, y, z, vx: 0, vy: 0, vz: 0 });
     if (yaw !== undefined) { this.yaw = yaw; this.pitch = -0.1; }
     this.fallStart = null;
@@ -328,6 +335,7 @@ export class Game {
       this.sea.tick(dt); // sea creatures (sea.ts)
       this.boats.tick(dt); // boats (boats.ts)
       this.fishing.tick(dt); // the fishing rod's float and line (fishing.ts)
+      this.carts.tick(dt);
     }
     this.net?.tick(dt);
     this.updateOthers(dt);
@@ -441,6 +449,12 @@ export class Game {
       if (this.seat) this.standUp();
       if (this.boosts.tick(dt)) this.ui.hud();
       this.boats.ride(dt, menu); this.fallStart = null; this.vitals(dt, 0.6); return;
+    }
+    // in a cart (carts.ts): the track carries you; the controls drive an engine or push a cart
+    if (this.carts.riding) {
+      if (this.seat) this.standUp();
+      if (this.boosts.tick(dt)) this.ui.hud();
+      this.carts.ride(dt, menu); this.fallStart = null; this.vitals(dt, 0.6); return;
     }
     // sitting on a chair or couch: stay put until you jump or move (or it's gone)
     const seat = this.seat;
@@ -644,6 +658,7 @@ export class Game {
   private die() {
     this.horses.dismount(false);
     this.boats.dismount(false);
+    this.carts.dismount(false);
     this.alive = false;
     this.boosts.clear(); // potions wear off when you faint
     this.mining = null;
@@ -689,7 +704,9 @@ export class Game {
     const bob = view === 0 && b.onGround && sp > 0.5 && !this.seat ? Math.sin(performance.now() / 110) * 0.035 * Math.min(1, sp / 4) : 0;
     this.eyeP.set(b.x, b.y + eye, b.z);
     cam.rotation.order = 'YXZ';
-    if (view === 0) {
+    // riding a cart (carts.ts): the camera rides with it, upside down too
+    if (this.carts.camera(dt, view)) { /* placed */ }
+    else if (view === 0) {
       cam.position.set(b.x, b.y + eye + bob, b.z);
       cam.rotation.set(this.pitch, this.yaw, 0);
     } else {
@@ -802,7 +819,7 @@ export class Game {
     this.ui.hud();
   }
   /** How far the camera can go from your eyes along (ux, uy, uz), up to `max`, before a solid block (a ray through the grid). */
-  private camRoom(ux: number, uy: number, uz: number, max: number) {
+  camRoom(ux: number, uy: number, uz: number, max: number) {
     const w = this.world, o = this.eyeP;
     let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
     const sx = ux > 0 ? 1 : -1, sy = uy > 0 ? 1 : -1, sz = uz > 0 ? 1 : -1;
@@ -853,7 +870,7 @@ export class Game {
     const head = part('head'), armL = part('armL'), armR = part('armR'), legL = part('legL'), legR = part('legR');
     if (head) { head.rotation.x = Math.max(-1.1, Math.min(1.1, this.pitch)); head.visible = this.camDist > 0.9; }
     // on horseback (horses.ts): sat astride, facing where the horse goes, legs either side, a hand on the reins
-    const riding = this.horses.seatSelf(g) || this.boats.seatSelf(g); // (or sat in a boat: boats.ts)
+    const riding = this.horses.seatSelf(g) || this.boats.seatSelf(g) || this.carts.seatSelf(g); // (or sat in a boat: boats.ts, or a cart: carts.ts)
     // walking swings arms and legs (by distance, so running swings faster)
     const sp = riding ? 0 : Math.hypot(b.vx, b.vz);
     me.walk += dt * Math.min(sp, 8) * 2.2;
@@ -907,7 +924,7 @@ export class Game {
     return { o, d: dir };
   }
   get reach() { return this.creative ? 7 : 5; }
-  private target(water = false): { hit: Hit | null; mob: Mob | null } {
+  private target(water = false): { hit: Hit | null; mob: Mob | null; cart?: Car } {
     const { o, d } = this.rayFrom();
     let hit = raycast(this.world, o.x, o.y, o.z, d.x, d.y, d.z, this.reach, water);
     let mr = this.ents.rayMob(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(this.reach, 4));
@@ -917,6 +934,9 @@ export class Game {
       if (hit && far(hit.dist, this.reach)) hit = null;
       if (mr && far(mr.dist, Math.min(this.reach, 4))) mr = null;
     }
+    // carts (carts.ts) in front of everything else
+    const cr = this.carts.ray(o, d, Math.min(this.reach, 4));
+    if (cr && (!hit || cr.dist < hit.dist) && (!mr || cr.dist < mr.dist) && !(this.view === 1 && this.camTmp.copy(o).addScaledVector(d, cr.dist).distanceTo(this.eyeP) > 4)) return { hit: null, mob: null, cart: cr.car };
     if (mr && (!hit || mr.dist < hit.dist)) return { hit: null, mob: mr.mob };
     return { hit, mob: null };
   }
@@ -926,8 +946,8 @@ export class Game {
     for (const a of inp.actions.splice(0)) {
       if (a === 'inventory') { this.input.release(); this.input.exitLock(); this.ui.openInventory('bag'); }
       else if (a === 'escape' || a === 'pause') { this.input.release(); this.ui.openPause(); }
-      else if (a === 'dismount') { this.horses.dismount(); this.boats.dismount(); }
-      else if (a === 'fly' && this.creative && !this.horses.riding && !this.boats.riding) { this.flying = !this.flying; this.body.vy = 0; this.ui.hud(); }
+      else if (a === 'dismount') { this.horses.dismount(); this.boats.dismount(); this.carts.dismount(); }
+      else if (a === 'fly' && this.creative && !this.horses.riding && !this.boats.riding && !this.carts.riding) { this.flying = !this.flying; this.body.vy = 0; this.ui.hud(); }
       else if (a === 'drop') this.dropHeld(false);
       else if (a === 'pick') this.pickBlock();
       else if (a === 'stats') this.stats.show = !this.stats.show;
@@ -949,7 +969,7 @@ export class Game {
     // Mining below still only happens while inp.mine is held.
     const look = this.target();
     // brighten the crosshair over something in reach (Hud.setAim only touches the DOM when it changes)
-    this.ui.setAim(!!(look.hit || look.mob));
+    this.ui.setAim(!!(look.hit || look.mob || look.cart));
     if (look.hit) this.renderer.showTarget(look.hit.x, look.hit.y, look.hit.z, this.mining && this.mining.x === look.hit.x && this.mining.y === look.hit.y && this.mining.z === look.hit.z ? Math.floor((this.mining.t / this.mining.need) * 5) : -1);
     else this.renderer.hideTarget();
 
@@ -994,7 +1014,11 @@ export class Game {
 
     // holding: mine or hit
     if (inp.mine && look && !eatHold && !(bow && inp.touch)) {
-      if (look.mob) {
+      if (look.cart) {
+        // a cart: a shove, and a few quick hits break it (carts.ts)
+        this.mining = null;
+        if (this.attackCd <= 0) { this.attackCd = 0.45; this.swing = 1; sfx.whoosh(); this.carts.hit(look.cart); }
+      } else if (look.mob) {
         this.mining = null;
         if (this.attackCd <= 0) this.attack(look.mob);
       } else if (look.hit) this.dig(look.hit, dt);
@@ -1206,7 +1230,8 @@ export class Game {
     const w = this.world, held = this.inv.held, def = held ? itemDef(held.id) : null;
     if (held?.id === I.fishing_rod) { this.fishing.use(); this.swing = 1; return; } // cast, reel in, catch (fishing.ts)
     const boat = !!def?.key.startsWith('boat_');
-    const { hit, mob } = this.target(held?.id === I.bucket || boat);
+    const { hit, mob, cart } = this.target(held?.id === I.bucket || boat);
+    if (cart) { this.carts.use(cart); this.swing = 1; return; } // ride, fuel, unhook or open it (carts.ts)
     if (boat && !(mob && this.boats.isBoat(mob)) && this.boats.place(held!.id, hit)) return; // put a boat down (boats.ts)
     if (mob) {
       if (this.boats.use(mob)) return; // climb into a boat (boats.ts)
@@ -1225,6 +1250,7 @@ export class Game {
     if (hit && !this.input.sneak) {
       const id = hit.id, key = pk(hit.x, hit.y, hit.z);
       if (this.castles.tap(hit.x, hit.y, hit.z)) return; // a castle's great banner, or its locked treasure (castle.ts)
+      if (this.carts.tapBlock(hit, held?.id ?? 0)) return; // Zoom Track <-> Stop Track (carts.ts)
       if (id === B.workbench) { this.input.release(); this.input.exitLock(); this.ui.openInventory('bench'); return; }
       if (id === B.loom) { this.input.release(); this.input.exitLock(); this.ui.openInventory('loom'); return; }
       if (id === B.sink && this.ui.openSink) { sfx.splash(); this.input.release(); this.input.exitLock(); this.ui.openSink(); return; }
@@ -1308,6 +1334,7 @@ export class Game {
 
   private useBlockOrItem(hit: Hit, held: NonNullable<Inventory['held']>, def: ReturnType<typeof itemDef>) {
     const w = this.world;
+    if (this.carts.placeFrom(hit, held.id)) return; // a cart onto the track (carts.ts)
     // tools used on blocks
     if (def.tool?.kind === 'hoe' && (isGrassy(hit.id) && hit.id !== B.snowy_grass || hit.id === B.dirt) && w.get(hit.x, hit.y + 1, hit.z) === 0) {
       w.set(hit.x, hit.y, hit.z, B.farmland, farmlandWetAt(w, hit.x, hit.y, hit.z) ? 1 : 0); sfx.place('dirt'); this.inv.useHeld(1); this.swing = 1; return;
@@ -1376,6 +1403,8 @@ export class Game {
   /** Meta for steps, ladders, hatches and hanging lamps from where you tapped; -1 = can't go there. */
   private placeMeta(place: number, meta: number, hit: Hit, px: number, py: number, pz: number): number {
     const w = this.world, shape = block(place).shape;
+    // rails (rails.ts): fixed to the face you tap, joined to the track around them
+    if (shape === 'rail') return this.carts.placeMeta(hit, px, py, pz);
     const side = py === hit.y && (px !== hit.x || pz !== hit.z);
     const high = side && (hit.hy ?? 0) > 0.5;
     if (shape === 'steps') return meta | (py === hit.y - 1 || high ? 4 : 0);
@@ -1642,7 +1671,7 @@ export class Game {
   }
   private updateOthers(dt: number) {
     const k = Math.min(1, dt * 10);
-    for (const o of this.others.values()) {
+    for (const [oid, o] of this.others) {
       o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.z += (o.tz - o.z) * k;
       let dy = o.tyaw - o.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
       o.yaw += dy * k;
@@ -1662,6 +1691,7 @@ export class Game {
       // riding a horse (horses.ts): seat the horse under them and them astride it
       if (o.ride && (o.dim ?? 0) === this.dim) { this.horses.seat(o, dt); this.boats.seat(o, dt); } else if (o.group.userData.rode) this.horses.unseat(o);
       o.group.userData.rode = !!o.ride;
+      this.carts.seatOther(oid, o); // riding a cart (carts.ts)
       // name tag
       const p = new THREE.Vector3(o.x, o.y + 2.2, o.z).project(this.renderer.camera);
       // friends in another world (through a portal) aren't drawn here
@@ -1678,6 +1708,7 @@ export class Game {
     const s = this.save;
     s.time = this.time; s.day = this.day; s.weather = this.weather.toJSON();
     s.farm = this.farming.toJSON();
+    s.carts = this.carts.toJSON();
     s.player = {
       x: this.body.x, y: this.body.y, z: this.body.z, yaw: this.yaw, pitch: this.pitch, health: this.health, hunger: this.hunger,
       flying: this.flying, inv: this.inv.toJSON(), spawn: this.spawn, boosts: this.boosts.toJSON(),

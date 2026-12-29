@@ -211,6 +211,13 @@ for (const c of CLOTHES) {
 // ---- the sea (fishing.ts, boats.ts): a fishing rod, and a boat from five planks of one wood
 r('fishing_rod', 1, 'Tools', ['  S', ' SL', 'S L'], { S: 'stick', L: 'string' });
 for (const [k] of BOAT_WOODS) r(`boat_${k}`, 1, 'Useful', ['P P', 'PPP'], { P: `${k}_planks` });
+// ---- rails and carts (rails.ts, carts.ts)
+r('rail', 8, 'Useful', ['ISI', 'ISI'], { I: 'iron_bar', S: 'stick' });
+r('boost_rail', 6, 'Useful', ['GDG', 'GSG'], { G: 'gold_bar', D: 'sparkdust', S: 'stick' });
+r('brake_rail', 4, 'Useful', ['ICI', 'ISI'], { I: 'iron_bar', C: '#cobbles', S: 'stick' });
+r('cart', 1, 'Useful', ['IPI', 'III'], { I: 'iron_bar', P: '#planks' });
+r('chest_cart', 1, 'Useful', ['C', 'K'], { C: 'chest', K: 'cart' });
+r('engine_cart', 1, 'Useful', ['IFI', ' K '], { I: 'iron_bar', F: 'furnace', K: 'cart' });
 
 export const SMELTS: Smelt[] = [
   ['iron_ore', 'iron_bar'], ['gold_ore', 'gold_bar'], ['sand', 'glass'], ['cobble', 'stone'], ['clay_ball', 'brick'],

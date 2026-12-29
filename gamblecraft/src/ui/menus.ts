@@ -59,10 +59,12 @@ const CREATIVE: Record<string, number[]> = (() => {
   // home: furniture, then the coloured couches, curtains, painted walls, paint and wallpaper
   const home = by(['table', 'chair', 'desk', 'night_stand', 'cupboard', 'fridge', 'stove',
     ...['couch', 'curtain', 'painted_wall', 'paint', 'wallpaper'].flatMap(k => WOOL_COLORS.map(c => `${k}_${c}`))]);
-  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms, ...candy, ...home]);
+  // rails and carts (rails.ts, carts.ts), with coal for the engine
+  const rides = by(['rail', 'boost_rail', 'brake_rail', 'cart', 'chest_cart', 'engine_cart', 'coal', 'charcoal', 'coal_block']);
+  const used = new Set([...building, ...nature, ...colors, ...useful, ...tools, ...food, ...realms, ...candy, ...home, ...rides.slice(0, 6)]);
   const items = ITEMS.filter(d => d && d.id >= 256 && !used.has(d.id)).map(d => d.id);
   const clothes = ITEMS.filter(d => d && d.cloth).map(d => d.id).concat(by(['cotton', 'cotton_seeds', 'wild_cotton', 'loom', 'sink']));
-  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Clothes: clothes, Materials: items.filter(id => !clothes.includes(id)), Worlds: realms, Candy: candy, Home: home };
+  return { Building: building, Nature: nature, Colors: colors, Useful: useful, Tools: tools, Food: food, Clothes: clothes, Materials: items.filter(id => !clothes.includes(id)), Worlds: realms, Candy: candy, Home: home, Rides: rides };
 })();
 
 export class Menus implements GameUI {

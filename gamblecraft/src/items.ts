@@ -206,6 +206,11 @@ export const BOAT_WOODS: [string, string, string][] = [['oak', 'Oak', '#b08850']
   ['jungle', 'Jungle', '#b0703e'], ['sunwood', 'Sunwood', '#c8743a'], ['blossom', 'Blossom', '#e8a8b0']];
 BOAT_WOODS.forEach(([k, n, c]) => item(`boat_${k}`, `${n} Boat`, 'boat', { stack: 1, tint: c, fuel: 20 }));
 
+// ---- carts (carts.ts): ride the Rail Track. Appended last so every older id stays put.
+item('cart', 'Cart', 'cart', { stack: 1 });
+item('chest_cart', 'Chest Cart', 'chest_cart', { stack: 1 });
+item('engine_cart', 'Puffer Engine', 'engine_cart', { stack: 1 });
+
 export const itemDef = (id: number): ItemDef => ITEMS[id] ?? ITEMS[0];
 export const isBlockItem = (id: number) => id > 0 && id < 256;
 export const itemName = (id: number) => itemDef(id).name;

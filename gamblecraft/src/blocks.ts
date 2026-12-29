@@ -3,7 +3,7 @@
 
 export type Shape = 'cube' | 'cross' | 'slab' | 'torch' | 'door' | 'fence' | 'crop' | 'cactus' | 'liquid' | 'bed'
   | 'steps' | 'ladder' | 'pane' | 'hatch' | 'lantern' | 'pot' | 'tall' | 'portal'
-  | 'table' | 'chair' | 'couch' | 'nightstand' | 'desk' | 'curtain' | 'cake';
+  | 'table' | 'chair' | 'couch' | 'nightstand' | 'desk' | 'curtain' | 'cake' | 'rail';
 export type Tool = 'pick' | 'axe' | 'shovel' | 'hoe' | 'sword' | null;
 export type Tex = string | { t: string; s: string; b?: string; f?: string };
 
@@ -305,6 +305,12 @@ export const CORALS: [string, string][] = [['pink', 'Rose'], ['yellow', 'Sun'], 
 CORALS.forEach(([k, n], i) => def(161 + i, `coral_${k}`, `${n} Coral`, `coral_${k}`, { hardness: 1.5, tool: 'pick' }));
 // sea fans glow softly, so the reefs down in the deep blue still show their colours
 CORALS.forEach(([k, n], i) => def(165 + i, `sea_fan_${k}`, `${n} Sea Fan`, `sea_fan_${k}`, { ...seaPlant, light: 7 }));
+// ---- rails (rails.ts, carts.ts): track on floors, walls and ceilings. meta = mount | shape << 3 (see rails.ts).
+// Zoom Track speeds carts up, Stop Track stops them; tapping one with an empty hand swaps it for the other.
+const railDef = { shape: 'rail' as Shape, solid: false, opaque: false, cutout: true, hardness: 0.7, tool: 'pick' as Tool };
+def(169, 'rail', 'Rail Track', 'rail', railDef);
+def(170, 'boost_rail', 'Zoom Track', 'rail_boost', railDef);
+def(171, 'brake_rail', 'Stop Track', 'rail_brake', railDef);
 /** Every sapling, and the tree kind it grows into (world.ts growTree, gen.ts growTreeShape). */
 export const SAPLING_KIND: Record<number, string> = {
   [B.oak_sapling]: 'oak', [B.birch_sapling]: 'birch', [B.pine_sapling]: 'pine',
