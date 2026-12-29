@@ -1,11 +1,12 @@
 import { PEOPLE } from '../../registry.js';
 export const scientist = {
   id: 'sci', name: 'Scientist', the: 'the scientist', letter: 'S', color: '#8e5bd0',
-  joinText: 'you can now see how close you can get to a leviathan: the ring round the leviathan is where it would hear you, and its marker shows when it has',
-  // the instruments: a ring on the snow round each leviathan at the distance it would hear you from (party/waves.js), and a monster's marker shows its mood.
-  // (Everyone sees how far their own noise carries now: the ripples. That used to be this skill.)
+  joinText: 'hears the leviathans coming, so the red ! at the edge of the screen shows up sooner',
+  // Hears them coming (the owner, 29 Dec 2026, in place of the rings): the arrow of one that is about to be after you shows about a
+  // second before it would (monsters/alert.js 'soon'). It keeps the name `hearRing`, which half-finished missions have saved.
+  // (In the old look it is still the ring round each leviathan at the distance it would hear you from, party/waves.js.)
   shows: { hearRing: true, monsterMood: true },
   // at camp: what a saved scientist gives every later mission
-  benefit: { text: 'You see how close you can get to a leviathan from the start of every mission', apply(run) { run.shows.hearRing = true; } }
+  benefit: { text: '{name} hears them coming: the red ! shows up sooner', apply(run) { run.shows.hearRing = true; } }
 };
 PEOPLE.sci = scientist;

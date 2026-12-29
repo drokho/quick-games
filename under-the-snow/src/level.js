@@ -3,6 +3,7 @@
 //     { levelId, outcome: 'escaped' | 'died' | 'froze' | 'quit', method, time, saved: [person ids], taken: [person ids] }
 //   opts.attempt on the level ({ away, cocoons, noVehicle, forFun }) says who is out there this time: see applyLevel.
 //   A level definition is described in levels/index.js.
+import { warmGround } from './raid/breach.js';
 import { store } from './run.js';
 import { audioInit, setRumble, sfx, startEngine, stopEngine } from './core/audio.js';
 import { updateBits } from './core/fx.js';
@@ -113,7 +114,7 @@ export function borrowLevel(def, fn) {
 }
 // Gets a level ready without starting it (the title screen shows it behind the briefing).
 // (the walk of everyone who is out there this attempt starts being drawn now, so nobody stands on a stand-in: party/figure.js)
-export function prepareMission(def) { applyLevel(def); next = def; reset(); prewarmMission(G.roles.map(r => r.id)); }
+export function prepareMission(def) { warmGround(); applyLevel(def); next = def; reset(); prewarmMission(G.roles.map(r => r.id)); }
 function launch(opts = {}) {
   if (resolveResult) endMission('quit');
   lastOpts = opts;

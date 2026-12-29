@@ -1,4 +1,5 @@
 // You: walking, warmth, the parachute drop, being grabbed, and how you're drawn.
+import { clean } from '../core/look.js';
 import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
@@ -6,7 +7,7 @@ import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
 import { moveDir } from '../core/input.js';
 import { F, G } from '../core/state.js';
-import { clamp } from '../core/util.js';
+import { clamp, rand } from '../core/util.js';
 import { H, S, Y, ctx } from '../core/view.js';
 import { finish } from '../level.js';
 import { hearRange } from '../monsters/noise.js';
@@ -136,6 +137,11 @@ export function movePlayer(dt) {
   F.dir = dir; F.pace = pace; F.moved = moved;
 }
 
+// A noisy step kicks up snow, more the louder it is. A creeping one kicks up none: that is how you see that you are silent.
+function kick(p) {
+  if (!clean() || G.loud <= 0) return;
+  for (let i = 0, n = G.loud > 0.6 ? 4 : 2; i < n; i++) { const a = Math.atan2(-p.fy, -p.fx) + rand(-0.9, 0.9), v = rand(18, 34 + 40 * G.loud); G.parts.push({ x: p.x - p.fx * 3, y: p.y - p.fy * 3 + 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4, max: 0.4, r: rand(1, 1.6 + 1.2 * G.loud), z: rand(0, 4) }); }
+}
 // going in and out of buildings, how loud you are, footprints and the path the train follows
 export function updateSteps(dt) {
   const p = G.player, playing = F.playing, pace = F.pace, moved = F.moved;
@@ -153,7 +159,7 @@ export function updateSteps(dt) {
       p.printT = 0.15; p.foot = -p.foot;
       G.prints.push({ x: p.x - p.fy * 3.6 * p.foot, y: p.y + p.fx * 3.6 * p.foot, a: Math.atan2(p.fy, p.fx), t: G.t });
     }
-    if (p.stepT <= 0) { p.stepT = 0.27 / Math.max(0.5, pace) / quick; if (!G.inside && moved) sfx.step(0.02 + 0.13 * G.loud); }
+    if (p.stepT <= 0) { p.stepT = 0.27 / Math.max(0.5, pace) / quick; if (!G.inside && moved) { sfx.step(0.02 + 0.13 * G.loud); kick(p); } }
     const last = G.path[G.path.length - 1];
     if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) { G.path.push({ x: p.x, y: p.y }); if (G.path.length > 400) G.path.shift(); }
   }
@@ -298,7 +304,7 @@ export function drawPartyFlat(psc) {
   }
   if (G.raid && G.raid.cine && G.raid.lightAt) { for (const f of [p, ...G.party]) if (!f.gone && !f.aboard) litShadow(ctx, f.x, f.y, G.raid.lightAt(f.x, f.y), 1, 0.9); return; }      // (the camp's scene: thrown by the fire)
   for (const f of G.party) { if (f.gone || f.aboard || f.fall) continue; ctx.beginPath(); ctx.ellipse(f.x + 7 * PS, f.y + 5 * PS, 11 * PS, 7 * PS, 0.4, 0, 7); ctx.fill(); }
-  if (G.mode === 'play' && G.boost > 0) {
+  if (G.mode === 'play' && G.boost > 0 && !(clean() && G.sled && G.sled.on)) {      // (riding, the speed bar says it: core/gauge.js)
     // a speed boost: a yellow ring under everyone, counting down
     ctx.strokeStyle = 'rgba(242,165,22,.95)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
     for (const f of [p, ...G.party]) {

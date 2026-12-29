@@ -1,5 +1,6 @@
 // THE WAY HOME FROM A SUPPLY RUN: the gate in the base's wall, at the bottom of the map. `G.pad` is the gate.
 // There is no job: coming back to it ends the run with whatever you carry (sled/ride.js sees you arrive).
+import { clean } from '../core/look.js';
 import { sfx } from '../core/audio.js';
 import { G } from '../core/state.js';
 import { Y, ctx, vis } from '../core/view.js';
@@ -43,7 +44,7 @@ export const sledgate = {
     ctx.fillStyle = 'rgba(40,58,92,.3)'; ctx.fillRect(g.x - 1500, g.y + 14, 1440, 12); ctx.fillRect(g.x + 60, g.y + 14, 1440, 12);
     if (G.sled && G.sled.out && G.mode === 'play') {
       const k = (G.t * 0.6) % 1; ctx.strokeStyle = 'rgba(242,165,22,.85)'; ctx.lineWidth = 4; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -G.t * 16; ctx.beginPath(); ctx.arc(g.x, g.y - 20, SLED.gateR - 14, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-      ctx.strokeStyle = `rgba(242,165,22,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x, g.y - 20, SLED.gateR - 14 + k * 50, 0, 7); ctx.stroke();
+      if (!clean()) ctx.strokeStyle = `rgba(242,165,22,${0.5 * (1 - k)})`; else return; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x, g.y - 20, SLED.gateR - 14 + k * 50, 0, 7); ctx.stroke();
     }
   },
   drawUpright(put) {

@@ -14,6 +14,8 @@ import { raidGateMarker } from '../raid/descent.js';
 import { drawSigns } from '../sled/arrows.js';
 import { waitingThere } from '../sled/ease.js';
 import { sledButtonText } from '../sled/ride.js';
+import { arrowKind } from '../monsters/alert.js';
+import { gauge } from './gauge.js';
 
 // the belt's buttons: [button id, count id, label id] for each place
 const BELT_BTN = [['throw', 'lures', 'throwLbl'], ['dev2', 'dev2N', 'dev2Lbl'], ['dev3', 'dev3N', 'dev3Lbl']];
@@ -84,6 +86,7 @@ export function hud() {
   });
   txt('lureBadge', G.lures); hide('lureBadge', !sticksShown || G.belt[0] !== 'noise');
   const sb = sledButtonText(); hide('sledBtn', !sb); if (sb) { txt('sledTxt', sb); $('sledBtn').classList.toggle('on', !!(G.sled && G.sled.on)); }      // a supply run: get on or off
+  gauge();
   $('boost').classList.toggle('going', G.boost > 0);
   txt('boosts', G.boosts);
   document.body.classList.toggle('belt3', play && G.belt.length > 2);
@@ -112,8 +115,8 @@ export function drawTracker() {
   // every leviathan that's off the screen, always. With the scientist you can also tell whether
   // it has heard you: red and flashing when it's after something, grey and steady when it isn't.
   for (const b of G.beasts) {
-    const mk = MONSTERS[b.type].marker(b);     // (none: a lurker lying hidden)
-    if (mk) targets.push(mk);
+    const kind = arrowKind(b), mk = kind && MONSTERS[b.type].marker(b);     // (none: a lurker lying hidden, or one that is not after you: monsters/alert.js)
+    if (mk) targets.push(kind === 'soon' ? { ...mk, color: '#b3261e', danger: false } : mk);
   }
   const left = 30, right = W - 30, top = trackerTop = ($('fixbar').classList.contains('on') ? 176 : 116) + ($('radiobar').classList.contains('on') ? 60 : 0) + ($('note').classList.contains('on') && $('fixbar').classList.contains('on') ? 64 : 0), bottom = H - ($('mini').hidden ? 186 : 262);   // clear of the two rows of thumb buttons (and the minigame bar above them)
   const [px, py] = onScreen(p.x, p.y);

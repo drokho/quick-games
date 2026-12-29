@@ -309,6 +309,17 @@ body.belt3 .mini { bottom: calc(262px + env(safe-area-inset-bottom)); }
 }
 .sledbtn[hidden] { display: none; }
 .sledbtn:active { background: #ffd9b8; }
+/* the speed bar on top of Get off (core/gauge.js) */
+.spd { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); width: 100%; height: auto; overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+.spd.under { bottom: auto; top: calc(100% - 1px); transform: scaleY(-1); }
+.spd path { fill: none; stroke-linecap: round; }
+.spd .spBack { stroke: rgba(10, 18, 34, .72); stroke-width: 9; }
+.spd .spFill { stroke: #9cc4ee; stroke-width: 5; stroke-dasharray: 0 200; }
+.spd .spMark { stroke: #dfe9f5; stroke-width: 2.5; }
+.spd.flat .spFill { stroke: #ffd22e; stroke-width: 8; }
+.spd.flat .spMark { stroke: #fff3c4; stroke-width: 5; }
+.spd.past .spFill { stroke: #ff9a2e; }
+.spd.past .spMark { stroke: #ffffff; }
 .sledbtn.on { width: 104px; min-height: 44px; font-size: 12px; opacity: .82; }
 /* a level on the snowmobile (sled/ferry.js): somebody who is with you and not back yet */
 .party i.along { box-shadow: 0 0 0 3px #f7b733; opacity: 1; border-style: solid; }

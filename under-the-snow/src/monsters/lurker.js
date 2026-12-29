@@ -19,6 +19,7 @@ import { NEAR_R, PACE, PLAYER_SPEED, closeCall, dropping, grab } from '../party/
 import { catchWho } from '../party/losses.js';
 import { monsterNear } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
+import { clean } from '../core/look.js';
 import { drawBump } from '../world/bumps.js';
 import { hutAt } from '../world/buildings.js';
 import { MAP_H, MAP_W } from '../world/map.js';
@@ -246,7 +247,7 @@ function drawFlat(m, sh) {
     }
   }
   // the ring it can grab inside, while it's striking
-  if (G.mode === 'play' && m.state === 'strike') {
+  if (G.mode === 'play' && m.state === 'strike' && !clean()) {
     ctx.strokeStyle = 'rgba(200,50,40,.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.arc(m.x, m.y, LK.catchR + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
@@ -259,7 +260,7 @@ export function drawHiddenFlat(m, k) {
   drawSeenFlat(m);
 }
 export function drawSeenFlat(m) {
-  if (m.seen <= 0 || G.mode !== 'play') return;
+  if (m.seen <= 0 || G.mode !== 'play' || clean()) return;        // (in the clean look only the mark over it: drawSeenUp)
   const fade = Math.min(1, m.seen / 2), pulse = 0.55 + 0.3 * Math.sin(G.t * 6);
   ctx.strokeStyle = `rgba(190,40,60,${pulse * fade})`; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]);
   ctx.beginPath(); ctx.arc(m.x, m.y, LK.wake, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -332,6 +333,7 @@ export const lurker = {
   },
   calm(m) { m.fed = false; m.state = 'wait'; m.st = 0; m.close = false; m.calmed = 99; },
   marker, shape, drawTrail, drawFlat,
+  warn: m => m.state !== 'strike' ? [] : [{ x: m.x, y: m.y, r: LK.catchR + 2, k: m.st < windOf(m) ? 0.4 + 0.6 * m.st / windOf(m) : 0.6, up: 0, seed: 2.2 }],      // (monsters/heave.js; it rears up by itself)
   drawUpright(m, sh, put) {
     if (sh.hid >= 1) { put(m.y, () => drawHiddenUp(m, 1)); return; }
     for (const s of sh.parts) put(s.y + (s.head ? 0.5 : 0), () => drawPart(m, sh, s));

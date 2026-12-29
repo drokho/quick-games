@@ -1,4 +1,5 @@
 // The things you carry and use: noisemakers (and sticks) to throw, and speed boosts.
+import { clean } from '../core/look.js';
 import { buzz } from '../run.js';
 import { sfx } from '../core/audio.js';
 import { puff } from '../core/fx.js';
@@ -60,7 +61,7 @@ export function updateThrown(dt) {
   if (G.lure) {
     G.lure.left -= dt; G.lure.tick -= dt;
     if (G.lure.sq) { G.lure.x = G.lure.sq.x; G.lure.y = G.lure.sq.y; }   // the squirrel is the noise, and it's moving
-    if (G.lure.tick <= 0) { G.lure.tick = G.lure.sq ? 0.3 : 0.16; if (G.lure.stick) sfx.clack(); else if (!G.lure.sq) sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); }
+    if (G.lure.tick <= 0) { G.lure.tick = G.lure.sq ? 0.3 : 0.16; if (G.lure.stick) sfx.clack(); else if (!G.lure.sq) sfx.rattle(); G.rings.push({ x: G.lure.x, y: G.lure.y, t: G.t }); if (clean() && !G.lure.sq) puff(G.lure.x, G.lure.y + 2, 2, 46, 0.35); }
     if (G.lure.left <= 0 || !playing) G.lure = null;
   }
 }
@@ -84,7 +85,7 @@ export function drawThrownShadows() {
 
 export function drawThrown(put) {
   if (G.lure && G.lure.stick) put(G.lure.y, () => drawStick(G.lure.x + rand(-1, 1), G.lure.y, rand(0, 2.5), 0.4 + G.t * 9));
-  else if (G.lure && !G.lure.sq) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, rand(0, 1.5)));
+  else if (G.lure && !G.lure.sq) put(G.lure.y, () => drawCan(G.lure.x + rand(-1.2, 1.2), G.lure.y, clean() ? Math.abs(Math.sin(G.t * 19)) * 6 + rand(0, 1) : rand(0, 1.5)));        // (it jumps about as it rattles)
   if (G.shot) {
     const s = G.shot, k = s.t, sx = s.x0 + (s.x1 - s.x0) * k, sy = s.y0 + (s.y1 - s.y0) * k;
     put(sy, () => s.stick ? drawStick(sx, sy, Math.sin(k * Math.PI) * 34, k * 14) : drawCan(sx, sy, Math.sin(k * Math.PI) * 44));

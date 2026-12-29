@@ -11,6 +11,8 @@ import { catchWho } from '../party/losses.js';
 import { NEAR_R, PLAYER_SPEED, closeCall, dropping, grab } from '../party/player.js';
 import { monsterNear, partyEdge, partyShows } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
+import { clean } from '../core/look.js';
+import { EARLY } from './alert.js';
 import { DIG_HEAR } from '../world/bumps.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { WAIT, keepOff, vigilSwim, waiting } from '../raid/vigil.js';
@@ -121,6 +123,10 @@ function update(b, dt, heard) {
   const hearsFix = fight && G.fix.on && !G.lure && b.rest <= 0 && dpad < G.fix.hear;
   const forPad = hearsFix && !(hearsYou && prefersPlayer(dp, dpad));
   b.hunting = hearsYou && !forPad;
+  // about to be after you: what Ansel hears (monsters/alert.js). One keeping clear of the start of a ride is not coming yet
+  const wait = Math.max(b.rest, b.tired || 0, b.daze || 0), held = ride && ride.deaf && !(b.tired > 0 || b.daze > 0);
+  const soon = playing && !calm && !held && !b.hunting && G.loud > 0 && !G.lure && G.safe <= 0 && !dropping() && !(b.hark > 0) && !b.fed && dp < hearR + EARLY.far && wait <= EARLY.secs;
+  b.soon = soon ? EARLY.hold : Math.max(0, (b.soon || 0) - dt);
   if (b.hunting) { b.hx = p.x; b.hy = p.y; b.hAt = G.t; }      // the last place it heard you: exactly where you were
   // it won't chase you round the pad for ever: after a while it breaks off and goes back for the fixing
   b.chaseT = fight && b.hunting && G.fix.on ? (b.chaseT || 0) + dt : fight && b.hunting ? b.chaseT || 0 : 0;
@@ -202,6 +208,7 @@ function update(b, dt, heard) {
       b.tx = b.ox = clamp(fresh ? b.hx : p.x, 10, MAP_W - 10);
       b.ty = b.oy = clamp(fresh ? b.hy : p.y, 10, MAP_H - 10);
       b.state = 'charge'; b.st = 0; b.sweeps = 0; b.strikeT = 0;
+      b.farT = Math.max(60, Math.hypot(b.tx - b.x, b.ty - b.y)); b.saidT = G.t;
       G.rings.push({ x: b.tx, y: b.ty, t: G.t, hot: true });
       // (said once a mission, without stopping the game)
       if (playing && !G.spotTold && dp < 420 && !(G.sled && G.sled.on)) { G.spotTold = true; toast("The leviathan heard you. Creep away, don't stop!"); }
@@ -501,6 +508,7 @@ function drawFlat(b, shape) {
 }
 // (drawn over the night's dark, so it shows)
 function drawReach(b) {
+  if (clean()) return;            // (the snow says it instead: warn, below)
   const p = G.player;
   // the spot it is coming up at: a red ring as wide as its strike, so you can see what to get clear of
   if (G.mode === 'play' && b.state === 'charge' && !b.sweeps) {
@@ -514,6 +522,15 @@ function drawReach(b) {
     ctx.strokeStyle = `rgba(236,76,60,${0.75 * (1 - d / 170)})`; ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(b.x, b.y, CATCH_R + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
+}
+// What it is doing to the snow (monsters/heave.js), at the same times and as wide as the red rings above: the spot it heard you
+// at, from the moment it sets off for it until it comes up there, swelling as it nears; and the crust round its head when it is
+// after you and close.
+function warn(b) {
+  const out = [], d = dist(b, G.player), ride = !!G.sled && G.sled.on;
+  if (b.state === 'charge' && !b.sweeps) out.push({ x: b.tx, y: b.ty, r: STRIKE.r, k: 0.4 + 0.6 * clamp(1 - Math.hypot(b.tx - b.x, b.ty - b.y) / (b.farT || 300), 0, 1), up: 1, seed: (b.tx * 0.37 + b.ty * 0.11) % 3 });
+  if (d < 170 && (b.state === 'hunt' || b.state === 'charge' || (b.state === 'lunge' && b.st < LUNGE_WIND))) out.push({ x: b.x, y: b.y, r: (ride ? SLED.catchR : CATCH_R) + 2, k: 0.35 + 0.65 * (1 - d / 170), up: 0, seed: b.wob * 0.02 % 3 });
+  return out;
 }
 // What a device has done to it, for as long as it lasts (world/devices.js). A tag in a ring that runs out, drawn over the dark like the
 // other tags: "?" while it listens, a snowflake while it is slowed. Slowed, snow is heaped on it too, drawn with it, so the night falls on that.
@@ -577,7 +594,7 @@ export const leviathan = {
   calm(b) { b.fed = false; b.state = 'wander'; b.close = false; },     // the run is over
   marker,
   shape: beastParts,                // (monster) => what drawFlat and drawUpright need
-  drawTrail, drawFlat, drawReach,
+  drawTrail, drawFlat, drawReach, warn,
   drawUpright(b, shape, put) { for (const s of shape.parts) put(s.y + (s.head ? 0.5 : 0), () => drawBeastPart(b, shape, s)); if (b.slowed > 0) put(b.y + 14, () => drawHeap(b)); },
   drawTag,
   drawCatch: drawJaws               // the catch that ends a run

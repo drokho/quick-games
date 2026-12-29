@@ -1,5 +1,6 @@
 // Bits that fly about: puffs of snow, chunks of crust, sparks, the words that pop up, falling snow.
 import { iconCanvas } from './icons.js';
+import { clean } from './look.js';
 import { G } from './state.js';
 import { clamp, rand } from './util.js';
 import { H, W, Y, ctx } from './view.js';
@@ -100,6 +101,7 @@ export function updateBits(dt) {
 
 // a thump in the snow where a noise is (drawn flat on the ground)
 export function drawRings() {
+  if (clean()) return;
   for (const r of G.rings) {
     const k = (G.t - r.t) / 0.9;
     ctx.strokeStyle = r.hot ? `rgba(236,84,66,${0.7 * (1 - k)})` : `rgba(120,160,226,${0.6 * (1 - k)})`; ctx.lineWidth = 2.5;   // (colours that read in the dark; red = where a leviathan is striking)

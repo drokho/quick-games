@@ -67,7 +67,8 @@ export function stopEngine() {
 // The snowmobile's engine: a rough two-stroke buzz whose pitch and loudness follow `k` (0 ticking over .. 1 flat out,
 // a little more on a boost). Called every frame of a supply run (sled/ride.js); `on` false lets it die away.
 let sled = null;
-export function sledEngine(k, on) {
+// (`flat`: as fast as it goes. The putter smooths into one steady top note, a little higher, so you can hear it without looking)
+export function sledEngine(k, on, flat) {
   if (!AC) return;
   if (!on) { stopSled(); return; }
   try {
@@ -79,10 +80,11 @@ export function sledEngine(k, on) {
       const n = AC.createBufferSource(), ng = AC.createGain(); n.buffer = noiseBuf; n.loop = true; ng.gain.value = 0.12; n.connect(ng); ng.connect(f); n.start(); nodes.push(n);
       const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.type = 'square'; lfo.frequency.value = 13; lg.gain.value = 0.25; lfo.connect(lg); lg.connect(trem.gain); lfo.start(); nodes.push(lfo);
       f.connect(trem); trem.connect(g); g.connect(master);
-      sled = { g, f, lfo, osc, nodes };
+      sled = { g, f, lfo, lg, osc, nodes };
     }
-    for (const [o, mul] of sled.osc) o.frequency.setTargetAtTime((44 + 92 * k) * mul, t, 0.09);
+    for (const [o, mul] of sled.osc) o.frequency.setTargetAtTime((44 + 92 * k) * (flat ? 1.07 : 1) * mul, t, flat ? 0.16 : 0.09);
     sled.lfo.frequency.setTargetAtTime(11 + 30 * k, t, 0.09);
+    sled.lg.gain.setTargetAtTime(flat ? 0.06 : 0.25, t, 0.2);
     sled.f.frequency.setTargetAtTime(320 + 1500 * k, t, 0.1);
     sled.g.gain.setTargetAtTime(0.045 + 0.085 * k, t, 0.12);
   } catch (e) { sled = null; }

@@ -7,6 +7,7 @@
 //   none of them: walking behind you, as on foot. Only ONE person is ever with you (`rider()`).
 // Anyone else you find while somebody is with you stays where they are until you come back.
 // What a person does for you starts when they are SAFE (they are not beside you any more): see HELP.
+import { clean } from '../core/look.js';
 import { sfx, noiseHit, tone } from '../core/audio.js';
 import { crack, puff } from '../core/fx.js';
 import { hud } from '../core/hud.js';
@@ -77,7 +78,7 @@ const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' a
 const shorter = () => { if (!G.fix.started) G.fix.total = Math.round(G.fix.total * FERRY.fixCut); };
 export const HELP = {
   // (with a scientist already at camp the instruments are read for you from the start: this one builds you something instead)
-  sci: { text: n => (G.bonus.shows.hearRing ? `${n} has built you a noisemaker out of spare parts.` : `${n} reads the instruments from here: you now see how close you can get to a leviathan before it hears you.`),
+  sci: { text: n => (G.bonus.shows.hearRing ? `${n} has built you a noisemaker out of spare parts.` : `${n} hears them coming: the red ! at the edge of the screen shows up sooner now.`),
     start() { if (!G.bonus.shows.hearRing) return; const text = gainDevice('noise'); G.pops.push({ x: G.pad.x, y: G.pad.y - 62, t: G.t, text, gold: true, long: true, items: takeGains() }); } },
   mech: { text: n => `${n} has gone over the snowmobile. It is a little faster now.`, start() { G.sled.tune = FERRY.tuned; } },
   pilot: { text: n => (wayOut() === 'helicopter' ? `${n} is getting the helicopter ready. Fixing it will take a quarter less time.` : `${n} is on the radio, talking a helicopter in through the mountains. If you call for a pickup, the helicopter comes in 40 seconds, not 60.`),
@@ -335,6 +336,7 @@ export function drawFerryFlat() {
   // bringing someone in: the ring to ride into
   if (rider() && vis(G.pad.x, G.pad.y, 300)) {
     const k = (G.t * 0.6) % 1; ctx.strokeStyle = 'rgba(242,165,22,.85)'; ctx.lineWidth = 4; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -G.t * 16; ctx.beginPath(); ctx.arc(G.pad.x, G.pad.y, FERRY.homeR - 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    if (clean()) return;
     ctx.strokeStyle = `rgba(242,165,22,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(G.pad.x, G.pad.y, FERRY.homeR - 6 + k * 50, 0, 7); ctx.stroke();
   }
 }

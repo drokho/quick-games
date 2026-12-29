@@ -13,6 +13,7 @@
 //     and does not explain it.
 //   - After the third, the radio comes on. The pickup point is at the bottom of the run (the top of the map).
 //   - The giant leviathan behind you is monsters/giant.js; the way out (no vehicle) is escapes/descent.js.
+import { clean } from '../core/look.js';
 import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
 import { noiseHit, sfx, tone } from '../core/audio.js';
@@ -362,6 +363,7 @@ export function drawRaidGoalFlat() {
   ctx.fillStyle = 'rgba(255,170,90,.14)'; const rr = (R.ride ? RIDE : RAID).rangeR; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.fill();
   ctx.strokeStyle = R.inRange ? '#1f9d55' : `rgba(224,83,31,${0.7 + 0.3 * Math.sin(G.t * 5)})`; ctx.lineWidth = 5; ctx.setLineDash([18, 12]); ctx.lineDashOffset = -G.t * 16;
   ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  if (clean()) return;
   const k = (G.t * 0.6) % 1; ctx.strokeStyle = `rgba(224,83,31,${0.5 * (1 - k)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, rr + k * 90, 0, 7); ctx.stroke();
 }
 export function drawRaidGoalUp(put) {

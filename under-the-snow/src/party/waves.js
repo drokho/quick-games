@@ -1,10 +1,12 @@
-// SOUND WAVES: the noise you make, drawn as ripples spreading over the snow from your feet. Always on.
+// THE OLD LOOK's SOUND WAVES (core/look.js): not drawn since 29 Dec 2026, kept for comparing in the test build.
+// SOUND WAVES: the noise you make, drawn as ripples spreading over the snow from your feet.
 // They are driven by the same numbers the monsters hear (monsters/noise.js), so the picture is honest:
 //   - how OFTEN a ripple leaves you and how FAST it travels both rise with how loud you are;
 //   - each ripple travels out to the distance that sound can be heard from, and fades to nothing there,
 //     so the outer edge of the ripples is how far your noise carries;
 //   - creeping (or standing still, or being indoors) makes no noise, so there are no ripples at all.
 // Digging, a thrown noisemaker and the way out's loud job make their own ripples from where they are.
+import { clean } from '../core/look.js';
 import { G } from '../core/state.js';
 import { clamp, lerp } from '../core/util.js';
 import { ctx } from '../core/view.js';
@@ -37,7 +39,7 @@ function heard(x, y, range) {
 }
 
 export function updateWaves(dt) {
-  if (G.mode === 'play' && WAVES.style !== 'off') {
+  if (G.mode === 'play' && WAVES.style !== 'off' && !clean()) {
     const p = G.player;
     if (G.loud > 0) {
       const boost = G.boost > 0, L = G.loud, range = hearRange(L);
@@ -64,7 +66,7 @@ export function updateWaves(dt) {
 // the ring reach you, and you are heard: it turns red). While you are silent it is a faint dashed
 // ring at the distance a full walk would be heard from, so you can see how close a walk can take you.
 export function drawHearRings() {
-  if (G.mode !== 'play' || waiting() || !partyShows('hearRing')) return;      // (nothing out there is listening for you while you wait for the pickup: raid/vigil.js)
+  if (clean() || G.mode !== 'play' || waiting() || !partyShows('hearRing')) return;      // (nothing out there is listening for you while you wait for the pickup: raid/vigil.js)
   const p = G.player, loud = G.loud > 0, want = hearRange(loud ? G.loud : 1);
   for (const b of G.beasts) {
     if (b.type !== 'leviathan') continue;
@@ -87,7 +89,7 @@ const BAND = [1, 0.74, 0.5, 0.27];
 // (`ctx` here is the night's own small canvas, core/night.js: they are wide and soft, and the one copy of the night to the screen
 // carries them. The sharp rings of the scientist's instruments are drawn on the screen: drawHearRings)
 export function drawWaves(ctx) {
-  if (WAVES.style === 'off') return;
+  if (WAVES.style === 'off' || clean()) return;
   const arcs = WAVES.style === 'arcs';
   ctx.lineCap = 'butt';
   for (const w of pool) {

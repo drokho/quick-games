@@ -10,6 +10,8 @@ import { drawRadioFlat, drawRadioUp } from '../escapes/radio.js';
 import { drawAwayCue, drawLossesFlat, drawLossesUp } from '../party/losses.js';
 import { drawCocoons, drawCocoonsFlat } from '../world/cocoons.js';
 import { G } from './state.js';
+import { clean } from './look.js';
+import { MOON, drawHeavesFlat, drawHeavesMoon, drawHeavesUp, heaves } from '../monsters/heave.js';
 import { rand } from './util.js';
 import { K, S, cam, ctx, dpr, drawSnow, vis } from './view.js';
 import { drawParty, drawPartyFlat, drawPrints, playerScale } from '../party/player.js';
@@ -63,6 +65,7 @@ export function draw(quiet) {
   drawBumpsFlat();
   drawCocoonsFlat();
   for (const b of beasts) MONSTERS[b.type].drawTrail(b);
+  heaves(); drawHeavesFlat();     // where the snow is breaking over something (monsters/heave.js)
   // shadows under the things that stand up
   drawThrownShadows();
   for (const [b, shape] of shapes) MONSTERS[b.type].drawFlat(b, shape);
@@ -85,6 +88,7 @@ export function draw(quiet) {
   for (const [b, shape] of shapes) MONSTERS[b.type].drawUpright(b, shape, put);
   drawSlabs(put);
   drawParty(put, psc);
+  drawHeavesUp(put);
   drawLossesUp(put); drawRadioUp(put); drawRaidGoalUp(put);
   if (G.jaws) put(G.jaws.y + 1, () => MONSTERS[G.jaws.type || 'leviathan'].drawCatch(G.jaws));
   items.sort((a, b) => a.y - b.y);
@@ -108,15 +112,17 @@ export function draw(quiet) {
   drawTrackedPrints();
   drawRadioFlat();
   for (const [b, shape] of shapes) if (MONSTERS[b.type].drawReach && !(G.raid && G.raid.cine)) MONSTERS[b.type].drawReach(b, shape);
+  drawHeavesFlat(MOON);
   ctx.restore();
   ctx.scale(S, S); ctx.translate(-cam.x, -cam.y * K);
+  drawHeavesMoon();               // (the broken snow again, by the moon)
   drawNightGlows();
   drawSledGlow();                 // the snowmobile's lamp (sled/ride.js)
   drawRideGlow();                 // the raid: the other machines' lamps (raid/sleds.js)
   drawCampGlow();                 // the camp in the game's view (raid/camp.js): what shows over the dark
   // which noise each monster is after while the escape's job is going on
   if (G.mode === 'play') for (const b of beasts) drawHark(b);
-  if (G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
+  if (!clean() && G.mode === 'play' && G.fix.started && !G.fix.ready) for (const b of beasts) MONSTERS[b.type].drawTag(b);
   ctx.restore();
   if (!NIGHT.on) drawDusk();
   if (G.raid && G.raid.cine) { drawCampOver(); return; }          // the raid's scene: no arrows, no plates

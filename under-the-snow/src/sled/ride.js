@@ -11,10 +11,12 @@
 //     from the side, never head on; they cannot turn as tightly, trees and rocks slow them, they tire. More of them
 //     join the longer you are out.
 //   - What you find counts only when you are back through the gate (escapes/sledgate.js draws it).
+import { clean } from '../core/look.js';
 import { track } from '../core/analytics.js';
 import { noiseHit, sfx, sledEngine, tone } from '../core/audio.js';
 import { crack, puff, strokeTrail } from '../core/fx.js';
 import { note, toast } from '../core/messages.js';
+import { flatOut } from '../core/gauge.js';
 import { tutOff } from '../core/tutorial.js';
 import { moveDir } from '../core/input.js';
 import { F, G } from '../core/state.js';
@@ -158,7 +160,7 @@ export function sledMove(dt) {
 }
 function ride(dt, dir) {
   const s = G.sled, p = G.player, boosted = G.boost > 0 ? BOOST_SPEED * 0.9 : 1, two = !!aboard() && aboard().role.id !== 'child', icy = !!G.lake && bareIce(s.x, s.y), I = icy ? SLED.ice : null, top = SLED.top * boosted * (s.tune || 1) * (two ? FERRY.top : 1);
-  s.bumpT = Math.max(0, s.bumpT - dt);
+  s.bumpT = Math.max(0, s.bumpT - dt); s.max = top / boosted;           // (how fast it can go now, without a boost: the speed bar, core/gauge.js)
   let want = 0, turn = 0;
   if (boarding()) { s.v = s.vx = s.vy = 0; dir = null; }                // someone is climbing on behind you
   if (s.stop === 'home') { dir = null; if (s.v < 40 || !aboard()) s.stop = false; }     // bringing someone in: it pulls up by itself (sled/ferry.js)
@@ -189,6 +191,8 @@ function ride(dt, dir) {
   else if (s.v > 6 && (!last || Math.hypot(last.x - s.x, last.y - s.y) > 15)) { s.track.push({ x: s.x - Math.cos(s.a) * 12, y: s.y - Math.sin(s.a) * 12, t: G.t, ...(s.offIce ? { cut: true } : {}) }); s.offIce = false; if (s.track.length > 420) s.track.shift(); }
   if (s.ferry) { mark(s, icy); if (G.level.bumpy) overBumps(dt); if (!s.on) return; if (icy) first('ice', 'Bare ice! The snowmobile slides here: it turns wide and takes a long way to stop, so start early. You leave no trail on bare ice, and a leviathan is slower under it. The dark patches are thin ice. They crack loudly, unless you creep across.'); }
   const spray = (s.v / SLED.top) * (0.5 + Math.abs(s.lean) * 1.6) + (want > s.v + 40 ? 0.5 : 0);
+  // the faster, the higher the snow stands behind it; flat out it is a steady tail to both sides
+  if (clean() && !icy) { const f = clamp(s.v / s.max, 0, 1.3); if (f > 0.45 && Math.random() < dt * 30 * (f * f - 0.15)) { const sd = Math.random() < 0.5 ? -1 : 1, q = rand(24, 40 + 62 * f * f); G.parts.push({ x: s.x - Math.cos(s.a) * 18 - Math.sin(s.a) * sd * 5, y: s.y - Math.sin(s.a) * 18 + Math.cos(s.a) * sd * 5, vx: s.vx * 0.3 - Math.sin(s.a) * sd * q, vy: s.vy * 0.3 + Math.cos(s.a) * sd * q, life: 0.35 + 0.3 * f, max: 0.35 + 0.3 * f, r: rand(1.4, 2.2 + 2.2 * f), z: rand(0, 3 + 15 * f * f) }); } }
   if (s.v > 40 && Math.random() < dt * 34 * spray) {
     const side = Math.abs(s.lean) > 0.3 ? -Math.sign(s.lean) : Math.random() < 0.5 ? -1 : 1, bx = s.x - Math.cos(s.a) * 17, by = s.y - Math.sin(s.a) * 17;
     G.parts.push({ x: bx, y: by, vx: s.vx * 0.25 - Math.sin(s.a) * side * rand(30, 90), vy: s.vy * 0.25 + Math.cos(s.a) * side * rand(30, 90), life: 0.55, max: 0.55, r: rand(1.4, 3.6), z: rand(0, 5) });
@@ -335,7 +339,7 @@ export function sledStep(dt) {
   const p = G.player, gate = gateAt();
   s.look.x += ((s.on ? Math.cos(s.a) * s.v / SLED.top * 118 : 0) + (s.raid ? gateLean() : 0) - s.look.x) * Math.min(1, dt * 2.2);
   s.look.y += ((s.on ? Math.sin(s.a) * s.v / SLED.top * 170 : 0) - s.look.y) * Math.min(1, dt * 2.2);
-  sledEngine(G.mode === 'play' && !s.fall && s.on ? 0.12 + 0.88 * s.v / SLED.top : 0, s.on && G.mode === 'play');
+  sledEngine(G.mode === 'play' && !s.fall && s.on ? 0.12 + 0.88 * s.v / SLED.top : 0, s.on && G.mode === 'play', clean() && flatOut());
   if (!F.playing) return;
   const d = Math.hypot(p.x - gate.x, p.y - gate.y); s.far = Math.max(s.far, d);
   if (s.on) {
@@ -428,7 +432,7 @@ export function drawSledFlat() {
   for (const g of s.groove || []) if (vis(g.x1, g.y1, 60)) { ctx.lineCap = 'round'; for (const [w, col] of [[14, 'rgba(244,249,254,.6)'], [8.5, 'rgba(84,108,146,.6)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke(); } }
   if (s.fall) { const f = s.fall, h = fallHeight(f.kind, f.side, f.t), k = 1 - Math.min(0.5, h / 60); ctx.save(); ctx.translate(G.player.x, G.player.y); ctx.rotate(f.a); ctx.fillStyle = `rgba(30,44,70,${0.32 * k})`; ctx.beginPath(); ctx.ellipse(0, 0, 13 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
   if (!s.locked && vis(s.x, s.y, 60)) drawSledShadow(s.x, s.y, s.a);
-  if (!s.on && !s.fall && !s.locked && G.mode === 'play' && vis(s.x, s.y, 80)) { const k = (G.t * 0.7) % 1; ctx.strokeStyle = `rgba(236,130,60,${0.7 * (1 - k)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, 18 + k * 20, 0, 7); ctx.stroke(); }
+  if (!clean() && !s.on && !s.fall && !s.locked && G.mode === 'play' && vis(s.x, s.y, 80)) { const k = (G.t * 0.7) % 1; ctx.strokeStyle = `rgba(236,130,60,${0.7 * (1 - k)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, 18 + k * 20, 0, 7); ctx.stroke(); }
 }
 export function drawSledUp(put, psc) {
   const s = G.sled; if (!s || (G.end && G.end.gone)) return;

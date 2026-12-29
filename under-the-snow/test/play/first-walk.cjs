@@ -142,7 +142,7 @@ const size = process.argv[2] || '390x780', prefix = process.argv[3] || 'f390';
     await T.walkTo(c.x, c.y + 4);
     t0 = Date.now(); m = null;
     while (Date.now() - t0 < 25000 && !m) { await T.ev(() => { __G.warm = 100; for (const b of __G.beasts) { b.x = 200; b.y = 300; b.state = 'wander'; b.rest = 30; b.hunting = false; } }); await p.waitForTimeout(150); const q = await T.msg(); if (q && /out of the cocoon/.test(q)) m = q; else if (q) await T.ok(); }
-    T.check('broken out: Ansel joins, with his line and his skill', /^Scientist is out of the cocoon\.\n\n"I can still hear them\."\n\nYou can now see/.test(m || '') && await T.ev(() => __G.party.some(f => f.role.id === 'sci') && __G.freed.includes('sci')), m);
+    T.check('broken out: Ansel joins, with his line and his skill', /^Scientist is out of the cocoon\.\n\n"I can still hear them\."\n\nHears the leviathans coming/.test(m || '') && await T.ev(() => __G.party.some(f => f.role.id === 'sci') && __G.freed.includes('sci')), m);
     await T.shot('14d-cocoon-free'); await T.ok();
   }
   // 6. everyone found: the helicopter

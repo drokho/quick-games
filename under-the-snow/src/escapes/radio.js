@@ -9,6 +9,7 @@
 // the count has reached zero AND you are inside the ring: early, and you hold out there; late,
 // and the helicopter hovers over the point until you get to it (it waits for ever). Whoever is
 // with you climbs the ladder: the mission ends 'escaped' with method 'radio'.
+import { clean } from '../core/look.js';
 import { allFound } from '../party/train.js';
 import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
@@ -185,7 +186,7 @@ export function updateRadioEnding(dt) {
 // drawing: the signal ring round you, the landing ring and flare at the point, the helicopter waiting, then the pickup
 export function drawRadioFlat() {
   const r = G.radio, e = G.rend, p = G.player;
-  if (r && G.mode === 'play') {
+  if (r && G.mode === 'play' && !clean()) {
     const k = (G.t * 0.9) % 1;
     ctx.strokeStyle = `rgba(200,40,34,${0.5 * (1 - k)})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(p.x, p.y, 20 + k * 70, 0, 7); ctx.stroke();
@@ -196,7 +197,7 @@ export function drawRadioFlat() {
     ctx.strokeStyle = r.here ? '#1f9d55' : `rgba(224,83,31,${0.75 + 0.25 * Math.sin(G.t * 6)})`; ctx.lineWidth = 5; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -G.t * 18;
     ctx.beginPath(); ctx.arc(r.x, r.y, PICK_R, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     const k2 = (G.t * 0.7) % 1;
-    ctx.strokeStyle = `rgba(224,83,31,${0.55 * (1 - k2)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, PICK_R + k2 * 60, 0, 7); ctx.stroke();
+    if (!clean()) { ctx.strokeStyle = `rgba(224,83,31,${0.55 * (1 - k2)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, PICK_R + k2 * 60, 0, 7); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(224,83,31,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'butt';
     ctx.beginPath(); ctx.moveTo(r.x - 13, r.y - 20); ctx.lineTo(r.x - 13, r.y + 20); ctx.moveTo(r.x + 13, r.y - 20); ctx.lineTo(r.x + 13, r.y + 20); ctx.moveTo(r.x - 13, r.y); ctx.lineTo(r.x + 13, r.y); ctx.stroke();
     if (r.heli && !e && r.heli.t >= (r.heli.come || 0) * 0.9) { ctx.fillStyle = 'rgba(30,40,58,.26)'; ctx.beginPath(); ctx.ellipse(r.x + 8 + RADIO_HOVER * 0.25, r.y + RADIO_HOVER * 0.3, 40, 16, 0, 0, 7); ctx.fill(); }

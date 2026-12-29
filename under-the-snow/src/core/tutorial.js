@@ -83,7 +83,7 @@ const TEXT = {
     crash: 'You crashed! Walk back to the snowmobile.', knocked: 'The leviathan knocked you off! Get back on.',
     wait: (first, home) => `Only one person fits.\n\nTake ${first} to the ${home} first.`,
     safe: (name, left) => `${name} is safe!\n\nNow bring back the other${left === 1 ? '' : ' ' + left}, one at a time.`,
-    helps: { sci: () => 'Dashed rings now show where a leviathan can hear you.', mech: () => 'The snowmobile is faster now.', pilot: () => 'The helicopter will take less time to fix.', medic: n => `${n} heals you every time you come back.` },
+    helps: { sci: n => `${n} hears them coming. The red ! shows up sooner now.`, mech: () => 'The snowmobile is faster now.', pilot: () => 'The helicopter will take less time to fix.', medic: n => `${n} heals you every time you come back.` },
     fix: (who, all) => `${all ? 'Everyone is back!\n\n' : ''}${who} is fixing the helicopter. Keep the leviathans out of the ring!`,
     paused: 'The leviathan stopped the repair!\n\nRide past to lead the leviathan away.',
     self: 'Fix the helicopter yourself!\n\nStand next to it. Tap when the marker is in the green.',
@@ -538,7 +538,7 @@ function placeHint() {
   if (g) { x = clamp(g.cx - w / 2, 8, W - w - 8); y = g.cy - g.r - h - 14; if (y < 120) y = Math.min(H - h - 8, g.cy + g.r + 12); }
   // never over a button, and never over you: to the left of it if there is room, else above it, else a narrow column beside it
   const py = G.player ? onScreen(G.player.x, G.player.y)[1] + 14 : 0, rs = [];
-  for (const id of ['sledBtn', 'kit', 'boost', 'throw']) { const e = $(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) rs.push(r); }
+  for (const id of ['sledBtn', 'kit', 'boost', 'throw']) { const e = $(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) rs.push(id === 'sledBtn' && G.sled && G.sled.on ? { left: r.left, right: r.right, top: r.top - 24, bottom: r.bottom } : r); }      // (the speed bar stands on Get off)
   const hits = (a, b) => rs.filter(r => a < r.right + 6 && a + w > r.left - 6 && b < r.bottom + 6 && b + h > r.top - 6), over = hits(x, y);
   if (over.length) {
     const left = Math.max(8, Math.min(...over.map(r => r.left)) - w - 8), up = Math.min(...over.map(r => r.top)) - h - 8;

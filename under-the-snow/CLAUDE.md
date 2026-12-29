@@ -729,6 +729,18 @@ This game is also on F12 Games (https://games.f12crowd.com/games/under-the-snow/
 - Release to F12 with `npm run release -- --pwa`; a `rundot deploy` that Claude runs also updates F12 (hook).
 - After adding a new RundotGameAPI call, run `node ../f12-games/tools/check-sdk.mjs .` and fill any gap in the shim.
 
+## The clean look and the speed bar (2026-12-29, the owner's ask; branch `claude/saga-clean`, a preview, not released)
+"We should get rid of all the visual indicator circles and waves for sound and the monsters, and clean things up", and "add a little speed gauge". Everything the
+next section says about ripples, the scientist's rings and red circles is the OLD look now. **Do not add a circle or a wave that says who hears whom.**
+- **The switch (`src/core/look.js`, `clean()`):** dev server and demo build only: `?look=old`, or `__look('old')` while playing. In the RUN and F12 builds it is always the clean look and the old drawing is not in the build. Once the owner has settled on it, delete the old look.
+- **Gone:** the ripples, the thumps (`G.rings`), the scientist's hearing rings, the red grab rings and strike spot, the tags over monsters during the repair, red tracker prints, the pinger's rings round a lurker (its mark over it stays), the dashed ring under somebody threatened (the ! over them stays), and the waves going out from places.
+- **Kept, because they mark a place or a timer:** landing spot, repair ring, the ring to ride into, the radio's range, cocoon, dig, held-passenger countdown, the thin ice's edge, the stick.
+- **The snow gives it away (`src/monsters/heave.js`):** each kind's `warn(m)` says where the crust breaks, how wide (the same radius the red ring had) and how far on. Shown from the same moment as the red ring. Laid down again at `MOON` over the night so it reads outside your light; it is only snow, no monster has a glow. The pictures are the giant's (`raid/breach.js` `groundPics`).
+- **Arrows (`src/monsters/alert.js`):** a red ! only for what is after you, or on its way to the repair; none while you wait for the pickup in the escape. **Ansel hears them coming:** with a scientist home (`shows.hearRing`, the old name, kept for saves) it shows about a second sooner (`EARLY`). `{name}` in a benefit's text is whoever gives it.
+- **Speed bar (`src/core/gauge.js`, `#spd` inside `#sledBtn`):** part of the Get off button, so it moves with it. Yellow, thicker, and the mark stands out when flat out (`FULL` of `G.sled.max`, which counts tuning, a passenger and ice); past the mark on a boost. Backed by the snow behind the machine and a steady, slightly higher engine note.
+- **Creeping:** a noisy step kicks up snow, a creep none (`kick`, party/player.js).
+- **Check:** `test/play/look.cjs`. Scripted riders do not look at anything, so whether it is still fair to a person is for people to say.
+
 ## Sound waves, the creep zone and the scientist's ring
 
 - **Sound waves (`src/party/waves.js`), always on for everyone.** Ripples on the snow from your feet, drawn in the

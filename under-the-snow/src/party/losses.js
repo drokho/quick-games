@@ -11,6 +11,7 @@
 // For a new monster: call catchWho(m, radius) where the leviathan does (it returns the player, a
 // follower, or null) and pass the answer to grab(m, who) in party/player.js; and if you want it to
 // fall for decoys and the radio, chase `m.prey` ({x, y}) when it is set (see the leviathan).
+import { clean } from '../core/look.js';
 import { easeEarly } from '../sled/ease.js';
 import { track } from '../core/analytics.js';
 import { buzz } from '../run.js';
@@ -369,7 +370,7 @@ export function drawLossesFlat() {
   // the groove someone dragged away leaves
   for (const q of G.furrows || []) if (!q.kept) drawFurrow(ctx, q);
   for (const q of G.scuffs || []) if (!q.kept) drawScuff(ctx, q);
-  if (G.mode !== 'play' || (G.raid && G.raid.cine)) return;
+  if (clean() || G.mode !== 'play' || (G.raid && G.raid.cine)) return;      // (the ! over them and the countdown stay: drawLossesUp)
   const mk = G.seize ? G.seize.f : G.mark ? G.mark.f : null;
   if (mk) {
     ctx.strokeStyle = `rgba(200,40,34,${0.6 + 0.4 * Math.sin(G.t * 14)})`; ctx.lineWidth = 3.5; ctx.setLineDash([7, 5]);

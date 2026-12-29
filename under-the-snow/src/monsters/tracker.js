@@ -17,6 +17,7 @@ import { NEAR_R, PLAYER_SPEED, closeCall, dropping, grab } from '../party/player
 import { catchWho } from '../party/losses.js';
 import { monsterNear, partyEdge } from '../party/train.js';
 import { MONSTERS } from '../registry.js';
+import { clean } from '../core/look.js';
 import { MAP_H, MAP_W } from '../world/map.js';
 import { ferrying } from '../sled/ferry.js';
 import { cutAcross, riding } from '../sled/ride.js';
@@ -200,7 +201,7 @@ function update(m, dt) {
 // Your footprints light up faintly red while it's following them (called from render.js, whether or
 // not the tracker itself is on the screen).
 export function drawTrackedPrints() {
-  if (G.mode !== 'play') return;
+  if (G.mode !== 'play' || clean()) return;       // (in the clean look the arrow says it is on your trail)
   let from = Infinity;
   for (const m of G.beasts) if (m.type === 'tracker' && m.state === 'trail') from = Math.min(from, m.lastT);
   if (from === Infinity) return;
@@ -255,7 +256,7 @@ function drawFlat(m, sh) {
     for (let i = 1; i < sh.parts.length; i++) { const a = sh.parts[i - 1], c = sh.parts[i]; ctx.lineWidth = (a.R + c.R) * 0.9; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); }
   }
   // the ring it can grab inside, while it's bursting out
-  if (G.mode === 'play' && m.state === 'burst') {
+  if (G.mode === 'play' && m.state === 'burst' && !clean()) {
     ctx.strokeStyle = 'rgba(200,50,40,.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.arc(m.x, m.y, TR.catchR + 2, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
@@ -325,6 +326,8 @@ export const tracker = {
   },
   calm(m) { m.fed = false; m.state = 'seek'; m.close = false; m.blind = 99; },
   marker, shape, drawTrail, drawFlat,
+  // the snow over it while it gathers itself to burst out, and round its head as it does (monsters/heave.js)
+  warn: m => m.state !== 'burst' ? [] : [{ x: m.x, y: m.y, r: TR.catchR + 2, k: m.st < TR.wind ? 0.4 + 0.6 * m.st / TR.wind : 0.6, up: m.st < TR.wind ? 0.7 : 0, seed: 1.1 }],
   drawUpright(m, sh, put) { for (const s of sh.parts) put(s.y + (s.head ? 0.5 : 0), () => drawPart(m, sh, s)); },
   drawTag() {},
   drawCatch: j => drawJaws(j)

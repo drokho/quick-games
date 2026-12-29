@@ -7,6 +7,7 @@
 //     way they do in a level (scriptTake), the giant comes up under the fire, and the scene ends on the same
 //     camp destroyed. `updateCamp` is its script; the camera is G.raid.cam.
 // Everything is in world units measured from the middle of the map (C).
+import { clean } from '../core/look.js';
 import { G } from '../core/state.js';
 import { clamp, dist } from '../core/util.js';
 import { H, K, S, VH, VW, W, Y, aimCamera, cam, ctx, cv, dpr, setZoom } from '../core/view.js';
@@ -734,7 +735,7 @@ export function drawCampGlow() {
   const R = G.raid; if (!R || !R.cine) return;
   const c = R.fire, m = at(PLAN.mast), x = ctx;
   // the noise of the cans: the ring a noisemaker sends out in a level
-  for (const q of R.cans || []) for (const r of q.rings) { const k = (q.t - r) / 0.8; x.strokeStyle = `rgba(110,232,218,${0.75 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.ellipse(q.x, Y(q.y), 8 + k * 44, (8 + k * 44) * K, 0, 0, 7); x.stroke(); }
+  if (!clean()) for (const q of R.cans || []) for (const r of q.rings) { const k = (q.t - r) / 0.8; x.strokeStyle = `rgba(110,232,218,${0.75 * (1 - k)})`; x.lineWidth = 2; x.beginPath(); x.ellipse(q.x, Y(q.y), 8 + k * 44, (8 + k * 44) * K, 0, 0, 7); x.stroke(); }
   x.globalCompositeOperation = 'lighter';
   // the fire's light is warm: orange close in, falling away fast
   if (R.fireK > 0.02 && !R.still) { const rr = 210 * (0.6 + 0.4 * R.fireK) * (1 + Math.sin(G.t * 9) * 0.02); x.globalAlpha = R.fireK; x.drawImage(glowPic('fire', [[0, 'rgba(255,150,60,.34)'], [0.35, 'rgba(255,120,40,.14)'], [1, 'rgba(255,110,30,0)']]), c.x - rr, Y(c.y) - rr * K, rr * 2, rr * 2 * K); x.globalAlpha = 1; }

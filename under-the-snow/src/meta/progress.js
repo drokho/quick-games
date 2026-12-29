@@ -26,7 +26,7 @@ export function peopleOf(lv) {
       typeName: kind ? kind.name : q.type,
       kind: q.kind || (kind && kind.benefit ? 'useful' : 'rescue'),
       family: q.family || null, relation: q.relation || null, harder: q.harder || (kind && (lv.ferry && 'harderRide' in kind ? kind.harderRide : kind.harder)) || (kind && kind.speed < 1 ? 'slows the whole group down' : null),
-      benefit: kind && kind.benefit ? kind.benefit.text : null, level: lv
+      benefit: kind && kind.benefit ? kind.benefit.text.replace('{name}', q.name || kind.name) : null, level: lv
     };
   });
 }
@@ -82,9 +82,9 @@ export function attemptFor(levels, lv) {
 
 // What the people at camp give you in a mission: one entry per kind of person with a benefit.
 export function bonusesNow(levels) {
-  const got = allSaved(), count = {};
-  for (const q of everyone(levels)) if (got.has(q.id) && PEOPLE[q.type] && PEOPLE[q.type].benefit) count[q.type] = (count[q.type] || 0) + 1;
-  return Object.keys(count).map(type => ({ type, count: count[type], text: PEOPLE[type].benefit.text, name: PEOPLE[type].name }));
+  const got = allSaved(), count = {}, by = {};       // (by: whose it is, the first of each kind)
+  for (const q of everyone(levels)) if (got.has(q.id) && PEOPLE[q.type] && PEOPLE[q.type].benefit) { count[q.type] = (count[q.type] || 0) + 1; by[q.type] = by[q.type] || q.name; }
+  return Object.keys(count).map(type => ({ type, count: count[type], text: PEOPLE[type].benefit.text.replace('{name}', by[type]), name: PEOPLE[type].name }));
 }
 
 // Is this the person their kind's bonus comes from? One of each kind counts, so nobody is promised a second one: once somebody of

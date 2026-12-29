@@ -1,6 +1,7 @@
 // What the ways out share: where one goes on a map, the arrive-work-leave steps around its loud
 // job, the ring on the snow, and everyone running for the door at the end. (The helicopter came
 // first and keeps its own copy of the steps; the truck and the garage use these.)
+import { clean } from '../core/look.js';
 import { buzz } from '../run.js';
 import { AC, sfx } from '../core/audio.js';
 import { hud } from '../core/hud.js';
@@ -110,7 +111,7 @@ export function drawExitRings(pd, r) {
     ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.arc(pd.x, pd.y, G.fix.guard, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
   const ready = G.fix.ready || (allFound() && !G.fix.started), ring = (G.t * 0.6) % 1;
-  if (ready && !G.end) { ctx.strokeStyle = `rgba(242,194,48,${0.7 * (1 - ring)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pd.x, pd.y, r + ring * 40, 0, 7); ctx.stroke(); }
+  if (ready && !G.end && !clean()) { ctx.strokeStyle = `rgba(242,194,48,${0.7 * (1 - ring)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pd.x, pd.y, r + ring * 40, 0, 7); ctx.stroke(); }
 }
 // what its tracker arrow looks like: grey until everyone's found, gold after, red while the work is stopped
 export const exitMarker = letter => ({ x: G.pad.x, y: G.pad.y, color: allFound() ? (G.fix.paused ? '#b3261e' : '#f2a516') : '#4a5568', letter, id: 'pad' });

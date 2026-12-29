@@ -58,13 +58,29 @@ function shrunk(w, h, px, paint) {
 }
 const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const SLICES = 88;
-let body = null, bodyFor = 0, holePic = null, moundPic = null, crackPic = null, fogPic = null;
+let body = null, bodyFor = 0, holePic = null, moundPic = null, crackPic = null, crustPic = null, fogPic = null;
 export function warmBreach() {
   const need = Math.max(520, Math.round(ARC.size * S * dpr));
   if (!body || need > bodyFor + 40) { body = paintGiant(need); body.trim = trims(body.body, 100); bodyFor = need; }
+  warmRims(); warmPuffs(); warmGround();
+}
+// the pictures of broken snow, without the giant itself: monsters/heave.js uses them small on every level
+export function groundPics() { warmGround(); return { crack: crackPic, mound: moundPic, crust: crustPic }; }
+export function warmGround() {
   if (holePic) return;
-  warmRims();
-  warmPuffs(); fogPic = canvasOf(96, 96); { const g = fogPic.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(238,245,252,.95)'); gr.addColorStop(0.5, 'rgba(224,235,248,.52)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
+  // A PATCH OF CRUST broken into plates that have come loose, on the ground, 120 across: dark between them, each lit from the top left
+  crustPic = shrunk(120, 120, 2, x => {
+    x.translate(60, 60); const R = rng(61);
+    { const g = x.createRadialGradient(0, 0, 10, 0, 0, 58); g.addColorStop(0, 'rgba(20,32,56,.85)'); g.addColorStop(0.8, 'rgba(34,50,80,.72)'); g.addColorStop(1, 'rgba(50,70,104,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 58, 0, 7); x.fill(); }
+    for (const [n, r0, sz] of [[4, 12, 17], [9, 40, 20]]) for (let i = 0; i < n; i++) {
+      const a = i / n * 6.283 + (R() - 0.5) * 0.25, r = r0 + (R() - 0.5) * 5, m = 5, w = sz * (0.62 + R() * 0.3), p = [], tip = (R() - 0.5) * 0.6;
+      for (let j = 0; j < m; j++) { const q = j / m * 6.283 + tip, k = 0.78 + R() * 0.34; p.push([Math.cos(a) * r + Math.cos(q) * w * k, Math.sin(a) * r + Math.sin(q) * w * k * 0.86]); }
+      const poly = (dx, dy) => { x.beginPath(); p.forEach((q, j) => (j ? x.lineTo(q[0] + dx, q[1] + dy) : x.moveTo(q[0] + dx, q[1] + dy))); x.closePath(); };
+      x.fillStyle = 'rgba(24,38,66,.7)'; poly(1.6, 3.4); x.fill(); x.fillStyle = '#7f97b9'; poly(0, 2); x.fill();
+      const g = x.createLinearGradient(p[0][0] - w, p[0][1] - w, p[0][0] + w, p[0][1] + w); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c3d2e4'); x.fillStyle = g; poly(0, 0); x.fill();
+    }
+  });
+  fogPic = canvasOf(96, 96); { const g = fogPic.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(238,245,252,.95)'); gr.addColorStop(0.5, 'rgba(224,235,248,.52)'); gr.addColorStop(1, 'rgba(222,234,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); }
   // THE HOLE it leaves: on the ground (whoever draws it squashes it), 260 across. Broken from the edge in: slabs tipped toward the dark
   holePic = shrunk(260, 260, 2, x => {
     x.translate(130, 130); const R = rng(41), N = 15, rim = [];

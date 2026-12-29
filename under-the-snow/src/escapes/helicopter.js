@@ -1,4 +1,5 @@
 // The helicopter: with everyone at the pad, the mechanic fixes it (a loud job), then you all fly out.
+import { clean } from '../core/look.js';
 import { buzz } from '../run.js';
 import { drawGen, genHas, genMeta } from '../world/gen.js';
 import { AC, sfx, startEngine } from '../core/audio.js';
@@ -149,7 +150,7 @@ export function drawPadFlat(pd, empty) {
   const e = G.end, z = e ? e.z : 0;
   ctx.fillStyle = `rgba(30,40,58,${0.3 * Math.max(0, 1 - z / 320)})`;      // the helicopter's shadow
   ctx.beginPath(); ctx.ellipse(pd.x + 8 + (e ? e.dx : 0) + z * 0.25, pd.y - 14 + z * 0.3, 44 * (1 - Math.min(0.5, z / 500)), 16, 0, 0, 7); ctx.fill();
-  if (ready && !e) { ctx.strokeStyle = `rgba(242,194,48,${0.7 * (1 - ring)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R + ring * 40, 0, 7); ctx.stroke(); }
+  if (ready && !e && !clean()) { ctx.strokeStyle = `rgba(242,194,48,${0.7 * (1 - ring)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pd.x, pd.y, PAD_R + ring * 40, 0, 7); ctx.stroke(); }
 }
 // The helicopter. It sits on the pad switched off, rotor still, until it's fixed; in the ending
 // the rotor winds up and it lifts off (G.end: spin 0 to 1, z = how high, dx = how far it has drifted).
