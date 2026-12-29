@@ -25,7 +25,7 @@ export function peopleOf(lv) {
       type: q.type, name: q.name || (kind ? kind.name : q.type),
       typeName: kind ? kind.name : q.type,
       kind: q.kind || (kind && kind.benefit ? 'useful' : 'rescue'),
-      family: q.family || null, relation: q.relation || null, harder: q.harder || (kind && kind.harder) || (kind && kind.speed < 1 ? 'slows the whole group down' : null),
+      family: q.family || null, relation: q.relation || null, harder: q.harder || (kind && (lv.ferry && 'harderRide' in kind ? kind.harderRide : kind.harder)) || (kind && kind.speed < 1 ? 'slows the whole group down' : null),
       benefit: kind && kind.benefit ? kind.benefit.text : null, level: lv
     };
   });

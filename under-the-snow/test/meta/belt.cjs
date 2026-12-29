@@ -32,10 +32,12 @@ const { chromium } = require('playwright'); const U = process.env.URL || 'http:/
   const say = () => p.textContent('.deskBeltSay'), on = () => p.evaluate(() => __test.meta.gear.belt());
   ok('the picker says what to do', await p.textContent('.deskAsk') === 'Tap a device to put it on your belt. You can carry 2.'); await p.waitForTimeout(300); await shot('picker');
   ok('what is on says so, and how to take it off', await p.evaluate(() => [...document.querySelectorAll('.deskDev')].every(d => /On/.test(d.querySelector('.deskTick span').textContent) === d.classList.contains('on') && /take off/.test(d.querySelector('.deskTick').textContent) === d.classList.contains('on'))));
-  await p.click('.deskDev[data-id=heat]'); ok('full: what came off is said, and what went on: ' + await say(), await say() === 'Noisemaker is off. Heat pack is on.' && (await on()).join() === 'sweep,heat', [await say(), await on()]); await shot('swapped');
-  await p.click('.deskDev[data-id=heat]'); ok('tapping again takes it off: ' + await say(), await say() === 'Heat pack is off.' && (await on()).join() === 'sweep');
+  await p.click('.deskDev[data-id=heat]'); ok('full: what came off is said, and what went on: ' + await say(), await say() === 'Trail sweeper is off. Heat pack is on.' && (await on()).join() === 'noise,heat', [await say(), await on()]); await shot('swapped');
+  await p.click('.deskDev[data-id=heat]'); ok('tapping again takes it off: ' + await say(), await say() === 'Heat pack is off.' && (await on()).join() === 'noise');
   await p.click('.deskSlot.empty'); ok('an empty place says what to do: ' + await say(), await say() === 'Tap a device below to put it here.');
-  await p.click('.deskDev[data-id=noise]'); ok('room for it: only what went on is said', await say() === 'Noisemaker is on.' && (await on()).join() === 'noise,sweep');
+  await p.click('.deskDev[data-id=sweep]'); ok('room for it: only what went on is said', await say() === 'Trail sweeper is on.' && (await on()).join() === 'noise,sweep');
+  await p.click('.deskDev[data-id=noise]'); ok('the noisemaker comes off when you take it off yourself', await say() === 'Noisemaker is off.' && (await on()).join() === 'sweep');
+  await p.click('.deskDev[data-id=heat]'); await p.click('.deskDev[data-id=noise]'); ok('full, without it: the oldest makes room for it: ' + await say(), await say() === 'Trail sweeper is off. Noisemaker is on.' && (await on()).join() === 'noise,heat', [await say(), await on()]);
   await p.click('.deskSlot[data-slot="0"]'); ok('a place on the belt takes off too', /is off\.$/.test(await say()) && (await on()).length === 1); await p.click('.deskDev:not(.on)');
   ok('the belt stays in sight when the list is scrolled', await p.evaluate(() => { const B = document.querySelector('.deskBody'); B.scrollTop = B.scrollHeight; const r = document.querySelector('.deskBelt').getBoundingClientRect(), b = B.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }));
   ok('nothing runs off the side', await p.evaluate(() => { const d = document.querySelector('.deskBody'); return d.scrollWidth <= d.clientWidth + 1; }));
@@ -62,6 +64,13 @@ const { chromium } = require('playwright'); const U = process.env.URL || 'http:/
   // --- the base, after the raid, and the supply run's desk ---
   await make(5, { sweep: 1 }); await p.evaluate(() => { __test.meta.save().raid = { stage: 'done', cp: 3, tries: 0, cut: true, cast: __test.raid.meta.cast(), lost: ['mech', 'pilot', 'medic'] }; }); await base(); ok('an older save at the base gets it once', !!(await waitTip(5000))); await p.waitForTimeout(400); await shot('base');
   await jump('supply run', () => p.click('.campSpot[data-id=sled], [data-spot=sled]').catch(() => p.evaluate(() => __test.camp.tap('sled'))));
+ // --- How to play ---
+  const how = () => p.evaluate(() => { document.querySelector('.metaMenuBtn') && __test.metaMenu.open(); document.getElementById('metaHow').click(); const t = document.getElementById('howText'), r = { text: t.innerText, wide: t.scrollWidth <= t.clientWidth + 1 }; return r; });
+  const H = await how(); await p.waitForTimeout(300); await shot('how-base'); ok('How to play at the base: the supply runs, and nothing off the side', /supply runs/i.test(H.text) && /The mountain is lost/.test(H.text) && H.wide);
+  ok('nothing left of the walking game', !/in line|back of the line|flare|300 ?m|seize|follow behind/i.test(H.text)); ok('no word of the raid', !/raid|giant/i.test(H.text));
+  await make(1); await p.evaluate(() => __test.meta.openBase()); const N = await how(); ok('new to the mountain: no other monster is named, and no base', !/tracker|lurker|supply runs|mountain is lost/i.test(N.text) && /Not everything out here/.test(N.text), N.text.slice(-300)); const words = N.text.split(/\s+/).length; ok('short: ' + words + ' words', words < 450);
+  for (const [i, top] of [0, 0.5, 1].entries()) { await p.evaluate(k => { const t = document.getElementById('howText'); t.scrollTop = k * (t.scrollHeight - t.clientHeight); }, top); await p.waitForTimeout(150); await shot('how-' + (i + 1)); }
+  await make(5); await p.evaluate(() => { __test.meta.save().met = ['leviathan', 'tracker', 'lurker']; __campOnly = true; __test.meta.openBase(); }); const M = await how(); ok('met: both are named', /Tracker:/.test(M.text) && /Lurker:/.test(M.text) && !/Not everything out here/.test(M.text));
   ok('How to play says where', /Tap your belt at camp, or before a level, to change it\./.test(await p.evaluate(() => document.getElementById('how') ? document.getElementById('how').textContent : document.body.textContent)));
   ok('no page errors', !errs.length, errs.slice(0, 3)); console.log(`${pass} of ${n} passed`); await b.close(); process.exit(pass === n ? 0 : 1);
 })();

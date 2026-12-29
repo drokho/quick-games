@@ -18,7 +18,7 @@ export const LORE = {
     pages: [
       'There is a second kind out by the lake. Narrower. Faster. We call it the tracker. It ignored the generator and it ignored us shouting. The tracker went up and down our ski tracks like a dog on a scent. It is not listening. The tracker is reading the snow.',
       'We tested the tracker. Walked a loop, then watched from the roof. The tracker followed the loop exactly, slower where the prints were old. Where Petra crossed bare ice it stopped and circled, lost. Standing still does nothing against the tracker: the trail is already laid.',
-      'If the tracker follows prints, take the prints away. A weighted mat dragged behind the last person in line fills them in as you go. A blower motor and a relay would do the job. I have drawn the design up. Someone get this page to the camp.'
+      'If the tracker follows prints, take the prints away. A weighted mat dragged behind you fills them in as you go. A blower motor and a relay would do the job. I have drawn the design up. Someone get this page to the camp.'
     ],
     built: 'read the pages about the tracker and built a TRAIL SWEEPER. It wipes your prints around you and you leave none for 20 seconds: the tracker loses your trail.'
   },

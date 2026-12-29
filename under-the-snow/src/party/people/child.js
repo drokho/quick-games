@@ -21,7 +21,7 @@ export function childHeld() {
 
 export const child = {
   id: 'child', name: 'Child', the: 'the child', letter: 'C', color: '#f0b429', kind: 'rescue',
-  harder: 'slows everyone down unless they walk right behind you or one of your helpers',
+  harder: 'slows everyone down unless they walk right behind you or one of your helpers', harderRide: null,      // (on the snowmobile he weighs next to nothing)
   joinText: 'small legs. Everyone slows down for them unless they are right behind you or one of your helpers, holding a hand',
   get speed() { return childHeld() ? 1 : CHILD_SLOW; },
   // a child's size and shape, in a bright yellow coat and a bobble hat

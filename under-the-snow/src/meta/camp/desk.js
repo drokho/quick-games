@@ -168,7 +168,7 @@ export function workshopList(items, onBuild, have = {}) {
 // beltPicker(owned, belt, onChange, { slots, fixed }) -> the belt laid out, and what you own under
 // it. owned: [{ id, name, count, color, desc, isNew }]; belt: the ids on it now. Tap something you
 // own to put it on the belt (when the belt is full it takes the place of the one put on longest
-// ago); tap it again, or its slot, to take it off. onChange(ids) gets the new belt each time.
+// ago, but never the noisemaker's: new players depend on it, so only they take that off); tap it again, or its slot, to take it off. onChange(ids) gets the new belt each time.
 // `fixed` are the things that are always with you: [{ name, count, color }] (boost, health packs).
 export function beltPicker(owned, belt, onChange, o = {}) {
   const slots = o.slots || 2; let on = belt.filter(id => owned.some(d => d.id === id)).slice(0, slots);
@@ -177,7 +177,7 @@ export function beltPicker(owned, belt, onChange, o = {}) {
   // what a tap did is said in one line under the belt: what came off as well as what went on
   const flip = id => {
     const was = on;
-    if (on.includes(id)) on = on.filter(v => v !== id); else { if (on.length >= slots) on = on.slice(1); on = [...on, id]; }
+    if (on.includes(id)) on = on.filter(v => v !== id); else { if (on.length >= slots) { const off = on.find(v => v !== 'noise') || on[0]; on = on.filter(v => v !== off); } on = [...on, id]; }
     draw(); say.textContent = [...was.filter(v => !on.includes(v)).map(v => `${dev(v).name} is off.`), on.includes(id) ? `${dev(id).name} is on.` : ''].filter(Boolean).join(' ');
     if (onChange) onChange([...on]);
   };
