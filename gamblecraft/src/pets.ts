@@ -84,7 +84,8 @@ export interface PetState {
   /** Picks the coat and how many feeds it takes (kept in saves and sent to guests); also the pet's key in the save. */
   seed: number;
   tamed: boolean; trust: number;
-  /** '' = the world's owner (the host), otherwise a friend's name. */
+  /** '' = the world's owner (the host), otherwise a friend's owner key (net.ts `keyOf`: their private player key, or
+   *  their name for older games and saves from before keys). */
   owner: string;
   /** Index into PET_NAMES, collar colour index. */
   name: number; collar: number;
@@ -622,8 +623,8 @@ interface OwnerPos { x: number; y: number; z: number; yaw: number; vy: number; g
 export class Pets {
   private t = 0; private spawnT = 4; private sayT = 0;
   private labels: { el: HTMLDivElement; text: string }[] = [];
-  /** Guests: owners of tamed pets, from the host. */
-  private owners = new Map<number, string>();
+  /** Guests: owners of tamed pets, from the host: the name to show, and the owner's player id if they're here. */
+  private owners = new Map<number, { n: string; p: string }>();
   /** Fights and births wait for the end of the frame (not in the middle of entities.ts's loop). */
   private kills: Mob[] = []; private births: [Mob, Mob][] = [];
   private picker: HTMLDivElement | null = null;
@@ -636,14 +637,21 @@ export class Pets {
   private myName() { return this.game.net ? this.game.settings.name || 'Friend' : ''; }
   private say(t: string, force = false) { const now = performance.now(); if (force || now - this.sayT > 2200) { this.sayT = now; this.game.ui.toast(t); } }
   private pets() { return this.game.ents.mobs.filter(m => isPetKind(m.kind) && !m.dead && m.pet); }
-  /** The owner's name as this game knows it (guests: from the host's list). */
-  private ownerOf(m: Mob): string { return this.game.net?.isGuest ? this.owners.get(m.id) ?? '' : m.pet!.owner; }
+  /** The owner's name to show (guests: from the host's list; '' = the host's own, or not known). */
+  private ownerOf(m: Mob): string {
+    const net = this.game.net, o = m.pet!.owner;
+    if (net?.isGuest) return this.owners.get(m.id)?.n ?? '';
+    return o ? net?.nameForKey?.(o) ?? o : '';
+  }
+  /** Guests: is the host's list entry you? (by your player id; older hosts send only a name) */
+  private isMe(o: { n: string; p: string }) { const net = this.game.net; return o.p ? o.p === net?.myId : o.n === this.game.settings.name; }
   /** Is this pet yours? */
   mine(m: Mob): boolean {
-    const g = this.game, o = this.ownerOf(m);
+    const g = this.game;
     if (!m.pet?.tamed) return false;
-    if (g.net?.isGuest) return !!o && o === g.settings.name;
-    return !o || !g.net || o === g.settings.name;
+    if (g.net?.isGuest) { const o = this.owners.get(m.id); return !!o && this.isMe(o); }
+    const o = m.pet.owner;
+    return !o || !g.net || (g.net.isGuest && o === this.myName());
   }
   private label(m: Mob) { return m.pet!.tamed ? petName(m.pet!) : `This wild ${KIND_NAME[m.pet!.kind]}`; }
 
@@ -715,7 +723,8 @@ export class Pets {
     }
     // guests' screens: who owns which pet
     if (g.net && !g.net.isGuest && g.net.pet) {
-      const list = live.filter(m => m.pet!.tamed).map(m => [m.id, m.pet!.owner || g.settings.name || 'Host']);
+      // [pet id, owner's name on screen, owner's player id if here]: never the owner key (it's private)
+      const list = live.filter(m => m.pet!.tamed).map(m => [m.id, g.net!.nameForKey?.(m.pet!.owner) ?? (m.pet!.owner || g.settings.name || 'Host'), g.net!.idForKey?.(m.pet!.owner) ?? '']);
       if (list.length) g.net.pet([6, list]);
     }
     if (recs.length > 120) recs.splice(0, recs.length - 120);
@@ -789,19 +798,19 @@ export class Pets {
   /** Where a pet's owner is: you ('' or your name), or a friend in this world. */
   private ownerPos(owner: string): OwnerPos | null {
     const g = this.game;
-    if (!owner || !g.net || owner === g.settings.name) {
+    if (!owner || !g.net || (g.net.isGuest && owner === this.myName())) {
       if (!g.alive) return null;
       return { x: g.body.x, y: g.body.y, z: g.body.z, yaw: g.yaw, vy: g.body.vy, ground: g.body.onGround || g.flying, sneak: g.input.sneak && !g.flying, me: true };
     }
-    for (const [id, o] of g.others) if ((o.dim ?? 0) === g.dim && g.net.nameOf?.(id) === owner) return { x: o.x, y: o.y, z: o.z, yaw: o.yaw, vy: (o.ty - o.y) * 10, ground: Math.abs(o.ty - o.y) < 0.15, sneak: false, me: false };
+    for (const [id, o] of g.others) if ((o.dim ?? 0) === g.dim && g.net.keyOf?.(id) === owner) return { x: o.x, y: o.y, z: o.z, yaw: o.yaw, vy: (o.ty - o.y) * 10, ground: Math.abs(o.ty - o.y) < 0.15, sneak: false, me: false };
     return null;
   }
   /** Guests: the pet's owner by the host's list. */
   private ownerPosGuest(m: Mob): OwnerPos | null {
     const g = this.game, o = this.owners.get(m.id);
     if (!o) return null;
-    if (o === g.settings.name) return this.ownerPos('');
-    for (const [id, p] of g.others) if ((p.dim ?? 0) === g.dim && g.net?.nameOf?.(id) === o) return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vy: 0, ground: true, sneak: false, me: false };
+    if (this.isMe(o)) return this.ownerPos('');
+    for (const [id, p] of g.others) if ((p.dim ?? 0) === g.dim && (o.p ? id === o.p : g.net?.nameOf?.(id) === o.n)) return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vy: 0, ground: true, sneak: false, me: false };
     return null;
   }
 
@@ -923,11 +932,11 @@ export class Pets {
       return true;
     }
     if (!MOBS[from.kind]?.hostile) return false;
-    const owner = who === 'me' ? this.myName() : g.net?.nameOf?.(who) ?? '';
+    const owner = who === 'me' ? this.myName() : g.net?.keyOf?.(who) ?? g.net?.nameOf?.(who) ?? '';
     for (const m of this.pets()) {
       const ps = m.pet!;
       if (ps.kind !== 'dog' || !ps.tamed || ps.sit || ps.scared > 0) continue;
-      const mine = who === 'me' ? !ps.owner || !g.net || ps.owner === g.settings.name : ps.owner === owner;
+      const mine = who === 'me' ? !ps.owner || !g.net || (g.net.isGuest && ps.owner === owner) : ps.owner === owner;
       if (mine && Math.hypot(m.body.x - from.body.x, m.body.z - from.body.z) < 20) ps.foe = from;
     }
     return false;
@@ -1118,7 +1127,7 @@ export class Pets {
       this.send(m, [1, m.id, item]);
       return;
     }
-    const r = this.applyFeed(m, item, this.myName());
+    const r = this.applyFeed(m, item, g.net?.isGuest ? this.myName() : '');
     if (r === 'full') { this.say(`${petName(ps)} isn't hungry right now.`); return; }
     if (r === 'rest') { this.say(`${petName(ps)} needs a rest before another baby (${Math.ceil(ps.cd / 60)} min).`); return; }
     if (r === 'love-already') { this.say(`${petName(ps)} is already looking for a friend!`); return; }
@@ -1146,7 +1155,7 @@ export class Pets {
     if (ps.trust < needOf(ps.seed)) { g.farming.puff(m); petSfx.call(ps.kind, 0.1); return 'trying'; }
     // yours now!
     ps.tamed = true; ps.trust = needOf(ps.seed);
-    ps.owner = by === g.settings.name && !g.net?.isGuest ? '' : by;
+    ps.owner = by;
     ps.collar = Math.floor(Math.random() * COLLAR_HEX.length);
     ps.name = Math.floor(Math.random() * PET_NAMES.length);
     ps.gift = g.day; ps.sit = false; ps.joy = 2;
@@ -1227,25 +1236,26 @@ export class Pets {
 
   // ---------------------------------------------------------------- multiplayer messages ('pet')
   /** [op, pet id, value]: 1 food (value = item), 2 sit (0/1), 3 name index, 4 dye (item) (guests to the host);
-   *  5 it's yours now (host to that guest); 6 owners [[id, name]...] (host to everyone). */
+   *  5 it's yours now (host to that guest); 6 owners [[id, name, owner's player id]...] (host to everyone; older hosts
+   *  send no player id). */
   recv(from: string, d: unknown) {
     const g = this.game;
     if (!Array.isArray(d)) return;
     const op = d[0];
     if (op === 6) {
       if (!g.net?.isGuest || !Array.isArray(d[1])) return;
-      for (const r of d[1] as unknown[]) if (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'string') this.owners.set(r[0], r[1].slice(0, 24));
+      for (const r of d[1] as unknown[]) if (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'string') this.owners.set(r[0], { n: r[1].slice(0, 24), p: typeof r[2] === 'string' ? r[2].slice(0, 64) : '' });
       return;
     }
     const m = g.ents.mobs.find(x => x.id === d[1] && isPetKind(x.kind) && !x.dead);
     if (!m || !m.pet) return;
     const ps = m.pet;
     if (g.net?.isGuest) {
-      if (op === 5) { ps.tamed = true; this.owners.set(m.id, g.settings.name); this.celebrate(m); }
+      if (op === 5) { ps.tamed = true; this.owners.set(m.id, { n: g.net.myName ?? g.settings.name, p: g.net.myId ?? '' }); this.celebrate(m); }
       return;
     }
     // the host: a friend's tap (only the owner may change a tamed pet)
-    const name = g.net?.nameOf?.(from) ?? 'Friend';
+    const name = g.net?.keyOf?.(from) ?? g.net?.nameOf?.(from) ?? 'Friend';
     const theirs = ps.tamed && ps.owner === name;
     const v = typeof d[2] === 'number' ? d[2] : -1;
     if (op === 1) {
@@ -1254,6 +1264,16 @@ export class Pets {
     } else if (op === 2 && theirs) { ps.sit = v === 1; if (ps.sit && ps.mode) this.land(m); ps.joy = 0.8; }
     else if (op === 3 && theirs && v >= 0 && v < PET_NAMES.length) { ps.name = v; const r = g.save.pets?.find(x => x.s === ps.seed); if (r) r.n = v; }
     else if (op === 4 && theirs) { const c = DYE_COLLAR()[v]; if (c !== undefined) { ps.collar = c; dress(m); } }
+  }
+
+  /** Host: a friend's pets go from one owner key to another (net.ts: their name -> their player key). */
+  rekey(from: string, to: string): boolean {
+    const g = this.game;
+    if (!from || !to || from === to) return false;
+    let n = 0;
+    for (const m of this.pets()) if (m.pet!.tamed && m.pet!.owner === from) { m.pet!.owner = to; n++; }
+    for (const r of g.save.pets ?? []) if (r.o === from) { r.o = to; n++; }
+    return n > 0;
   }
 
   // ---------------------------------------------------------------- labels over pets near you
@@ -1281,7 +1301,7 @@ export class Pets {
       if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { L.el.style.display = 'none'; continue; }
       let text: string;
       if (ps.tamed) {
-        const o = this.ownerOf(m), other = g.net && o && o !== g.settings.name ? ` <small>(${o})</small>` : '';
+        const o = this.ownerOf(m), other = g.net && o && !this.mine(m) ? ` <small>(${o})</small>` : '';
         text = `${KIND_EMOJI[ps.kind]} ${petName(ps)}${ps.sit ? ' <small>💤 staying</small>' : ''}${other}`;
       } else {
         const need = needOf(ps.seed), have = Math.floor(ps.trust + 1e-3);

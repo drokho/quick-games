@@ -35,7 +35,8 @@ export interface HorseState {
   /** Picks the coat, markings, name and how many treats it takes (kept in saves and sent to guests). */
   seed: number;
   trust: number; tamed: boolean;
-  /** Who tamed it: '' = the world's owner (the host), otherwise a friend's name. */
+  /** Who tamed it: '' = the world's owner (the host), otherwise a friend's owner key (net.ts `keyOf`: their private
+   *  player key, or their name for older games and saves from before keys). */
   owner: string;
   saddle: boolean; armor: boolean;
   /** Seconds until a foal is grown up (0 = grown). */
@@ -377,8 +378,8 @@ export class Horses {
   /** Your own legs, seen when you look down from the saddle. */
   private legs: THREE.Group | null = null; private legsKey = '';
   private tipShown = false;
-  /** Guests: owners of tamed horses, from the host. */
-  private owners = new Map<number, string>();
+  /** Guests: owners of tamed horses, from the host: the name to show, and the owner's player id if they're here. */
+  private owners = new Map<number, { n: string; p: string }>();
 
   constructor(private game: Game) {}
 
@@ -445,7 +446,8 @@ export class Horses {
     }
     // guests' screens: who owns which horse
     if (g.net && !g.net.isGuest && g.net.horse) {
-      const list = live.filter(m => m.horse!.tamed).map(m => [m.id, m.horse!.owner || g.settings.name || 'Host']);
+      // [horse id, owner's name on screen, owner's player id if here]: never the owner key (it's private)
+      const list = live.filter(m => m.horse!.tamed).map(m => [m.id, g.net!.nameForKey?.(m.horse!.owner) ?? (m.horse!.owner || g.settings.name || 'Host'), g.net!.idForKey?.(m.horse!.owner) ?? '']);
       if (list.length) g.net.horse([6, list]);
     }
   }
@@ -545,8 +547,8 @@ export class Horses {
   /** Where a horse's owner is: you ('' or your name), or a friend in this world. */
   private ownerPos(owner: string): [number, number] | null {
     const g = this.game;
-    if (!owner || !g.net || owner === g.settings.name) return g.alive ? [g.body.x, g.body.z] : null;
-    for (const [id, o] of g.others) if ((o.dim ?? 0) === 0 && g.net.nameOf?.(id) === owner) return [o.tx, o.tz];
+    if (!owner || !g.net || (g.net.isGuest && owner === g.settings.name)) return g.alive ? [g.body.x, g.body.z] : null;
+    for (const [id, o] of g.others) if ((o.dim ?? 0) === 0 && g.net.keyOf?.(id) === owner) return [o.tx, o.tz];
     return null;
   }
 
@@ -617,7 +619,7 @@ export class Horses {
       this.send(m, [1, m.id, item]);
       return;
     }
-    if (this.applyFeed(m, v, this.myName())) this.celebrate(m);
+    if (this.applyFeed(m, v, g.net?.isGuest ? this.myName() : '')) this.celebrate(m);
   }
   /** A treat (host or single player): trust, healing, a foal growing faster. True when it's just been tamed. */
   private applyFeed(m: Mob, v: number, owner: string): boolean {
@@ -628,7 +630,7 @@ export class Horses {
     if (hs.tamed) return false;
     hs.trust += v;
     if (hs.trust < needOf(hs.seed)) return false;
-    hs.tamed = true; hs.trust = needOf(hs.seed); hs.owner = owner === this.game.settings.name && !this.game.net?.isGuest ? '' : owner; hs.herd = 0;
+    hs.tamed = true; hs.trust = needOf(hs.seed); hs.owner = owner; hs.herd = 0;
     const g = this.game;
     if (!g.net?.isGuest) (g.save.horses ??= []).push({ s: hs.seed, p: [m.body.x, m.body.y, m.body.z], yaw: m.yaw, o: hs.owner });
     return true;
@@ -891,14 +893,15 @@ export class Horses {
 
   // ---------------------------------------------------------------- multiplayer messages ('horse')
   /** [op, horse id, value]: 1 a treat (value = item), 2 saddle on/off, 3 armour on/off, 4 riding on/off (to the host);
-   *  5 it trusts you now, 7 someone else is on it (to a guest); 6 owners [[id, name]...] (to everyone). */
+   *  5 it trusts you now, 7 someone else is on it (to a guest); 6 owners [[id, name, owner's player id]...] (to everyone;
+   *  older hosts send no player id). */
   recv(from: string, d: unknown) {
     const g = this.game;
     if (!Array.isArray(d)) return;
     const op = d[0];
     if (op === 6) {
       if (!g.net?.isGuest || !Array.isArray(d[1])) return;
-      for (const r of d[1] as unknown[]) if (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'string') this.owners.set(r[0], r[1].slice(0, 24));
+      for (const r of d[1] as unknown[]) if (Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'string') this.owners.set(r[0], { n: r[1].slice(0, 24), p: typeof r[2] === 'string' ? r[2].slice(0, 64) : '' });
       return;
     }
     const m = g.ents.mobs.find(x => x.id === d[1] && x.kind === 'horse' && !x.dead);
@@ -913,7 +916,7 @@ export class Horses {
     const on = d[2] === 1;
     if (op === 1) {
       const v = treatValue(typeof d[2] === 'number' ? d[2] : 0);
-      if (v > 0 && this.applyFeed(m, v, g.net?.nameOf?.(from) ?? 'Friend')) g.net?.horse?.([5, m.id], from);
+      if (v > 0 && this.applyFeed(m, v, g.net?.keyOf?.(from) ?? g.net?.nameOf?.(from) ?? 'Friend')) g.net?.horse?.([5, m.id], from);
     } else if (op === 2 && hs.tamed) { hs.saddle = on; dress(m); }
     else if (op === 3 && hs.tamed) { hs.armor = on; dress(m); }
     else if (op === 4 && on && this.mount === m) g.net?.horse?.([7, m.id], from);
@@ -921,9 +924,23 @@ export class Horses {
   /** Who owns a tamed horse, for its label ('' = you). */
   private ownerLabel(m: Mob): string {
     const g = this.game, hs = m.horse!;
-    const o = g.net?.isGuest ? this.owners.get(m.id) ?? '' : hs.owner;
-    if (!g.net || !o || o === g.settings.name) return '';
-    return o;
+    if (!g.net) return '';
+    if (g.net.isGuest) {
+      const o = this.owners.get(m.id);
+      if (!o || (o.p ? o.p === g.net.myId : o.n === g.settings.name)) return '';
+      return o.n;
+    }
+    if (!hs.owner) return '';
+    return g.net.nameForKey?.(hs.owner) ?? hs.owner;
+  }
+  /** Host: a friend's horses go from one owner key to another (net.ts: their name -> their player key). */
+  rekey(from: string, to: string): boolean {
+    const g = this.game;
+    if (!from || !to || from === to) return false;
+    let n = 0;
+    for (const m of this.horseMobs()) if (m.horse!.tamed && m.horse!.owner === from) { m.horse!.owner = to; n++; }
+    for (const r of g.save.horses ?? []) if (r.o === from) { r.o = to; n++; }
+    return n > 0;
   }
 
   // ---------------------------------------------------------------- hearts, labels, the riding chip

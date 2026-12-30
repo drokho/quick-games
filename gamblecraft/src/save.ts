@@ -33,10 +33,13 @@ export interface PlayerSave {
   dim?: number; home?: [number, number, number];
   /** Active potion boosts (boosts.ts): [kind, seconds left] and golden hearts left. */
   boosts?: { t: [string, number][]; gold?: number };
+  /** Friends' saves only: the name they had last time (labels for their pets and horses while they're away). */
+  nm?: string;
 }
 export interface WorldSave {
   info: WorldInfo; time: number; day: number; player: PlayerSave | null; entities: [string, BlockEntity][]; regions: string[];
-  /** Friends who played here (by their name), so they get their things back next time. */
+  /** Friends who played here, so they get their things back next time: by their device's private player key
+   *  (net.ts), or by their name for older games without one (and saves from before keys). */
   guests?: Record<string, PlayerSave>;
   /** [kind, seconds left] (weather.ts); old saves have none and start clear. */
   weather?: [number, number];
@@ -78,6 +81,9 @@ export interface Settings {
   look?: Look;
   /** Riding carts round loops: 'roll' (or unset) turns the camera upside down with the cart, 'level' keeps it upright. */
   coasterCam?: 'roll' | 'level';
+  /** This device's player key: random, never shown, only ever sent to the host of a world you join (net.ts), which
+   *  keeps your things under it. Not personal data; made on first use by `playerKey`. */
+  key?: string;
 }
 /** Old or small tablets (Kindle Fire and the like): touch screens with few cores. */
 export const weakDevice = () => matchMedia('(pointer: coarse)').matches && ((navigator.hardwareConcurrency || 4) <= 4 || /Silk|KF[A-Z]{2,4}/.test(navigator.userAgent));
@@ -105,6 +111,18 @@ export async function loadSettings(): Promise<Settings> {
 }
 export async function saveSettings(s: Settings) {
   try { await setJSON('settings', s); } catch { /* storage full: settings aren't vital */ }
+}
+
+/** A player key looks like this (random base36). */
+export const KEY_RE = /^[0-9a-z]{12,40}$/;
+/** This device's player key, made (and saved) the first time it's wanted. */
+export function playerKey(s: Settings): string {
+  if (s.key && KEY_RE.test(s.key)) return s.key;
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  s.key = Array.from(b, v => (v % 36).toString(36)).join('');
+  void saveSettings(s);
+  return s.key;
 }
 
 export async function listWorlds(): Promise<WorldInfo[]> {

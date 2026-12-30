@@ -15,7 +15,7 @@ import { avatar, restyle, appearanceOf, cleanAppearance, Appearance } from './av
 import { itemCanvas } from './textures';
 import { I } from './items';
 import { packChunk, unpackChunk, BlockEntity, World } from './world/world';
-import { WorldInfo, WorldSave, PlayerSave, loadEdits, saveWorld } from './save';
+import { WorldInfo, WorldSave, PlayerSave, loadEdits, saveWorld, KEY_RE } from './save';
 import { H } from './world/gen';
 import { sfx } from './audio';
 
@@ -129,6 +129,15 @@ export class Net {
   asking = new Map<string, Me>();
   onAsk: ((id: string, name: string) => void) | null = null;
   private denied = false;
+  /** Host: each guest's private player key (save.ts playerKey), from a 'key' message sent to the host alone.
+   *  Never sent on to anyone. Guests without one (older games) are kept by their name. */
+  private keys = new Map<string, string>();
+  /** Host: guests whose hello said they have a key, until it arrives (then their hello goes on). */
+  private keyWait = new Map<string, { via: string; t: ReturnType<typeof setTimeout> }>();
+  /** Guest: this device's player key (only ever sent to the host, privately). */
+  private myKey = '';
+  /** What everyone is called on this screen: two players with the same name are told apart ("Sunny Fox 2"). */
+  private display = new Map<string, string>();
 
   private constructor(room: Room, me: Me) {
     this.room = room;
@@ -137,7 +146,7 @@ export class Net {
     room.on({
       onMessage: m => this.recv(m),
       onPrivateMessage: m => this.recv(m),
-      onPlayerJoined: () => this.onStatus?.(),
+      onPlayerJoined: () => { this.refreshNames(); this.onStatus?.(); },
       onPlayerLeft: id => this.gone(id),
       onDisconnect: () => this.end('lost'),
     });
@@ -159,12 +168,15 @@ export class Net {
     catch (e) { this.shown = false; if (/unknown action/i.test(String((e as Error)?.message))) this.canShow = false; }
   }
   /** Join a friend's world: resolves when the host has sent it (or null if it didn't come). */
-  static async join(code: string, me: Me, nearby = false): Promise<{ net: Net; save: WorldSave; edits: Record<string, string> }> {
+  static async join(code: string, me: Me, nearby = false, key = ''): Promise<{ net: Net; save: WorldSave; edits: Record<string, string> }> {
     const room = await realtime().joinRoomByCode(code);
     const n = new Net(room, me);
+    n.myKey = KEY_RE.test(key) ? key : '';
     const got = await new Promise<{ save: WorldSave; edits: Record<string, string> } | null>(res => {
       n.worldDone = res;
-      n.send('hello', { name: me.name, color: me.color, via: nearby ? 'nearby' : 'code' });
+      // k: 1 = "I have a player key": a newer host asks for it in a private message ('kq') before sending the
+      // world, and the key goes back to the host alone ('key'). The hello itself goes to everyone, so no key in it.
+      n.send('hello', { name: me.name, color: me.color, via: nearby ? 'nearby' : 'code', ...(n.myKey ? { k: 1 } : {}) });
       // a join from the Wi-Fi list waits for the host to say yes
       setTimeout(() => res(null), nearby ? 60000 : 25000);
     });
@@ -184,6 +196,7 @@ export class Net {
     for (const m of this.early.splice(0)) this.recv(m);
     this.lookKey = ''; // the outfit goes out on the next tick
     this.fixColor();
+    this.refreshNames();
   }
   /** The colour picked in Settings, given back when you leave (fixColor may lend you another one). */
   private ownColor = -1;
@@ -303,9 +316,14 @@ export class Net {
     if (!m) return;
     const g = this.game;
     if (m.kind === 'deny') { if (this.isGuest && !g) { this.denied = true; this.end('denied'); } return; }
+    if (m.kind === 'kq') {
+      // the host asks for our player key: it goes to the host alone (while joining, the one asking is the host)
+      if (this.isGuest && this.myKey && (g ? m.from === this.hostId : !this.hostId || m.from === this.hostId)) this.send('key', this.myKey, m.from);
+      return;
+    }
     if (!g && !['world', 'me', 'time'].includes(m.kind)) { if (this.early.length < 5000) this.early.push(m); return; }
     // the host only listens to players it has let in
-    if (!this.isGuest && m.kind !== 'hello' && m.kind !== 'me' && !this.welcomed.has(m.from)) return;
+    if (!this.isGuest && m.kind !== 'hello' && m.kind !== 'me' && m.kind !== 'key' && !this.welcomed.has(m.from)) return;
     const d = m.data;
     switch (m.kind) {
       case 'me': {
@@ -313,25 +331,44 @@ export class Net {
         const look = cleanAppearance((o as Me)?.look) ?? undefined;
         this.names.set(m.from, { name: cleanName(o?.name), color: num(o?.color, 0, COLORS.length - 1) ?? 0, look });
         const other = g?.others.get(m.from);
-        if (other) { other.label.textContent = this.names.get(m.from)!.name; if (look) restyle(other.group, look); }
+        if (other && look) restyle(other.group, look);
+        this.refreshNames();
         this.fixColor();
         this.onStatus?.();
         break;
       }
-      case 'hello':
+      case 'hello': {
         // someone new: tell them who we are and where we stand
         this.lastPos = ''; this.send('me', this.meMsg());
         if (!this.isGuest && g) {
-          const who: Me = { name: cleanName((d as Me)?.name), color: num((d as Me)?.color, 0, COLORS.length - 1) ?? 0 };
+          const o = d as { name?: unknown; color?: unknown; via?: string; k?: number };
+          const who: Me = { name: cleanName(o?.name), color: num(o?.color, 0, COLORS.length - 1) ?? 0 };
           this.names.set(m.from, who);
-          // from the Wi-Fi list: anyone on the same internet could see it, so the host says yes first
-          if ((d as { via?: string })?.via === 'nearby' && !this.welcomed.has(m.from)) {
-            if (!this.asking.has(m.from)) { this.asking.set(m.from, who); this.onAsk?.(m.from, who.name); sfx.pop(); }
+          this.refreshNames();
+          const via = o?.via === 'nearby' ? 'nearby' : 'code';
+          // a newer game has a player key: ask for it privately first (older games are kept by name; no answer
+          // in 5 s, the same)
+          if (o?.k === 1 && !this.welcomed.has(m.from) && !this.keys.has(m.from)) {
+            if (!this.keyWait.has(m.from)) {
+              this.keyWait.set(m.from, { via, t: setTimeout(() => { if (this.keyWait.delete(m.from)) this.admit(m.from, via); }, 5000) });
+              this.send('kq', 1, m.from);
+            }
             break;
           }
-          this.letIn(m.from);
+          this.admit(m.from, via);
         }
         break;
+      }
+      case 'key': {
+        // a guest's player key, sent to the host alone, and only taken while we're waiting for it
+        const w = this.keyWait.get(m.from);
+        if (this.isGuest || !g || !w) break;
+        clearTimeout(w.t); this.keyWait.delete(m.from);
+        // (a key someone here is already using is not taken: they're kept by name instead)
+        if (typeof d === 'string' && KEY_RE.test(d) && ![...this.keys.values()].includes(d)) this.keys.set(m.from, d);
+        this.admit(m.from, w.via);
+        break;
+      }
       case 'world': this.gotWorld(m.from, d); break;
       case 'pos': this.gotPos(m.from, d); break;
       case 'edit': {
@@ -429,9 +466,8 @@ export class Net {
       }
       case 'state':
         if (!this.isGuest && g && d && typeof d === 'object') {
-          const name = this.nameOf(m.from);
           g.save.guests = g.save.guests ?? {};
-          g.save.guests[name] = d as PlayerSave;
+          g.save.guests[this.keyOf(m.from)] = { ...(d as PlayerSave), nm: this.rawName(m.from) };
         }
         break;
       case 'castle': if (g) g.castles.onNet(d, this.nameOf(m.from), this.names.get(m.from)?.color ?? 0, !this.isGuest); break;
@@ -444,6 +480,17 @@ export class Net {
     }
   }
 
+  /** Host: a hello (and its key, if any) is in: let them in, or (from the Wi-Fi list) ask first. */
+  private admit(id: string, via: string) {
+    const g = this.game;
+    if (this.isGuest || !g || this.ended) return;
+    // from the Wi-Fi list: anyone on the same internet could see it, so the host says yes first
+    if (via === 'nearby' && !this.welcomed.has(id)) {
+      if (!this.asking.has(id)) { const who = this.names.get(id) ?? { name: 'Friend', color: 0 }; this.asking.set(id, who); this.onAsk?.(id, this.nameOf(id)); sfx.pop(); }
+      return;
+    }
+    this.letIn(id);
+  }
   /** Host: send the world to a player and start listening to them. */
   letIn(id: string) {
     const g = this.game;
@@ -451,6 +498,7 @@ export class Net {
     this.asking.delete(id);
     const first = !this.welcomed.has(id);
     this.welcomed.add(id);
+    if (first) this.adopt(id);
     this.sendWorld(id);
     if (first) { g.ui.toast(`${this.nameOf(id)} joined your world!`); sfx.levelUp(); }
     this.onStatus?.();
@@ -462,15 +510,85 @@ export class Net {
     this.onStatus?.();
   }
 
-  nameOf(id: string) { return this.names.get(id)?.name ?? 'Friend'; }
+  /** What a player is called on screen (two with the same name: "Sunny Fox" and "Sunny Fox 2"). */
+  nameOf(id: string) { return this.display.get(id) ?? this.names.get(id)?.name ?? 'Friend'; }
+  /** The name a player picked (the same for two players with the same name). */
+  rawName(id: string) { return id === this.room.playerId ? this.me.name : this.names.get(id)?.name ?? 'Friend'; }
+  /** Your own name on screen. */
+  get myName() { return this.nameOf(this.room.playerId); }
+  /** Host: who a player is for keeping things (their saved things, pets' and horses' owner): '' = you (the host),
+   *  their private player key, or (older games without one) their name. Never sent to anyone. */
+  keyOf(id: string): string {
+    if (id === this.room.playerId && !this.isGuest) return '';
+    return this.keys.get(id) ?? this.rawName(id);
+  }
+  /** Host: the player here now who is kept under this owner key, if any ('' = you). */
+  idForKey(k: string): string {
+    if (!k) return this.isGuest ? '' : this.room.playerId;
+    for (const p of this.room.players) if (p.id !== this.room.playerId && this.welcomed.has(p.id) && this.keyOf(p.id) === k) return p.id;
+    return '';
+  }
+  /** Host: what to call an owner key on screen: the player's name now if they're here, else the name they had last. */
+  nameForKey(k: string): string {
+    const id = this.idForKey(k);
+    // (an older game, kept by name, knows its pets by its own name, so it gets that, not "Sunny Fox 2")
+    if (id) return this.keys.has(id) ? this.nameOf(id) : this.rawName(id);
+    if (!k) return this.myName;
+    const nm = this.game?.save.guests?.[k]?.nm;
+    return nm ? cleanName(nm) : k.includes(' ') ? cleanName(k) : 'a friend';
+  }
+  /** Same name, told apart: everyone runs the same rule (the host first, then the room's list in order: the
+   *  server's join order), so every screen agrees. Display only; nobody's name is changed. */
+  private refreshNames() {
+    const order: string[] = [];
+    const host = this.isGuest ? this.hostId : this.room.playerId;
+    if (host) order.push(host);
+    for (const p of this.room.players) if (!order.includes(p.id)) order.push(p.id);
+    if (!order.includes(this.room.playerId)) order.push(this.room.playerId);
+    const used = new Map<string, number>();
+    this.display.clear();
+    for (const id of order) {
+      if (id !== this.room.playerId && !this.names.has(id)) continue;
+      const n = this.rawName(id), k = (used.get(n) ?? 0) + 1;
+      used.set(n, k);
+      this.display.set(id, k > 1 ? `${n} ${k}` : n);
+    }
+    const g = this.game;
+    if (g) for (const [id, o] of g.others) {
+      const n = this.nameOf(id);
+      if (o.name !== n) { o.name = n; if (!o.label.classList.contains('talk')) o.label.textContent = n; }
+    }
+  }
+  /** Host: a guest with a player key arrives, and this world kept their things under their name (before keys):
+   *  they get them (their saved things, and pets and horses they own). Only when they're the only one here with
+   *  that name, so two players with the same name can't take each other's; the first to come alone does. */
+  private adopt(id: string) {
+    const g = this.game, k = this.keys.get(id);
+    if (!g || !k) return;
+    const guests = (g.save.guests ??= {});
+    if (guests[k]) return;
+    const name = this.rawName(id);
+    const same = this.room.players.filter(p => p.id !== this.room.playerId && this.names.get(p.id)?.name === name).length;
+    if (same !== 1 && !(same === 0 && this.names.get(id)?.name === name)) return;
+    let moved = false;
+    if (guests[name]) { guests[k] = { ...guests[name], nm: name }; delete guests[name]; moved = true; }
+    if (g.horses.rekey(name, k)) moved = true;
+    if (g.pets.rekey(name, k)) moved = true;
+    if (moved && import.meta.env.DEV) console.info(`GambleCraft: ${name}'s things are now kept under their player key.`);
+  }
 
   private gone(id: string) {
     const g = this.game;
-    this.welcomed.delete(id);
+    const w = this.keyWait.get(id);
+    if (w) { clearTimeout(w.t); this.keyWait.delete(id); }
     this.dims.delete(id);
     if (this.asking.delete(id)) this.onAsk?.(id, '');
     const o = g?.others.get(id);
     if (o && g) { g.renderer.scene.remove(o.group); o.label.remove(); g.others.delete(id); g.ui.toast(`${this.nameOf(id)} left.`); }
+    this.welcomed.delete(id);
+    this.keys.delete(id);
+    this.names.delete(id);
+    this.refreshNames();
     if (this.isGuest && id === this.hostId) this.end('host');
     this.onStatus?.();
   }
@@ -505,9 +623,10 @@ export class Net {
       g.renderer.scene.add(group);
       const label = document.createElement('div');
       label.className = 'nametag';
-      label.textContent = info.name;
+      const name = this.nameOf(from);
+      label.textContent = name;
       document.getElementById('ui')!.appendChild(label);
-      o = { group, x, y, z, yaw, tx: x, ty: y, tz: z, tyaw: yaw, name: info.name, label };
+      o = { group, x, y, z, yaw, tx: x, ty: y, tz: z, tyaw: yaw, name, label };
       g.others.set(from, o);
     }
     o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw;
@@ -560,8 +679,7 @@ export class Net {
    *  (next to you if you're there, at your bed or the portal you left by if you're not). */
   private async sendWorld(to: string) {
     const g = this.game!;
-    const name = this.nameOf(to);
-    const you = g.save.guests?.[name] ?? null;
+    const you = g.save.guests?.[this.keyOf(to)] ?? null;
     const dim = you ? (you.dim ?? 0) : 0;
     const s = this.side(dim);
     await s.ready;

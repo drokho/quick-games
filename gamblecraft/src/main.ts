@@ -8,7 +8,7 @@ import { Game } from './game';
 import { Menus } from './ui/menus';
 import { Title } from './ui/title';
 import { World } from './world/world';
-import { loadEdits, loadSettings, loadWorld, Settings, texHigh, WorldInfo, WorldSave } from './save';
+import { loadEdits, loadSettings, loadWorld, playerKey, Settings, texHigh, WorldInfo, WorldSave } from './save';
 import { setAtlasRes } from './textures';
 import { setVolume, unlockAudio } from './audio';
 import { el } from './ui/hud';
@@ -24,6 +24,7 @@ let menus: Menus | null = null;
 
 async function boot() {
   settings = await loadSettings();
+  playerKey(settings); // this device's private player key (net.ts), made on first launch
   setVolume(settings.volume);
   // block textures at the chosen detail (Normal on Fast graphics and weak tablets), built between frames while the
   // title shows; a world that starts sooner finishes it first
@@ -47,7 +48,7 @@ function showTitle() {
 async function joinWorld(code: string, nearby = false) {
   unlockAudio();
   let got: Awaited<ReturnType<typeof Net.join>>;
-  try { got = await Net.join(code, { name: settings.name, color: settings.color }, nearby); }
+  try { got = await Net.join(code, { name: settings.name, color: settings.color }, nearby, playerKey(settings)); }
   catch (e) {
     const m = String((e as Error)?.message ?? e);
     if (/said not right now|didn't answer/.test(m)) throw e;

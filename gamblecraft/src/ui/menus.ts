@@ -609,11 +609,11 @@ export class Menus implements GameUI {
       list.innerHTML = '';
       // up to 10 players: two columns from 6 on, so the list still fits a phone
       list.classList.toggle('many', net.room.players.length > 5);
-      el('div', 'pl', list, `<i style="background:${COLORS[g.settings.color] ?? COLORS[0]}"></i><span>${g.settings.name} <small>(you)</small></span>`);
+      el('div', 'pl', list, `<i style="background:${COLORS[g.settings.color] ?? COLORS[0]}"></i><span>${net.myName} <small>(you)</small></span>`);
       for (const p of net.room.players) {
         if (p.id === net.room.playerId) continue;
         const info = net.names.get(p.id);
-        el('div', 'pl', list, `<i style="background:${COLORS[info?.color ?? 0]}"></i><span>${info?.name ?? 'Joining…'}</span>`);
+        el('div', 'pl', list, `<i style="background:${COLORS[info?.color ?? 0]}"></i><span>${info ? net.nameOf(p.id) : 'Joining…'}</span>`);
       }
       if (net.room.players.length <= 1 && !net.isGuest) el('div', 'pl wait', list, 'Waiting for friends to join…');
     };

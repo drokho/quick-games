@@ -203,7 +203,8 @@ export class Castles {
   }
   private won(site: CastleSite) { return this.game.save.castles?.[site.key]?.by !== undefined; }
   private captainDown(site: CastleSite) { return this.game.peaceful || this.state(site).dead.includes(0); }
-  private myName() { const n = this.game.net as unknown as { me?: { name: string } } | null; return n?.me?.name || this.game.settings.name || 'You'; }
+  /** Your name on screen (net.ts tells two players with the same name apart; a castle's `by` is only shown). */
+  private myName() { return this.game.net?.myName || this.game.settings.name || 'You'; }
   isRaider(m: Mob) { return isRaider(m.kind); }
 
   /** Dev builds only (window.__gc.game.castles.find()): the nearest castle. */

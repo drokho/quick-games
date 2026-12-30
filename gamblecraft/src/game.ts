@@ -149,6 +149,11 @@ export class Game {
     deco?(x: number, y: number, z: number, face: number, v: number): void;
     /** Horses (horses.ts): a 'horse' message (guests: to the host; the host: to one friend or everyone), and a friend's name. */
     horse?(d: unknown, to?: string): void; nameOf?(id: string): string;
+    /** Owners (net.ts): a player's owner key ('' = the host; their private player key, or name for older games),
+     *  the player here now with an owner key, and what to call an owner key on screen. Host only. */
+    keyOf?(id: string): string; idForKey?(k: string): string; nameForKey?(k: string): string;
+    /** Your own name on screen (told apart from a friend with the same name). */
+    myName?: string;
     /** Pets (pets.ts): a 'pet' message, like horse. */
     pet?(d: unknown, to?: string): void;
     /** Boats (boats.ts): a guest puts a boat down or breaks one (to the host). */

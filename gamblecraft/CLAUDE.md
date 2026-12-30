@@ -128,7 +128,7 @@ Minecraft names, textures, mobs or exact recipes.
   the name and how many treats it takes (5-8). Taming: tap with a treat (`treatValue`: apple/wheat 1, hay 2, golden apple 4,
   any food item whose key says candy/sweet...) and the trust hearts over it fill up. Shy: running at a wild horse makes it
   flee, and hits never hurt horses (`Game.attack`/`arrowHit`/`mobDamaged` hand them to `horses.hit`). Tamed horses follow
-  their owner ('' = the world's owner, else a friend's name) and are kept in `save.horses` (respawned near you from it).
+  their owner ('' = the world's owner, else a friend's owner key: see **Player keys** under net.ts) and are kept in `save.horses` (respawned near you from it).
   Saddle (item 428) and Horse Armour (429, halves fall damage) are tapped on; shears take them off. Riding: `Game.updatePlayer`
   calls `horses.ride` and returns early (then `vitals(dt, 0.6)`: hunger drains slower); `Mob.ridden` horses are skipped by
   entities.ts and posed by horses.ts. Get off: Shift / B / the touch "Get off" button (action `dismount`, sits where the
@@ -144,7 +144,7 @@ Minecraft names, textures, mobs or exact recipes.
   fills a trust heart (label over it), a grey puff until it's yours, then hearts (`farming.burst`, now public), a random
   collar colour and name, and the **name picker** (`.petnames`: 4 preset names from `PET_NAMES` + 🎲, no free text;
   sneak-tap your pet to reopen it). Tapping with a dye recolours the collar (red/yellow/blue/white/black). Empty-hand tap
-  toggles sit / follow. Tamed pets follow their owner ('' = the world's owner, else a friend's name, like horses), hop
+  toggles sit / follow. Tamed pets follow their owner ('' = the world's owner, else a friend's owner key, like horses), hop
   next to them past 20 blocks (`hopTo`) and come through portals with you (`travel`, from portal.ts: their save record gets
   `d` = the new dim and `p` null = "arrive by the owner"). Players never hurt pets (`attack`/`arrowHit`/`mobDamaged` hand
   them to `pets.hit`; a wild one runs off), and pets never faint (hp stays >= 1). **Dogs** go for hostile creatures near
@@ -164,7 +164,8 @@ Minecraft names, textures, mobs or exact recipes.
   following pets are `keep`. Multiplayer: the row stays 15 numbers; pet state is the kind's `MOB_SYNC` at 10-12
   (`[seed, flags 1 tamed|2 sit|4 baby|8 love|16 happy|32 shoulder|64 flying, collar | name << 4 | trust << 11]`), owners and
   guests' taps go in `pet` messages (`[op, id, value]`: 1 food, 2 sit, 3 name, 4 dye to the host; 5 yours now to a guest;
-  6 owners list to everyone), and every game draws a shoulder bird on its owner's shoulder itself. Item: **Bone** (item 467,
+  6 owners list to everyone: `[mob id, owner's name on screen, owner's player id if here]`, never the key; guests know
+  their own by the player id, or by name from older hosts), and every game draws a shoulder bird on its owner's shoulder itself. Item: **Bone** (item 467,
   after the clothes; Mudlumps drop 0-2). Dev: `__gc.game.pets.debugSpawn(kind, n, coat)`, `.debug()`.
 - **The sea (`world/ocean.ts`, `sea.ts`, `fishing.ts`, `boats.ts`, art in `oceanArt.ts`):** oceans come from one slow noise of
   their own (`oceanWeight`, seed + 4242, scale 900, `COAST` 0.3; none within ~200 of 0,0 so spawn stays on land): `column()`
@@ -336,7 +337,7 @@ Minecraft names, textures, mobs or exact recipes.
   64 blocks of a player are sent (`Game.playerSpots()`). `MOB_KINDS` is append-only (guests get kinds by index).
 - **net.ts**: playing with friends through the F12 relay (`RundotGameAPI.realtime`, rooms of `MAX_PLAYERS` = 10, a
   6-letter code). The host owns the world and sends it to joiners; guests' things are kept in the
-  host's save under their name. No free text anywhere: names are preset words and talking is
+  host's save (`save.guests`) under their player key (below). No free text anywhere: names are preset words and talking is
   `PHRASES` only (kids' platform rules). **Worlds on your Wi-Fi:** an open world is announced to the
   relay (`room.announce`, F12-only shim call) and the title screen polls `realtime.nearbyRooms()`; the
   relay matches devices by a hashed public IP (same internet connection). Joins from that list need
@@ -349,6 +350,24 @@ Minecraft names, textures, mobs or exact recipes.
   toasts). Colours are each player's own pick, so `Net.fixColor` settles clashes: the host keeps theirs, otherwise the
   player whose id sorts first does, and the other takes the first free colour for that visit (`settings.color` is
   lent and given back on `leave`). The Friends panel list goes to two columns from 6 players (`.plist.many`).
+  **Player keys** (names are only for showing): each device makes a random 16-character base36 key on first launch
+  (`save.ts playerKey`, `settings.key`, saved with the settings through appStorage; never shown, not personal data). A
+  guest's `hello` (sent to everyone) only says `k: 1`; a newer host answers with a private `kq`, and the guest sends the
+  key to the host alone (`key`, `to` = host; only while joining or to `hostId`). The host waits up to 5 s for it, then
+  goes on (`admit`: the Wi-Fi ✓ question or `letIn`). The key is never sent on: not in `me`, `pos`, the owners lists or
+  the world head. The host's `keyOf(id)` is a player's **owner key**: '' for the host, their key, or their name for older
+  games without one (and a key another player here already uses is refused, so that guest is kept by name). It keys
+  `save.guests` (each record also keeps `nm`, the name they had, for labels while they're away), horses' and pets'
+  `owner` (live and in `save.horses` / `save.pets`). `idForKey` / `nameForKey` turn an owner key back into the player
+  here or a name to show. Carts' and boats' riders are session player ids (live only; the save's `r` is the host's own
+  ride), and a castle's `by` is just the conqueror's name to show. **Moving old saves** (`adopt`, on a keyed guest's
+  first `letIn` of a visit): no record under their key yet, and they're the only guest here with their name: the record
+  under that name moves to the key, and `Horses.rekey` / `Pets.rekey` move horses and pets owned by that name. Two
+  with the same name at once: neither takes it; the first who comes alone later does. Older guests (no `k`) and older
+  hosts (no `kq`) work as before, by name. **Same name twice:** `refreshNames` tells them apart on screen
+  ("Sunny Fox", "Sunny Fox 2"): the host first, then the room's player list in order, so every screen agrees; display
+  only (`nameOf` = shown name, `rawName` = picked name, `myName` = yours). Used by name tags, the Friends list,
+  toasts, the Wi-Fi ✓ card, castles and pets'/horses' owner labels (an older guest's own pets show its plain name).
   **Network load** (everything regular is one broadcast, never per guest): host `mobs` 4/s (~55 bytes a creature,
   ~1.7 KB in a city), `cart` 10/s only while carts are near someone (an empty list once, then every 2 s), `time`
   every 4 s, `pos` from everyone up to ~6/s (the shim keeps only the latest `pos`/`me`/`state` per send, one send per
