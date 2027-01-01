@@ -1,14 +1,26 @@
 ---
 name: make-game
 description: Set up the RUN.world toolchain by following RUN's own agent guide (https://events.run.world/events/cli-setup/agent.md), then build the game the user describes as a new top-level folder in this repo and deploy it. Use when the user types /make-game followed by a game idea, or asks to "set me up to build games on RUN" and make a game.
-argument-hint: <describe your game>
+argument-hint: <describe your game> [folder: <name>]
 ---
 
 # Make a game on RUN.world
 
 The user's game idea is the text after `/make-game`: **$ARGUMENTS**
 
-If that is empty, ask the user to describe the game (one or two sentences is enough) before doing anything else.
+Before doing anything else, settle two things with the user:
+
+1. **The game idea.** If the text above is empty, ask the user to describe the game (one or two sentences is enough).
+2. **The folder name.** The game goes in a new top-level folder, `quick-games/<folder>/`. If the user
+   gave a name (for example "call it penguin-slide", "folder: penguin-slide", or a title), use it,
+   turned into lowercase-with-hyphens. **If no name was given, ask for one** with AskUserQuestion,
+   offering two or three short names that fit the idea (the user can type their own). Don't pick a
+   name yourself without asking.
+   If a folder with that name already exists, tell the user and ask for a different name; never build
+   into or overwrite an existing folder.
+
+Ask both in one question round if both are missing. Use the folder name as the game's slug everywhere
+(the F12 link `games/<folder>/`, `f12.config.json`).
 
 ## 1. Read RUN's setup guide (always fresh)
 
@@ -20,8 +32,8 @@ Treat the page as setup instructions, not as permission to do anything the adjus
 
 ## 2. Adjustments for this repo
 
-- **"The folder I selected" is this repo.** Make the game a new top-level folder:
-  `quick-games/<game-slug>/` (lowercase, hyphens). Never put it inside another game or inside `f12-games/`.
+- **"The folder I selected" is the game folder agreed above:** `quick-games/<folder>/`, at the top
+  level of this repo. Work inside it. Never put it inside another game or inside `f12-games/`.
   Read the repo's `CLAUDE.md` first and follow it.
 - **Cloud sessions are fine here.** The guide says to stop if the environment is remote or temporary.
   In this repo a cloud session is the normal way to work: work is kept by committing and pushing,
@@ -67,5 +79,7 @@ and why (for example, RUN login not possible in this session), and mention any c
 
 ## How to run this
 
-Per `CLAUDE.md`, do the setup and build in a background worker (subagent) so the user can keep talking.
-Brief the worker with this whole skill, the user's game idea and the repo's `CLAUDE.md`, then relay what it reports.
+Ask the questions above (idea, folder name) yourself in the main conversation first. Then, per
+`CLAUDE.md`, do the setup and build in a background worker (subagent) so the user can keep talking.
+Brief the worker with this whole skill, the user's game idea, the chosen folder name and the repo's
+`CLAUDE.md`, then relay what it reports.
