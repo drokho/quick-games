@@ -11,6 +11,12 @@ f12-games/        F12 Games build + upload tools (a copy of the user's f12-games
 <game>/           one folder per game; its build imports ../f12-games/platform/vite-plugin
 ```
 
+## Making a new game
+
+- **`/make-game <describe your game>`** (`.claude/skills/make-game/`) follows RUN's agent setup guide
+  (https://events.run.world/events/cli-setup/agent.md), builds the game as a new top-level folder,
+  deploys it to RUN and adds it to F12.
+
 ## Releasing to F12 Games
 
 - **From a game folder: `npm run release -- --pwa`.** It builds `dist-pwa/` and uploads it to
